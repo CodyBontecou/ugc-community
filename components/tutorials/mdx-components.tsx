@@ -1,6 +1,4 @@
-"use client";
-
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   Lightbulb,
   AlertTriangle,
@@ -84,43 +82,23 @@ export function Checklist({ children }: { children: ReactNode }) {
   );
 }
 
+// Tutorials are rendered to static HTML at build time, so interactive state
+// lives in the native checkbox and CSS rather than in React.
 export function ChecklistItem({
   children,
 }: {
   children: ReactNode;
 }) {
-  const [checked, setChecked] = useState(false);
   return (
     <label
       role="listitem"
-      className={`flex items-start gap-3 p-3 rounded-[--radius-md] border cursor-pointer transition-all select-none ${
-        checked
-          ? "bg-emerald-50/40 border-emerald-200/60"
-          : "bg-white border-warm-gray-200 hover:border-warm-gray-300"
-      }`}
+      className="group flex items-start gap-3 p-3 rounded-[--radius-md] border cursor-pointer transition-all select-none bg-white border-warm-gray-200 hover:border-warm-gray-300 has-checked:bg-emerald-50/40 has-checked:border-emerald-200/60"
     >
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={() => setChecked(!checked)}
-        className="sr-only"
-      />
-      <div
-        className={`w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-all ${
-          checked
-            ? "bg-emerald-500 border-emerald-500"
-            : "border-warm-gray-300"
-        }`}
-      >
-        {checked && <Check size={13} className="text-white" strokeWidth={3} />}
+      <input type="checkbox" className="peer sr-only" />
+      <div className="w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-all border-warm-gray-300 peer-checked:bg-emerald-500 peer-checked:border-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-300">
+        <Check size={13} className="text-white hidden group-has-checked:block" strokeWidth={3} />
       </div>
-      <span
-        className={`text-sm leading-relaxed ${
-          checked
-            ? "text-warm-gray-400 line-through"
-            : "text-warm-gray-700"
-        }`}
-      >
+      <span className="text-sm leading-relaxed text-warm-gray-700 group-has-checked:text-warm-gray-400 group-has-checked:line-through">
         {children}
       </span>
     </label>
@@ -155,7 +133,7 @@ export function Step({
   );
 }
 
-/* ─── CodeBlock with copy button ─── */
+/* ─── CodeBlock with copy button (wired up by CodeCopyButtons) ─── */
 export function CodeBlock({
   children,
   language,
@@ -163,14 +141,6 @@ export function CodeBlock({
   children: string;
   language?: string;
 }) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(children);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   return (
     <div className="relative group my-6 rounded-[--radius-md] overflow-hidden border border-warm-gray-200">
       {language && (
@@ -182,15 +152,12 @@ export function CodeBlock({
         <code className="text-warm-gray-800">{children}</code>
       </pre>
       <button
-        onClick={handleCopy}
-        className="absolute top-2 right-2 p-1.5 rounded-md bg-warm-gray-100/80 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-warm-gray-200"
+        type="button"
+        data-copy-code=""
+        className="absolute top-2 right-2 p-1.5 rounded-md bg-warm-gray-100/80 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-warm-gray-200"
         aria-label="Copy code"
       >
-        {copied ? (
-          <Check size={14} className="text-emerald-600" />
-        ) : (
-          <Copy size={14} className="text-warm-gray-500" />
-        )}
+        <Copy size={14} className="text-warm-gray-500" />
       </button>
     </div>
   );

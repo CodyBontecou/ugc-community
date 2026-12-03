@@ -33,7 +33,9 @@
     "test:analytics": "node --import tsx --experimental-test-module-mocks --test lib/analytics/*.test.ts",
     "test:agent-content": "node --import tsx --test lib/agent-content/*.test.ts",
     "test:public-api": "node --import tsx --test lib/public-api/*.test.ts && node --test packages/cli/test/*.test.mjs",
-    "test:performance": "node --import tsx --test lib/performance/*.test.ts"
+    "test:performance": "node --import tsx --test lib/performance/*.test.ts",
+    "test:seo": "node --import tsx --test lib/seo/*.test.ts",
+    "verify:sitemap": "node scripts/verify-sitemap.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",
