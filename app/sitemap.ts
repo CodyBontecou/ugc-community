@@ -4,12 +4,12 @@ import { getAllTutorials } from "@/lib/tutorials";
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = "https://ugc.community";
 
-  // Static pages
+  // Only public, indexable pages that answer 200. Login-gated routes such as
+  // /post-job redirect anonymous crawlers and must stay out of the sitemap.
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/jobs`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
-    { url: `${baseUrl}/post-job`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.7 },
     {
-      url: baseUrl,
+      url: `${baseUrl}/`,
       lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 1,

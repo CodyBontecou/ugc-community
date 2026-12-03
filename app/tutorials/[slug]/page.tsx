@@ -1,8 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Clock, ChevronLeft, ChevronRight } from "lucide-react";
-import { MDXRemote } from "next-mdx-remote/rsc";
-import remarkGfm from "remark-gfm";
 import {
   getTutorialBySlug,
   getTutorialSlugs,
@@ -11,7 +9,7 @@ import {
 } from "@/lib/tutorials";
 import { Navbar, Footer } from "@/components/landing";
 import { TableOfContents } from "@/components/tutorials/table-of-contents";
-import { mdxComponents } from "@/components/tutorials/content-components";
+import { CodeCopyButtons } from "@/components/tutorials/code-copy-buttons";
 import type { Metadata } from "next";
 
 interface PageProps {
@@ -57,7 +55,7 @@ export async function generateMetadata({
 export default async function TutorialPage({ params }: PageProps) {
   const { slug } = await params;
   const tutorial = getTutorialBySlug(slug);
-  if (!tutorial) notFound();
+  if (!tutorial?.html) notFound();
 
   const headings = extractHeadings(tutorial.content);
   const { prev, next } = getAdjacentTutorials(slug);
@@ -118,17 +116,11 @@ export default async function TutorialPage({ params }: PageProps) {
                   </p>}
                 </header>
 
-                {/* MDX content */}
+                {/* Tutorial content */}
                 <div className="tutorial-prose">
-                  {tutorial.html ? <div dangerouslySetInnerHTML={{ __html: tutorial.html }} /> : <MDXRemote
-                    source={tutorial.content}
-                    components={mdxComponents}
-                    options={{
-                      mdxOptions: {
-                        remarkPlugins: [remarkGfm],
-                      },
-                    }}
-                  />}
+                  {/* Rendered at build time: Workers cannot evaluate MDX at runtime. */}
+                  <div dangerouslySetInnerHTML={{ __html: tutorial.html }} />
+                  <CodeCopyButtons />
                 </div>
 
                 {/* Prev / Next navigation */}

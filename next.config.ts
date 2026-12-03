@@ -1,9 +1,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
-
-initOpenNextCloudflareForDev();
 
 const resolvedVercelBlobEntry = import.meta.resolve("@vercel/blob");
 const vercelBlobEntry = resolvedVercelBlobEntry.startsWith("file:")
@@ -52,4 +51,10 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// The Cloudflare bindings proxy is only for `next dev`. Starting it during
+// `next build` launches wrangler, which needs ~/.wrangler and fails in
+// sandboxed builds; production bindings come from the Worker runtime.
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_DEVELOPMENT_SERVER) initOpenNextCloudflareForDev();
+  return nextConfig;
+}

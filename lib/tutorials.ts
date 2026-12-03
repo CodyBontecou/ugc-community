@@ -18,7 +18,7 @@ export interface TutorialMeta extends TutorialFrontmatter {
 
 export interface Tutorial extends TutorialMeta {
   content: string;
-  html?: string;
+  html: string;
 }
 
 export function getAllTutorials(): TutorialMeta[] {
