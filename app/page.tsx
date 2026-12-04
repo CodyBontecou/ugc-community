@@ -1,4 +1,4 @@
-import { Navbar, BackgroundBlobs, Hero, FAQ, Footer } from "@/components/landing";
+import { Navbar, BackgroundBlobs, Hero, FAQ, Footer, AudienceCards } from "@/components/landing";
 import { JobFeed } from "@/components/job-board/feed";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,7 @@ export default async function HomePage({
       <main>
         <Hero />
         <JobFeed params={await searchParams} basePath="/" />
+        <AudienceCards />
         <FAQ />
       </main>
       <Footer />

@@ -30,8 +30,8 @@ const categoryMeta: Record<
   },
   "Content Creation": {
     icon: Palette,
-    color: "text-purple-dark",
-    gradient: "from-lavender/10 to-purple-dark/10",
+    color: "text-rose-deep",
+    gradient: "from-butter/40 to-rose/10",
   },
   "Growth & Strategy": {
     icon: TrendingUp,

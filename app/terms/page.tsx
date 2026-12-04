@@ -20,7 +20,7 @@ export default function TermsPage() {
 
           <section><h2 className="text-2xl text-warm-gray-900">Acceptable use</h2><p className="mt-3">Do not upload unlawful, deceptive, infringing, abusive, malicious, or privacy-invasive content; impersonate another creator; interfere with the service; or use automated access in a way that harms other users or the platform.</p></section>
           <section><h2 className="text-2xl text-warm-gray-900">Availability and enforcement</h2><p className="mt-3">Features can change as the job board evolves. Accounts or listings may be limited or removed for security issues, policy violations, legal requirements, or conduct that risks creators, brands, or the service.</p></section>
-          <section><h2 className="text-2xl text-warm-gray-900">Contact</h2><p className="mt-3">Questions about these terms can be sent to <a className="text-purple-dark hover:underline" href="mailto:cody@isolated.tech">cody@isolated.tech</a>.</p></section>
+          <section><h2 className="text-2xl text-warm-gray-900">Contact</h2><p className="mt-3">Questions about these terms can be sent to <a className="text-rose-deep hover:underline" href="mailto:cody@isolated.tech">cody@isolated.tech</a>.</p></section>
         </div>
       </article>
     </main>

@@ -5,16 +5,22 @@
    ===================================================== */
 
 @theme {
-  /* Primary Palette - Warm Coral to Soft Purple */
+  /* Primary Palette - Sunset: sun yellow, peach, coral and rose */
   --color-peach-100: #FFF5F3;
   --color-peach-200: #FFE8E3;
   --color-peach-300: #FFCEC4;
   --color-coral: #FF9A8B;
   --color-coral-dark: #FF7A68;
   --color-rose: #FF6B95;
-  --color-lavender: #A855F7;
-  --color-lavender-soft: #C4B5FD;
-  --color-purple-dark: #7C3AED;
+  --color-rose-soft: #FFE4EC;
+  --color-sun: #FFC65C;
+  --color-butter: #FFE7A3;
+  --color-butter-soft: #FFF1D1;
+  --color-apricot: #FFB48A;
+  /* Accessible text accents on white/cream (>= 4.5:1). */
+  --color-clay: #A83B2D;
+  --color-rose-deep: #B42A57;
+  --color-amber-deep: #7A4B0A;
 
   /* Neutrals - Warm tinted */
   --color-cream: #FFFBF9;
@@ -51,6 +57,7 @@
   --shadow-lg: 0 8px 40px rgba(26, 22, 20, 0.12);
   --shadow-xl: 0 20px 60px rgba(26, 22, 20, 0.16);
   --shadow-glow: 0 0 60px rgba(255, 107, 149, 0.3);
+  --shadow-warm: 0 24px 60px rgba(184, 67, 46, 0.10);
   --shadow-glow-hover: 0 20px 40px rgba(255, 107, 149, 0.3);
 }
 
@@ -82,22 +89,30 @@ body {
   min-height: 100dvh;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-display);
-  font-weight: 400;
-  line-height: 1.1;
-  color: var(--color-warm-gray-900);
+/* In the base layer so utility classes on a heading (font, weight, leading,
+   colour) win over these defaults. */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.1;
+    color: var(--color-warm-gray-900);
+  }
 }
 
-a {
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
+/* Base layer, like the heading defaults: border, font and transition
+   classes on a button or link must win over these. */
+@layer base {
+  a {
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
 
-button {
-  font-family: var(--font-body);
-  cursor: pointer;
-  border: none;
+  button {
+    font-family: var(--font-body);
+    cursor: pointer;
+    border: none;
+  }
 }
 
 /* Keep taps immediate while preserving pinch zoom and selectable page content. */
@@ -242,6 +257,19 @@ img {
     margin: 0;
     position: static !important;
   }
+}
+
+/* Decorative sunset gradients (never behind body text that needs contrast). */
+.sunset-wash {
+  background: linear-gradient(130deg, var(--color-butter) 0%, var(--color-peach-300) 55%, #FFB8CC 100%);
+}
+.sunset-ring {
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(130deg, var(--color-sun), var(--color-coral-dark), var(--color-rose)) border-box;
+  border: 2px solid transparent;
+}
+.sunset-badge {
+  background: linear-gradient(110deg, var(--color-butter), #FFD0B8);
+  color: #7A3412;
 }
 
 /* Shared brand gradient for primary actions. */
