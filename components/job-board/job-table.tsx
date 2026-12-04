@@ -3,6 +3,7 @@ import { PAY_LABELS, safeLink } from "@/lib/job-board/display";
 import type { BoardJob } from "@/lib/job-board/model";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { JobCard } from "./job-card";
+import { isFeatured } from "@/lib/job-board/featured-terms";
 
 function postedDate(job: BoardJob) {
   const value = job.source_kind === "external" ? job.source_published_at : job.published_at;
@@ -11,6 +12,7 @@ function postedDate(job: BoardJob) {
 }
 
 export function JobTable({ jobs }: { jobs: BoardJob[] }) {
+  const now = new Date().toISOString();
   const columns = "lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_80px_144px] lg:gap-4";
 
   return (
@@ -18,15 +20,17 @@ export function JobTable({ jobs }: { jobs: BoardJob[] }) {
       <div aria-hidden="true" className={`hidden border-y border-warm-gray-200 bg-warm-gray-50/80 px-6 py-3 text-xs text-warm-gray-600 ${columns}`}>
         <span>Role / Company</span><span>Compensation</span><span>Source</span><span>Posted</span><span>Apply</span>
       </div>
-      <ul aria-label="UGC opportunities, newest first" className="divide-y divide-warm-gray-200">
+      <ul aria-label="UGC opportunities, featured first, then newest" className="divide-y divide-warm-gray-200">
         {jobs.map(job => {
           const date = postedDate(job);
           const applicationUrl = safeLink(job.application_url);
+          const featured = isFeatured(job, now);
           return (
-            <li key={job.id} className="relative" data-analytics-job-id={job.id}>
+            <li key={job.id} className={`relative ${featured ? "bg-peach-100/40" : ""}`} data-analytics-job-id={job.id} data-featured={featured || undefined}>
               <details name="job-briefs" className="group peer open:bg-peach-100/70">
                 <summary className={`block cursor-pointer list-none space-y-3 p-4 hover:bg-peach-100/50 sm:p-6 lg:space-y-0 [&::-webkit-details-marker]:hidden ${columns}`}>
                   <span className="block min-w-0">
+                    {featured && <span className="mb-1.5 inline-block rounded-full border border-rose bg-white px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-warm-gray-900">Featured</span>}
                     <span role="heading" aria-level={2} className="block break-words text-base font-semibold leading-6 text-warm-gray-900">{job.title}</span>
                     <span className="mt-1 block break-words text-sm text-warm-gray-600">{job.company}</span>
                   </span>

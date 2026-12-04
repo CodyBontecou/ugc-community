@@ -3,7 +3,7 @@ import { combineConversions, conversionRates, type ConversionCounts, type Postin
 import { reportDays } from "./model";
 export class PostingNotFound extends Error {}
 export type PostingMetrics = { impressions: number; briefs: number; clicks: number; sent: number; sessions: number };
-export type PostingRow = PostingMetrics & { id: string; title: string; company: string; status: string; closingAt: string | null; createdAt: string; conversions: PostingConversions };
+export type PostingRow = PostingMetrics & { id: string; title: string; company: string; status: string; closingAt: string | null; createdAt: string; featuredPaidAt?: string | null; featuredUntil?: string | null; featuredRefundedAt?: string | null; conversions: PostingConversions };
 export type PostingReport = {
   days: number; startsAt: string; endsAt: string; jobId: string | null;
   totalJobs: number; page: number; pageSize: number;
@@ -56,7 +56,7 @@ export async function postingReport(db: D1Database, userId: string, options: { d
     db.prepare(`SELECT ${METRICS} ${filtered}`).bind(...scopeValues, start, end).first<PostingMetrics>(),
     db.prepare(`SELECT ${METRICS} ${filtered}`).bind(...scopeValues, prior, start).first<PostingMetrics>(),
     // LEFT JOIN keeps submissions with zero activity visible in the owner's list.
-    db.prepare(`SELECT j.id,j.title,j.company,j.status,j.closing_at AS closingAt,j.created_at AS createdAt,${METRICS}
+    db.prepare(`SELECT j.id,j.title,j.company,j.status,j.closing_at AS closingAt,j.created_at AS createdAt,j.featured_paid_at AS featuredPaidAt,j.featured_until AS featuredUntil,j.featured_refunded_at AS featuredRefundedAt,${METRICS}
       FROM board_jobs j LEFT JOIN analytics_events e ON json_extract(e.properties,'$.jobId')=j.id AND ${events} AND e.received_at>=? AND e.received_at<?
       WHERE ${scope} GROUP BY j.id ORDER BY j.created_at DESC,j.id LIMIT ? OFFSET ?`)
       .bind(start, end, ...scopeValues, pageSize, (page - 1) * pageSize).all<Omit<PostingRow, "conversions">>(),

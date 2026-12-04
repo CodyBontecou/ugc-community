@@ -33,7 +33,7 @@ test("old exports still import; malformed or self-publishing drafts never become
 
 test("R2 import prefills private review columns, suppresses duplicate candidates and is idempotent",async()=>{
  const env=await mf.getBindings<BoardBindings>();
- const sql=await readFile(new URL("../../migrations/job-board/0001_job_board.sql",import.meta.url),"utf8");
+ const sql=await readFile(new URL("../../migrations/job-board/0001_job_board.sql",import.meta.url),"utf8")+";"+await readFile(new URL("../../migrations/job-board/0006_featured_listings.sql",import.meta.url),"utf8");
  for(const statement of sql.replace(/^--.*$/gm,"").split(";").filter(s=>s.trim()))await env.JOB_BOARD.prepare(statement).run();
  const canonical=fixture;
  const duplicate={...fixture,source:fixture.source.replace("example123","duplicate123"),sourceId:"t3_duplicate123",duplicateOf:fixture.sourceId,

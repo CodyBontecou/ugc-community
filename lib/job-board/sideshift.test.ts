@@ -36,7 +36,7 @@ test("imported public jobs stay private, preserve reviewed replays, and never en
   const mf = new Miniflare({ modules: true, script: "export default {fetch(){return new Response('test')}}", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
   try {
     const { JOB_BOARD: db } = await mf.getBindings<{ JOB_BOARD: D1Database }>();
-    const sql = await readFile(new URL("../../migrations/job-board/0001_job_board.sql", import.meta.url), "utf8");
+    const sql = await readFile(new URL("../../migrations/job-board/0001_job_board.sql", import.meta.url), "utf8") + ";" + await readFile(new URL("../../migrations/job-board/0006_featured_listings.sql", import.meta.url), "utf8");
     for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
     const source = await normalizeSideShiftCapture(capture); assert.ok(source);
     await storeSource(db, source);

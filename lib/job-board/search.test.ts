@@ -9,7 +9,7 @@ test("parallel feed reads preserve pagination, out-of-range recovery, and expiry
   const mf = new Miniflare({ modules: true, script: "export default {fetch(){return new Response('test')}}", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
   try {
     const { JOB_BOARD: db } = await mf.getBindings<{ JOB_BOARD: D1Database }>();
-    for (const file of ["0001_job_board.sql", "0002_applications.sql"]) {
+    for (const file of ["0001_job_board.sql", "0002_applications.sql", "0006_featured_listings.sql"]) {
       const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
       for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
     }
