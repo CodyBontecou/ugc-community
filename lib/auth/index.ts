@@ -2,7 +2,8 @@ import { emailBrandMark } from "@/lib/email/brand";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink } from "better-auth/plugins";
-import { authDb, authSchema as schema } from "./db";
+import { authD1, authDb, authSchema as schema } from "./db";
+import { claimOrphanedListings } from "@/lib/job-board/relink";
 import { sendEmail } from "@/lib/email/transport";
 
 
@@ -132,6 +133,25 @@ export const auth = betterAuth({
         type: "string",
         required: false,
         defaultValue: "creator",
+      },
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        // On every sign-in, hand back brand listings from before the D1 move (lib/job-board/relink.ts).
+        // It never blocks signing in.
+        after: async (session) => {
+          try {
+            const user = await authD1.prepare("SELECT id, email, email_verified FROM users WHERE id=?")
+              .bind(session.userId).first<{ id: string; email: string; email_verified: number }>();
+            if (!user) return;
+            const claimed = await claimOrphanedListings(authD1, { id: user.id, email: user.email, emailVerified: user.email_verified === 1 });
+            if (claimed) console.log(`Re-linked ${claimed} earlier listing(s) to a signed-in account`);
+          } catch (error) {
+            console.error("Re-linking earlier listings failed", error);
+          }
+        },
       },
     },
   },

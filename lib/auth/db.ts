@@ -29,4 +29,6 @@ const lazyD1 = new Proxy({} as D1Database, {
 });
 
 export const authDb = drizzle(lazyD1, { schema });
+/** The same request-scoped JOB_BOARD binding, for raw queries from auth hooks. */
+export const authD1 = lazyD1;
 export { schema as authSchema };
