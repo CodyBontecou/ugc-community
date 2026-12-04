@@ -11,13 +11,13 @@ export function JobCard({ job }: { job: BoardJob }) {
     </div>
     <dl className="mb-6 grid gap-5 text-sm sm:grid-cols-3">{[["Deliverables", job.deliverables, "bg-coral-dark"], ["Usage rights", job.usage_rights, "bg-sun"], ["Eligibility", job.eligibility, "bg-rose"]].map(([label, value, dot]) => <div key={label}><dt className="mb-1.5 flex items-center gap-2 font-semibold text-warm-gray-900"><span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />{label}</dt><dd className="whitespace-pre-line break-words leading-relaxed text-warm-gray-600">{value || "Not stated"}</dd></div>)}</dl>
     <div className="flex flex-col gap-4 border-t border-dashed border-peach-300/70 pt-5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-warm-gray-600">
+      <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-1.5 text-xs text-warm-gray-600">
         <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} aria-hidden="true" />{job.closing_at ? `Closes ${job.closing_at.slice(0, 10)} (UTC)` : "Closing date not stated"}</span>
         <span>Posted {job.published_at?.slice(0, 10)}</span>
         <span>Terms provided by the brand, employer not independently verified</span>
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        {job.email_apply_enabled ? <a href={`/jobs/${job.id}/apply`} className="primary-action inline-flex min-h-11 items-center gap-2 rounded-full px-6 font-semibold">Quick apply by email</a> : safeLink(job.application_url) && <a href={safeLink(job.application_url)!} target="_blank" rel="noopener noreferrer nofollow" className="primary-action inline-flex min-h-11 items-center gap-2 rounded-full px-6 font-semibold">Apply on the brand’s site<ExternalLink size={15} aria-hidden="true" /></a>}
+      <div className="flex shrink-0 flex-wrap items-center gap-4">
+        {job.email_apply_enabled ? <a href={`/jobs/${job.id}/apply`} className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Quick apply by email</a> : safeLink(job.application_url) && <a href={safeLink(job.application_url)!} target="_blank" rel="noopener noreferrer nofollow" className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Apply on the brand’s site<ExternalLink size={15} aria-hidden="true" /></a>}
       </div>
     </div>
   </article>;
