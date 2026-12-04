@@ -32,7 +32,6 @@ type UnifiedRecord = {
   status: string;
   createdAt: string;
   image?: string | null;
-  subdomain?: string | null;
   displayName?: string | null;
   socials?: Record<string, string | string[] | null> | null;
   userType?: string;

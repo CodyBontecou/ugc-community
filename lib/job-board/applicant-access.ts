@@ -1,7 +1,7 @@
 import "server-only";
 import { getServerSession } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { authDb as db } from "@/lib/auth/db";
+import { users } from "@/lib/auth/schema";
 import { eq } from "drizzle-orm";
 import { ApplicationError } from "./applications";
 export async function applicantSession() {

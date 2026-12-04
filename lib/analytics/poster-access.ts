@@ -1,7 +1,7 @@
 import "server-only";
 import { getServerSession } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { authDb as db } from "@/lib/auth/db";
+import { users } from "@/lib/auth/schema";
 import { eq } from "drizzle-orm";
 export class PosterAccessError extends Error {
   constructor(message: string, public status: number) { super(message); }

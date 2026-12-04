@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { authDb as db } from "@/lib/auth/db";
+import { users } from "@/lib/auth/schema";
 import { boardAdmin, boardBindings } from "@/lib/job-board/access";
 import { getCreatorProfile } from "@/lib/job-board/profiles";
 import { CreatorProfileView } from "@/components/job-board/creator-profile-view";

@@ -2,37 +2,26 @@
 
 ## Database Management
 
-This project uses **Drizzle ORM** with a **Neon PostgreSQL** database.
+All data lives in **Cloudflare D1**. There is no Postgres database: the old Neon database was retired and archived in December 2026 (see `docs/legacy-infrastructure.md`).
 
-### Schema Location
-- Schema definition: `lib/db/schema.ts`
-- Migrations folder: `drizzle/`
+| Binding | Database | Migrations | Holds |
+| --- | --- | --- | --- |
+| `JOB_BOARD` | `ugc-job-board` | `migrations/job-board/` | Job board, applications, analytics, and accounts (better-auth `users`, `sessions`, `accounts`, `verifications`) |
+| `CREATOR_DATABASE` | `ugc-creator-database` | `migrations/creator-database/` | Creator database |
 
-### Adding New Fields or Tables
+### Accounts and sign-in
 
-1. **Update the schema** in `lib/db/schema.ts`
+better-auth (`lib/auth/index.ts`) uses Drizzle with the `sqlite` provider on the `JOB_BOARD` binding. The schema is `lib/auth/schema.ts`; `lib/auth/db.ts` exports `authDb` for other queries on those tables. Timestamps are stored as epoch milliseconds and booleans as 0/1. Job-board rows (`board_creator_profiles.user_id`, `board_applications.user_id`, `board_jobs.submitter_user_id`) refer to `users.id`.
 
-2. **Create a migration file** manually in `drizzle/` with the next sequence number:
-   ```
-   drizzle/0007_descriptive_name.sql
-   ```
+### Adding new fields or tables
 
-3. **Apply the migration** directly to Neon:
-   ```bash
-   source .env.local && psql "$DATABASE_URL" -f drizzle/XXXX_migration_name.sql
-   ```
+1. Write the next migration by hand in the database's folder, e.g. `migrations/job-board/0008_descriptive_name.sql`. For auth tables, update `lib/auth/schema.ts` to match.
+2. Apply it to production: `pnpm db:jobs:migrate` (or `pnpm db:creators:migrate`).
 
-### Why Manual Migrations?
+### Migration naming convention
 
-We create migration SQL files manually rather than using `drizzle-kit generate` because:
-- The interactive prompts don't work well in automated environments
-- Direct control over migration SQL is preferred
-- Simpler workflow for small schema changes
+Format: `XXXX_descriptive_name.sql`, where XXXX is the zero-padded next number in that folder.
 
-### Migration Naming Convention
+### Tests
 
-Format: `XXXX_descriptive_name.sql` where XXXX is a zero-padded sequence number.
-
-Examples:
-- `0006_add_profile_view_count.sql`
-- `0007_add_user_settings.sql`
+Tests run D1 locally through Miniflare (see `lib/auth/auth.test.ts`, `lib/job-board/*.test.ts`): apply the migration files, then query the binding. `pnpm test:auth` covers sign-in on D1.

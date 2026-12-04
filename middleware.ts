@@ -18,71 +18,27 @@ const BLOCKED_USER_AGENTS = [
   "Diffbot",
 ];
 
-// Hosts that are NOT portfolio subdomains
+// Hosts that were never creator portfolios
 const NON_PORTFOLIO_HOSTS = new Set(["www", "ugc", "app"]);
 
 /**
- * Extract portfolio subdomain from the Host header.
- * Returns null if this is a main app request (apex, www, localhost, etc.)
- *
- * Examples:
- *   johndoe.ugc.community → "johndoe"
- *   www.ugc.community → null
- *   ugc.community → null
- *   localhost:3000 → null (use ?subdomain= for dev testing)
+ * Whether the request is for a creator portfolio subdomain (johndoe.ugc.community).
+ * Hosted portfolios are retired: those hosts redirect to the main site. Preview hosts
+ * such as *.workers.dev and nested subdomains are left alone.
  */
-function getPortfolioSubdomain(request: NextRequest): string | null {
-  const host = request.headers.get("host") || "";
-
-  // Dev mode: support ?subdomain=johndoe on localhost
-  if (host.startsWith("localhost") || host.startsWith("127.0.0.1")) {
-    const subdomain = request.nextUrl.searchParams.get("subdomain");
-    return subdomain || null;
-  }
-
-  // Production: only treat direct children of our configured domain as
-  // portfolio subdomains. Preview hosts such as *.workers.dev must continue
-  // through the main app instead of being mistaken for creator portfolios.
-  const hostname = host.split(":")[0].toLowerCase();
+function isRetiredPortfolioHost(request: NextRequest): boolean {
+  const hostname = (request.headers.get("host") || "").split(":")[0].toLowerCase();
   const baseDomain = (process.env.NEXT_PUBLIC_DOMAIN || "ugc.community").toLowerCase();
   const suffix = `.${baseDomain}`;
-
-  if (!hostname.endsWith(suffix)) return null;
-
+  if (!hostname.endsWith(suffix)) return false;
   const subdomain = hostname.slice(0, -suffix.length);
-
-  // Only direct subdomains are creator portfolios.
-  if (!subdomain || subdomain.includes(".")) return null;
-
-  // Skip known non-portfolio subdomains
-  if (NON_PORTFOLIO_HOSTS.has(subdomain)) return null;
-
-  return subdomain;
+  return !!subdomain && !subdomain.includes(".") && !NON_PORTFOLIO_HOSTS.has(subdomain);
 }
 
 export function middleware(request: NextRequest) {
-  // =====================================================
-  // Portfolio Subdomain Detection (must be first)
-  // =====================================================
-  const portfolioSubdomain = getPortfolioSubdomain(request);
-
-  if (portfolioSubdomain) {
-    // Rewrite to the portfolio serving route
-    let pathname = request.nextUrl.pathname;
-
-    // Default to index.html for root requests
-    if (pathname === "/" || pathname === "") {
-      pathname = "/index.html";
-    }
-
-    const url = request.nextUrl.clone();
-    url.pathname = `/api/portfolio-serve/${portfolioSubdomain}${pathname}`;
-
-    // Strip the subdomain query param in dev mode so it doesn't pass through
-    url.searchParams.delete("subdomain");
-
-    // Return early — don't apply main app middleware to portfolio requests
-    return NextResponse.rewrite(url);
+  if (isRetiredPortfolioHost(request)) {
+    const baseDomain = process.env.NEXT_PUBLIC_DOMAIN || "ugc.community";
+    return NextResponse.redirect(`https://${baseDomain}/`, 301);
   }
 
   // =====================================================
@@ -141,10 +97,8 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      *
-     * NOTE: We intentionally DO NOT exclude favicon.ico, .png, .ico etc.
-     * because portfolio subdomains need those to be routed through middleware
-     * to the blob serving route. The main app's favicon.ico is served directly
-     * by Next.js from /public before middleware runs.
+     * Static files are not excluded, so requests for any path on a retired
+     * portfolio subdomain still reach the redirect above.
      */
     "/((?!_next/static|_next/image).*)",
   ],
