@@ -1,29 +1,31 @@
-# Retired creator-program inventory
+# Retired creator-program infrastructure
 
-Issue: [#6](https://github.com/CodyBontecou/ugc-community/issues/6). Inventory started October 25, 2026.
+Issue: [#6](https://github.com/CodyBontecou/ugc-community/issues/6). Inventory started October 25, 2026. Retired December 2026.
 
-## Repository findings
+## What was retired
 
-The Fly application is `ugc-community-worker` in `iad`, configured as a background process with no HTTP service. Its Inngest Connect entrypoint registers `generate-portfolio` for `portfolio/generate.requested` and `process-video` for `media/video.uploaded`. No active application route emits either event, and `/api/inngest` returns the retired-feature response. Package worker launch commands have been removed. The user explicitly approved disabling the manual Fly deployment workflow; GitHub confirms its state is `disabled_manually`. Worker code and the disabled workflow source remain for inspection and rollback until external retirement is verified.
+The creator program ran on infrastructure separate from the job board:
 
-The portfolio generator uses Anthropic and optionally Replicate, reads Neon records, and uploads files to Vercel Blob. The video processor downloads media, runs FFmpeg and writes thumbnails to Blob. Stopping this worker does not itself remove hosted portfolio files, but running or queued jobs can still mutate their records and files.
+- **Neon Postgres** (`DATABASE_URL`, Drizzle `pg` schema in `lib/db`): accounts (better-auth), creator profiles, portfolio generations, media, posts, hashtag mentions, milestones, saved creators, content jobs and hooks, invites, waitlist, contact submissions and portfolio views.
+- **Vercel Blob** (`BLOB_READ_WRITE_TOKEN`): hosted portfolio files and video thumbnails.
+- **Hosted portfolios** at `<creator>.ugc.community`, served from Blob by `/api/portfolio-serve`, with view tracking, a contact form, a nightly view cleanup cron and `/api/admin/register-creator` for creator repositories' deploy workflows.
+- **Inngest worker on Fly** (`ugc-community-worker`, already absent from the Fly account in October 2026): portfolio generation (Anthropic, Replicate) and video processing.
+- Hashtag monitoring (Apify, then Scrape Creators), the creator directory and milestones.
 
-Existing portfolio serving, contact forms and view-retention housekeeping remain active. `DATABASE_URL` and `BLOB_READ_WRITE_TOKEN` must remain available to those paths. `lib/portfolio/storage.ts`, `lib/portfolio/admin-upload.ts` and the manual portfolio upload/configuration scripts support existing hosted content; preserve them. `scripts/cleanup-portfolio.ts` deletes data and is outside this retirement's deletion scope. `scripts/generate-portfolio.ts` is a legacy generation entrypoint, not part of the current product.
+## What replaced it
 
-The legacy Neon tables are `onboarding_questionnaires`, `portfolio_generations`, `media`, `posts`, `hashtag_mentions`, `milestones`, `user_milestones`, `saved_creators`, `content_jobs`, and `job_hooks`. These are distinct from current D1 `board_jobs`, creator profiles and applications. No legacy rows or hosted objects have been deleted.
+- Accounts (better-auth `users`, `sessions`, `accounts`, `verifications`) moved to the `JOB_BOARD` D1 database (`migrations/job-board/0007_auth.sql`). User ids were kept, so job-board rows that refer to them still match. Only the columns the job board uses were carried over: the better-auth fields, `username`, `display_name`, `bio`, `website_url`, `role`, `status` and its change audit.
+- Portfolio subdomains redirect (301) to `https://ugc.community/`.
+- Quick-apply creator profiles in D1 (`board_creator_profiles`) are the current creator profile.
 
-## Access and credential inventory
+## Archive
 
-Fly sign-in succeeded on October 25, 2026. `flyctl orgs list --json` lists only the personal organization; `flyctl apps list` covers all accessible organizations and shows three unrelated apps. `flyctl status --app ugc-community-worker --json` returns “Could not find App”. No legacy machine, volume or app secret can be inventoried in this account because that app is absent. This confirms absence from the accessible account, not deletion from every possible account.
+Before anything was removed, the whole Neon database (`pg_dump`, custom format) and every Vercel Blob object were copied to the private R2 bucket `ugc-community-legacy-archive`, with checksums and a README. Restore the database with `pg_restore` into any Postgres 16+ instance. Retention of that archive is a separate decision; see issue #6.
 
-The user approved Google sign-in for the Inngest read-only inventory. The saved Google accounts are signed out, and the selected account requires a password; the browser sign-in step is left for the user. Local Neon/Blob credentials remain unavailable. The read-only inventory script reports both data stores as unavailable rather than zero. Pending Inngest executions and stored object/row counts therefore remain unverified.
+## Remaining clean-up
 
-GitHub has a repository secret named `FLY_API_TOKEN`, used by the existing manual deployment workflow. Production Cloudflare secret names include `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, `ANTHROPIC_API_KEY`, `REPLICATE_API_TOKEN`, `APIFY_API_TOKEN`, `APIFY_WEBHOOK_SECRET`, `SCRAPE_CREATORS_API_KEY`, `RESEND_API_KEY`, and GitHub service credentials. These are retirement candidates, not verified revoked credentials. Check all consumers and the running Fly app before revoking provider keys; removal of a Worker binding alone does not revoke a provider key. Authentication, admin registration, database, Blob, cron and current job-board credentials are separate and must be preserved.
+After the cutover has run without problems for about two weeks:
 
-## Remaining live checks
-
-1. Confirm whether the absent Fly app was already deleted or belongs to another account. If another account owns it, inventory its machines, volumes and secret names before making changes. No existing app or unrelated machine was stopped or deleted.
-2. Inspect Inngest for running, queued and retrying executions of both legacy functions. Resolve pending work explicitly, then stop only the legacy Fly machines. Verify both the stopped machine state and disconnected Inngest worker. Do not destroy the app or volumes as part of this inventory.
-3. With read access to the existing Neon and Blob store, run `node --import tsx scripts/inventory-legacy.ts`. It emits aggregate table counts, generation states and portfolio object totals, without user identities or file URLs. Missing credentials and failed reads are reported as unavailable rather than empty datasets.
-4. Retire the unused GitHub deployment secret and verified legacy-only provider credentials after machine and queue checks. Record which provider keys were actually revoked, as distinct from deployment bindings removed.
-5. Decide retention/migration separately for creator data and hosted files. Do not delete them or disable existing hosting to finish this issue.
+1. Cancel the Neon project and the Vercel Blob store.
+2. Delete the Worker secrets `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `CREATOR_REGISTRATION_SECRET`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, `ANTHROPIC_API_KEY`, `REPLICATE_API_TOKEN`, `APIFY_API_TOKEN`, `APIFY_WEBHOOK_SECRET` and `SCRAPE_CREATORS_API_KEY`, and the GitHub secret `FLY_API_TOKEN`. Revoke the provider keys themselves where nothing else uses them; deleting a Worker secret does not revoke the key.
+3. Remove the wildcard `*.ugc.community` route only if the redirect is no longer wanted.

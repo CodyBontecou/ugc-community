@@ -11,7 +11,7 @@ A UGC job board with reviewed external opportunities, direct brand submissions, 
 - `/dashboard/admin/opportunities`: review listings and validate job supply.
 - `/docs`: public REST API, MCP, and CLI documentation.
 
-The app runs on Next.js and Cloudflare Workers through OpenNext. Cloudflare D1 stores job-board records; existing PostgreSQL accounts provide authentication and account status.
+The app runs on Next.js and Cloudflare Workers through OpenNext. Cloudflare D1 stores job-board records and accounts (better-auth: users, sessions, accounts and verifications in the `JOB_BOARD` database).
 
 ## Featured listings (paid)
 

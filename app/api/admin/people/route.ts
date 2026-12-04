@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth/session";
 import { isAdmin } from "@/lib/admin";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { authDb as db } from "@/lib/auth/db";
+import { users } from "@/lib/auth/schema";
 import { desc } from "drizzle-orm";
 
 export type RecordType = "user";
@@ -15,7 +15,6 @@ export interface UnifiedRecord {
   status: string;
   createdAt: string;
   image?: string | null;
-  subdomain?: string | null;
   displayName?: string | null;
 }
 
@@ -35,7 +34,6 @@ export async function GET() {
         email: users.email,
         image: users.image,
         displayName: users.displayName,
-        subdomain: users.subdomain,
         status: users.status,
         createdAt: users.createdAt,
       })
@@ -50,7 +48,6 @@ export async function GET() {
       status: user.status || "active",
       createdAt: user.createdAt.toISOString(),
       image: user.image,
-      subdomain: user.subdomain,
       displayName: user.displayName,
     }));
 

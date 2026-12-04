@@ -3,8 +3,8 @@ import { BrandLink } from "@/components/brand-link";
 import { getServerSession } from "@/lib/auth/session";
 import { DashboardNav } from "@/components/dashboard/nav";
 import { isAdmin, canAccessDashboard, type UserStatus } from "@/lib/admin";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { authDb as db } from "@/lib/auth/db";
+import { users } from "@/lib/auth/schema";
 import { eq } from "drizzle-orm";
 
 export default async function DashboardLayout({

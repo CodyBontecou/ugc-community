@@ -2,8 +2,7 @@ import { emailBrandMark } from "@/lib/email/brand";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink } from "better-auth/plugins";
-import { db } from "@/lib/db";
-import * as schema from "@/lib/db/schema";
+import { authDb, authSchema as schema } from "./db";
 import { sendEmail } from "@/lib/email/transport";
 
 
@@ -79,8 +78,8 @@ function generateMagicLinkEmail(url: string): string {
 }
 
 export const auth = betterAuth({
-  database: drizzleAdapter(db, {
-    provider: "pg",
+  database: drizzleAdapter(authDb, {
+    provider: "sqlite",
     schema: {
       user: schema.users,
       session: schema.sessions,
@@ -134,9 +133,6 @@ export const auth = betterAuth({
         required: false,
         defaultValue: "creator",
       },
-      // Note: Social handles (instagramHandles, tiktokHandles, youtubeHandles, twitterHandles)
-      // are stored as arrays in the database and managed via the admin API.
-      // Better Auth doesn't support array types in additionalFields.
     },
   },
   session: {
@@ -150,7 +146,6 @@ export const auth = betterAuth({
   trustedOrigins: [
     "http://localhost:3000",
     "https://ugc.community",
-    "https://*.ugc.community",
   ],
   onAPIError: {
     errorURL: `${process.env.BETTER_AUTH_URL || "http://localhost:3000"}/auth/error`,
