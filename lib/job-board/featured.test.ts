@@ -7,7 +7,8 @@ import type { BoardJob } from "./model";
 import { reviewJob, submitDirectJob, type ReviewInput } from "./store";
 import { listBoardJobs, boardFilterSnapshot } from "./search";
 import {
-  createFeaturedCheckout, featurableJob, FeatureUnavailable, FEATURED_DAYS, FEATURED_PRICE_CENTS, recordFeaturedPayment,
+  activeFeaturedCount, createFeaturedCheckout, currentFeaturedPrice, featurableJob, FeatureUnavailable, FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS,
+  FEATURED_STEP_CENTS, featuredPriceCents, priceLabel, recordFeaturedPayment,
   refundRejectedFeatured, verifyStripeSignature, type CheckoutSession,
 } from "./featured";
 
@@ -125,14 +126,15 @@ test("checkout session carries the job, price and an idempotency key", async () 
   }) as unknown as typeof fetch;
   const id = await submit("brand-user");
   const job = await featurableJob(db, id, "brand-user");
-  const session = await createFeaturedCheckout("sk_test", { job, email: "brand@example.com", origin: "https://ugc.community" }, fetcher);
+  const session = await createFeaturedCheckout("sk_test", { job, email: "brand@example.com", origin: "https://ugc.community", priceCents: 12400 }, fetcher);
   assert.equal(session.url, "https://checkout.stripe.com/c/pay/cs_1");
   const sent = request!;
   assert.equal(sent.url, "https://api.stripe.com/v1/checkout/sessions");
   assert.equal(sent.body.get("metadata[job_id]"), id);
-  assert.equal(sent.body.get("line_items[0][price_data][unit_amount]"), String(FEATURED_PRICE_CENTS));
+  assert.equal(sent.body.get("line_items[0][price_data][unit_amount]"), "12400");
+  assert.equal(sent.body.get("metadata[price_cents]"), "12400");
   assert.equal(sent.body.get("success_url"), "https://ugc.community/dashboard/postings?featured=success");
-  assert.ok(sent.key?.startsWith(`featured-checkout-${id}-`));
+  assert.ok(sent.key?.startsWith(`featured-checkout-${id}-12400-`), "a new price opens a new checkout");
 });
 
 test("verifies Stripe webhook signatures", async () => {
@@ -144,4 +146,44 @@ test("verifies Stripe webhook signatures", async () => {
   assert.equal(await verifyStripeSignature(payload, `t=${t},v1=${signature}`, "whsec_wrong", t), false);
   assert.equal(await verifyStripeSignature(payload, `t=${t},v1=${signature}`, secret, t + 3600), false, "replay outside tolerance");
   assert.equal(await verifyStripeSignature(payload, null, secret, t), false);
+});
+
+test("price ladder starts at the base, rises per active spot and stops at the cap", () => {
+  assert.equal(featuredPriceCents(0), FEATURED_BASE_CENTS);
+  assert.equal(featuredPriceCents(1), FEATURED_BASE_CENTS + FEATURED_STEP_CENTS);
+  assert.equal(featuredPriceCents(3), FEATURED_BASE_CENTS + 3 * FEATURED_STEP_CENTS);
+  assert.equal(featuredPriceCents(1000), FEATURED_MAX_CENTS);
+  assert.equal(featuredPriceCents(-2), FEATURED_BASE_CENTS);
+  assert.equal(priceLabel(9900), "$99");
+  assert.equal(priceLabel(12450), "$124.50");
+});
+
+test("active spots count live features and paid listings in review, not refunded or expired ones", async () => {
+  const fresh = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
+  try {
+    const local = (await fresh.getBindings<{ JOB_BOARD: D1Database }>()).JOB_BOARD;
+    for (const file of ["0001_job_board.sql", "0006_featured_listings.sql"]) {
+      const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
+      for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await local.prepare(statement).run();
+    }
+    const now = "2026-12-04T12:00:00.000Z", insert = (id: string, status: string, paid: string | null, until: string | null, refunded: string | null = null) =>
+      local.prepare(`INSERT INTO board_jobs (id,source_kind,status,company,title,description,created_at,updated_at,featured_paid_at,featured_until,featured_refunded_at)
+        VALUES (?,'direct',?,'Brand','Role','Brief',?,?,?,?,?)`).bind(id, status, now, now, paid, until, refunded);
+    await local.batch([
+      insert("live", "published", now, "2026-12-10T00:00:00.000Z"),
+      insert("in-review", "pending_review", now, null),
+      insert("expired", "published", now, "2026-12-01T00:00:00.000Z"),
+      insert("refunded", "rejected", now, null, now),
+      insert("rejected-unrefunded", "rejected", now, null),
+      insert("unpaid", "published", null, null),
+    ]);
+    assert.equal(await activeFeaturedCount(local, now), 2);
+    assert.deepEqual(await currentFeaturedPrice(local, now), { cents: FEATURED_BASE_CENTS + 2 * FEATURED_STEP_CENTS, activeFeatured: 2 });
+  } finally { await fresh.dispose(); }
+});
+
+test("records the amount actually paid", async () => {
+  const id = await submit();
+  await recordFeaturedPayment(db, { ...paid(id), amount_total: 14900 });
+  assert.equal((await db.prepare("SELECT featured_amount_cents AS c FROM board_jobs WHERE id=?").bind(id).first<{ c: number }>())?.c, 14900);
 });

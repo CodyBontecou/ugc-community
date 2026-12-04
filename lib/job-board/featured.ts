@@ -4,8 +4,19 @@ import type { D1Database } from "@/cloudflare-env";
 // pin its direct listing above the rest of the feed for FEATURED_DAYS after it
 // is published. Listings are still reviewed first, and a rejected listing is
 // refunded automatically.
-import { FEATURED_CURRENCY, FEATURED_DAYS, FEATURED_KIND, FEATURED_PRICE_CENTS, featuredUntil } from "./featured-terms";
+import { FEATURED_CURRENCY, FEATURED_DAYS, FEATURED_KIND, featuredPriceCents, featuredUntil } from "./featured-terms";
 export * from "./featured-terms";
+
+/** Listings holding a featured spot now: live features plus paid listings still in review. */
+export async function activeFeaturedCount(db: D1Database, now = new Date().toISOString()) {
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM board_jobs WHERE featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL
+    AND (featured_until>? OR (featured_until IS NULL AND status='pending_review'))`).bind(now).first<{ n: number }>();
+  return row?.n || 0;
+}
+export async function currentFeaturedPrice(db: D1Database, now = new Date().toISOString()) {
+  const activeFeatured = await activeFeaturedCount(db, now);
+  return { cents: featuredPriceCents(activeFeatured), activeFeatured };
+}
 
 export interface FeaturableJob {
   id: string; title: string; company: string; status: string; source_kind: string; submitter_user_id: string | null;
@@ -40,27 +51,28 @@ async function stripe<T>(secretKey: string, path: string, params: URLSearchParam
   return body;
 }
 
-export async function createFeaturedCheckout(secretKey: string, input: { job: FeaturableJob; email: string; origin: string }, fetcher?: StripeFetch) {
-  const { job, origin } = input;
+export async function createFeaturedCheckout(secretKey: string, input: { job: FeaturableJob; email: string; origin: string; priceCents: number }, fetcher?: StripeFetch) {
+  const { job, origin, priceCents } = input;
   const params = new URLSearchParams({
     mode: "payment",
     client_reference_id: job.id,
     customer_email: input.email,
     "metadata[kind]": FEATURED_KIND,
     "metadata[job_id]": job.id,
+    "metadata[price_cents]": String(priceCents),
     "payment_intent_data[metadata][kind]": FEATURED_KIND,
     "payment_intent_data[metadata][job_id]": job.id,
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": FEATURED_CURRENCY,
-    "line_items[0][price_data][unit_amount]": String(FEATURED_PRICE_CENTS),
+    "line_items[0][price_data][unit_amount]": String(priceCents),
     "line_items[0][price_data][product_data][name]": `Featured listing (${FEATURED_DAYS} days)`,
     "line_items[0][price_data][product_data][description]": `${job.title} at ${job.company}`.slice(0, 500),
     success_url: `${origin}/dashboard/postings?featured=success`,
     cancel_url: `${origin}/dashboard/postings?featured=cancelled`,
   });
-  // One open checkout per listing per hour: double clicks reuse the same session.
+  // Double clicks reuse the same session; a price change opens a new one at the new price.
   const session = await stripe<{ id: string; url: string }>(secretKey, "checkout/sessions", params,
-    { idempotencyKey: `featured-checkout-${job.id}-${Math.floor(Date.now() / 3600_000)}`, fetcher });
+    { idempotencyKey: `featured-checkout-${job.id}-${priceCents}-${Math.floor(Date.now() / 3600_000)}`, fetcher });
   return session;
 }
 
@@ -103,10 +115,10 @@ export async function recordFeaturedPayment(db: D1Database, session: CheckoutSes
   // The feature window starts at publication, so a listing still in review
   // keeps its full 14 days. Payment does not bump updated_at, so an admin
   // review that is open at the same time is not invalidated.
-  await db.prepare(`UPDATE board_jobs SET featured_paid_at=?, featured_checkout_id=?, featured_payment_intent=?,
+  await db.prepare(`UPDATE board_jobs SET featured_paid_at=?, featured_checkout_id=?, featured_payment_intent=?, featured_amount_cents=?,
       featured_until=CASE WHEN status='published' THEN ? ELSE NULL END
     WHERE id=? AND featured_paid_at IS NULL`)
-    .bind(now, session.id, session.payment_intent, featuredUntil(now), jobId).run();
+    .bind(now, session.id, session.payment_intent, session.amount_total ?? null, featuredUntil(now), jobId).run();
   const job = await db.prepare("SELECT status, closing_at, featured_checkout_id, featured_payment_intent, featured_refunded_at FROM board_jobs WHERE id=?")
     .bind(jobId).first<{ status: string; closing_at: string | null; featured_checkout_id: string | null; featured_payment_intent: string | null; featured_refunded_at: string | null }>();
   if (!job) return { handled: true as const, jobId, refund: session.payment_intent };
