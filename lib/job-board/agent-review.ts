@@ -23,6 +23,7 @@ export async function agentReviewQueue(db: D1Database) {
     j.company, j.title, j.description, j.compensation_type, j.compensation_text, j.cash_amount,
     j.deliverables, j.eligibility, j.usage_rights, j.application_url, j.application_email, j.closing_at,
     j.source_url, j.source_published_at, j.verified_at, j.updated_at, j.review_notes,
+    (j.featured_paid_at IS NOT NULL AND j.featured_refunded_at IS NULL) AS featured_paid,
     s.full_text, s.revision, s.captured_at AS source_captured_at, s.content_status, s.classification
     FROM board_jobs j LEFT JOIN board_sources s ON s.source_key=j.source_key
     WHERE j.status IN ('pending_review','published')
