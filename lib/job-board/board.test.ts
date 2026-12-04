@@ -179,6 +179,8 @@ test("agent reviews require fresh evidence, preserve publication gates, and can 
   const queue = await agentReviewQueue(db);
   assert.ok(queue.jobs.some(row => row.id === job.id));
   assert.ok(queue.jobs.every(row => !("submitter_email" in row) && !("submitter_user_id" in row)));
+  // The unattended reviewer holds paid Featured listings to a higher bar, so the queue must say which they are.
+  assert.equal(queue.jobs.find(row => row.id === job.id)?.featured_paid, 0);
   await assert.rejects(() => applyAgentDecision(db, { ...decision, review: { ...decision.review, action: "defer", expectedUpdatedAt: "2000-01-01T00:00:00.000Z" } }), /Listing changed/);
   await applyAgentDecision(db, { ...decision, evidence: [], review: { ...decision.review, action: "defer", expectedUpdatedAt: updated.updated_at, notes: "Application form is inaccessible; retry next daily run." } });
   const held = await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(job.id).first<BoardJob>(); assert.ok(held);
