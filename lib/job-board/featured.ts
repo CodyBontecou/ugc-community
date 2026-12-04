@@ -2,8 +2,8 @@ import type { D1Database } from "@/cloudflare-env";
 
 // Paid "featured listing" upgrade. Posting stays free; a brand can pay once to
 // pin its direct listing above the rest of the feed for FEATURED_DAYS after it
-// is published. Listings are still reviewed first, and a rejected listing is
-// refunded automatically.
+// is published. Listings are still reviewed first, and a listing an admin
+// rejects is refunded automatically (the review agent can only flag it).
 import { FEATURED_CURRENCY, FEATURED_DAYS, FEATURED_KIND, featuredPriceCents, featuredUntil } from "./featured-terms";
 export * from "./featured-terms";
 

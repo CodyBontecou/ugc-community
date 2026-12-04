@@ -37,9 +37,15 @@ export async function applyAgentDecision(db: D1Database, raw: unknown) {
   const decision = agentDecisionSchema.parse(raw), input = decision.review;
   const checked = new Date(decision.checkedAt).getTime();
   if (checked > Date.now() + 60_000 || checked < Date.now() - 86400_000) throw new Error("Agent evidence must be checked within the last 24 hours");
-  const job = await db.prepare("SELECT source_kind, source_key, source_url FROM board_jobs WHERE id=?")
-    .bind(input.id).first<{ source_kind: string; source_key: string | null; source_url: string | null }>();
+  const job = await db.prepare(`SELECT source_kind, source_key, source_url,
+    (featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL) AS featured_paid FROM board_jobs WHERE id=?`)
+    .bind(input.id).first<{ source_kind: string; source_key: string | null; source_url: string | null; featured_paid: number }>();
   if (!job) throw new Error("Listing not found");
+  // Rejecting a paid Featured listing refunds the brand (and closing one ends what they paid for), so a person decides:
+  // the agent's recommendation is held for manual review in the admin queue, however confident it is.
+  if (job.featured_paid && (input.action === "reject" || input.action === "close")) {
+    throw new Error(`Paid Featured listing: ${input.action} needs manual review in the admin queue, not the agent`);
+  }
   let sourceCapturedAt: string | undefined;
   if (input.action === "publish") {
     const urls = new Set(decision.evidence.map(item => safeLink(item.url)));
