@@ -25,8 +25,8 @@ export async function postingReport(db: D1Database, userId: string, options: { d
   if (!userId) throw new Error("Account is required");
   const days = reportDays(String(options.days)), jobId = options.jobId || null;
   // Resolve ownership before querying events. Admin status and matching emails never grant ownership.
-  if (jobId && !await db.prepare("SELECT id FROM board_jobs WHERE id=? AND submitter_user_id=? AND source_kind='direct'").bind(jobId, userId).first()) throw new PostingNotFound("Posting not found");
-  const scope = `j.submitter_user_id=? AND j.source_kind='direct'${jobId ? " AND j.id=?" : ""}`;
+  if (jobId && !await db.prepare("SELECT id FROM board_jobs WHERE id=? AND submitter_user_id=?").bind(jobId, userId).first()) throw new PostingNotFound("Posting not found");
+  const scope = `j.submitter_user_id=?${jobId ? " AND j.id=?" : ""}`;
   const scopeValues = jobId ? [userId, jobId] : [userId];
   const totalJobs = (await db.prepare(`SELECT COUNT(*) AS n FROM board_jobs j WHERE ${scope}`).bind(...scopeValues).first<{ n: number }>())?.n || 0;
   const pageSize = 20, page = Math.min(postingPage(options.page), Math.max(1, Math.ceil(totalJobs / pageSize)));

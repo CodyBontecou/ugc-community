@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 const help = `ugc-jobs — read-only ugc.community client (Node.js 20+)
 
-  ugc-jobs jobs [--q keyword] [--source external|direct] [--pay type] [--page 1] [--json]
+  ugc-jobs jobs [--q keyword] [--pay type] [--page 1] [--json]
   ugc-jobs job ID [--json]
   ugc-jobs --help
   ugc-jobs --version
@@ -19,18 +19,17 @@ export async function run(args, { fetcher = fetch, out = console.log, err = cons
   const json = args.includes("--json");
   try {
     if (!args.length || args.includes("--help") || args.includes("-h")) { out(help); return 0; }
-    if (args.length === 1 && args[0] === "--version") { out("1.0.1"); return 0; }
+    if (args.length === 1 && args[0] === "--version") { out("1.0.2"); return 0; }
     const [command, ...rest] = args;
     const url = new URL("https://ugc.community/api/v1/jobs");
     if (command === "jobs") {
       for (let i = 0; i < rest.length; i++) {
         if (rest[i] === "--json") continue;
         const key = rest[i].slice(2);
-        if (!rest[i].startsWith("--") || !["q", "source", "pay", "page"].includes(key) || !rest[i + 1] || rest[i + 1].startsWith("--")) throw new Error(`Invalid argument: ${rest[i]}. Use --help.`);
+        if (!rest[i].startsWith("--") || !["q", "pay", "page"].includes(key) || !rest[i + 1] || rest[i + 1].startsWith("--")) throw new Error(`Invalid argument: ${rest[i]}. Use --help.`);
         url.searchParams.set(key, rest[++i]);
       }
       if ((url.searchParams.get("q") || "").length > 100) throw new Error("--q must be at most 100 characters.");
-      if (url.searchParams.has("source") && !["external", "direct"].includes(url.searchParams.get("source"))) throw new Error("--source must be external or direct.");
       if (url.searchParams.has("pay") && !["cash", "mixed", "performance_only", "affiliate", "gifted_or_unpaid", "unspecified"].includes(url.searchParams.get("pay"))) throw new Error("Invalid --pay category. Use --help.");
       const page = Number(url.searchParams.get("page") || 1);
       if (!Number.isInteger(page) || page < 1 || page > 10000) throw new Error("--page must be an integer from 1 to 10000.");
@@ -40,7 +39,7 @@ export async function run(args, { fetcher = fetch, out = console.log, err = cons
       url.pathname += `/${ids[0]}`;
     } else throw new Error(`Unknown command: ${command}. Use --help.`);
 
-    const response = await fetcher(url, { headers: { Accept: "application/json", "User-Agent": "ugc-community-cli/1.0.1" }, signal: AbortSignal.timeout(20000) });
+    const response = await fetcher(url, { headers: { Accept: "application/json", "User-Agent": "ugc-community-cli/1.0.2" }, signal: AbortSignal.timeout(20000) });
     const data = await response.json();
     if (!response.ok) {
       if (json) err(JSON.stringify(data));
@@ -50,7 +49,7 @@ export async function run(args, { fetcher = fetch, out = console.log, err = cons
     if (json) { out(JSON.stringify(data, null, 2)); return 0; }
     const jobs = command === "jobs" ? data.jobs : [data];
     if (command === "jobs") out(`${data.total} opportunities · page ${data.page}\n`);
-    for (const job of jobs) out(`${job.title} — ${job.company}\nID: ${job.id}\n${job.source} · ${job.compensation.type}: ${job.compensation.text}\nEligibility: ${job.eligibility || "Not stated"}\nApply: ${job.applicationUrl || "See the listing on ugc.community"}\nSource: ${job.sourceUrl || "Posted directly"}\n`);
+    for (const job of jobs) out(`${job.title} — ${job.company}\nID: ${job.id}\n${job.compensation.type}: ${job.compensation.text}\nEligibility: ${job.eligibility || "Not stated"}\nApply: ${job.applicationUrl || "See the listing on ugc.community"}\n`);
     if (!jobs.length) out("No matching public opportunities. Try different filters.");
     if (data.next) out(`Next page: ugc-jobs jobs ${[...url.searchParams].filter(([key]) => key !== "page").map(([key, value]) => `--${key} ${JSON.stringify(value)}`).join(" ")} --page ${data.page + 1}`);
     return 0;

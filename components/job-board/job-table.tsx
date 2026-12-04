@@ -6,7 +6,7 @@ import { JobCard } from "./job-card";
 import { isFeatured } from "@/lib/job-board/featured-terms";
 
 function postedDate(job: BoardJob) {
-  const value = job.source_kind === "external" ? job.source_published_at : job.published_at;
+  const value = job.published_at;
   if (!value || Number.isNaN(Date.parse(value))) return null;
   return { value, label: new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(value)) };
 }
@@ -19,18 +19,14 @@ function tile(company: string) {
   return TILES[hash % TILES.length];
 }
 
-export function SourceBadge({ kind }: { kind: BoardJob["source_kind"] }) {
-  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${kind === "direct" ? "bg-rose-soft text-rose-deep" : "bg-butter-soft text-amber-deep"}`}>{kind === "direct" ? "Posted directly" : "External opportunity"}</span>;
-}
-
 export function JobTable({ jobs }: { jobs: BoardJob[] }) {
   const now = new Date().toISOString();
-  const columns = "lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1fr)_72px_200px] lg:items-center lg:gap-5";
+  const columns = "lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_72px_200px] lg:items-center lg:gap-5";
 
   return (
     <div>
       <div aria-hidden="true" className={`hidden border-y border-peach-100 bg-[#FFFAF7] px-6 py-2.5 text-xs font-medium text-warm-gray-600 ${columns}`}>
-        <span>Role / company</span><span>Compensation</span><span>Source</span><span>Posted</span><span className="text-right">Apply</span>
+        <span>Role / company</span><span>Compensation</span><span>Posted</span><span className="text-right">Apply</span>
       </div>
       <ul aria-label="UGC opportunities, featured first, then newest" className="divide-y divide-peach-100 max-lg:border-t max-lg:border-peach-100">
         {jobs.map(job => {
@@ -53,9 +49,8 @@ export function JobTable({ jobs }: { jobs: BoardJob[] }) {
                     <span className="line-clamp-2 break-words font-[family-name:var(--font-display)] text-2xl leading-tight text-warm-gray-900">{compensationSummary(job.compensation_text, job.compensation_type)}</span>
                     <span className="mt-0.5 block text-xs text-warm-gray-600">{PAY_LABELS[job.compensation_type]}</span>
                   </span>
-                  <span className="mt-2.5 flex flex-wrap items-center gap-2.5 pl-14 pr-36 lg:mt-0 lg:block lg:pl-0 lg:pr-0">
-                    <SourceBadge kind={job.source_kind} />
-                    {date && <time dateTime={date.value} className="text-xs text-warm-gray-600 lg:hidden">Posted {date.label}</time>}
+                  <span className="mt-2.5 flex min-h-8 flex-wrap items-center gap-2.5 pl-14 pr-36 lg:hidden">
+                    {date && <time dateTime={date.value} className="text-xs text-warm-gray-600">Posted {date.label}</time>}
                   </span>
                   <span className="hidden text-[13px] text-warm-gray-600 lg:block">
                     {date ? <time dateTime={date.value} title={`${date.value.slice(0, 10)} (UTC)`}>{date.label}</time> : "Not stated"}

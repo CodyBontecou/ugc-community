@@ -52,7 +52,7 @@ async function cleanup() {
   const ids = state.jobs.map(job => quote(job.id)).join(",");
   const owners = state.accounts.map(account => quote(account.id)).join(",");
   const sessions = state.analyticsSessions.map(quote).join(",");
-  const scope = `id IN (${ids}) AND submitter_user_id IN (${owners}) AND source_kind='direct' AND status='pending_review' AND title IN (${state.jobs.map(job => quote(job.title)).join(",")})`;
+  const scope = `id IN (${ids}) AND submitter_user_id IN (${owners}) AND status='pending_review' AND title IN (${state.jobs.map(job => quote(job.title)).join(",")})`;
   const eventScope = `session_id IN (${sessions}) AND json_extract(properties,'$.jobId') IN (${ids})`;
   {
     const cwd = fileURLToPath(new URL("../", import.meta.url));

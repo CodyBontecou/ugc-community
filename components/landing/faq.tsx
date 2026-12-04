@@ -2,11 +2,10 @@ import { Plus } from "lucide-react";
 
 const questions = [
   { question: "Is the job board free?", answer: "Yes. Creators can browse for free, and brands can submit jobs for free during launch. Every submitted listing is reviewed before publication." },
-  { question: "What is an external opportunity?", answer: "A hiring opportunity collected from a public source. The listing includes its source and sends you to the original application destination. It is not a job posted directly to ugc.community by that employer." },
-  { question: "What does Posted directly mean?", answer: "The listing was submitted to ugc.community and manually reviewed. Direct submissions require compensation, deliverables, eligibility, usage rights, and a closing date." },
-  { question: "Are all opportunities paid?", answer: "Compensation labels distinguish guaranteed cash, base plus variable pay, performance-only pay, affiliate work, and gifted or unpaid opportunities. Missing terms in external sources are marked as not stated." },
-  { question: "How do you keep listings current?", answer: "Listings disappear after their closing date. External opportunities also expire from the feed seven days after the last manual freshness review unless checked again. A scrape date alone does not confirm that applications are still open." },
-  { question: "How can I report an expired or incorrect job?", answer: "Email cody@isolated.tech with the listing or source link. We can correct or close the listing after review." },
+  { question: "Who posts the jobs?", answer: "Brands and agencies submit them to ugc.community. Every submission must state compensation, deliverables, eligibility, usage rights, and a closing date, and is reviewed before it is published." },
+  { question: "Are all opportunities paid?", answer: "Compensation labels distinguish guaranteed cash, base plus variable pay, performance-only pay, affiliate work, and gifted or unpaid opportunities." },
+  { question: "How do you keep listings current?", answer: "Listings disappear after their closing date, and we close any listing we learn is no longer hiring." },
+  { question: "How can I report an expired or incorrect job?", answer: "Email cody@isolated.tech with the listing link. We can correct or close the listing after review." },
 ];
 
 export function FAQ() {

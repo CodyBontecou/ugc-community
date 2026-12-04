@@ -25,7 +25,7 @@ export const structuredData = {
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
       description:
-        "A searchable UGC job board with reviewed external opportunities and free brand submissions.",
+        "A searchable UGC job board of reviewed jobs posted by brands, free to post during launch.",
       provider: { "@id": "https://ugc.community/#organization" },
       featureList: [
         "Searchable UGC opportunities",

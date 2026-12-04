@@ -1,10 +1,10 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { Miniflare } from "miniflare";
 import { structuredInput } from "./fixtures/structured-submission";
 import { baseDomain, checkApplicationLink, listingText, reviewFlags, stripReferral, structuredSubmissionSchema, type StructuredSubmission } from "./structured";
 import { SubmissionError, submitStructuredJob } from "./store";
+import { applyJobBoardMigrations } from "./test-migrations";
 
 const parse = (overrides: Record<string, unknown> = {}) => structuredSubmissionSchema.parse(structuredInput(overrides));
 const issues = (overrides: Record<string, unknown>) => {
@@ -74,10 +74,7 @@ test("the link check blocks only a definite not-found", async () => {
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
 const db = (await mf.getBindings<Pick<CloudflareEnv, "JOB_BOARD">>()).JOB_BOARD;
 before(async () => {
-  for (const file of ["0001_job_board.sql", "0002_applications.sql", "0006_featured_listings.sql", "0008_structured_submissions.sql"]) {
-    const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
-    for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
-  }
+  await applyJobBoardMigrations(db);
 });
 after(async () => { await mf.dispose(); });
 

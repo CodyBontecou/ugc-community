@@ -1,6 +1,6 @@
 # ugc.community
 
-A UGC job board with reviewed external opportunities, direct brand submissions, reusable creator profiles, and email applications.
+A UGC job board of reviewed brand-posted jobs, with reusable creator profiles and email applications.
 
 ## Main flows
 
@@ -8,7 +8,7 @@ A UGC job board with reviewed external opportunities, direct brand submissions, 
 - `/post-job`: submit a brief for review.
 - `/apply-profile`: create or edit a quick-apply profile and work links.
 - `/dashboard`: manage your job search and view email application history.
-- `/dashboard/admin/opportunities`: review listings and validate job supply.
+- `/dashboard/admin/opportunities`: review brand listings.
 - `/docs`: public REST API, MCP, and CLI documentation.
 
 The app runs on Next.js and Cloudflare Workers through OpenNext. Cloudflare D1 stores job-board records and accounts (better-auth: users, sessions, accounts and verifications in the `JOB_BOARD` database).

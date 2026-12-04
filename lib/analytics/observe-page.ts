@@ -14,9 +14,9 @@ export function observePage(pathname: string, query: string) {
     track("page_view");
     if (["/", "/jobs"].includes(pathname)) {
       const search = new URLSearchParams(query);
-      if (["q", "source", "pay", "page"].some(key => search.has(key))) {
-        const pay = search.get("pay") || "all", source = search.get("source") || "all";
-        track("job_search", { hasQuery: Boolean(search.get("q")), pay: ["cash", "mixed", "gifted_or_unpaid", "affiliate", "performance_only", "unspecified", "all"].includes(pay) ? pay as EventProperties["pay"] : "other", source: ["external", "direct"].includes(source) ? source as "external" | "direct" : "all", page: Math.min(10000, Math.max(1, Math.floor(Number(search.get("page")) || 1))) });
+      if (["q", "pay", "page"].some(key => search.has(key))) {
+        const pay = search.get("pay") || "all";
+        track("job_search", { hasQuery: Boolean(search.get("q")), pay: ["cash", "mixed", "gifted_or_unpaid", "affiliate", "performance_only", "unspecified", "all"].includes(pay) ? pay as EventProperties["pay"] : "other", page: Math.min(10000, Math.max(1, Math.floor(Number(search.get("page")) || 1))) });
       }
     }
     const stopImpressions = ["/", "/jobs"].includes(pathname)
@@ -40,9 +40,7 @@ export function observePage(pathname: string, query: string) {
           || pathname.match(/^\/jobs\/([^/]+)\/apply$/)?.[1];
         const emailApply = url.origin === location.origin && /^\/jobs\/[^/]+\/apply$/.test(url.pathname);
         if (jobId && (emailApply || url.origin !== location.origin)) {
-          // The source link is a separate intent from applying to a job.
-          const source = target.textContent?.trim() === "View original source";
-          track(source ? "source_click" : "apply_click", { jobId, destination: emailApply ? "email" : "external" });
+          track("apply_click", { jobId, destination: emailApply ? "email" : "external" });
         } else if (url.origin === location.origin) {
           const destination = url.pathname === "/apply-profile" ? "profile" : url.pathname === "/jobs" || url.pathname === "/" ? "jobs" : ["/post-job", "/sign-in", "/sign-up"].includes(url.pathname) ? url.pathname.slice(1) as "post-job" | "sign-in" | "sign-up" : "other";
           track("navigation_click", { destination });

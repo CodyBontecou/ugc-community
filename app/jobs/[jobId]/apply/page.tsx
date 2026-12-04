@@ -8,7 +8,6 @@ import type { BoardJob } from "@/lib/job-board/model";
 import type { Application } from "@/lib/job-board/applications";
 import { ApplicationForm } from "@/components/job-board/application-form";
 import { Navbar, Footer, BackgroundBlobs } from "@/components/landing";
-import { SourceBadge } from "@/components/job-board/job-table";
 import { PAY_LABELS } from "@/lib/job-board/display";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { ArrowLeft } from "lucide-react";
@@ -30,9 +29,9 @@ export default async function ApplyPage({ params }: { params: Promise<{ jobId: s
     <a href="/jobs" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />Back to opportunities</a>
     <div className="mt-4 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-12">
       <article className="min-w-0">
-        <p className="mb-3 flex flex-wrap items-center gap-2.5 text-sm font-semibold text-warm-gray-800">{job?.company || existing?.company}{job && <SourceBadge kind={job.source_kind} />}</p>
+        <p className="mb-3 flex flex-wrap items-center gap-2.5 text-sm font-semibold text-warm-gray-800">{job?.company || existing?.company}</p>
         <h1 className="mb-6 break-words text-[clamp(2.4rem,5.5vw,4rem)] leading-[1] tracking-[-0.02em]">{job?.title || existing?.job_title}</h1>
-        {job && <dl className="mb-7 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-peach-200 shadow-warm sm:grid-cols-3">{[["Pay", pay, PAY_LABELS[job.compensation_type]], ["Closes", job.closing_at ? job.closing_at.slice(0, 10) : "Not stated", "end of day UTC"], ["Reviewed", job.verified_at?.slice(0, 10) || "Not stated", job.source_kind === "direct" ? "posted directly" : "external source"]].map(([term, value, note]) => <div key={term} className="min-w-0 bg-white px-5 py-4"><dt className="text-xs text-warm-gray-600">{term}</dt><dd className="mt-1 line-clamp-2 break-words font-[family-name:var(--font-display)] text-2xl leading-tight text-warm-gray-900">{value}</dd><dd className="mt-0.5 text-xs text-warm-gray-600">{note}</dd></div>)}</dl>}
+        {job && <dl className="mb-7 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-peach-200 shadow-warm sm:grid-cols-3">{[["Pay", pay, PAY_LABELS[job.compensation_type]], ["Closes", job.closing_at ? job.closing_at.slice(0, 10) : "Not stated", "end of day UTC"], ["Reviewed", job.verified_at?.slice(0, 10) || "Not stated", "by ugc.community"]].map(([term, value, note]) => <div key={term} className="min-w-0 bg-white px-5 py-4"><dt className="text-xs text-warm-gray-600">{term}</dt><dd className="mt-1 line-clamp-2 break-words font-[family-name:var(--font-display)] text-2xl leading-tight text-warm-gray-900">{value}</dd><dd className="mt-0.5 text-xs text-warm-gray-600">{note}</dd></div>)}</dl>}
         {job?.description && <section className="border-t border-peach-200 py-6"><h2 className="mb-2.5 font-[family-name:var(--font-body)] text-lg font-semibold">About the job</h2><p className="whitespace-pre-line break-words leading-relaxed text-warm-gray-700">{job.description}</p></section>}
         {job && [["Deliverables", job.deliverables, "bg-coral-dark"], ["Usage rights", job.usage_rights, "bg-sun"], ["Eligibility", job.eligibility, "bg-rose"], ["Compensation details", job.compensation_text, "bg-apricot"]].map(([title, value, dot]) => <section key={title} className="border-t border-peach-200 py-6"><h2 className="mb-2.5 flex items-center gap-2.5 font-[family-name:var(--font-body)] text-lg font-semibold"><span aria-hidden="true" className={`size-2.5 rounded-full ${dot}`} />{title}</h2><p className="whitespace-pre-line break-words leading-relaxed text-warm-gray-700">{value || "Not stated"}</p></section>)}
       </article>
