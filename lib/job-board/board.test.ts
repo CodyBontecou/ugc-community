@@ -2,19 +2,16 @@ import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Miniflare } from "miniflare";
-import type { BoardBindings } from "./sync";
-import { syncJobBoard } from "./sync";
 import { normalizeSource, sourceKey, submissionSchema, type BoardJob } from "./model";
-import { storeSource, reviewJob, submitDirectJob, type ReviewInput } from "./store";
+import { storeSource, storeSources, reviewJob, submitDirectJob, type ReviewInput } from "./store";
 import { boardFilterCounts, listBoardJobs, supplyReport } from "./search";
 import { refreshTargets } from "./refresh-targets";
 import { readBody, sameOrigin } from "./http";
 import { seedAuditLeads } from "./seed";
 import leads from "../../content/jobs/audit-leads.json";
 import { agentReviewQueue, applyAgentDecision } from "./agent-review";
-const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"], r2Buckets: ["SUBSCRAPE_EXPORTS"] });
-const env = await mf.getBindings<BoardBindings>();
-const db = env.JOB_BOARD;
+const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
+const db = (await mf.getBindings<Pick<CloudflareEnv, "JOB_BOARD">>()).JOB_BOARD;
 const now = new Date().toISOString(), future = new Date(Date.now() + 86400_000).toISOString();
 const archive = (id: string, extra = {}) => ({ type: "source", source: `https://www.reddit.com/r/UGCcreators/comments/post123/brief/${id}/`, title: "Hiring creators", subreddit: "UGCcreators", fullText: "We are hiring UGC creators for USD $250 per video. Apply at our hiring form.", publishedAt: now, capturedAt: now, classification: "paid_ugc_job", compensationType: "cash", compensationEvidence: "$250 per video", contentStatus: "available", ...extra });
 const filters = { q: "", source: "", pay: "", page: 1 };
@@ -52,10 +49,10 @@ test("audit candidates stay private and cannot count as date-verified jobs", asy
   assert.equal((await supplyReport(db)).qualifying, 0);
 });
 
-test("imports full sources, ignores contact matches, and never auto-publishes classifiers", async () => {
-  await env.SUBSCRAPE_EXPORTS.put("incremental/jobs.jsonl", [archive("comment1"), archive("selfpromo", { classification: "creator_self_promotion" }), { type: "email", value: "jobs@example.com" }].map(r => JSON.stringify(r)).join("\n"));
-  assert.equal((await syncJobBoard(env)).imported, 1);
-  assert.equal((await syncJobBoard(env)).imported, 0);
+test("stores full sources, ignores contact matches, and never auto-publishes classifiers", async () => {
+  const sources = await Promise.all([archive("comment1"), archive("selfpromo", { classification: "creator_self_promotion" }), { type: "email", value: "jobs@example.com" }].map(normalizeSource));
+  assert.equal(sources[2], null);
+  await storeSources(db, sources.filter(source => source !== null));
   assert.equal((await listBoardJobs(db, filters)).total, 0);
   const counts = await db.prepare("SELECT COUNT(*) AS n FROM board_sources").first<{ n: number }>(); assert.equal(counts?.n, 2);
   const job = await db.prepare("SELECT id FROM board_jobs WHERE source_key='reddit:post123:comment1'").first<{ id: string }>(); assert.ok(job);

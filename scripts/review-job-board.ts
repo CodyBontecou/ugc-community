@@ -1,7 +1,6 @@
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { getPlatformProxy } from "wrangler";
-import type { BoardBindings } from "../lib/job-board/sync";
 import { agentReviewQueue, applyAgentDecision, agentDecisionSchema } from "../lib/job-board/agent-review";
 import { z } from "zod";
 import { recoverReviewCandidates } from "../lib/job-board/recover";
@@ -22,7 +21,7 @@ await writeFile(configPath, JSON.stringify({ name: "ugc-job-board-review", compa
   d1_databases: config.d1_databases.filter((item: { binding: string }) => item.binding === "JOB_BOARD")
     .map((item: object) => ({ ...item, remote })),
 }));
-const proxy = await getPlatformProxy<Pick<BoardBindings, "JOB_BOARD">>({ configPath, persist: { path: resolve(".wrangler/state/v3") } });
+const proxy = await getPlatformProxy<Pick<CloudflareEnv, "JOB_BOARD">>({ configPath, persist: { path: resolve(".wrangler/state/v3") } });
 try {
   if (command === "queue") console.log(JSON.stringify(await agentReviewQueue(proxy.env.JOB_BOARD)));
   else if (command === "recover") console.log(JSON.stringify(await recoverReviewCandidates(proxy.env.JOB_BOARD)));

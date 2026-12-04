@@ -46,8 +46,6 @@ const worker = {
     ctx: ExecutionContextLike
   ): Promise<void> {
     if (event.cron === "*/10 * * * *") {
-      const { syncJobBoard } = await import("./lib/job-board/sync");
-      await syncJobBoard(env);
       // Rejected listings that paid for a feature are refunded here, whoever rejected them.
       if (env.STRIPE_SECRET_KEY) {
         const { refundRejectedFeatured } = await import("./lib/job-board/featured");
