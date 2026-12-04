@@ -6,6 +6,7 @@ import type { D1Database } from "@/cloudflare-env";
 import type { BoardJob } from "./model";
 import { reviewJob, submitDirectJob, type ReviewInput } from "./store";
 import { listBoardJobs, boardFilterSnapshot } from "./search";
+import { applyAgentDecision } from "./agent-review";
 import {
   activeFeaturedCount, createFeaturedCheckout, currentFeaturedPrice, featurableJob, FeatureUnavailable, FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS,
   FEATURED_STEP_CENTS, featuredPriceCents, priceLabel, recordFeaturedPayment,
@@ -186,4 +187,27 @@ test("records the amount actually paid", async () => {
   const id = await submit();
   await recordFeaturedPayment(db, { ...paid(id), amount_total: 14900 });
   assert.equal((await db.prepare("SELECT featured_amount_cents AS c FROM board_jobs WHERE id=?").bind(id).first<{ c: number }>())?.c, 14900);
+});
+
+test("the review agent can't reject or close a paid Featured listing: a person decides the refund", async () => {
+  const id = await submit();
+  await recordFeaturedPayment(db, paid(id));
+  const job = await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(id).first<BoardJob>();
+  assert.ok(job);
+  const decision = (action: "reject" | "close" | "defer") => ({
+    checkedAt: new Date().toISOString(), evidence: [],
+    review: { id, expectedUpdatedAt: job.updated_at, action, company: job.company, title: job.title, description: job.description,
+      compensationType: job.compensation_type, compensationText: job.compensation_text, cashAmount: job.cash_amount, deliverables: job.deliverables,
+      eligibility: job.eligibility, usageRights: job.usage_rights, applicationUrl: job.application_url, closingAt: job.closing_at,
+      campaignKey: `campaign-${id}`, notes: "Looks like a platform signup, not a brief.", verified: false },
+  });
+  await assert.rejects(applyAgentDecision(db, decision("reject")), /Paid Featured listing: reject needs manual review/);
+  await assert.rejects(applyAgentDecision(db, decision("close")), /Paid Featured listing: close needs manual review/);
+  assert.equal((await row(id))?.status, "pending_review", "nothing changed");
+  const calls: string[] = [];
+  const fetcher = (async (url: string) => { calls.push(url); return Response.json({ id: "re_1", status: "succeeded" }); }) as unknown as typeof fetch;
+  assert.deepEqual(await refundRejectedFeatured(db, "sk_test", fetcher, id), []);
+  assert.equal(calls.length, 0, "and nothing is refunded");
+  await applyAgentDecision(db, decision("defer"));
+  assert.equal((await row(id))?.featured_refunded_at, null, "the agent may still leave it pending");
 });
