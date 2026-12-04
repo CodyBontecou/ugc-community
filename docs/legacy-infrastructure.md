@@ -24,10 +24,9 @@ Nothing was archived or migrated. On December 4, 2026 the owner decided the Neon
 
 ## Clean-up
 
-Done on December 4, 2026: the D1 deploy was verified on production (magic-link sign-up, dashboard, admin), Google sign-in may create accounts again (#26), the Worker secrets `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `CREATOR_REGISTRATION_SECRET`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, `ANTHROPIC_API_KEY`, `REPLICATE_API_TOKEN`, `APIFY_API_TOKEN`, `APIFY_WEBHOOK_SECRET` and `SCRAPE_CREATORS_API_KEY` were deleted, and so was the GitHub secret `FLY_API_TOKEN`. The unused `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_SERVICE_TOKEN`, `GITHUB_SERVICE_USERNAME`, `RESEND_API_KEY`, `FROM_EMAIL` and `FROM_NAME` followed (email goes through the `EMAIL` binding).
+Done on December 4, 2026: the D1 deploy was verified on production (magic-link sign-up, dashboard, admin), Google sign-in may create accounts again (#26), the Worker secrets `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `CREATOR_REGISTRATION_SECRET`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, `ANTHROPIC_API_KEY`, `REPLICATE_API_TOKEN`, `APIFY_API_TOKEN`, `APIFY_WEBHOOK_SECRET` and `SCRAPE_CREATORS_API_KEY` were deleted, and so was the GitHub secret `FLY_API_TOKEN`. The unused `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_SERVICE_TOKEN`, `GITHUB_SERVICE_USERNAME`, `RESEND_API_KEY`, `FROM_EMAIL` and `FROM_NAME` followed (email goes through the `EMAIL` binding). The `*.ugc.community` CNAME to Vercel was removed from Cloudflare DNS, so portfolio subdomains no longer resolve.
 
 Left for the owner:
 
 1. Delete the Neon project and the Vercel Blob store.
-2. Delete the `*.ugc.community` CNAME to `cname.vercel-dns-017.com` in Cloudflare DNS. Portfolio subdomains already failed to connect there.
-3. Revoke the provider keys themselves (Anthropic, Replicate, Apify, Scrape Creators, Inngest, Fly, Resend, the GitHub token and OAuth app) where nothing else uses them; deleting a Worker secret does not revoke the key.
+2. Revoke the provider keys themselves (Anthropic, Replicate, Apify, Scrape Creators, Inngest, Fly, Resend, the GitHub token and OAuth app) where nothing else uses them; deleting a Worker secret does not revoke the key.
