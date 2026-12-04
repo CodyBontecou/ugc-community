@@ -14,18 +14,18 @@ The creator program ran on infrastructure separate from the job board:
 
 ## What replaced it
 
-- Accounts (better-auth `users`, `sessions`, `accounts`, `verifications`) moved to the `JOB_BOARD` D1 database (`migrations/job-board/0007_auth.sql`). User ids were kept, so job-board rows that refer to them still match. Only the columns the job board uses were carried over: the better-auth fields, `username`, `display_name`, `bio`, `website_url`, `role`, `status` and its change audit.
+- Accounts (better-auth `users`, `sessions`, `accounts`, `verifications`) live in the `JOB_BOARD` D1 database (`migrations/job-board/0007_auth.sql`), which started empty: everyone signs up again. Job-board rows created before the cutover (6 quick-apply profiles and 23 submitted jobs, none live, no applications) still hold the old Neon user ids, so their owners no longer see them.
 - Portfolio subdomains redirect (301) to `https://ugc.community/`.
 - Quick-apply creator profiles in D1 (`board_creator_profiles`) are the current creator profile.
 
-## Archive
+## Data
 
-Before anything was removed, the whole Neon database (`pg_dump`, custom format) and every Vercel Blob object were copied to the private R2 bucket `ugc-community-legacy-archive`, with checksums and a README. Restore the database with `pg_restore` into any Postgres 16+ instance. Retention of that archive is a separate decision; see issue #6.
+Nothing was archived or migrated. On December 4, 2026 the owner decided the Neon accounts and creator-program data had no value worth keeping, which settles the retention question in issue #6. Neon and Vercel Blob are wiped rather than archived.
 
 ## Remaining clean-up
 
-After the cutover has run without problems for about two weeks:
+Once the D1 deploy is verified on production (until then, redeploying the previous version is the rollback):
 
-1. Cancel the Neon project and the Vercel Blob store.
+1. Delete the Neon project and the Vercel Blob store.
 2. Delete the Worker secrets `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `CREATOR_REGISTRATION_SECRET`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, `ANTHROPIC_API_KEY`, `REPLICATE_API_TOKEN`, `APIFY_API_TOKEN`, `APIFY_WEBHOOK_SECRET` and `SCRAPE_CREATORS_API_KEY`, and the GitHub secret `FLY_API_TOKEN`. Revoke the provider keys themselves where nothing else uses them; deleting a Worker secret does not revoke the key.
 3. Remove the wildcard `*.ugc.community` route only if the redirect is no longer wanted.

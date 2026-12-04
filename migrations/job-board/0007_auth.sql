@@ -1,6 +1,7 @@
--- Accounts and sign-in (better-auth), moved here from the retired Neon Postgres database.
--- Ids are kept from Neon: board_creator_profiles.user_id, board_applications.user_id and
--- board_jobs.submitter_user_id refer to users.id.
+-- Accounts and sign-in (better-auth), replacing the retired Neon Postgres database.
+-- Starts empty: the Neon accounts were not carried over (December 2026).
+-- board_creator_profiles.user_id, board_applications.user_id and board_jobs.submitter_user_id
+-- refer to users.id.
 -- Timestamps are Unix epoch milliseconds; booleans are 0/1.
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,

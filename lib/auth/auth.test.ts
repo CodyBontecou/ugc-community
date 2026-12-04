@@ -47,23 +47,23 @@ test("a magic link signs up a new user and the session resolves from D1", async 
   assert.equal((await db.prepare("SELECT count(*) AS n FROM verifications").first<{ n: number }>())?.n, 0);
 });
 
-test("a user and session copied from Neon keep working", async () => {
+test("rows written outside better-auth (epoch ms timestamps, 0/1 flags) are read back correctly", async () => {
   const now = Date.now();
   await db.batch([
     db.prepare("INSERT INTO users (id,name,email,email_verified,created_at,updated_at,role,status) VALUES (?,?,?,?,?,?,?,?)")
-      .bind("neon-user-1", "Ada", "ada@example.com", 1, now - 86400_000, now - 86400_000, "brand", "active"),
+      .bind("seeded-user-1", "Ada", "ada@example.com", 1, now - 86400_000, now - 86400_000, "brand", "active"),
     db.prepare("INSERT INTO sessions (id,expires_at,token,created_at,updated_at,user_id) VALUES (?,?,?,?,?,?)")
-      .bind("neon-session-1", now + 3 * 86400_000, "neon-token-1", now - 3600_000, now - 3600_000, "neon-user-1"),
+      .bind("seeded-session-1", now + 3 * 86400_000, "seeded-token-1", now - 3600_000, now - 3600_000, "seeded-user-1"),
   ]);
   const ctx = await auth.$context;
-  const found = await ctx.internalAdapter.findSession("neon-token-1");
-  assert.equal(found?.user.id, "neon-user-1");
+  const found = await ctx.internalAdapter.findSession("seeded-token-1");
+  assert.equal(found?.user.id, "seeded-user-1");
   assert.equal(found?.user.role, "brand");
   assert.ok(found?.session.expiresAt instanceof Date && found.session.expiresAt.getTime() > now);
 });
 
 test("deleting a user cascades to sessions and accounts", async () => {
   await db.prepare("PRAGMA foreign_keys = ON").run();
-  await db.prepare("DELETE FROM users WHERE id=?").bind("neon-user-1").run();
-  assert.equal((await db.prepare("SELECT count(*) AS n FROM sessions WHERE user_id=?").bind("neon-user-1").first<{ n: number }>())?.n, 0);
+  await db.prepare("DELETE FROM users WHERE id=?").bind("seeded-user-1").run();
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM sessions WHERE user_id=?").bind("seeded-user-1").first<{ n: number }>())?.n, 0);
 });
