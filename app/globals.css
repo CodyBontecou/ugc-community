@@ -89,11 +89,15 @@ body {
   min-height: 100dvh;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-display);
-  font-weight: 400;
-  line-height: 1.1;
-  color: var(--color-warm-gray-900);
+/* In the base layer so utility classes on a heading (font, weight, leading,
+   colour) win over these defaults. */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.1;
+    color: var(--color-warm-gray-900);
+  }
 }
 
 a {
