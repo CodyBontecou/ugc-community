@@ -103,10 +103,17 @@ test("direct submissions require all terms, remain pending, and cannot spoof sou
   assert.equal(submissionSchema.safeParse({ ...valid, contactEmail: "not-email" }).success, false);
   assert.equal(submissionSchema.safeParse({ ...valid, applicationUrl: "javascript:alert(1)" }).success, false);
   const parsed = submissionSchema.parse({ ...valid, source_kind: "external", status: "published" });
+  const queued = (await supplyReport(db)).stats;
   const id = await submitDirectJob(db, parsed, { id: "brand-user", email: "private@example.com" });
   assert.equal((await listBoardJobs(db, { ...filters, source: "direct" })).total, 0);
+  // The admin "Awaiting review" tile counts every pending listing; the supply
+  // validation metric stays limited to external candidates.
+  const pendingStats = (await supplyReport(db)).stats;
+  assert.equal(Number(pendingStats?.reviewQueue), Number(queued?.reviewQueue) + 1);
+  assert.equal(Number(pendingStats?.pending), Number(queued?.pending));
   await assert.rejects(() => review(id, { usageRights: "" }), /Direct listings/);
   await review(id);
+  assert.equal(Number((await supplyReport(db)).stats?.reviewQueue), Number(queued?.reviewQueue));
   assert.equal((await listBoardJobs(db, { ...filters, source: "direct" })).total, 1);
   assert.equal((await boardFilterCounts(db)).direct, 1);
   await assert.rejects(() => review(id, { expectedUpdatedAt: "2000-01-01T00:00:00.000Z" }), /Listing changed/);

@@ -5,6 +5,14 @@ import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { FEATURED_DAYS } from "@/lib/job-board/featured-terms";
 import { FeatureButton } from "./feature-button";
 
+// The submit button sits far below where the success card renders, so bring the
+// card (and its Feature offer) into view and move focus to its heading.
+function revealSuccess(heading: HTMLHeadingElement | null) {
+  if (!heading) return;
+  heading.scrollIntoView({ block: "center" });
+  heading.focus({ preventScroll: true });
+}
+
 export function SubmissionForm() {
   const [state, setState] = useState("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
@@ -24,7 +32,7 @@ export function SubmissionForm() {
     } catch (error) { setState("idle"); setError(error instanceof Error ? error.message : "Please try again"); }
   }
   const input = "block w-full border border-warm-gray-200 rounded-xl px-4 py-3 mt-2 bg-white text-base font-normal";
-  if (state === "success") return <div role="status" className="bg-white rounded-[28px] border border-warm-gray-200 p-10"><h2 className="text-3xl mb-4">Your job is in the review queue.</h2><p className="text-warm-gray-600 mb-5">It will appear in the feed after it passes our daily agent review. There’s no posting fee.</p>{jobId && <div className="mb-6 rounded-2xl border border-warm-gray-200 bg-peach-100/60 p-5"><h3 className="text-lg font-semibold">Want more creators to see it?</h3><p className="mt-2 mb-4 text-sm text-warm-gray-700">Feature this listing to pin it above other jobs for {FEATURED_DAYS} days with a Featured badge. The {FEATURED_DAYS} days start when it’s published, and if it isn’t approved you’re refunded automatically.</p><FeatureButton jobId={jobId} /></div>}<a href="/jobs" className="underline underline-offset-4">Back to opportunities</a></div>;
+  if (state === "success") return <div role="status" className="bg-white rounded-[28px] border border-warm-gray-200 p-10"><h2 ref={revealSuccess} tabIndex={-1} style={{ outline: "none" }} className="text-3xl mb-4">Your job is in the review queue.</h2><p className="text-warm-gray-600 mb-5">It will appear in the feed after it passes our daily agent review. There’s no posting fee.</p>{jobId && <div className="mb-6 rounded-2xl border border-warm-gray-200 bg-peach-100/60 p-5"><h3 className="text-lg font-semibold">Want more creators to see it?</h3><p className="mt-2 mb-4 text-sm text-warm-gray-700">Feature this listing to pin it above other jobs for {FEATURED_DAYS} days with a Featured badge. The {FEATURED_DAYS} days start when it’s published, and if it isn’t approved you’re refunded automatically.</p><FeatureButton jobId={jobId} /></div>}<a href="/jobs" className="underline underline-offset-4">Back to opportunities</a></div>;
   return <form onSubmit={submit} className="bg-white rounded-[28px] border border-warm-gray-200 p-6 sm:p-10 space-y-6">
     <p className="text-sm text-warm-gray-600">All fields are required unless marked optional.</p>
     <fieldset className="min-w-0 space-y-6">
