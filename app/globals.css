@@ -100,15 +100,19 @@ body {
   }
 }
 
-a {
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
+/* Base layer, like the heading defaults: border, font and transition
+   classes on a button or link must win over these. */
+@layer base {
+  a {
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
 
-button {
-  font-family: var(--font-body);
-  cursor: pointer;
-  border: none;
+  button {
+    font-family: var(--font-body);
+    cursor: pointer;
+    border: none;
+  }
 }
 
 /* Keep taps immediate while preserving pinch zoom and selectable page content. */
