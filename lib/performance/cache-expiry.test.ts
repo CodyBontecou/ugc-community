@@ -9,7 +9,7 @@ test("cache deadline covers closing and external freshness across the entire fee
   const mf = new Miniflare({ modules: true, script: "export default {fetch(){return new Response('test')}}", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
   try {
     const { JOB_BOARD: db } = await mf.getBindings<{ JOB_BOARD: D1Database }>();
-    const sql = await readFile(new URL("../../migrations/job-board/0001_job_board.sql", import.meta.url), "utf8");
+    const sql = await readFile(new URL("../../migrations/job-board/0001_job_board.sql", import.meta.url), "utf8") + ";" + await readFile(new URL("../../migrations/job-board/0006_featured_listings.sql", import.meta.url), "utf8");
     for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
     const now = "2026-10-25T12:00:00.000Z";
     await db.batch([db.prepare("INSERT INTO board_jobs (id,source_kind,status,company,title,description,created_at,updated_at,closing_at) VALUES ('closing','direct','published','Brand','Role','Brief',?,?,?)").bind(now, now, "2026-10-25T12:00:01.500Z"),

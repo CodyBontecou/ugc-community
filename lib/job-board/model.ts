@@ -29,6 +29,7 @@ export interface BoardJob {
   source_url: string | null; source_published_at: string | null; captured_at: string | null; verified_at: string | null;
   submitter_email?: string;
   review_notes: string; created_at: string; updated_at: string; published_at: string | null;
+  featured_until?: string | null;
 }
 export interface SourceSnapshot {
   key: string; revision: string; source: string; title: string; fullText: string; publishedAt: string | null;

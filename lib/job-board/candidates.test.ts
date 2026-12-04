@@ -34,7 +34,7 @@ test("historical recovery is idempotent, preserves source evidence, and cannot r
   const mf = new Miniflare({ modules: true, script: "export default {fetch(){return new Response('test')}}", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
   try {
     const { JOB_BOARD: db } = await mf.getBindings<{ JOB_BOARD: D1Database }>();
-    const sql = await readFile(new URL("../../migrations/job-board/0001_job_board.sql", import.meta.url), "utf8");
+    const sql = await readFile(new URL("../../migrations/job-board/0001_job_board.sql", import.meta.url), "utf8") + ";" + await readFile(new URL("../../migrations/job-board/0006_featured_listings.sql", import.meta.url), "utf8");
     for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
     const source = snapshot(missedBriefs[0].fullText);
     // Seed the archived source exactly as the old importer did, with no candidate.

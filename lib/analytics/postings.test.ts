@@ -10,7 +10,7 @@ const mf = new Miniflare({ modules: true, script: "export default { fetch() { re
 const db = await mf.getD1Database("JOB_BOARD") as unknown as D1Database;
 const now = new Date("2026-10-25T16:00:00Z"), recent = new Date(now.getTime() - 1000);
 before(async () => {
-  for (const name of ["0001_job_board", "0002_applications", "0004_behavior_analytics", "0005_posting_analytics_indexes"]) {
+  for (const name of ["0001_job_board", "0002_applications", "0004_behavior_analytics", "0005_posting_analytics_indexes", "0006_featured_listings"]) {
     const sql = await readFile(new URL(`../../migrations/job-board/${name}.sql`, import.meta.url), "utf8");
     for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
   }

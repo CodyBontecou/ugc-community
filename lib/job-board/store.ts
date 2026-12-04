@@ -1,3 +1,4 @@
+import { featuredUntil } from "./featured-terms";
 import type { D1Database } from "@/cloudflare-env";
 import { safeLink, submissionSchema, type BoardJob, type Submission, type SourceSnapshot } from "./model";
 import { isReviewCandidate } from "./candidates";
@@ -103,11 +104,13 @@ export async function reviewJob(db: D1Database, input: ReviewInput, evidence: { 
   const status = input.action === "publish" ? "published" : input.action === "reject" ? "rejected" : "closed";
   const update = db.prepare(`UPDATE board_jobs SET status=?, company=?, title=?, description=?, compensation_type=?, compensation_text=?, cash_amount=?,
     deliverables=?, eligibility=?, usage_rights=?, application_url=?, application_email=?, closing_at=?, campaign_key=?, review_notes=?, verified_at=?,
-    published_at=CASE WHEN ?='published' THEN COALESCE(published_at, ?) ELSE published_at END, updated_at=? WHERE id=? AND updated_at=?`)
+    published_at=CASE WHEN ?='published' THEN COALESCE(published_at, ?) ELSE published_at END,
+    featured_until=CASE WHEN ?='published' AND featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL THEN COALESCE(featured_until, ?)
+      WHEN ?='rejected' THEN NULL ELSE featured_until END, updated_at=? WHERE id=? AND updated_at=?`)
     .bind(status, input.company, input.title, input.description, input.compensationType, input.compensationText, input.cashAmount, input.deliverables,
       input.eligibility, input.usageRights, input.applicationUrl, applicationEmail, input.closingAt,
       input.action === "publish" ? input.campaignKey.trim().toLowerCase() : job.campaign_key, input.notes,
-      input.action === "publish" ? verifiedAt : null, status, now, now, job.id, input.expectedUpdatedAt);
+      input.action === "publish" ? verifiedAt : null, status, now, status, featuredUntil(now), status, now, job.id, input.expectedUpdatedAt);
   const qualifications = input.action === "publish" ? db.prepare(`
     INSERT INTO board_qualifications (campaign_key, job_id, qualified_at, first_seen_at, source_published_at)
     SELECT j.campaign_key, j.id, ?, MIN(o.first_seen_at), j.source_published_at

@@ -13,6 +13,19 @@ A UGC job board with reviewed external opportunities, direct brand submissions, 
 
 The app runs on Next.js and Cloudflare Workers through OpenNext. Cloudflare D1 stores job-board records; existing PostgreSQL accounts provide authentication and account status.
 
+## Featured listings (paid)
+
+Posting stays free. A brand can pay to pin its own direct listing above the feed for 14 days with a Featured badge, from the post-job success screen or `/dashboard/postings`.
+
+Pricing is dynamic, like Remote OK's: $99 when no spot is taken, +$25 for each listing holding a spot (featured now, or paid and in review), capped at $299. `GET /api/job-board/featured` returns the live price; checkout sets the price on the server and locks it. The amount paid is stored in `featured_amount_cents`. Tune the ladder in `lib/job-board/featured-terms.ts`.
+
+- Checkout: `POST /api/job-board/featured` creates a Stripe Checkout Session (no Stripe SDK; plain `fetch`).
+- Payment: `POST /api/stripe/webhook` verifies the signature and records it on `board_jobs` (migration `0006_featured_listings.sql`). Payment never publishes anything; review still decides.
+- The 14 days start when the listing is published, so paying during review loses nothing.
+- Refunds are automatic: rejecting a paid listing (admin review or the agent review) refunds it, immediately from the admin route and otherwise from the 10-minute cron. A payment that lands for a rejected/closed listing, or a second payment for the same listing, is refunded by the webhook.
+
+Setup: `wrangler secret put STRIPE_SECRET_KEY`, add a webhook endpoint `https://ugc.community/api/stripe/webhook` for `checkout.session.completed` and `checkout.session.async_payment_succeeded`, then `wrangler secret put STRIPE_WEBHOOK_SECRET`, and apply the migration with `pnpm db:jobs:migrate`. Without the keys the button reports that featuring isn't available yet.
+
 ## Development
 
 Use the pnpm version declared in `package.json`.

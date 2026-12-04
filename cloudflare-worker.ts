@@ -7,6 +7,7 @@ import { appHandler } from "./.open-next/lazy/next-loader.js";
 interface ScheduledEnv extends CloudflareEnv {
   CRON_SECRET: string;
   NEXT_PUBLIC_APP_URL?: string;
+  STRIPE_SECRET_KEY?: string;
 }
 
 interface ScheduledEventLike {
@@ -47,6 +48,11 @@ const worker = {
     if (event.cron === "*/10 * * * *") {
       const { syncJobBoard } = await import("./lib/job-board/sync");
       await syncJobBoard(env);
+      // Rejected listings that paid for a feature are refunded here, whoever rejected them.
+      if (env.STRIPE_SECRET_KEY) {
+        const { refundRejectedFeatured } = await import("./lib/job-board/featured");
+        await refundRejectedFeatured(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Featured refund sweep failed", error));
+      }
       return;
     }
 
