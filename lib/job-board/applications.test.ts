@@ -17,7 +17,7 @@ const profile = { name: "Jamie", headline: "Skincare UGC creator", bio: "I make 
 const input = { message: "I create skincare demos and would love to make your launch video.", consent: true };
 const user = (id: string) => ({ id, email: `${id}@example.com`, emailVerified: true });
 before(async () => {
-  for (const file of ["0001_job_board.sql", "0002_applications.sql", "0003_email_retry_safety.sql", "0006_featured_listings.sql"]) {
+  for (const file of ["0001_job_board.sql", "0002_applications.sql", "0003_email_retry_safety.sql", "0006_featured_listings.sql", "0008_structured_submissions.sql"]) {
     const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
     for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
   }

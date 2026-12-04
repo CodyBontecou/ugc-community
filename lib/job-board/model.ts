@@ -30,6 +30,7 @@ export interface BoardJob {
   submitter_email?: string;
   review_notes: string; created_at: string; updated_at: string; published_at: string | null;
   featured_until?: string | null;
+  company_website?: string | null; review_flags?: string; submission_terms?: string | null;
 }
 export interface SourceSnapshot {
   key: string; revision: string; source: string; title: string; fullText: string; publishedAt: string | null;

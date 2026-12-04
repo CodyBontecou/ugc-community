@@ -15,7 +15,7 @@ export function JobCard({ job }: { job: BoardJob }) {
       <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-warm-gray-600">
         <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} aria-hidden="true" />{job.closing_at ? `Closes ${job.closing_at.slice(0, 10)} (UTC)` : "Closing date not stated"}</span>
         <span>{job.source_kind === "external" ? `Originally posted ${job.source_published_at?.slice(0, 10) || "Unknown"}` : `Posted ${job.published_at?.slice(0, 10)}`}</span>
-        <span>Reviewed {job.verified_at?.slice(0, 10)}</span>
+        <span>{job.source_kind === "direct" ? "Terms provided by the brand, employer not independently verified" : `Reviewed ${job.verified_at?.slice(0, 10)}`}</span>
       </div>
       <div className="flex flex-wrap items-center gap-4">
         {job.email_apply_enabled ? <a href={`/jobs/${job.id}/apply`} className="primary-action inline-flex min-h-11 items-center gap-2 rounded-full px-6 font-semibold">Quick apply by email</a> : safeLink(job.application_url) && <a href={safeLink(job.application_url)!} target="_blank" rel="noopener noreferrer nofollow" className="primary-action inline-flex min-h-11 items-center gap-2 rounded-full px-6 font-semibold">Apply at original destination<ExternalLink size={15} aria-hidden="true" /></a>}

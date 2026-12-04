@@ -1,7 +1,11 @@
 "use client";
 import { Check, ChevronDown, Lock } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
-import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
+import { PAY_LABELS } from "@/lib/job-board/display";
+import {
+  COMMON_COUNTRIES, CURRENCIES, PAY_UNITS, PAY_UNIT_LABELS, PLATFORMS, PLATFORM_LABELS, POSTED_FROM, POSTED_FROM_LABELS,
+  SUBMIT_PAY_TYPES, USAGE_DURATIONS, USAGE_DURATION_LABELS, VIDEO_PERIODS, VIDEO_PERIOD_LABELS,
+} from "@/lib/job-board/structured-terms";
 import { FEATURED_DAYS } from "@/lib/job-board/featured-terms";
 import { FeatureButton } from "./feature-button";
 
@@ -15,40 +19,86 @@ function revealSuccess(heading: HTMLHeadingElement | null) {
 
 const STEPS = ["The brief", "Pay & terms", "How to apply"] as const;
 const PAY_HINTS: Record<string, string> = {
-  cash: "A fixed amount per video or in total",
-  mixed: "Guaranteed cash plus a bonus",
-  performance_only: "Paid only on views or results",
+  cash: "A fixed amount, guaranteed",
+  mixed: "Guaranteed base plus a bonus",
+  performance_only: "Depends on views or results, or \"up to\" pay",
   affiliate: "Commission on sales",
   gifted_or_unpaid: "Product only, no cash",
 };
-const DELIVERABLE_CHIPS = ["3 vertical videos", "15–30 seconds each", "1 round of revisions", "Delivered within 14 days"];
-const USAGE_CHIPS = ["Organic posting on brand channels", "Paid ads", "Whitelisting / Spark Ads", "Raw footage included"];
 const DATE_CHIPS = [["In 1 week", 7], ["In 2 weeks", 14], ["In 30 days", 30]] as const;
 
 const input = "block w-full mt-2 rounded-2xl border-[1.5px] border-[#EFE2DB] bg-[#FFFCFB] px-4 py-3.5 text-base font-normal text-warm-gray-900 placeholder:text-warm-gray-400 hover:border-[#E4CFC6] focus:border-coral-dark focus:bg-white focus:outline-none focus:ring-4 focus:ring-coral/25 aria-[invalid=true]:border-[#D63A5E] aria-[invalid=true]:bg-[#FFF6F8]";
 const label = "block text-sm font-semibold text-warm-gray-800";
 const hint = "mt-1.5 block text-[13px] font-normal text-warm-gray-600";
+const check = "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl border-[1.5px] border-[#EFE2DB] bg-white px-3.5 py-2 text-sm font-medium text-warm-gray-800 hover:border-[#E4CFC6] has-[:checked]:border-coral-dark has-[:checked]:bg-[#FFF5F1]";
+const sub = "block text-[13px] font-semibold uppercase tracking-wider text-clay";
 const chip = "inline-flex min-h-9 items-center rounded-full border-[1.5px] border-dashed border-[#F0C9BC] bg-white px-3 text-[13px] font-medium text-clay hover:border-solid hover:bg-peach-100";
 
-function appendLine(field: HTMLTextAreaElement | null, text: string) {
-  if (!field) return;
-  field.value = field.value.trim() ? `${field.value.trim()}\n${text}` : text;
-  field.dispatchEvent(new Event("input", { bubbles: true }));
-  field.focus();
+const num = (form: FormData, key: string) => { const value = String(form.get(key) || "").trim(); return value ? Number(value) : null; };
+const words = (value: string) => value.split(",").map(item => item.trim()).filter(Boolean);
+// Which step holds a server-reported field, so the brand lands where the fix is.
+const STEP_OF = (field: string) => /^(applicationUrl|applicationEmail|closingAt)/.test(field) ? 2 : /^(pay|deliverables|eligibility|usage)/.test(field) ? 1 : 0;
+
+/** The JSON the submissions API expects, built from the form's fields. */
+function structuredBody(form: FormData) {
+  const value = (key: string) => String(form.get(key) || "").trim();
+  const all = (key: string) => form.getAll(key).map(String);
+  const type = value("compensationType");
+  const guaranteed = type === "cash" || type === "mixed";
+  const countries = [...new Set([...all("countries"), ...words(value("otherCountries")).map(code => code.toUpperCase())])];
+  return {
+    contactEmail: value("contactEmail"), company: value("company"), companyWebsite: value("companyWebsite"), title: value("title"), description: value("description"),
+    pay: {
+      type, amount: guaranteed ? num(form, "payAmount") : null, upTo: type === "performance_only" ? num(form, "payUpTo") : null,
+      unit: value("payUnit") || "per_video", currency: value("currency") || "USD",
+      commissionPercent: type === "affiliate" ? num(form, "commissionPercent") : null,
+      variable: ["mixed", "performance_only", "affiliate"].includes(type) ? value("payVariable") : "", notes: value("payNotes"),
+    },
+    deliverables: {
+      videos: num(form, "videos"), per: value("videosPer"), minSeconds: num(form, "minSeconds"), maxSeconds: num(form, "maxSeconds"),
+      platforms: all("platforms"), postedFrom: value("postedFrom"), revisions: num(form, "revisions") ?? 0, deliveryDays: num(form, "deliveryDays"), notes: value("deliverablesNotes"),
+    },
+    eligibility: { worldwide: form.get("worldwide") === "on", countries: form.get("worldwide") === "on" ? [] : countries, minAge: num(form, "minAge"), languages: words(value("languages")), notes: value("eligibilityNotes") },
+    usage: {
+      organic: form.get("usageOrganic") === "on", paid: form.get("usagePaid") === "on", whitelisting: form.get("usageWhitelisting") === "on", rawFootage: form.get("usageRaw") === "on",
+      duration: value("usageDuration"), exclusivityDays: num(form, "exclusivityDays"), notes: value("usageNotes"),
+    },
+    applicationUrl: value("applicationUrl"), applicationEmail: value("applicationEmail"), closingAt: `${value("closingDate")}T23:59:59.000Z`,
+  };
 }
 
 export function SubmissionForm() {
   const [state, setState] = useState("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
-  const [preview, setPreview] = useState({ company: "", title: "", cashAmount: "", description: "" });
+  const [preview, setPreview] = useState({ company: "", title: "", payAmount: "", payUpTo: "", commissionPercent: "", payUnit: "per_video", currency: "USD", description: "" });
+  const [worldwide, setWorldwide] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const steps = useRef<(HTMLFieldSetElement | null)[]>([]);
-  const deliverables = useRef<HTMLTextAreaElement>(null), usage = useRef<HTMLTextAreaElement>(null), closing = useRef<HTMLInputElement>(null);
+  const closing = useRef<HTMLInputElement>(null);
   const cashRequired = ["cash", "mixed"].includes(payType);
+  const hasUnit = ["cash", "mixed", "performance_only"].includes(payType);
+
+  // Rules the browser can't express on one input: checkbox groups and fields that depend on each other.
+  function crossChecks() {
+    const form = formRef.current;
+    if (!form) return;
+    const data = new FormData(form);
+    const set = (name: string, message: string) => form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.setCustomValidity(message);
+    set("platforms", data.getAll("platforms").length ? "" : "Choose at least one platform");
+    const min = num(data, "minSeconds"), max = num(data, "maxSeconds");
+    set("maxSeconds", min !== null && max !== null && max < min ? "The longest length must be at least the shortest" : "");
+    const countries = data.getAll("countries").length + words(String(data.get("otherCountries") || "")).length;
+    set("countries", data.get("worldwide") === "on" || countries ? "" : "Choose the countries creators can apply from, or open it worldwide");
+    set("otherCountries", words(String(data.get("otherCountries") || "")).every(code => /^[A-Za-z]{2}$/.test(code)) ? "" : "Use two-letter country codes, like SE, PL");
+    const reuse = ["usageOrganic", "usagePaid", "usageWhitelisting"].some(name => data.get(name) === "on"), duration = String(data.get("usageDuration") || "");
+    set("usageDuration", !duration ? "" : reuse && duration === "none" ? "Say how long you'll use the content" : !reuse && duration !== "none" ? "Choose organic or paid usage, or \"No brand usage\"" : "");
+  }
 
   // Validate one step's visible fields; show the browser's message on the first invalid one.
   function validStep(index: number, report = true) {
+    crossChecks();
     const fields = [...(steps.current[index]?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select") || [])];
     for (const field of fields) field.setAttribute("aria-invalid", String(!field.checkValidity()));
     const invalid = fields.find(field => !field.checkValidity());
@@ -75,14 +125,14 @@ export function SubmissionForm() {
     event.preventDefault();
     const firstInvalid = STEPS.findIndex((_, index) => !validStep(index, false));
     if (firstInvalid !== -1) { setStep(firstInvalid); requestAnimationFrame(() => validStep(firstInvalid)); return; }
-    const form = new FormData(event.currentTarget);
-    const value = (key: string) => String(form.get(key) || "").trim();
     setState("saving"); setError("");
     try {
-      const body = Object.fromEntries(["contactEmail", "company", "title", "description", "compensationType", "compensationText", "deliverables", "eligibility", "usageRights", "applicationUrl", "applicationEmail"].map(key => [key, value(key)]));
-      const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, cashAmount: value("cashAmount") ? Number(value("cashAmount")) : null, closingAt: `${value("closingDate")}T23:59:59.000Z` }) });
+      const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(structuredBody(new FormData(event.currentTarget))) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Submission failed");
+      if (!response.ok) {
+        if (typeof result.field === "string") go(STEP_OF(result.field));
+        throw new Error(result.error || "Submission failed");
+      }
       setJobId(typeof result.id === "string" ? result.id : "");
       setState("success");
     } catch (error) { setState("idle"); setError(error instanceof Error ? error.message : "Please try again"); }
@@ -96,7 +146,10 @@ export function SubmissionForm() {
     <a href="/jobs" className="inline-flex min-h-11 items-center font-semibold text-clay underline-offset-4 hover:underline">Back to opportunities</a>
   </div>;
 
-  const previewPay = cashRequired ? (preview.cashAmount ? `$${preview.cashAmount}` : "$—") : PAY_LABELS[payType];
+  const unitText = PAY_UNIT_LABELS[preview.payUnit as keyof typeof PAY_UNIT_LABELS] || "";
+  const previewPay = cashRequired ? `${preview.currency} ${preview.payAmount || "—"} ${unitText}`
+    : payType === "performance_only" ? (preview.payUpTo ? `Up to ${preview.currency} ${preview.payUpTo} ${unitText}` : PAY_LABELS[payType])
+    : payType === "affiliate" ? `${preview.commissionPercent || "—"}% commission` : PAY_LABELS[payType];
 
   return <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
     <div ref={topRef} className="min-w-0 scroll-mt-24">
@@ -114,7 +167,7 @@ export function SubmissionForm() {
       </ol>
       <p className="mb-4 text-sm font-semibold text-warm-gray-800 sm:hidden">Step {step + 1} of 3 · {STEPS[step]}</p>
 
-      <form noValidate onSubmit={submit} onKeyDown={event => { if (event.key === "Enter" && step < STEPS.length - 1 && (event.target as HTMLElement).tagName === "INPUT") { event.preventDefault(); next(); } }} onInput={event => { const target = event.target as HTMLInputElement; if (target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); if (target.getAttribute("aria-invalid") === "true" && target.checkValidity()) target.setAttribute("aria-invalid", "false"); }} className="rounded-[28px] border border-peach-200 bg-white p-5 shadow-warm sm:p-9">
+      <form ref={formRef} noValidate onSubmit={submit} onKeyDown={event => { if (event.key === "Enter" && step < STEPS.length - 1 && (event.target as HTMLElement).tagName === "INPUT") { event.preventDefault(); next(); } }} onChange={event => { const target = event.target as unknown as HTMLSelectElement; if (target.tagName === "SELECT" && target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); }} onInput={event => { const target = event.target as HTMLInputElement; if (target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); if (target.getAttribute("aria-invalid") === "true" && target.checkValidity()) target.setAttribute("aria-invalid", "false"); }} className="rounded-[28px] border border-peach-200 bg-white p-5 shadow-warm sm:p-9">
         <fieldset ref={el => { steps.current[0] = el; }} hidden={step !== 0} className="min-w-0 space-y-6">
           <legend className="mb-6 font-[family-name:var(--font-body)] text-xl font-semibold text-warm-gray-900">The brief</legend>
           <label className={label}>Work email
@@ -125,6 +178,7 @@ export function SubmissionForm() {
             <label className={label}>Brand / company<input name="company" required maxLength={160} placeholder="Glow Lab" className={input} /></label>
             <label className={label}>Job title<input name="title" required maxLength={200} placeholder="3 TikToks for our new serum" className={input} /></label>
           </div>
+          <label className={label}>Brand website<input name="companyWebsite" type="url" inputMode="url" required maxLength={2000} placeholder="https://glowlab.com" className={input} /><span className={hint}>Creators see your brand name; we use the website to check the listing.</span></label>
           <label className={label}>What’s the job?
             <textarea name="description" required maxLength={12000} rows={6} placeholder="The product, the vibe you’re after, and what a great video looks like." className={input} />
             <span className="flex justify-between gap-3"><span className={hint}>Tip: link one example video you love.</span><span className={`${hint} tabular-nums`}>{preview.description.length.toLocaleString()} / 12,000</span></span>
@@ -136,27 +190,62 @@ export function SubmissionForm() {
           <fieldset>
             <legend className={`${label} mb-2.5`}>How will you pay?</legend>
             <div className="grid gap-2.5 sm:grid-cols-2">
-              {PAY_TYPES.filter(type => type !== "unspecified").map(type => <label key={type} className="flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-peach-200 bg-white p-4 hover:border-peach-300 has-[:checked]:border-coral-dark has-[:checked]:bg-gradient-to-br has-[:checked]:from-[#FFF8E6] has-[:checked]:to-[#FFF0EC] has-[:checked]:shadow-[0_6px_18px_rgba(255,122,104,0.15)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose-deep">
+              {SUBMIT_PAY_TYPES.map(type => <label key={type} className="flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-peach-200 bg-white p-4 hover:border-peach-300 has-[:checked]:border-coral-dark has-[:checked]:bg-gradient-to-br has-[:checked]:from-[#FFF8E6] has-[:checked]:to-[#FFF0EC] has-[:checked]:shadow-[0_6px_18px_rgba(255,122,104,0.15)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose-deep">
                 <input type="radio" name="compensationType" value={type} checked={payType === type} onChange={() => setPayType(type)} className="size-5 shrink-0 accent-coral-dark" />
                 <span className="min-w-0"><span className="block text-[15px] font-semibold text-warm-gray-900">{PAY_LABELS[type]}</span><span className="block text-[13px] text-warm-gray-600">{PAY_HINTS[type]}</span></span>
               </label>)}
             </div>
           </fieldset>
-          <label className={label}>Guaranteed cash amount{cashRequired ? "" : " (optional)"}
-            <span className="relative block"><span aria-hidden="true" className="pointer-events-none absolute left-4 top-[calc(50%+4px)] -translate-y-1/2 text-warm-gray-600">$</span><input name="cashAmount" required={cashRequired} type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" placeholder="250" className={`${input} pl-8`} /></span>
-            <span className={hint}>Required for guaranteed cash or base + variable pay. State the currency and payment unit below.</span>
-          </label>
-          <label className={label}>Compensation details<textarea name="compensationText" required maxLength={2000} rows={3} placeholder="For example: USD $250 per approved video, paid within 14 days. Include any variable pay or gifted product terms." className={input} /></label>
-          <div>
-            <label className={label}>Deliverables<textarea ref={deliverables} name="deliverables" required maxLength={3000} rows={3} placeholder="Number of videos, length, formats, deadlines, and revisions." className={input} /></label>
-            <div className="mt-2.5 flex flex-wrap gap-2" aria-label="Add common deliverables">{DELIVERABLE_CHIPS.map(text => <button key={text} type="button" onClick={() => appendLine(deliverables.current, text)} className={chip}>+ {text}</button>)}</div>
-          </div>
-          <div>
-            <label className={label}>Usage rights<textarea ref={usage} name="usageRights" required maxLength={3000} rows={3} placeholder="Organic or paid usage, duration, channels, whitelisting, exclusivity, and raw footage." className={input} /></label>
-            <div className="mt-2.5 flex flex-wrap gap-2" aria-label="Add common usage rights">{USAGE_CHIPS.map(text => <button key={text} type="button" onClick={() => appendLine(usage.current, text)} className={chip}>+ {text}</button>)}</div>
-            <span className={hint}>Add how long you’ll use the content and any exclusivity.</span>
-          </div>
-          <label className={label}>Eligibility<textarea name="eligibility" required maxLength={3000} rows={2} placeholder="Countries, languages, experience, or other job-related requirements." className={input} /></label>
+          {hasUnit && <div className="grid gap-4 sm:grid-cols-3">
+            {cashRequired && <label className={label}>{payType === "mixed" ? "Guaranteed base" : "Guaranteed amount"}<input name="payAmount" required type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" placeholder="250" className={input} /></label>}
+            {payType === "performance_only" && <label className={label}>Up to (optional)<input name="payUpTo" type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" placeholder="500" className={input} /></label>}
+            <label className={label}>Paid<select name="payUnit" defaultValue="per_video" className={input}>{PAY_UNITS.map(unit => <option key={unit} value={unit}>{PAY_UNIT_LABELS[unit]}</option>)}</select></label>
+            <label className={label}>Currency<select name="currency" defaultValue="USD" className={input}>{CURRENCIES.map(code => <option key={code}>{code}</option>)}</select></label>
+          </div>}
+          {payType === "affiliate" && <label className={label}>Commission rate (%)<input name="commissionPercent" required type="number" inputMode="decimal" min="0.1" max="100" step="0.1" placeholder="20" className={input} /><span className={hint}>The rate creators earn on sales through their link or code.</span></label>}
+          {["mixed", "performance_only", "affiliate"].includes(payType) && <label className={label}>{payType === "mixed" ? "How the bonus is earned" : payType === "performance_only" ? "How the pay is earned" : "Anything else about the commission (optional)"}
+            <textarea name="payVariable" required={payType !== "affiliate"} minLength={payType !== "affiliate" ? 10 : undefined} maxLength={1000} rows={2} placeholder={payType === "affiliate" ? "Paid monthly through PayPal, 30-day cookie." : "$10 per 10,000 views, up to $500 per video."} className={input} /></label>}
+          <label className={label}>{payType === "gifted_or_unpaid" ? "What product do creators receive?" : "Payment details (optional)"}
+            <textarea name="payNotes" required={payType === "gifted_or_unpaid"} minLength={payType === "gifted_or_unpaid" ? 5 : undefined} maxLength={1000} rows={2} placeholder={payType === "gifted_or_unpaid" ? "Our full skincare set (retail $120)." : "When and how you pay, e.g. within 14 days of approval by PayPal."} className={input} /></label>
+
+          <fieldset className="space-y-4 border-t border-peach-100 pt-6">
+            <legend className={`${sub} mb-4`}>Deliverables</legend>
+            <div className="grid gap-4 sm:grid-cols-4">
+              <label className={label}>Videos<input name="videos" required type="number" inputMode="numeric" min="1" max="500" step="1" placeholder="3" className={input} /></label>
+              <label className={label}>How often<select name="videosPer" defaultValue="campaign" className={input}>{VIDEO_PERIODS.map(period => <option key={period} value={period}>{VIDEO_PERIOD_LABELS[period]}</option>)}</select></label>
+              <label className={label}>Shortest (sec)<input name="minSeconds" required type="number" inputMode="numeric" min="1" max="600" step="1" placeholder="15" className={input} /></label>
+              <label className={label}>Longest (sec)<input name="maxSeconds" required type="number" inputMode="numeric" min="1" max="600" step="1" placeholder="30" className={input} /></label>
+            </div>
+            <fieldset><legend className={`${label} mb-2`}>Platforms</legend><div className="flex flex-wrap gap-2">{PLATFORMS.map(platform => <label key={platform} className={check}><input type="checkbox" name="platforms" value={platform} className="size-4 accent-coral-dark" />{PLATFORM_LABELS[platform]}</label>)}</div></fieldset>
+            <label className={label}>Who posts the videos?<select name="postedFrom" required defaultValue="" className={input}><option value="" disabled>Choose one</option>{POSTED_FROM.map(option => <option key={option} value={option}>{POSTED_FROM_LABELS[option]}</option>)}</select></label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={label}>Rounds of revisions<input name="revisions" required type="number" inputMode="numeric" min="0" max="10" step="1" defaultValue={1} className={input} /></label>
+              <label className={label}>Deliver within (days, optional)<input name="deliveryDays" type="number" inputMode="numeric" min="1" max="365" step="1" placeholder="14" className={input} /></label>
+            </div>
+            <label className={label}>Anything else about the videos (optional)<textarea name="deliverablesNotes" maxLength={1000} rows={2} placeholder="Hook ideas, must-show features, formats." className={input} /></label>
+          </fieldset>
+
+          <fieldset className="space-y-4 border-t border-peach-100 pt-6">
+            <legend className={`${sub} mb-4`}>Who can apply</legend>
+            <label className={check}><input type="checkbox" name="worldwide" checked={worldwide} onChange={event => setWorldwide(event.target.checked)} className="size-4 accent-coral-dark" />Open worldwide</label>
+            {!worldwide && <fieldset><legend className={`${label} mb-2`}>Countries</legend><div className="flex flex-wrap gap-2">{COMMON_COUNTRIES.map(code => <label key={code} className={check}><input type="checkbox" name="countries" value={code} className="size-4 accent-coral-dark" />{code}</label>)}</div>
+              <label className={`${label} mt-3`}>Other countries (optional)<input name="otherCountries" maxLength={300} placeholder="SE, PL, ZA" className={input} /><span className={hint}>Two-letter country codes, separated by commas.</span></label></fieldset>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={label}>Minimum age<input name="minAge" required type="number" inputMode="numeric" min="13" max="99" step="1" defaultValue={18} className={input} /></label>
+              <label className={label}>Languages<input name="languages" required maxLength={300} defaultValue="English" placeholder="English, Spanish" className={input} /></label>
+            </div>
+            <label className={label}>Other requirements (optional)<textarea name="eligibilityNotes" maxLength={1000} rows={2} placeholder="Experience, niche, or equipment you need." className={input} /></label>
+          </fieldset>
+
+          <fieldset className="space-y-4 border-t border-peach-100 pt-6">
+            <legend className={`${sub} mb-4`}>How you'll use the content</legend>
+            <div className="flex flex-wrap gap-2">{[["usageOrganic", "Organic posts on our channels"], ["usagePaid", "Paid ads"], ["usageWhitelisting", "Whitelisting / Spark Ads"], ["usageRaw", "Raw footage included"]].map(([name, text]) => <label key={name} className={check}><input type="checkbox" name={name} className="size-4 accent-coral-dark" />{text}</label>)}</div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={label}>For how long<select name="usageDuration" required defaultValue="" className={input}><option value="" disabled>Choose one</option>{USAGE_DURATIONS.map(duration => <option key={duration} value={duration}>{USAGE_DURATION_LABELS[duration]}</option>)}</select></label>
+              <label className={label}>Exclusivity (days, optional)<input name="exclusivityDays" type="number" inputMode="numeric" min="1" max="3650" step="1" placeholder="None" className={input} /></label>
+            </div>
+            <label className={label}>Anything else about usage (optional)<textarea name="usageNotes" maxLength={1000} rows={2} placeholder="Channels, regions, or approvals." className={input} /></label>
+          </fieldset>
         </fieldset>
 
         <fieldset ref={el => { steps.current[2] = el; }} hidden={step !== 2} className="min-w-0 space-y-6">
