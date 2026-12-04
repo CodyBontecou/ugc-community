@@ -58,6 +58,7 @@ export async function supplyReport(db: D1Database) {
     (SELECT COUNT(*) FROM board_sources WHERE published_at IS NOT NULL) AS originalDates,
     (SELECT COUNT(*) FROM board_jobs WHERE source_kind='external') AS candidates,
     (SELECT COUNT(*) FROM board_jobs WHERE source_kind='external' AND status='pending_review') AS pending,
+    (SELECT COUNT(*) FROM board_jobs WHERE status='pending_review') AS reviewQueue,
     (SELECT COUNT(*) FROM board_jobs WHERE source_kind='external' AND status='published') AS reviewedCampaigns,
     (SELECT COUNT(*) FROM board_import_errors) AS errors,
     (SELECT last_completed_at FROM board_sync_state WHERE id=1) AS lastSync`).first<Record<string, number | string | null>>();
