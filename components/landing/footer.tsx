@@ -3,7 +3,7 @@ import { BrandLink } from "@/components/brand-link";
 
 export function Footer() {
   return (
-    <footer className="relative z-[1] bg-warm-gray-900 py-16 text-warm-gray-300">
+    <footer className="relative z-[1] bg-warm-gray-900 pt-16 pb-32 text-warm-gray-300 md:pb-16">
       <div className="container">
         <div className="mb-12">
           <BrandLink light iconSize={36} className="mb-6" />

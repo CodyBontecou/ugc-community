@@ -152,7 +152,7 @@ export function CreatorDirectory({
         {/* Subtle background gradient */}
         <div className="absolute inset-0 bg-gradient-to-b from-peach-100 via-peach-200/40 to-cream" />
         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-gradient-to-bl from-rose/8 to-transparent rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-gradient-to-tr from-lavender/6 to-transparent rounded-full blur-3xl" />
+        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-gradient-to-tr from-butter/6 to-transparent rounded-full blur-3xl" />
 
         <div className="container relative">
           <motion.div

@@ -83,7 +83,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
                 setMagicLinkSent(false);
                 setEmail("");
               }}
-              className="text-purple-dark hover:text-purple-dark/80 font-medium transition-colors text-sm"
+              className="text-rose-deep hover:text-rose-deep/80 font-medium transition-colors text-sm"
             >
               Use a different email
             </button>

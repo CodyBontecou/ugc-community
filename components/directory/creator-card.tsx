@@ -49,7 +49,7 @@ export function CreatorCard({ creator }: CreatorCardProps) {
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
       >
         {/* Top accent line — gradient bar */}
-        <div className="h-[3px] w-full bg-gradient-to-r from-coral via-rose to-lavender-soft opacity-60 group-hover:opacity-100 transition-opacity duration-500" />
+        <div className="h-[3px] w-full bg-gradient-to-r from-coral via-rose to-butter opacity-60 group-hover:opacity-100 transition-opacity duration-500" />
 
         {/* Featured / Boosted badge */}
         {creator.isBoosted && (
@@ -65,7 +65,7 @@ export function CreatorCard({ creator }: CreatorCardProps) {
           <div className="flex items-start gap-4">
             {/* Avatar with decorative ring */}
             <div className="relative shrink-0">
-              <div className="w-[68px] h-[68px] rounded-full p-[2.5px] bg-gradient-to-br from-coral/40 via-rose/30 to-lavender-soft/40 group-hover:from-coral group-hover:via-rose group-hover:to-lavender-soft transition-all duration-500">
+              <div className="w-[68px] h-[68px] rounded-full p-[2.5px] bg-gradient-to-br from-coral/40 via-rose/30 to-butter/40 group-hover:from-coral group-hover:via-rose group-hover:to-butter transition-all duration-500">
                 {creator.image ? (
                   <AvatarImage size={68}
                     src={creator.image}

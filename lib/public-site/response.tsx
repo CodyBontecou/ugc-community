@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NavbarView } from "@/components/landing/navbar-view";
 import { Hero } from "@/components/landing/hero";
 import { FAQ } from "@/components/landing/faq";
+import { AudienceCards } from "@/components/landing/audience-cards";
 import { Footer } from "@/components/landing/footer";
 import { BackgroundBlobs } from "@/components/landing/background-blobs";
 import { JobFeedView } from "@/components/job-board/feed-view";
@@ -29,6 +30,6 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  <style dangerouslySetInnerHTML={{__html: assets.css}}/><script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData)}}/>
  </head><body><div className="relative overflow-hidden"><BackgroundBlobs/><NavbarView account={<a id="public-account" href="/sign-in" className="inline-flex min-h-11 items-center justify-center rounded-full px-2 py-2 text-sm font-medium text-warm-gray-700 sm:px-3">Login</a>}/><main>
  {home ? <Hero/> : <JobsHeading/>}
- <JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={path}/>{home && <FAQ/>}</main><Footer/></div><PublicConsent/><script type="module" async src={assets.script}/></body></html>);
+ <JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={path}/>{home && <><AudienceCards/><FAQ/></>}</main><Footer/></div><PublicConsent/><script type="module" async src={assets.script}/></body></html>);
  return new Response("<!doctype html>"+html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Vary": "Accept, Cookie, RSC", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "frame-ancestors *", "X-XSS-Protection": "1; mode=block", "Referrer-Policy": "strict-origin-when-cross-origin" } });
 }

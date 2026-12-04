@@ -64,7 +64,7 @@ export function CreatorProfile({ creator }: CreatorProfileProps) {
         {/* Background gradient */}
         <div className="absolute inset-0 bg-gradient-to-b from-peach-100 via-peach-200/30 to-cream" />
         <div className="absolute top-0 right-0 w-[500px] h-[400px] bg-gradient-to-bl from-rose/10 to-transparent rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[300px] bg-gradient-to-tr from-lavender/8 to-transparent rounded-full blur-3xl" />
+        <div className="absolute bottom-0 left-0 w-[400px] h-[300px] bg-gradient-to-tr from-butter/8 to-transparent rounded-full blur-3xl" />
 
         <div className="container relative py-12 sm:py-16">
           <motion.div

@@ -7,5 +7,11 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Post a UGC Job for Free — ugc.community", alternates: { canonical: "/post-job" } };
 export default async function PostJobPage() {
   if (!await getServerSession()) redirect("/sign-in?callbackUrl=/post-job");
-  return <div className="relative overflow-hidden min-h-screen"><BackgroundBlobs /><Navbar /><main className="container relative z-[1] max-w-3xl pt-28 sm:pt-32 pb-24"><span className="text-sm text-rose">For brands and agencies</span><h1 className="text-3xl sm:text-4xl mt-3 mb-4">Post your UGC job</h1><p className="text-base text-warm-gray-600 mb-6">Share your brief for free. We review every listing before it reaches creators.</p><SubmissionForm /><p className="mt-6 text-sm"><a href="/dashboard/postings" className="inline-flex min-h-11 items-center underline underline-offset-4">View your postings and analytics</a></p></main><Footer /></div>;
+  return <div className="relative overflow-hidden min-h-screen"><BackgroundBlobs /><Navbar /><main className="container relative z-[1] max-w-6xl pt-28 sm:pt-32 pb-24">
+    <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-clay">Post a job · free</p>
+    <h1 className="mt-3 mb-3 text-[clamp(2.5rem,6vw,4rem)] leading-[1] tracking-[-0.02em]">Tell creators about <em className="text-rose-deep">the gig.</em></h1>
+    <p className="mb-8 max-w-xl text-base text-warm-gray-600 sm:text-lg">Three short steps. It’s free, and we review every listing before it reaches creators.</p>
+    <SubmissionForm />
+    <p className="mt-8 text-sm"><a href="/dashboard/postings" className="inline-flex min-h-11 items-center font-medium text-clay underline underline-offset-4">View your postings and analytics</a></p>
+  </main><Footer /></div>;
 }
