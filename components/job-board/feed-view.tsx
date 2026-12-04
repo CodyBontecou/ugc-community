@@ -8,18 +8,16 @@ import { JobTable } from "./job-table";
 export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: "/" | "/jobs" }) {
   const activeFilters = [
     ...(filters.q ? [{ key: "q", label: `Search: ${filters.q}` }] : []),
-    ...(filters.source ? [{ key: "source", label: filters.source === "direct" ? "Posted directly" : "External opportunities" }] : []),
     ...(filters.pay ? [{ key: "pay", label: PAY_LABELS[filters.pay] }] : []),
   ];
   const filterUrl = (remove?: string, page?: number) => {
     const query = new URLSearchParams();
-    for (const key of ["q", "source", "pay"] as const) if (filters[key] && key !== remove) query.set(key, filters[key]);
+    for (const key of ["q", "pay"] as const) if (filters[key] && key !== remove) query.set(key, filters[key]);
     if (page && page > 1) query.set("page", String(page));
     return `${basePath}${query.size ? `?${query}` : ""}#jobs`;
   };
   const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-deep";
   const controlClass = `h-12 min-w-0 w-full rounded-2xl border-[1.5px] border-[#EFE2DB] bg-[#FFFCFB] px-4 text-base text-warm-gray-800 hover:border-peach-300 ${focusRing}`;
-  const sources = [{ value: "", label: "All sources", short: "All" }, { value: "direct", label: "Posted directly", short: "Direct" }, { value: "external", label: "External", short: "External" }];
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
 
   return (
@@ -29,8 +27,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
           <span className="mr-1 shrink-0 text-[13px] text-warm-gray-600">Jump into</span>
           {[
             { label: "All jobs", count: counts?.total, show: true, query: "", active: !activeFilters.length },
-            { label: "Guaranteed cash", count: counts?.cash, show: !counts || counts.cash > 0 || filters.pay === "cash", query: "?pay=cash", active: filters.pay === "cash" && !filters.q && !filters.source },
-            { label: "Posted directly", count: counts?.direct, show: !counts || counts.direct > 0 || filters.source === "direct", query: "?source=direct", active: filters.source === "direct" && !filters.q && !filters.pay },
+            { label: "Guaranteed cash", count: counts?.cash, show: !counts || counts.cash > 0 || filters.pay === "cash", query: "?pay=cash", active: filters.pay === "cash" && !filters.q },
           ].filter(filter => filter.show).map(({ label, count, query, active }) => (
             <Link prefetch={false} key={label} href={`${basePath}${query}#jobs`} aria-current={active ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium ${focusRing} ${active ? "border-warm-gray-900 bg-warm-gray-900 text-white" : "border-peach-300/70 bg-white/85 text-warm-gray-700 hover:bg-peach-100"}`}>
               {label}{count !== undefined && <span className={`rounded-full px-2 py-px text-xs tabular-nums ${active ? "bg-white/20 text-white" : "bg-peach-100 text-clay"}`}>{count}</span>}
@@ -39,22 +36,11 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
         </div>
 
         <div className="overflow-hidden rounded-[28px] border border-peach-200 bg-white shadow-warm">
-          <form key={JSON.stringify([filters.q, filters.source, filters.pay])} action={`${basePath}#jobs`} role="search" className="grid gap-2.5 bg-gradient-to-b from-[#FFFAF6] to-white p-3.5 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto_210px_auto] lg:items-center">
+          <form key={JSON.stringify([filters.q, filters.pay])} action={`${basePath}#jobs`} role="search" className="grid gap-2.5 bg-gradient-to-b from-[#FFFAF6] to-white p-3.5 sm:p-5 lg:grid-cols-[minmax(0,1fr)_210px_auto] lg:items-center">
             <label className="min-w-0">
               <span className="sr-only">Search opportunities</span>
               <span className="relative block"><Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-[15px] text-clay" /><input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} placeholder="Search roles, brands, keywords…" className={`${controlClass} pl-11`} /></span>
             </label>
-            <fieldset className="min-w-0">
-              <legend className="sr-only">Source</legend>
-              <div className="grid grid-cols-3 gap-0.5 rounded-2xl bg-[#F7EFEB] p-1">
-                {sources.map(source => (
-                  <label key={source.value} className="relative flex min-h-10 cursor-pointer items-center justify-center rounded-xl px-3 text-sm font-medium text-warm-gray-600 has-[:checked]:bg-white has-[:checked]:text-warm-gray-900 has-[:checked]:shadow-[0_2px_8px_rgba(26,22,20,0.08)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-rose-deep">
-                    <input type="radio" name="source" value={source.value} defaultChecked={(filters.source || "") === source.value} className="sr-only" />
-                    <span className="whitespace-nowrap"><span className="sm:hidden">{source.short}</span><span className="max-sm:hidden">{source.label}</span></span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             <label className="relative min-w-0">
               <span className="sr-only">Compensation</span>
               <select name="pay" defaultValue={filters.pay} className={`${controlClass} appearance-none pr-10 forced-colors:appearance-auto`}>

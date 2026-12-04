@@ -1,8 +1,8 @@
 import { after, before, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
+import { applyJobBoardMigrations } from "../job-board/test-migrations";
 
 process.env.BETTER_AUTH_SECRET = "test-secret-test-secret-test-secret-0123";
 process.env.BETTER_AUTH_URL = "http://localhost:3000";
@@ -18,10 +18,7 @@ const { useAuthDatabaseForTests } = await import("./db");
 const { auth } = await import("./index");
 
 before(async () => {
-  for (const file of ["0001_job_board.sql", "0002_applications.sql", "0006_featured_listings.sql", "0007_auth.sql"]) {
-    const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
-    for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
-  }
+  await applyJobBoardMigrations(db);
   useAuthDatabaseForTests(db);
 });
 after(async () => { useAuthDatabaseForTests(null); await mf.dispose(); });
@@ -72,10 +69,10 @@ test("deleting a user cascades to sessions and accounts", async () => {
 
 const { claimOrphanedListings } = await import("../job-board/relink");
 
-async function seedJob(id: string, submitterUserId: string | null, submitterEmail: string, sourceKind = "direct") {
+async function seedJob(id: string, submitterUserId: string | null, submitterEmail: string) {
   const now = new Date().toISOString();
-  await db.prepare(`INSERT INTO board_jobs (id, source_kind, company, title, description, submitter_user_id, submitter_email, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?)`).bind(id, sourceKind, "Brand", "Role", "Brief", submitterUserId, submitterEmail, now, now).run();
+  await db.prepare(`INSERT INTO board_jobs (id, company, title, description, submitter_user_id, submitter_email, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?)`).bind(id, "Brand", "Role", "Brief", submitterUserId, submitterEmail, now, now).run();
 }
 const owner = (id: string) => db.prepare("SELECT submitter_user_id AS u, updated_at AS t FROM board_jobs WHERE id=?").bind(id).first<{ u: string | null; t: string }>();
 
@@ -87,7 +84,6 @@ test("signing in with a verified email takes over that email's listings from bef
   await seedJob("orphan-2", "neon-user-2", "brand@example.com");
   await seedJob("owned", "live-owner", "brand@example.com"); // an account that exists keeps its listing
   await seedJob("someone-else", "neon-user-3", "else@example.com");
-  await seedJob("external", null, "brand@example.com", "external");
   const before = await owner("orphan-1");
 
   await auth.api.signInMagicLink({ body: { email: "brand@example.com", callbackURL: "/dashboard" }, headers: headers() });
@@ -102,7 +98,6 @@ test("signing in with a verified email takes over that email's listings from bef
   assert.equal((await owner("orphan-1"))?.t, before?.t, "the review's concurrency token is untouched");
   assert.equal((await owner("owned"))?.u, "live-owner");
   assert.equal((await owner("someone-else"))?.u, "neon-user-3");
-  assert.equal((await owner("external"))?.u, null);
 });
 
 test("an unverified email claims nothing", async () => {

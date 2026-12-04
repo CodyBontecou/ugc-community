@@ -284,7 +284,7 @@ export function SubmissionForm() {
         </div>
         <p className="mt-4 font-[family-name:var(--font-display)] text-[28px] leading-none text-warm-gray-900">{previewPay}</p>
         <p className="mt-1 text-xs text-warm-gray-600">{PAY_LABELS[payType]}</p>
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-dashed border-peach-300/70 pt-3.5"><span className="rounded-full bg-rose-soft px-2.5 py-1 text-xs font-semibold text-rose-deep">Posted directly</span><span className="text-xs text-warm-gray-600">After review</span></div>
+        <div className="mt-4 border-t border-dashed border-peach-300/70 pt-3.5"><span className="text-xs text-warm-gray-600">Goes live after review</span></div>
       </div>
       <ul className="space-y-2.5 rounded-3xl bg-peach-100/80 p-5 text-sm text-warm-gray-700 max-lg:hidden">
         {["Free to post", "Reviewed before it goes live", "Your contact email stays private"].map(item => <li key={item} className="flex items-center gap-2.5"><Check size={15} aria-hidden="true" className="shrink-0 text-clay" />{item}</li>)}

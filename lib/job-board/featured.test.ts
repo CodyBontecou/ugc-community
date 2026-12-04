@@ -1,12 +1,12 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
 import type { BoardJob } from "./model";
 import { reviewJob, submitDirectJob, type ReviewInput } from "./store";
 import { listBoardJobs, boardFilterSnapshot } from "./search";
 import { applyAgentDecision } from "./agent-review";
+import { applyJobBoardMigrations } from "./test-migrations";
 import {
   activeFeaturedCount, createFeaturedCheckout, currentFeaturedPrice, featurableJob, FeatureUnavailable, FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS,
   FEATURED_STEP_CENTS, featuredPriceCents, priceLabel, recordFeaturedPayment,
@@ -17,10 +17,7 @@ const mf = new Miniflare({ modules: true, script: "export default { fetch() { re
 const db = (await mf.getBindings<{ JOB_BOARD: D1Database }>()).JOB_BOARD;
 const future = new Date(Date.now() + 30 * 86400_000).toISOString();
 before(async () => {
-  for (const file of ["0001_job_board.sql", "0002_applications.sql", "0006_featured_listings.sql", "0008_structured_submissions.sql"]) {
-    const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
-    for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
-  }
+  await applyJobBoardMigrations(db);
 });
 after(async () => { await mf.dispose(); });
 
@@ -74,7 +71,7 @@ test("featured listings sort first and expire the cached feed when the feature e
   await review(featured, "publish");
   await review(plain, "publish");
   await recordFeaturedPayment(db, paid(featured));
-  const { jobs } = await listBoardJobs(db, { q: "", source: "", pay: "", page: 1 });
+  const { jobs } = await listBoardJobs(db, { q: "", pay: "", page: 1 });
   const featuredRows = jobs.filter(job => job.featured_until && job.featured_until > new Date().toISOString());
   assert.deepEqual(jobs.slice(0, featuredRows.length).map(job => job.id), featuredRows.map(job => job.id));
   assert.ok(featuredRows.some(job => job.id === featured));
@@ -82,7 +79,7 @@ test("featured listings sort first and expire the cached feed when the feature e
   const snapshot = await boardFilterSnapshot(db);
   assert.ok(snapshot.validUntil <= Date.parse((await row(featured))!.featured_until!));
   // Well after the window, the order falls back to publication date.
-  const { jobs: laterJobs } = await listBoardJobs(db, { q: "", source: "", pay: "", page: 1 }, new Date(Date.now() + 15 * 86400_000).toISOString());
+  const { jobs: laterJobs } = await listBoardJobs(db, { q: "", pay: "", page: 1 }, new Date(Date.now() + 15 * 86400_000).toISOString());
   assert.ok(laterJobs.findIndex(job => job.id === plain) < laterJobs.findIndex(job => job.id === featured));
 });
 
@@ -163,13 +160,10 @@ test("active spots count live features and paid listings in review, not refunded
   const fresh = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
   try {
     const local = (await fresh.getBindings<{ JOB_BOARD: D1Database }>()).JOB_BOARD;
-    for (const file of ["0001_job_board.sql", "0006_featured_listings.sql", "0008_structured_submissions.sql"]) {
-      const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
-      for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await local.prepare(statement).run();
-    }
+    await applyJobBoardMigrations(local);
     const now = "2026-12-04T12:00:00.000Z", insert = (id: string, status: string, paid: string | null, until: string | null, refunded: string | null = null) =>
-      local.prepare(`INSERT INTO board_jobs (id,source_kind,status,company,title,description,created_at,updated_at,featured_paid_at,featured_until,featured_refunded_at)
-        VALUES (?,'direct',?,'Brand','Role','Brief',?,?,?,?,?)`).bind(id, status, now, now, paid, until, refunded);
+      local.prepare(`INSERT INTO board_jobs (id,status,company,title,description,created_at,updated_at,featured_paid_at,featured_until,featured_refunded_at)
+        VALUES (?,?,'Brand','Role','Brief',?,?,?,?,?)`).bind(id, status, now, now, paid, until, refunded);
     await local.batch([
       insert("live", "published", now, "2026-12-10T00:00:00.000Z"),
       insert("in-review", "pending_review", now, null),

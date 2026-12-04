@@ -1,7 +1,7 @@
 import type { D1Database } from "@/cloudflare-env";
 
 // Paid "featured listing" upgrade. Posting stays free; a brand can pay once to
-// pin its direct listing above the rest of the feed for FEATURED_DAYS after it
+// pin its listing above the rest of the feed for FEATURED_DAYS after it
 // is published. Listings are still reviewed first, and a listing an admin
 // rejects is refunded automatically (the review agent can only flag it).
 import { FEATURED_CURRENCY, FEATURED_DAYS, FEATURED_KIND, featuredPriceCents, featuredUntil } from "./featured-terms";
@@ -19,16 +19,16 @@ export async function currentFeaturedPrice(db: D1Database, now = new Date().toIS
 }
 
 export interface FeaturableJob {
-  id: string; title: string; company: string; status: string; source_kind: string; submitter_user_id: string | null;
+  id: string; title: string; company: string; status: string; submitter_user_id: string | null;
   closing_at: string | null; featured_paid_at: string | null; featured_refunded_at: string | null;
 }
 export class FeatureUnavailable extends Error {}
 
 /** Returns the job when its owner may buy the upgrade, otherwise throws FeatureUnavailable. */
 export async function featurableJob(db: D1Database, jobId: string, userId: string, now = new Date().toISOString()) {
-  const job = await db.prepare(`SELECT id, title, company, status, source_kind, submitter_user_id, closing_at, featured_paid_at, featured_refunded_at
+  const job = await db.prepare(`SELECT id, title, company, status, submitter_user_id, closing_at, featured_paid_at, featured_refunded_at
     FROM board_jobs WHERE id=?`).bind(jobId).first<FeaturableJob>();
-  if (!job || job.source_kind !== "direct" || job.submitter_user_id !== userId) throw new FeatureUnavailable("Listing not found");
+  if (!job || job.submitter_user_id !== userId) throw new FeatureUnavailable("Listing not found");
   if (job.featured_paid_at && !job.featured_refunded_at) throw new FeatureUnavailable("This listing is already featured");
   if (job.featured_refunded_at) throw new FeatureUnavailable("This listing can no longer be featured");
   if (!["pending_review", "published"].includes(job.status)) throw new FeatureUnavailable("Only listings that are awaiting review or published can be featured");

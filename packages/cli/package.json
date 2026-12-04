@@ -1,6 +1,6 @@
 {
   "name": "ugc-community-cli",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Official read-only CLI for ugc.community public UGC jobs",
   "type": "module",
   "bin": {

@@ -1,23 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
 import { listBoardJobs } from "./search";
+import { applyJobBoardMigrations } from "./test-migrations";
 
 test("parallel feed reads preserve pagination, out-of-range recovery, and expiry", async () => {
   const mf = new Miniflare({ modules: true, script: "export default {fetch(){return new Response('test')}}", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
   try {
     const { JOB_BOARD: db } = await mf.getBindings<{ JOB_BOARD: D1Database }>();
-    for (const file of ["0001_job_board.sql", "0002_applications.sql", "0006_featured_listings.sql", "0008_structured_submissions.sql"]) {
-      const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
-      for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
-    }
+    await applyJobBoardMigrations(db);
     const now = "2026-10-25T12:00:00.000Z";
-    await db.batch(Array.from({ length: 23 }, (_, i) => db.prepare("INSERT INTO board_jobs (id, source_kind, status, company, title, description, created_at, updated_at, published_at) VALUES (?, 'direct', 'published', 'Example', 'UGC opportunity', 'Create one product video.', ?, ?, ?)").bind(`job-${String(i).padStart(3, "0")}`, now, now, now)));
+    await db.batch(Array.from({ length: 23 }, (_, i) => db.prepare("INSERT INTO board_jobs (id, status, company, title, description, created_at, updated_at, published_at) VALUES (?, 'published', 'Example', 'UGC opportunity', 'Create one product video.', ?, ?, ?)").bind(`job-${String(i).padStart(3, "0")}`, now, now, now)));
     await db.prepare("UPDATE board_jobs SET closing_at='2026-10-24T12:00:00.000Z' WHERE id='job-000'").run();
-    await db.prepare("UPDATE board_jobs SET source_kind='external', verified_at='2026-10-01T12:00:00.000Z' WHERE id='job-001'").run();
-    const filters = { q: "", source: "", pay: "", page: 1 };
+    await db.prepare("UPDATE board_jobs SET status='closed' WHERE id='job-001'").run();
+    const filters = { q: "", pay: "", page: 1 };
     const first = await listBoardJobs(db, filters, now);
     assert.equal(first.total, 21);
     assert.equal(first.page, 1);

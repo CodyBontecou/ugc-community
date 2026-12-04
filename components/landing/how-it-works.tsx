@@ -3,8 +3,8 @@
 import { motion } from "framer-motion";
 
 const steps = [
-  { step: "01", title: "Find a brief that fits", description: "Search the feed and filter by source or compensation. Check whether a role offers guaranteed cash, variable pay, or gifted products." },
-  { step: "02", title: "Read the terms", description: "Review the deliverables, eligibility, usage rights, source date, and closing date. External details that were not stated stay visibly marked." },
+  { step: "01", title: "Find a brief that fits", description: "Search the feed and filter by compensation. Check whether a role offers guaranteed cash, variable pay, or gifted products." },
+  { step: "02", title: "Read the terms", description: "Review the deliverables, eligibility, usage rights, and closing date before you apply." },
   { step: "03", title: "Apply directly", description: "Use the original application destination to reach the employer. Brands handle applications through their own process." },
 ];
 

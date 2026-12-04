@@ -14,6 +14,7 @@ export const propertiesSchema = z.object({
   seconds: z.number().int().min(0).max(60).optional(),
   hasQuery: z.boolean().optional(),
   pay: z.enum(["cash", "mixed", "gifted_or_unpaid", "affiliate", "performance_only", "unspecified", "other", "all"]).optional(),
+  // No longer sent (listings have no source filter since December 2026); accepted so pages cached before then still record.
   source: z.enum(["external", "direct", "all"]).optional(),
   page: z.number().int().min(1).max(10000).optional(),
 }).strict();

@@ -1,12 +1,12 @@
 import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { Miniflare } from "miniflare";
 import { analyticsPath, batchSchema, referralSource, reportDays, SESSION_COOKIE, type EventBatch } from "./model";
 import { writeEvents, writeServerEvent, pruneEvents } from "./store";
 import { analyticsReport, reportCsv } from "./report";
 import { collectEvents } from "./ingest";
 import type { D1Database } from "@/cloudflare-env";
+import { applyJobBoardMigrations } from "../job-board/test-migrations";
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
 const db = await mf.getD1Database("JOB_BOARD") as unknown as D1Database;
 const now = new Date("2026-10-25T16:00:00.000Z");
@@ -15,10 +15,7 @@ function batch(events: { name: EventBatch["events"][number]["name"]; path?: stri
   return { consent: true, sessionId: id, source: "chatgpt", device: "mobile", events: events.map(event => ({ id: crypto.randomUUID(), name: event.name, path: event.path || "/", properties: event.properties || {}, occurredAt: new Date(now.getTime() - 60_000 + (event.at || 0) * 1000).toISOString() })) };
 }
 before(async () => {
-  for (const name of ["0001_job_board", "0004_behavior_analytics"]) {
-    const sql = await readFile(new URL(`../../migrations/job-board/${name}.sql`, import.meta.url), "utf8");
-    for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
-  }
+  await applyJobBoardMigrations(db);
 });
 after(async () => { await mf.dispose(); });
 beforeEach(async () => { await db.prepare("DELETE FROM analytics_events").run(); });

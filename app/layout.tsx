@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://ugc.community"),
   title: "ugc.community — UGC Job Board & Creator Opportunities",
   description:
-    "Find UGC jobs and brand opportunities in one searchable feed. Browse reviewed external opportunities and directly posted jobs. Free for creators.",
+    "Find UGC jobs and brand opportunities in one searchable feed. Browse reviewed jobs posted by brands. Free for creators.",
   other: { "is-agentic-site-type": "app" },
   keywords: [
     "UGC",

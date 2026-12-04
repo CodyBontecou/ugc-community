@@ -3,7 +3,7 @@ import { boardFilterSnapshot, listBoardJobs, type JobFilters } from "@/lib/job-b
 import { PAY_TYPES } from "@/lib/job-board/display";
 export function feedFilters(params: Record<string, string | string[] | undefined>): JobFilters {
   const one = (key: string) => typeof params[key] === "string" ? params[key] as string : "";
-  return { q: one("q").trim().slice(0, 100), source: ["external", "direct"].includes(one("source")) ? one("source") : "", pay: PAY_TYPES.some(type => type === one("pay")) ? one("pay") : "", page: Number(one("page")) || 1 };
+  return { q: one("q").trim().slice(0, 100), pay: PAY_TYPES.some(type => type === one("pay")) ? one("pay") : "", page: Number(one("page")) || 1 };
 }
 export async function publicFeed(db: D1Database, filters: JobFilters) {
   const now = new Date().toISOString();

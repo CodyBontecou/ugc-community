@@ -8,7 +8,7 @@ export function Footer() {
         <div className="mb-12">
           <BrandLink light iconSize={36} className="mb-6" />
           <p className="text-sm leading-relaxed max-w-[280px] mb-6">
-            Find your next UGC opportunity. Collected jobs and brand-posted briefs in one place.
+            Find your next UGC opportunity. Reviewed briefs posted by brands, in one place.
           </p>
           <nav aria-label="Site information" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
             <Link prefetch={false} href="/jobs" className="hover:text-white">Browse jobs</Link>

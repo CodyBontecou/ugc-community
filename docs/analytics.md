@@ -19,11 +19,11 @@ Events are retained for 90 days. The existing daily authenticated `/api/cron/cle
 | `page_view` | Initial visit or client route/query navigation to an allowlisted page |
 | `page_engagement` | Focused, visible page time, emitted every 15 seconds and on departure |
 | `scroll_depth` | First reach of 25%, 50%, 75%, or 100% of document height per navigation |
-| `job_search` | Filtered results view, including query presence, allowlisted pay/source filters, and page number; no search terms |
+| `job_search` | Filtered results view, including query presence, allowlisted pay filter, and page number; no search terms (a source filter was sent until 2026-12-04) |
 | `job_impression` | At least 50% of a listing summary visible continuously for one second in a visible, focused tab |
 | `job_brief_open` | Native disclosure opened, or legacy brief control expanded |
 | `apply_click` | Apply link clicked, with public job ID and email/external destination category |
-| `source_click` | Original source opened separately from applying |
+| `source_click` | Original source opened separately from applying (no longer sent since 2026-12-04: listings have no source link) |
 | `navigation_click` | Internal navigation to a coarse destination category |
 | `form_start` | First focus within a recognized form per navigation |
 | `form_submit` | Browser submit event; this is an attempt, not a completed conversion |
