@@ -14,7 +14,7 @@ The creator program ran on infrastructure separate from the job board:
 
 ## What replaced it
 
-- Accounts (better-auth `users`, `sessions`, `accounts`, `verifications`) live in the `JOB_BOARD` D1 database (`migrations/job-board/0007_auth.sql`), which started empty: everyone signs up again. Job-board rows created before the cutover (6 quick-apply profiles and 23 submitted jobs, none live, no applications) still hold the old Neon user ids, so their owners no longer see them.
+- Accounts (better-auth `users`, `sessions`, `accounts`, `verifications`) live in the `JOB_BOARD` D1 database (`migrations/job-board/0007_auth.sql`), which started empty: everyone signs up again. Job-board rows created before the cutover (6 quick-apply profiles and 23 submitted jobs, none live, no applications) still hold the old Neon user ids. A submitted job returns to its owner when they sign in with a verified email matching its contact email (`lib/job-board/relink.ts`, run on every sign-in); only jobs whose owner account no longer exists move. The 6 profiles store no email and the Neon accounts that mapped their ids are gone (unreachable on December 4, 2026), so those creators make a new profile.
 - Portfolio subdomains redirect (301) to `https://ugc.community/`.
 - Quick-apply creator profiles in D1 (`board_creator_profiles`) are the current creator profile.
 
