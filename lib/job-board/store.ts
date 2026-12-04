@@ -1,6 +1,7 @@
 import { featuredUntil } from "./featured-terms";
 import type { D1Database } from "@/cloudflare-env";
 import { safeLink, submissionSchema, type BoardJob, type Submission, type SourceSnapshot } from "./model";
+import { baseDomain, checkApplicationLink, reviewFlags, stripReferral, toStoredSubmission, type LinkCheck, type ReviewFlag, type StructuredSubmission } from "./structured";
 import { isReviewCandidate } from "./candidates";
 
 function insertCandidate(db: D1Database, row: SourceSnapshot, now: string, changed: boolean) {
@@ -56,21 +57,48 @@ export async function storeSources(db: D1Database, rows: SourceSnapshot[]) {
   }
 }
 
-export async function submitDirectJob(db: D1Database, input: Submission, user: { id: string; email: string }) {
+export interface SubmissionExtras { companyWebsite: string; terms: unknown; flags: ReviewFlag[] }
+
+export async function submitDirectJob(db: D1Database, input: Submission, user: { id: string; email: string }, extras?: SubmissionExtras) {
   const data = submissionSchema.parse(input);
   const id = crypto.randomUUID(), now = new Date().toISOString();
   // The server supplies the signed-in account ID for the daily cap.
   // Submissions never publish themselves.
   const saved = await db.prepare(`INSERT INTO board_jobs
     (id, source_kind, company, title, description, compensation_type, compensation_text, cash_amount, deliverables, eligibility,
-      usage_rights, application_url, application_email, closing_at, submitter_user_id, submitter_email, created_at, updated_at)
-    SELECT ?, 'direct', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      usage_rights, application_url, application_email, closing_at, submitter_user_id, submitter_email, created_at, updated_at,
+      company_website, submission_terms, review_flags)
+    SELECT ?, 'direct', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     WHERE (SELECT COUNT(*) FROM board_jobs WHERE submitter_user_id=? AND created_at>=?) < 5`)
     .bind(id, data.company, data.title, data.description, data.compensationType, data.compensationText, data.cashAmount, data.deliverables,
-      data.eligibility, data.usageRights, data.applicationUrl, data.applicationEmail || null, data.closingAt, user.id, user.email, now, now, user.id, new Date(Date.now() - 86400_000).toISOString()).run();
+      data.eligibility, data.usageRights, data.applicationUrl, data.applicationEmail || null, data.closingAt, user.id, user.email, now, now,
+      extras?.companyWebsite ?? null, extras ? JSON.stringify(extras.terms) : null, JSON.stringify(extras?.flags ?? []),
+      user.id, new Date(Date.now() - 86400_000).toISOString()).run();
   if (!saved.meta.changes) throw new Error("Daily submission limit reached");
   return id;
 }
+
+/** Earlier submissions from the same account or the same brand website, for the repeat-submitter flag. */
+export async function priorSubmissionCount(db: D1Database, userId: string, companyWebsite: string) {
+  const domain = baseDomain(new URL(companyWebsite).hostname);
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM board_jobs WHERE source_kind='direct' AND (submitter_user_id=?
+    OR (company_website IS NOT NULL AND (lower(company_website) LIKE ? OR lower(company_website) LIKE ?)))`)
+    .bind(userId, `%://${domain}%`, `%.${domain}%`).first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+/** A brand's structured submission: clean the link, check it, flag what review should look at, and save it pending. */
+export async function submitStructuredJob(db: D1Database, input: StructuredSubmission, user: { id: string; email: string }, check: (url: string) => Promise<LinkCheck> = checkApplicationLink) {
+  const { url, removed } = stripReferral(input.applicationUrl);
+  const link = await check(url);
+  if (link === "missing") throw new SubmissionError("Your application link returns \"not found\". Check it and try again.");
+  const flags = reviewFlags(input, { removedParams: removed, link, priorSubmissions: await priorSubmissionCount(db, user.id, input.companyWebsite) });
+  const { contactEmail: _contact, applicationEmail: _apply, ...terms } = input;
+  return submitDirectJob(db, toStoredSubmission(input, url), user, { companyWebsite: new URL(input.companyWebsite).href, terms, flags });
+}
+
+/** A submission problem the brand can fix; its message is safe to show them. */
+export class SubmissionError extends Error {}
 
 export interface ReviewInput {
   id: string; expectedUpdatedAt: string; action: "publish" | "reject" | "close";

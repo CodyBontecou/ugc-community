@@ -17,7 +17,7 @@ const mf = new Miniflare({ modules: true, script: "export default { fetch() { re
 const db = (await mf.getBindings<{ JOB_BOARD: D1Database }>()).JOB_BOARD;
 const future = new Date(Date.now() + 30 * 86400_000).toISOString();
 before(async () => {
-  for (const file of ["0001_job_board.sql", "0002_applications.sql", "0006_featured_listings.sql"]) {
+  for (const file of ["0001_job_board.sql", "0002_applications.sql", "0006_featured_listings.sql", "0008_structured_submissions.sql"]) {
     const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
     for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
   }
@@ -163,7 +163,7 @@ test("active spots count live features and paid listings in review, not refunded
   const fresh = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
   try {
     const local = (await fresh.getBindings<{ JOB_BOARD: D1Database }>()).JOB_BOARD;
-    for (const file of ["0001_job_board.sql", "0006_featured_listings.sql"]) {
+    for (const file of ["0001_job_board.sql", "0006_featured_listings.sql", "0008_structured_submissions.sql"]) {
       const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
       for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await local.prepare(statement).run();
     }

@@ -4,6 +4,12 @@ import { supplyReport } from "@/lib/job-board/search";
 import type { BoardJob } from "@/lib/job-board/model";
 import { ReviewForm } from "@/components/job-board/review-form";
 export const dynamic = "force-dynamic";
+function ReviewFlags({ value }: { value?: string }) {
+  let flags: { code: string; message: string }[] = [];
+  try { flags = JSON.parse(value || "[]"); } catch { /* older rows */ }
+  if (!flags.length) return null;
+  return <ul aria-label="Review flags" className="mt-3 space-y-1 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{flags.map(flag => <li key={flag.code}>⚑ {flag.message}</li>)}</ul>;
+}
 export default async function OpportunityReviewPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   if (!await boardAdmin()) redirect("/sign-in");
   try {
@@ -20,7 +26,7 @@ export default async function OpportunityReviewPage({ searchParams }: { searchPa
       {Number(report.stats?.errors) > 0 && <p role="alert" className="text-red-700">{report.stats?.errors} export imports need attention.</p>}
       <a href="/api/job-board/supply" className="inline-block text-sm underline underline-offset-4">Download supply report (JSON)</a>
       <h3 className="text-3xl">Review queue & listings</h3>
-      {rows.results.map(job => <article key={job.id} className="rounded-[28px] border border-warm-gray-200 bg-white p-6"><div className="flex flex-wrap gap-3 text-xs text-warm-gray-600 mb-3"><span>{job.source_kind === "external" ? "External opportunity" : "Posted directly"}</span><span>{job.status}</span><span>Original date: {job.source_published_at || "Not captured"}</span></div><h4 className="text-2xl mb-3">{job.company}: {job.title}</h4>{job.source_url && <a href={job.source_url} target="_blank" rel="noopener noreferrer" className="underline text-sm">Review original source</a>}{job.source_kind === "direct" && <p className="text-sm text-warm-gray-600 mt-3">Private submission contact: {job.submitter_email || "Not provided"}. Contact ownership is not automatically verified.</p>}<SourceText sourceKey={job.source_key} /><details className="mt-4"><summary className="cursor-pointer font-medium">Review and edit listing</summary><ReviewForm job={job} /></details></article>)}
+      {rows.results.map(job => <article key={job.id} className="rounded-[28px] border border-warm-gray-200 bg-white p-6"><div className="flex flex-wrap gap-3 text-xs text-warm-gray-600 mb-3"><span>{job.source_kind === "external" ? "External opportunity" : "Posted directly"}</span><span>{job.status}</span><span>Original date: {job.source_published_at || "Not captured"}</span></div><h4 className="text-2xl mb-3">{job.company}: {job.title}</h4>{job.source_url && <a href={job.source_url} target="_blank" rel="noopener noreferrer" className="underline text-sm">Review original source</a>}{job.source_kind === "direct" && <p className="text-sm text-warm-gray-600 mt-3">Private submission contact: {job.submitter_email || "Not provided"}. Contact ownership is not automatically verified.</p>}{job.company_website && <p className="text-sm text-warm-gray-600 mt-1">Brand website: <a href={job.company_website} target="_blank" rel="noopener noreferrer" className="underline">{job.company_website}</a></p>}<ReviewFlags value={job.review_flags} /><SourceText sourceKey={job.source_key} /><details className="mt-4"><summary className="cursor-pointer font-medium">Review and edit listing</summary><ReviewForm job={job} /></details></article>)}
       <nav className="flex justify-between text-sm" aria-label="Review pagination">{page > 1 ? <a href={`?page=${page - 1}`} className="underline">Previous</a> : <span />}{page * 20 < total && <a href={`?page=${page + 1}`} className="underline">Next</a>}</nav>
     </div>;
   } catch { return <p role="alert" className="p-6 bg-white rounded-2xl">The review queue is temporarily unavailable. Check the job-board binding and migrations.</p>; }
