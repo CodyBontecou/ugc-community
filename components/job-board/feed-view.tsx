@@ -56,11 +56,11 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
             {activeFilters.length > 0 && <div className="flex flex-wrap items-center gap-2">{activeFilters.map(filter => <Link prefetch={false} key={filter.key} href={filterUrl(filter.key)} aria-label={`Remove ${filter.label} filter`} className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full bg-peach-100 px-3 text-[13px] font-medium text-clay hover:bg-peach-200"><span className="truncate">{filter.label}</span><X size={12} aria-hidden="true" className="shrink-0" /></Link>)}<Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex min-h-8 items-center px-1 font-semibold text-clay hover:underline">Clear all</Link></div>}
           </div>
 
-          {!result ? <div role="alert" className="border-t border-peach-100 px-6 py-14 text-center"><h2 className="mb-3 text-3xl">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div> : !result.jobs.length ? <div className="border-t border-peach-100 px-6 py-14 text-center">
-            <h2 className="mb-3 text-3xl">{activeFilters.length ? "No matching opportunities" : "New opportunities are on the way"}</h2>
-            <p className="mx-auto mb-6 max-w-md text-sm text-warm-gray-600">{activeFilters.length ? "Try another keyword or clear your filters." : "We’re reviewing the first briefs. Hiring a UGC creator? Post your role for free."}</p>
-            <Link prefetch={false} href={activeFilters.length ? `${basePath}#jobs` : "/post-job"} className="inline-flex min-h-11 items-center rounded-full border border-warm-gray-200 px-5 text-sm font-medium hover:bg-peach-100">{activeFilters.length ? "Clear filters" : "Post a free job"}</Link>
-          </div> : <JobTable jobs={result.jobs} />}
+          {!result ? <div role="alert" className="border-t border-peach-100 px-6 py-14 text-center"><h2 className="mb-3 text-3xl">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div> : !result.jobs.length ? activeFilters.length ? <div className="border-t border-peach-100 px-6 py-14 text-center">
+            <h2 className="mb-3 text-3xl">No matching opportunities</h2>
+            <p className="mx-auto mb-6 max-w-md text-sm text-warm-gray-600">Try another keyword or clear your filters.</p>
+            <Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex min-h-11 items-center rounded-full border border-warm-gray-200 px-5 text-sm font-medium hover:bg-peach-100">Clear filters</Link>
+          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} />}
 
           {result && result.total > result.pageSize && <nav aria-label="Job pagination" className="flex items-center justify-between gap-2 border-t border-peach-100 px-3 py-3 text-sm sm:px-6">
             {result.page > 1 ? <Link prefetch={false} href={filterUrl(undefined, result.page - 1)} className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-field-line bg-surface px-4 font-medium hover:bg-peach-100"><ArrowLeft size={15} aria-hidden="true" />Previous</Link> : <span className="inline-flex min-h-11 items-center gap-2 px-4 text-warm-gray-400"><ArrowLeft size={15} aria-hidden="true" />Previous</span>}
@@ -72,5 +72,49 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
         <p className="mt-4 text-center text-xs text-warm-gray-600">Free to browse · Reviewed before publication · Quick apply by email where accepted</p>
       </div>
     </section>
+  );
+}
+
+export const EMPTY_BOARD_STEPS = [
+  { title: "Brands post their roles", body: "Brands post UGC briefs directly on ugc.community. Each one is reviewed for clear pay terms and a way to apply before it is published." },
+  { title: "Compare pay before you apply", body: "Listings show whether a role pays cash, product, performance bonuses, or a mix, along with the deliverables and usage rights." },
+  { title: "Apply with one profile", body: "Create a quick-apply profile once and send it to any brand that accepts applications by email." },
+];
+
+export const EMPTY_BOARD_GUIDES = [
+  { href: "/tutorials/find-paid-ugc-jobs", label: "Where to find paid UGC jobs" },
+  { href: "/tutorials/apply-for-ugc-jobs", label: "How to apply for UGC jobs as a beginner" },
+  { href: "/tutorials/compare-ugc-compensation", label: "How to compare UGC pay and deliverables" },
+  { href: "/tutorials/ugc-job-brief-template", label: "UGC job brief template for brands" },
+];
+
+// Shown while the board has no published jobs, so the listing explains how it
+// works and points to guides instead of rendering an empty page (a soft 404).
+function EmptyBoard() {
+  return (
+    <div className="border-t border-peach-100 px-6 py-12 sm:px-10">
+      <div className="text-center">
+        <h2 className="mb-3 text-3xl">New opportunities are on the way</h2>
+        <p className="mx-auto mb-8 max-w-xl text-sm text-warm-gray-600">We’re reviewing the first briefs. Here’s how the board works and how to get ready before they go live.</p>
+      </div>
+      <h3 className="sr-only">How the job board works</h3>
+      <ol className="mx-auto mb-8 grid max-w-4xl gap-4 text-left sm:grid-cols-3">
+        {EMPTY_BOARD_STEPS.map((step, index) => (
+          <li key={step.title} className="rounded-2xl bg-peach-100/60 p-4">
+            <p className="mb-1 text-xs font-semibold tabular-nums text-warm-gray-600">Step {index + 1}</p>
+            <p className="mb-2 text-sm font-semibold text-warm-gray-900">{step.title}</p>
+            <p className="text-sm text-warm-gray-600">{step.body}</p>
+          </li>
+        ))}
+      </ol>
+      <div className="mx-auto max-w-4xl text-left">
+        <h3 className="mb-3 text-sm font-semibold text-warm-gray-900">Guides for creators and brands</h3>
+        <ul className="mb-8 grid gap-2 text-sm sm:grid-cols-2">
+          {EMPTY_BOARD_GUIDES.map(guide => <li key={guide.href}><Link prefetch={false} href={guide.href} className="font-medium text-rose-deep underline underline-offset-4">{guide.label}</Link></li>)}
+          <li><Link prefetch={false} href="/tutorials" className="font-medium text-rose-deep underline underline-offset-4">All UGC guides and tutorials</Link></li>
+        </ul>
+      </div>
+      <p className="text-center text-sm text-warm-gray-600">Hiring a UGC creator? <Link prefetch={false} href="/post-job" className="ms-1 inline-flex min-h-11 items-center rounded-full border border-warm-gray-200 px-5 font-medium text-warm-gray-900 hover:bg-peach-100">Post a free job</Link></p>
+    </div>
   );
 }
