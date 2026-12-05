@@ -1,6 +1,6 @@
 # Creator database (retired)
 
-This product was retired on October 24, 2026. Its five-minute cron is disabled, `/database` redirects to `/jobs`, and its former APIs return 410. The historical architecture below is retained for reference. See `job-board.md` for current operations.
+This product was retired on October 24, 2026. Its five-minute cron is disabled, `/database` redirects to `/jobs`, and its former APIs return 410. All its data (144 matched creators, 3 import records and the sync state) was deleted from `ugc-creator-database` on 2026-12-05 at the owner's request; the tables remain, empty. The `subscrape-exports` bucket no longer exists. The historical architecture below is retained for reference. See `job-board.md` for current operations.
 
 The creator database reads private Subscrape uploads from the `subscrape-exports` R2 bucket and indexes them in the `ugc-creator-database` D1 database. It does not change Subscrape or expose the raw bucket.
 
