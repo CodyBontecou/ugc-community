@@ -1,13 +1,14 @@
 import { ArrowUpRight } from "lucide-react";
 import type { CreatorProfile } from "@/lib/job-board/profiles";
 import { CustomSpaceFrame } from "./custom-space-frame";
+import type { PublicSpace } from "@/lib/job-board/spaces";
 
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join("") || "·";
 }
 
 /** The profile card, and under it the creator's own HTML/CSS space when they have one switched on. */
-export function CreatorProfileView({ profile, headingLevel = 2, space }: { profile: CreatorProfile; headingLevel?: 1 | 2; space?: { html: string; css: string } | null }) {
+export function CreatorProfileView({ profile, headingLevel = 2, space }: { profile: CreatorProfile; headingLevel?: 1 | 2; space?: PublicSpace | null }) {
   const Name = headingLevel === 1 ? "h1" : "h2";
   const links = [["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]].filter(([, url]) => url);
   const tags = [profile.location, ...profile.niches.split(",")].map(value => value?.trim()).filter(Boolean);
@@ -26,6 +27,6 @@ export function CreatorProfileView({ profile, headingLevel = 2, space }: { profi
       {links.length > 0 && <div className="flex flex-wrap gap-2">{links.map(([label, url]) => <a key={label} href={url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-field-line bg-surface px-4 text-sm font-semibold text-warm-gray-800 hover:bg-peach-100">{label}<ArrowUpRight size={14} aria-hidden="true" /></a>)}</div>}
     </div>
   </article>
-  {space && <section aria-label={`${profile.name}’s space`} className="min-w-0"><CustomSpaceFrame title={`${profile.name}’s space`} html={space.html} css={space.css} /></section>}
+  {space && <section aria-label={`${profile.name}’s space`} className="min-w-0"><CustomSpaceFrame title={`${profile.name}’s space`} html={space.html} css={space.css} videos={space.videos} /></section>}
   </>;
 }

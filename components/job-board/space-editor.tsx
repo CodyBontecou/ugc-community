@@ -1,9 +1,13 @@
 "use client";
-import { useState, type ChangeEvent } from "react";
-import { SPACE_LIMITS, SPACE_STARTER } from "@/lib/job-board/profile-space";
+import { useRef, useState, type ChangeEvent } from "react";
+import { SPACE_LIMITS, SPACE_STARTER, resolveUploads } from "@/lib/job-board/profile-space";
 import type { CreatorSpace } from "@/lib/job-board/spaces";
+import type { SpaceUpload } from "@/lib/job-board/space-media";
+import { VIDEO_PLATFORMS, parseVideoUrl } from "@/lib/job-board/space-video";
 import { CustomSpaceFrame } from "./custom-space-frame";
 
+/** Mirrors MEDIA_LIMITS.maxUploads in lib/job-board/space-media.ts, which is server-only. */
+const MEDIA_MAX_UPLOADS = 30;
 const SITE = (process.env.NEXT_PUBLIC_APP_URL || "https://ugc.community").replace(/\/$/, "");
 export const SKILL_PATH = "/skills/ugc-profile-space/SKILL.md";
 const INSTALL = `mkdir -p ~/.claude/skills/ugc-profile-space && curl -fsSL ${SITE}${SKILL_PATH} -o ~/.claude/skills/ugc-profile-space/SKILL.md`;
@@ -12,8 +16,11 @@ const INSTALL = `mkdir -p ~/.claude/skills/ugc-profile-space && curl -fsSL ${SIT
  * The advanced, MySpace-style part of the profile: the creator's own HTML and CSS, shown under their profile card.
  * The preview is the same sandboxed frame brands see, at the card's width.
  */
-export function SpaceEditor({ initial, name }: { initial: CreatorSpace | null; name: string }) {
+export function SpaceEditor({ initial, initialUploads, name }: { initial: CreatorSpace | null; initialUploads: SpaceUpload[]; name: string }) {
   const [saved, setSaved] = useState(initial);
+  const [uploads, setUploads] = useState(initialUploads);
+  const [uploading, setUploading] = useState(""), [videoUrl, setVideoUrl] = useState("");
+  const code = useRef<HTMLTextAreaElement>(null);
   const [html, setHtml] = useState(initial?.html ?? SPACE_STARTER.html);
   const [css, setCss] = useState(initial?.css ?? SPACE_STARTER.css);
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
@@ -31,8 +38,8 @@ export function SpaceEditor({ initial, name }: { initial: CreatorSpace | null; n
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Could not save your space");
       if (method === "DELETE") {
-        setSaved(null); setHtml(SPACE_STARTER.html); setCss(SPACE_STARTER.css); setEnabled(true);
-        setNotice("Your space was removed from your profile.");
+        setSaved(null); setUploads([]); setHtml(SPACE_STARTER.html); setCss(SPACE_STARTER.css); setEnabled(true);
+        setNotice("Your space and its images were removed from your profile.");
         return;
       }
       const space = result.space as CreatorSpace;
@@ -40,6 +47,7 @@ export function SpaceEditor({ initial, name }: { initial: CreatorSpace | null; n
       const notes = [
         result.movedStyles ? "<style> tags from your HTML were moved into your CSS." : "",
         result.removed ? "Some code was removed: spaces can’t use scripts, forms, buttons, embeds, or images and fonts from other sites." : "",
+        result.missingUploads?.length ? `No uploaded image is called ${result.missingUploads.join(", ")}: upload it, then save again.` : "",
       ].filter(Boolean);
       setNotice([space.enabled ? "Saved. Brands see your space under your profile." : "Saved. Your space is hidden.", ...notes].join(" "));
     } catch (error) { setError(error instanceof Error ? error.message : "Could not save your space"); }
@@ -53,6 +61,47 @@ export function SpaceEditor({ initial, name }: { initial: CreatorSpace | null; n
     const text = await file.text();
     if (kind === "html") setHtml(text); else setCss(text);
     setTab(kind); setError(""); setNotice(`Loaded ${file.name}. Check the preview, then save.`);
+  }
+  /** Puts text into the HTML at the cursor (or at the end), on the HTML tab. */
+  function insertHtml(snippet: string) {
+    const area = code.current;
+    const at = tab === "html" && area ? area.selectionStart : html.length;
+    setHtml(current => `${current.slice(0, at)}${at && current[at - 1] !== "\n" ? "\n" : ""}${snippet}\n${current.slice(at)}`);
+    setTab("html");
+  }
+  async function uploadImages(event: ChangeEvent<HTMLInputElement>) {
+    const files = [...(event.target.files ?? [])];
+    event.target.value = "";
+    setError(""); setNotice("");
+    for (const file of files) {
+      setUploading(`Uploading ${file.name}…`);
+      const form = new FormData();
+      form.append("file", file);
+      try {
+        const response = await fetch("/api/job-board/space/images", { method: "POST", body: form });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || `Could not upload ${file.name}`);
+        setUploads(result.uploads);
+      } catch (error) { setError(error instanceof Error ? error.message : `Could not upload ${file.name}`); break; }
+    }
+    setUploading("");
+  }
+  async function deleteImage(upload: SpaceUpload) {
+    setError("");
+    try {
+      const response = await fetch(`/api/job-board/space/images/${upload.id}`, { method: "DELETE" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Could not delete that image");
+      setUploads(result.uploads);
+      if (html.includes(upload.file)) setNotice(`Deleted ${upload.originalName}. Remove it from your HTML too, or it shows as a broken image.`);
+    } catch (error) { setError(error instanceof Error ? error.message : "Could not delete that image"); }
+  }
+  function addVideo() {
+    const link = parseVideoUrl(videoUrl);
+    if (!link) { setError("Paste a YouTube, TikTok, Instagram or Vimeo video link."); return; }
+    insertHtml(`<ugc-video src="${link.url}"></ugc-video>`);
+    setVideoUrl(""); setError("");
+    setNotice(`Added a ${VIDEO_PLATFORMS[link.platform]} card. Its thumbnail appears after you save.`);
   }
   async function copyInstall() {
     try { await navigator.clipboard.writeText(INSTALL); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* The command stays visible to copy by hand. */ }
@@ -83,9 +132,29 @@ export function SpaceEditor({ initial, name }: { initial: CreatorSpace | null; n
           <span className={`ml-auto px-2 font-mono text-xs ${tooBig ? "text-[#FF9A8B]" : "text-[#D4CBC4]"}`}>{(size / 1000).toFixed(1)} KB of {SPACE_LIMITS.maxCodeChars / 1000} KB</span>
         </div>
         <label className="sr-only" htmlFor="space-code">{tab === "html" ? "HTML for your space" : "CSS for your space"}</label>
-        <textarea id="space-code" spellCheck={false} value={tab === "html" ? html : css} onChange={e => (tab === "html" ? setHtml : setCss)(e.target.value)}
+        <textarea ref={code} id="space-code" spellCheck={false} value={tab === "html" ? html : css} onChange={e => (tab === "html" ? setHtml : setCss)(e.target.value)}
           className="block h-96 w-full resize-y bg-[#1A1614] px-5 py-4 font-mono text-sm leading-relaxed text-[#FFE8E3] focus:outline-none" />
-        <p className="border-t border-[#453D37] px-5 py-3 text-xs leading-relaxed text-[#D4CBC4]"><strong className="text-white">HTML and CSS only.</strong> Scripts, forms, buttons and embeds are removed, and nothing loads from other sites: put small images in as data: URIs. Links open in a new tab. Your space grows to fit its content and is {SPACE_LIMITS.cardWidth}px wide on desktop, narrower on phones.</p>
+        <p className="border-t border-[#453D37] px-5 py-3 text-xs leading-relaxed text-[#D4CBC4]"><strong className="text-white">HTML and CSS only.</strong> Scripts, forms, buttons and embeds are removed, and nothing loads from other sites: put small images in as data: URIs. Links open in a new tab. Your space grows to fit its content and is as wide as your profile, from phone width up to {SPACE_LIMITS.maxWidth}px.</p>
+      </div>
+
+      <div className="space-y-3 rounded-[22px] border border-peach-200 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-semibold text-warm-gray-900">Images <span className="font-normal text-warm-gray-600">· {uploads.length} of {MEDIA_MAX_UPLOADS}</span></p>
+          <label className={fileButton}>{uploading || "Upload images"}<input type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp" disabled={Boolean(uploading)} className="sr-only" onChange={uploadImages} /></label>
+        </div>
+        <p className="text-sm text-warm-gray-600">PNG, JPEG, GIF or WebP, up to 5 MB each. Location data is removed from photos. In your code, use the inserted tag, or <code className="rounded bg-warm-gray-100 px-1">upload:file-name.jpg</code> as the image address.</p>
+        {uploads.length > 0 && <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">{uploads.map(upload => <li key={upload.id} className="overflow-hidden rounded-2xl border border-peach-200">
+          {/* eslint-disable-next-line @next/next/no-img-element -- our own uploaded file, already sized and stripped */}
+          <img src={`/space-media/${upload.file}`} alt={upload.originalName} className="aspect-[4/3] w-full bg-warm-gray-100 object-cover" />
+          <div className="space-y-1 p-2"><p className="truncate text-xs text-warm-gray-700" title={upload.originalName}>{upload.originalName}</p>
+            <div className="flex gap-1"><button type="button" onClick={() => insertHtml(`<img src="/space-media/${upload.file}" alt="">`)} className="min-h-9 flex-1 rounded-lg bg-peach-100 text-xs font-semibold text-clay">Insert</button>
+              <button type="button" onClick={() => deleteImage(upload)} aria-label={`Delete ${upload.originalName}`} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-warm-gray-700 hover:bg-peach-100">Delete</button></div></div>
+        </li>)}</ul>}
+        <div className="flex flex-wrap items-center gap-2 border-t border-peach-200 pt-3">
+          <label htmlFor="space-video" className="text-sm font-semibold text-warm-gray-900">Video card</label>
+          <input id="space-video" type="url" value={videoUrl} onChange={e => setVideoUrl(e.target.value)} placeholder="Paste a YouTube, TikTok, Instagram or Vimeo link" className="min-h-11 min-w-0 flex-1 rounded-full border-[1.5px] border-field-line bg-surface px-4 text-sm text-warm-gray-900" />
+          <button type="button" onClick={addVideo} disabled={!videoUrl.trim()} className="min-h-11 rounded-full bg-[#1A1614] px-4 text-sm font-semibold text-white disabled:opacity-50">Add video card</button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -104,7 +173,7 @@ export function SpaceEditor({ initial, name }: { initial: CreatorSpace | null; n
 
       <div className="space-y-3">
         <p className="flex items-center gap-2 text-[13px] font-semibold text-warm-gray-600"><span aria-hidden="true" className="size-2 rounded-full bg-sun" />Live preview · the same sandbox and width brands see</p>
-        <div className="rounded-[24px] bg-warm-gray-100 p-3 sm:p-4"><div className="mx-auto max-w-[672px]"><CustomSpaceFrame title={`Preview of ${name || "your"} space`} html={html} css={css} /></div></div>
+        <div className="rounded-[24px] bg-warm-gray-100 p-3 sm:p-4"><div className="mx-auto max-w-[1136px]"><CustomSpaceFrame title={`Preview of ${name || "your"} space`} html={resolveUploads(html, uploads)} css={resolveUploads(css, uploads)} videos={saved?.videos} /></div></div>
       </div>
     </div>
   </details>;

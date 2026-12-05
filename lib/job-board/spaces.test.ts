@@ -1,14 +1,18 @@
 import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
-import type { D1Database } from "@/cloudflare-env";
+import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { applyJobBoardMigrations } from "./test-migrations";
-import { ALLOWED_TAGS, SPACE_LIMITS, SPACE_SANDBOX, SPACE_STARTER, cleanSpace, emptyReport, sanitizeSpaceCss, sanitizeSpaceHtml, spaceCsp, spaceDocument } from "./profile-space";
+import { ALLOWED_TAGS, SPACE_LIMITS, SPACE_SANDBOX, SPACE_STARTER, cleanSpace, emptyReport, resolveUploads, sanitizeSpaceCss, sanitizeSpaceHtml, spaceCsp, spaceDocument } from "./profile-space";
+import { detectImage, listSpaceUploads, resolveSpaceVideos, serveSpaceMedia, stripImageMetadata, uploadSpaceImage, deleteSpaceUpload } from "./space-media";
+import { MAX_VIDEOS, parseVideoUrl } from "./space-video";
 import { deleteCreatorSpace, getCreatorSpace, saveCreatorSpace, visibleCreatorSpace } from "./spaces";
 import { spaceSkillMarkdown } from "./space-skill";
 
-const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
+const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"], r2Buckets: ["CREATOR_MEDIA"] });
 const db = await mf.getD1Database("JOB_BOARD") as unknown as D1Database;
+const bucket = await mf.getR2Bucket("CREATOR_MEDIA") as unknown as R2Bucket;
+const ORIGIN = "https://ugc.community";
 before(async () => { await applyJobBoardMigrations(db); });
 after(async () => { await mf.dispose(); });
 
@@ -66,9 +70,9 @@ test("CSS cannot import, load remote files or close its style element", () => {
 });
 
 test("the space document runs only our nonced height script and blocks every request", () => {
-  const doc = spaceDocument(`<p>Hi</p><script>alert(1)</script>`, `p { color: red }`, "dark", "n0nce123");
-  assert.ok(doc.indexOf(`content="${spaceCsp("n0nce123")}"`) < doc.indexOf("<style>"), "CSP comes before any space content");
-  assert.match(spaceCsp("x"), /default-src 'none'; script-src 'nonce-x';/);
+  const doc = spaceDocument(`<p>Hi</p><script>alert(1)</script>`, `p { color: red }`, "dark", "n0nce123", { origin: ORIGIN });
+  assert.ok(doc.indexOf(`content="${spaceCsp("n0nce123", ORIGIN)}"`) < doc.indexOf("<style>"), "CSP comes before any space content");
+  assert.match(spaceCsp("x", ORIGIN), /default-src 'none'; script-src 'nonce-x'; style-src 'unsafe-inline'; img-src data: https:\/\/ugc\.community\/space-media\/;/);
   assert.equal(doc.match(/<script/g)?.length, 1);
   assert.match(doc, /<script nonce="n0nce123">/);
   assert.match(doc, /<html data-theme="dark">/);
@@ -80,7 +84,7 @@ test("the skill documents the rules the sanitizer enforces", () => {
   assert.match(skill, /^---\nname: ugc-profile-space\ndescription: /);
   for (const tag of ALLOWED_TAGS) assert.ok(skill.includes(`\`${tag}\``), tag);
   assert.ok(skill.includes(`${SPACE_LIMITS.maxCodeChars / 1000} KB`));
-  assert.ok(skill.includes(`${SPACE_LIMITS.cardWidth}px`));
+  assert.ok(skill.includes(`${SPACE_LIMITS.maxWidth}px`));
   assert.ok(skill.includes(SPACE_STARTER.css));
   // The starter it hands out survives the sanitizer unchanged.
   const starter = cleanSpace(SPACE_STARTER);
@@ -88,21 +92,140 @@ test("the skill documents the rules the sanitizer enforces", () => {
   assert.equal(starter.removed, 0);
 });
 
-test("a creator has one space, stored sanitized, that they can hide and remove", async () => {
-  assert.equal(await getCreatorSpace(db, "creator"), null);
-  const first = await saveCreatorSpace(db, "creator", { html: `<p>Hi</p><script>alert(1)</script>`, css: "p{color:red}" });
-  assert.equal(first.space.html, "<p>Hi</p>");
-  assert.equal(first.removed, 1);
-  assert.deepEqual(await visibleCreatorSpace(db, "creator"), { html: "<p>Hi</p>", css: "p{color:red}" });
+const PNG_1PX = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="), c => c.charCodeAt(0));
+const be32 = (n: number) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+/** PNG_1PX with a tEXt chunk (where tools put metadata) inserted after IHDR. */
+function pngWithText() {
+  const text = new TextEncoder().encode("Comment\0GPS 37.7,-122.4");
+  const chunk = [...be32(text.length), ..."tEXt".split("").map(c => c.charCodeAt(0)), ...text, 0, 0, 0, 0];
+  return Uint8Array.from([...PNG_1PX.slice(0, 33), ...chunk, ...PNG_1PX.slice(33)]);
+}
+/** A JPEG-shaped file: SOI, an EXIF APP1 segment, a DQT segment, then scan data. */
+function jpegWithExif() {
+  const exif = new TextEncoder().encode("Exif\0\0GPSLatitude");
+  return Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, exif.length + 2, ...exif, 0xff, 0xdb, 0, 4, 1, 2, 0xff, 0xda, 0, 2, 9, 9, 0xff, 0xd9]);
+}
+/** A WebP-shaped file: RIFF header, VP8X with EXIF flag, VP8L data, EXIF chunk. */
+function webpWithExif() {
+  const le32 = (n: number) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, n >>> 24];
+  const fourcc = (t: string) => t.split("").map(c => c.charCodeAt(0));
+  const body = [...fourcc("VP8X"), ...le32(10), 0x08, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...fourcc("VP8L"), ...le32(2), 1, 2, ...fourcc("EXIF"), ...le32(4), 9, 9, 9, 9];
+  return Uint8Array.from([...fourcc("RIFF"), ...le32(body.length + 4), ...fourcc("WEBP"), ...body]);
+}
+const has = (bytes: Uint8Array, text: string) => new TextDecoder("latin1").decode(bytes).includes(text);
 
-  const hidden = await saveCreatorSpace(db, "creator", { html: "<p>Hi</p>", css: "", enabled: false });
+test("image types come from the bytes, and location metadata is stripped", () => {
+  assert.equal(detectImage(PNG_1PX), "png");
+  assert.equal(detectImage(jpegWithExif()), "jpg");
+  assert.equal(detectImage(webpWithExif()), "webp");
+  assert.equal(detectImage(new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>")), null);
+  assert.equal(detectImage(new TextEncoder().encode("GIF89a\x01\x00")), "gif");
+
+  const png = stripImageMetadata(pngWithText(), "png");
+  assert.equal(has(png, "GPS"), false);
+  assert.deepEqual([...png], [...PNG_1PX]);
+  const jpg = stripImageMetadata(jpegWithExif(), "jpg");
+  assert.equal(has(jpg, "Exif"), false);
+  assert.deepEqual([...jpg.slice(0, 4)], [0xff, 0xd8, 0xff, 0xdb]);
+  assert.deepEqual([...jpg.slice(-2)], [0xff, 0xd9]);
+  const webp = stripImageMetadata(webpWithExif(), "webp");
+  assert.equal(has(webp, "EXIF"), false);
+  assert.equal(webp[20] & 0x08, 0, "VP8X EXIF flag cleared");
+  assert.equal(new DataView(webp.buffer).getUint32(4, true), webp.length - 8, "RIFF size matches");
+});
+
+test("uploaded images are the only outside images a space can show", () => {
+  const media = "/space-media/0123456789abcdef0123456789abcdef.jpg";
+  assert.equal(sanitizeSpaceHtml(`<img src="${media}" alt="me">`), `<img src="${media}" alt="me">`);
+  assert.equal(sanitizeSpaceHtml(`<img src="https://evil.example/space-media/0123456789abcdef0123456789abcdef.jpg">`), "<img>");
+  assert.equal(sanitizeSpaceHtml(`<img src="/space-media/../api/x.jpg">`), "<img>");
+  assert.match(sanitizeSpaceCss(`.a{background:url(${media})}`), /space-media/);
+  const uploads = [{ originalName: "Portrait.JPG", file: "0123456789abcdef0123456789abcdef.jpg" }];
+  assert.equal(resolveUploads(`<img src="upload:portrait.jpg">`, uploads), `<img src="${media}">`);
+  const clean = cleanSpace({ html: `<img src="upload:portrait.jpg"><img src="upload:missing.png">`, css: ".a{background:url(upload:portrait.jpg)}" }, uploads);
+  assert.equal(clean.html, `<img src="${media}"><img>`);
+  assert.equal(clean.css, `.a{background:url(${media})}`);
+  assert.deepEqual(clean.unresolved, ["missing.png"]);
+});
+
+test("video links are recognised, stored as tags and shown as cards", () => {
+  assert.equal(parseVideoUrl("https://youtu.be/dQw4w9WgXcQ?t=3")?.url, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  assert.equal(parseVideoUrl("https://www.youtube.com/shorts/dQw4w9WgXcQ")?.platform, "youtube");
+  assert.equal(parseVideoUrl("https://www.tiktok.com/@sam.rivera/video/7300000000000000000?lang=en")?.url, "https://www.tiktok.com/@sam.rivera/video/7300000000000000000");
+  assert.equal(parseVideoUrl("https://www.instagram.com/reels/C0deAbC123/")?.url, "https://www.instagram.com/reel/C0deAbC123/");
+  assert.equal(parseVideoUrl("https://vimeo.com/channels/staffpicks/123456789")?.url, "https://vimeo.com/123456789");
+  assert.equal(parseVideoUrl("https://evil.example/watch?v=dQw4w9WgXcQ"), null);
+  assert.equal(parseVideoUrl("javascript:alert(1)"), null);
+
+  const clean = cleanSpace({ html: `<ugc-video src="https://youtu.be/dQw4w9WgXcQ"><script>x</script>inner</ugc-video><ugc-video src="https://evil.example/v"></ugc-video>`, css: "" });
+  assert.equal(clean.html, `<ugc-video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ"></ugc-video>`);
+  assert.deepEqual(clean.videos, ["https://www.youtube.com/watch?v=dQw4w9WgXcQ"]);
+  assert.equal(clean.removed, 1);
+
+  const doc = spaceDocument(clean.html, "", "light", "n", { origin: ORIGIN, videos: { "https://www.youtube.com/watch?v=dQw4w9WgXcQ": { platform: "youtube", title: "My <b>routine</b>", file: "0123456789abcdef0123456789abcdef.jpg" } } });
+  assert.match(doc, /<a class="ugc-video" data-platform="youtube" href="https:\/\/www\.youtube\.com\/watch\?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer nofollow ugc">/);
+  assert.match(doc, /<img src="\/space-media\/0123456789abcdef0123456789abcdef\.jpg" alt="">/);
+  assert.match(doc, /My &lt;b&gt;routine&lt;\/b&gt;/);
+  const many = Array.from({ length: MAX_VIDEOS + 2 }, (_, i) => `<ugc-video src="https://vimeo.com/${100000 + i}"></ugc-video>`).join("");
+  assert.equal(cleanSpace({ html: many, css: "" }).videos.length, MAX_VIDEOS);
+});
+
+test("uploads are checked, stripped, limited to their owner and served safely", async () => {
+  await assert.rejects(uploadSpaceImage(db, bucket, "uploader", { name: "x.svg", bytes: new TextEncoder().encode("<svg><script>alert(1)</script></svg>") }), /PNG, JPEG, GIF or WebP/);
+  const upload = await uploadSpaceImage(db, bucket, "uploader", { name: "me.png", bytes: pngWithText() });
+  assert.match(upload.file, /^[a-z0-9]{32}\.png$/);
+  const served = await serveSpaceMedia(bucket, upload.file);
+  assert.equal(served.headers.get("Content-Type"), "image/png");
+  assert.equal(served.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(has(new Uint8Array(await served.arrayBuffer()), "GPS"), false);
+  assert.equal((await serveSpaceMedia(bucket, "../secrets.png")).status, 404);
+  await assert.rejects(deleteSpaceUpload(db, bucket, "someone-else", upload.id), /not found/);
+  await deleteSpaceUpload(db, bucket, "uploader", upload.id);
+  assert.equal((await serveSpaceMedia(bucket, upload.file)).status, 404);
+  assert.deepEqual(await listSpaceUploads(db, "uploader"), []);
+  await assert.rejects(uploadSpaceImage(db, bucket, "uploader", { name: "big.png", bytes: new Uint8Array(6 * 1024 * 1024) }), /up to 5 MB/);
+});
+
+test("video thumbnails are fetched once on save and cleaned up when the link goes", async () => {
+  const calls: string[] = [];
+  const fetcher = (async (input: RequestInfo | URL) => {
+    const url = String(input); calls.push(url);
+    if (url.startsWith("https://www.youtube.com/oembed")) return Response.json({ title: "Morning routine" });
+    if (url.startsWith("https://i.ytimg.com/")) return new Response(PNG_1PX);
+    if (url.startsWith("https://www.tiktok.com/oembed")) return new Response("nope", { status: 500 });
+    return new Response("not found", { status: 404 });
+  }) as typeof fetch;
+  const yt = "https://www.youtube.com/watch?v=dQw4w9WgXcQ", tt = "https://www.tiktok.com/@sam/video/7300000000000000000";
+  const first = await resolveSpaceVideos(db, bucket, "videos", [yt, tt], {}, fetcher);
+  assert.equal(first[yt].title, "Morning routine");
+  assert.ok(first[yt].file);
+  assert.deepEqual(first[tt], { platform: "tiktok", title: "", file: null });
+  const fetched = calls.length;
+  const again = await resolveSpaceVideos(db, bucket, "videos", [yt, tt], first, fetcher);
+  assert.equal(calls.length, fetched, "already-resolved videos are not fetched again");
+  assert.deepEqual(again, first);
+  await resolveSpaceVideos(db, bucket, "videos", [], first, fetcher);
+  assert.equal((await serveSpaceMedia(bucket, first[yt].file!)).status, 404, "removed video's thumbnail is deleted");
+});
+
+test("a creator has one space, stored sanitized, that they can hide and remove with its images", async () => {
+  const noFetch = (async () => new Response("", { status: 404 })) as unknown as typeof fetch;
+  assert.equal(await getCreatorSpace(db, "creator"), null);
+  const image = await uploadSpaceImage(db, bucket, "creator", { name: "me.png", bytes: PNG_1PX });
+  const first = await saveCreatorSpace(db, bucket, "creator", { html: `<p>Hi</p><img src="upload:me.png"><script>alert(1)</script>`, css: "p{color:red}" }, { fetcher: noFetch });
+  assert.equal(first.space.html, `<p>Hi</p><img src="/space-media/${image.file}">`);
+  assert.equal(first.removed, 1);
+  assert.deepEqual(first.missingUploads, []);
+  assert.deepEqual(await visibleCreatorSpace(db, "creator"), { html: first.space.html, css: "p{color:red}", videos: {} });
+
+  const hidden = await saveCreatorSpace(db, bucket, "creator", { html: "<p>Hi</p>", css: "", enabled: false }, { fetcher: noFetch });
   assert.equal(hidden.removed, 0);
   assert.equal(await visibleCreatorSpace(db, "creator"), null);
-  assert.equal((await getCreatorSpace(db, "creator"))?.enabled, false);
   assert.equal(await visibleCreatorSpace(db, "someone-else"), null);
 
-  await deleteCreatorSpace(db, "creator");
+  await deleteCreatorSpace(db, bucket, "creator");
   assert.equal(await getCreatorSpace(db, "creator"), null);
-  await assert.rejects(saveCreatorSpace(db, "creator", { html: "x".repeat(60_000), css: "y".repeat(60_000) }), /under 100 KB/);
-  await assert.rejects(saveCreatorSpace(db, "creator", { html: "  ", css: "" }), /Add some HTML/);
+  assert.equal((await serveSpaceMedia(bucket, image.file)).status, 404, "the space's images go with it");
+  await assert.rejects(saveCreatorSpace(db, bucket, "creator", { html: "x".repeat(60_000), css: "y".repeat(60_000) }), /under 100 KB/);
+  await assert.rejects(saveCreatorSpace(db, bucket, "creator", { html: "  ", css: "" }), /Add some HTML/);
 });

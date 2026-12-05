@@ -1,4 +1,5 @@
 import { Parser } from "htmlparser2";
+import { MAX_VIDEOS, VIDEO_CARD_CSS, parseVideoUrl, videoCardHtml, type VideoMap } from "./space-video";
 
 /**
  * Creator custom space: one optional HTML/CSS section a creator writes themselves (MySpace style), shown under
@@ -15,12 +16,14 @@ import { Parser } from "htmlparser2";
  * here and the documentation coding agents read changes with them.
  */
 
-export const SPACE_LIMITS = { maxCodeChars: 100_000, maxHeight: 8000, minHeight: 40, cardWidth: 672 } as const;
+/** Widths: profile pages are fluid, about 343px on phones up to 1136px (the 1200px container less its padding). */
+export const SPACE_LIMITS = { maxCodeChars: 100_000, maxHeight: 8000, minHeight: 40, phoneWidth: 343, maxWidth: 1136 } as const;
 
 /** Scripts run only for our height reporter (CSP nonce). `allow-popups-to-escape-sandbox` lets links open normal tabs. */
 export const SPACE_SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox";
-export const spaceCsp = (nonce: string) =>
-  `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'`;
+/** `origin` is the site's own origin: images load only from its /space-media/ path (uploads and video thumbnails). */
+export const spaceCsp = (nonce: string, origin: string) =>
+  `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data: ${origin}/space-media/; base-uri 'none'; form-action 'none'`;
 export const SPACE_MESSAGE = "ugc-space-height";
 
 export const ALLOWED_TAGS = [
@@ -45,24 +48,39 @@ const VOID_TAGS = new Set(["br", "hr", "img", "wbr"]);
 const GLOBAL = new Set<string>(GLOBAL_ATTRIBUTES);
 const SAFE_LINK = /^(https?:|mailto:)/i;
 const SAFE_IMAGE = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
+/** Files uploaded to ugc.community (or saved video thumbnails), always written as a site-relative path. */
+export const MEDIA_PATH = /^\/space-media\/[a-z0-9]{16,40}\.(webp|png|jpe?g|gif)$/;
+const safeImage = (value: string) => SAFE_IMAGE.test(value.trim()) || MEDIA_PATH.test(value.trim());
 const escapeText = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const escapeAttribute = (text: string) => escapeText(text).replace(/"/g, "&quot;");
 // Browsers ignore whitespace and control characters inside a URL scheme ("java\tscript:").
 const plainUrl = (value: string) => value.replace(/[\u0000- \u007f-\u009f]+/g, "");
 
-export interface SanitizeReport { removed: number; movedStyles: string[] }
-export const emptyReport = (): SanitizeReport => ({ removed: 0, movedStyles: [] });
+export interface SanitizeReport { removed: number; movedStyles: string[]; videos: string[] }
+export const emptyReport = (): SanitizeReport => ({ removed: 0, movedStyles: [], videos: [] });
 
 /**
  * Allowlisted HTML: unknown tags are unwrapped, dangerous ones removed with their content, attributes filtered.
  * `report.removed` counts what was taken out; CSS from <style> elements lands in `report.movedStyles`.
  */
-export function sanitizeSpaceHtml(html: string, report: SanitizeReport = emptyReport()) {
+export function sanitizeSpaceHtml(html: string, report: SanitizeReport = emptyReport(), options: { videos?: VideoMap; expandVideos?: boolean } = {}) {
+  // Stored code keeps the creator's <ugc-video> tags (normalized); cards are built only when the space is shown.
+  const video = (link: NonNullable<ReturnType<typeof parseVideoUrl>>) => options.expandVideos === false
+    ? `<ugc-video src="${escapeAttribute(link.url)}"></ugc-video>` : videoCardHtml(link, options.videos?.[link.url]);
   let out = "", dropping = 0, inStyle = false;
   const open: string[] = [];
   const parser = new Parser({
     onopentag(name, attributes) {
       if (!dropping && name === "style") { inStyle = true; report.movedStyles.push(""); dropping++; return; }
+      // <ugc-video src="…">: a supported video link becomes a thumbnail card; anything inside the tag is ignored.
+      if (!dropping && name === "ugc-video") {
+        const link = parseVideoUrl(attributes.src ?? "");
+        if (link && !report.videos.includes(link.url) && report.videos.length < MAX_VIDEOS) { report.videos.push(link.url); out += video(link); }
+        else if (link && report.videos.includes(link.url)) out += video(link);
+        else report.removed++;
+        dropping++;
+        return;
+      }
       if (dropping || DROPPED.has(name)) { if (!dropping) report.removed++; if (!VOID_TAGS.has(name)) dropping++; return; }
       if (!ALLOWED.has(name)) { report.removed++; return; }
       const kept: string[] = [];
@@ -70,7 +88,7 @@ export function sanitizeSpaceHtml(html: string, report: SanitizeReport = emptyRe
         const attribute = rawName.toLowerCase();
         const allowed = (GLOBAL.has(attribute) || TAG_ATTRIBUTES[name]?.includes(attribute) || /^aria-[a-z-]+$/.test(attribute))
           && !(attribute === "href" && !SAFE_LINK.test(plainUrl(value)))
-          && !(attribute === "src" && !SAFE_IMAGE.test(value.trim()));
+          && !(attribute === "src" && !safeImage(value));
         if (!allowed) { report.removed++; continue; }
         kept.push(`${attribute}="${escapeAttribute(attribute === "style" ? sanitizeSpaceCss(value) : value)}"`);
       }
@@ -107,19 +125,36 @@ export function sanitizeSpaceCss(css: string) {
     .replace(/\/\*[\s\S]*?(\*\/|$)/g, "")
     .replace(/@(import|charset|namespace)[^;{}]*;?/gi, "")
     .replace(/@font-face\s*\{[^}]*\}?/gi, "")
-    .replace(/url\(\s*(['"]?)([\s\S]*?)\1\s*\)/gi, (match, _quote: string, url: string) => SAFE_IMAGE.test(url.trim()) ? match : "none")
+    .replace(/url\(\s*(['"]?)([\s\S]*?)\1\s*\)/gi, (match, _quote: string, url: string) => safeImage(url) ? match : "none")
     .replace(/(expression|javascript|behavior|-moz-binding)\s*[:(]/gi, "blocked-")
     .replace(/</g, "\\3c ");
 }
 
-/** What gets stored: clean HTML, and the CSS with any <style> elements from the HTML appended to it. */
-export function cleanSpace(input: { html: string; css: string }) {
+/**
+ * Replaces `upload:<file name>` (in src attributes and CSS url()) with the creator's uploaded file of that name, so an
+ * agent can refer to images by the names the creator will upload them under. Unknown names are left for the sanitizer.
+ */
+export function resolveUploads(code: string, uploads: { originalName: string; file: string }[]) {
+  const byName = new Map(uploads.map(upload => [upload.originalName.toLowerCase(), upload.file]));
+  return code.replace(/upload:([^"')\s]+)/gi, (match, name: string) => {
+    const file = byName.get(decodeURIComponent(name).toLowerCase());
+    return file ? `/space-media/${file}` : match;
+  });
+}
+
+/** What gets stored: clean HTML (video tags kept), and the CSS with any <style> elements from the HTML appended. */
+export function cleanSpace(input: { html: string; css: string }, uploads: { originalName: string; file: string }[] = []) {
   const report = emptyReport();
-  const html = sanitizeSpaceHtml(input.html, report);
-  const css = sanitizeSpaceCss([input.css.trim(), ...report.movedStyles].filter(Boolean).join("\n\n"));
+  const resolvedHtml = resolveUploads(input.html, uploads);
+  // upload: names with no matching upload are dropped by the sanitizer; list them so the creator knows what to upload.
+  const unresolved = [...new Set([...`${resolvedHtml}\n${input.css}`.matchAll(/upload:([^"')\s]+)/gi)].map(match => match[1])
+    .filter(name => !uploads.some(upload => upload.originalName.toLowerCase() === decodeURIComponent(name).toLowerCase())))];
+  const html = sanitizeSpaceHtml(resolvedHtml, report, { expandVideos: false });
+  const inputCss = resolveUploads(input.css, uploads);
+  const css = sanitizeSpaceCss([inputCss.trim(), ...report.movedStyles.map(style => resolveUploads(style, uploads))].filter(Boolean).join("\n\n"));
   // CSS comments are dropped too, but losing them is not worth a warning.
-  const cssChanged = sanitizeSpaceCss(input.css) !== input.css.replace(/\/\*[\s\S]*?(\*\/|$)/g, "");
-  return { html, css, removed: report.removed + (cssChanged ? 1 : 0), movedStyles: report.movedStyles.length };
+  const cssChanged = sanitizeSpaceCss(inputCss) !== inputCss.replace(/\/\*[\s\S]*?(\*\/|$)/g, "");
+  return { html, css, videos: report.videos, unresolved, removed: report.removed + (cssChanged ? 1 : 0), movedStyles: report.movedStyles.length };
 }
 
 /** Variables and defaults every space gets. Documented in the skill. */
@@ -136,22 +171,22 @@ export const SPACE_VARIABLES = {
  * theme (also set as data-theme on <html>): the frame must match it, or browsers paint an opaque backdrop behind it.
  * `nonce` must be fresh and unguessable per render: it is the only thing that lets our height script run.
  */
-export function spaceDocument(html: string, css: string, scheme: "light" | "dark", nonce: string) {
+export function spaceDocument(html: string, css: string, scheme: "light" | "dark", nonce: string, options: { origin: string; videos?: VideoMap }) {
   const dark = scheme === "dark";
   const report = emptyReport();
-  const body = sanitizeSpaceHtml(html, report);
+  const body = sanitizeSpaceHtml(html, report, { videos: options.videos });
   const styles = sanitizeSpaceCss([css, ...report.movedStyles].join("\n"));
   const reporter = `(function(){var last=0;function send(){var h=Math.ceil(document.documentElement.getBoundingClientRect().height);`
     + `if(h!==last){last=h;parent.postMessage({type:${JSON.stringify(SPACE_MESSAGE)},height:h},"*")}}`
     + `new ResizeObserver(send).observe(document.documentElement);addEventListener("load",send);send()})()`;
   return `<!doctype html><html data-theme="${scheme}"><head><meta charset="utf-8">`
-    + `<meta http-equiv="Content-Security-Policy" content="${spaceCsp(nonce)}"><meta name="referrer" content="no-referrer">`
+    + `<meta http-equiv="Content-Security-Policy" content="${spaceCsp(nonce, options.origin)}"><meta name="referrer" content="no-referrer">`
     + `<meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{color-scheme:${scheme};`
     + `--ugc-font-display:${SPACE_VARIABLES["--ugc-font-display"]};--ugc-font-body:${SPACE_VARIABLES["--ugc-font-body"]};`
     + `--ugc-text:${dark ? "#F3EFEC" : "#1A1614"};--ugc-link:${dark ? "#FF9A8B" : "#A83B2D"};--ugc-coral:#FF9A8B;--ugc-rose:#FF6B95;`
     + `--ugc-sun:#FFC65C;--ugc-peach:#FFF5F3;--ugc-butter:#FFF1D1}html{background:transparent;color:var(--ugc-text)}`
     + `body{margin:0;font-family:var(--ugc-font-body);line-height:1.5;overflow-wrap:anywhere}img{max-width:100%;height:auto}`
-    + `a{color:var(--ugc-link)}</style><style>${styles}</style></head><body>${body}`
+    + `a{color:var(--ugc-link)}${VIDEO_CARD_CSS}</style><style>${styles}</style></head><body>${body}`
     + `<script nonce="${nonce}">${reporter}</script></body></html>`;
 }
 

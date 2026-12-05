@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SPACE_LIMITS, SPACE_MESSAGE, SPACE_SANDBOX, spaceDocument } from "@/lib/job-board/profile-space";
+import type { VideoMap } from "@/lib/job-board/space-video";
 
 // lib/theme.ts keeps the chosen theme in <html data-theme>. Follow it, including changes from the theme switcher.
 function subscribeTheme(onChange: () => void) {
@@ -16,7 +17,7 @@ const noSubscription = () => () => {};
  * inside it (by CSP nonce), and the frame grows to fit what it reports. Rendered in the browser only, so each page
  * view gets its own nonce. See lib/job-board/profile-space.ts.
  */
-export function CustomSpaceFrame({ title, html, css }: { title: string; html: string; css: string }) {
+export function CustomSpaceFrame({ title, html, css, videos = {} }: { title: string; html: string; css: string; videos?: VideoMap }) {
   const theme = useSyncExternalStore(subscribeTheme, siteTheme, () => "light" as const);
   const mounted = useSyncExternalStore(noSubscription, () => true, () => false);
   const [nonce] = useState(() => crypto.randomUUID().replace(/-/g, ""));
@@ -33,6 +34,6 @@ export function CustomSpaceFrame({ title, html, css }: { title: string; html: st
     return () => window.removeEventListener("message", onMessage);
   }, []);
   if (!mounted) return <div aria-hidden="true" style={{ height }} />;
-  return <iframe ref={frame} title={title} srcDoc={spaceDocument(html, css, theme, nonce)} sandbox={SPACE_SANDBOX} referrerPolicy="no-referrer"
+  return <iframe ref={frame} title={title} srcDoc={spaceDocument(html, css, theme, nonce, { origin: window.location.origin, videos })} sandbox={SPACE_SANDBOX} referrerPolicy="no-referrer"
     style={{ height }} className="block w-full border-0 bg-transparent" />;
 }
