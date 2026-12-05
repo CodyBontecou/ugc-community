@@ -17,7 +17,7 @@ The app runs on Next.js and Cloudflare Workers through OpenNext. Cloudflare D1 s
 
 Posting stays free. A brand can pay to pin its own direct listing above the feed for 14 days with a Featured badge, from the post-job success screen or `/dashboard/postings`.
 
-Pricing is dynamic, like Remote OK's: $99 when no spot is taken, +$25 for each listing holding a spot (featured now, or paid and in review), capped at $299. `GET /api/job-board/featured` returns the live price; checkout sets the price on the server and locks it. The amount paid is stored in `featured_amount_cents`. Tune the ladder in `lib/job-board/featured-terms.ts`.
+Pricing is dynamic, like Remote OK's: $99 when no spot is taken, +$25 for each listing holding a spot (featured now, or paid and in review), capped at $299. The price never drops below the most any listing holding a spot paid, so while a $249 listing is live the next one costs at least $249. Featured listings rank by payment time, newest first, then the rest of the feed by publication date. `GET /api/job-board/featured` returns the live price; checkout sets the price on the server and locks it. The amount paid is stored in `featured_amount_cents`. Tune the ladder in `lib/job-board/featured-terms.ts`.
 
 - Checkout: `POST /api/job-board/featured` creates a Stripe Checkout Session (no Stripe SDK; plain `fetch`).
 - Payment: `POST /api/stripe/webhook` verifies the signature and records it on `board_jobs` (migration `0006_featured_listings.sql`). Payment never publishes anything; review still decides.

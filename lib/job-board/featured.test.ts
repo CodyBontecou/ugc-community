@@ -83,6 +83,17 @@ test("featured listings sort first and expire the cached feed when the feature e
   assert.ok(laterJobs.findIndex(job => job.id === plain) < laterJobs.findIndex(job => job.id === featured));
 });
 
+test("featured listings rank by payment time, newest first, not by publication date", async () => {
+  const early = await submit(), late = await submit();
+  await review(early, "publish");
+  await review(late, "publish");
+  // The later-published listing pays first; the earlier-published one pays after it and must rank above it.
+  await recordFeaturedPayment(db, paid(late), new Date(Date.now() - 60_000).toISOString());
+  await recordFeaturedPayment(db, paid(early), new Date().toISOString());
+  const { jobs } = await listBoardJobs(db, { q: "", pay: "", page: 1 });
+  assert.ok(jobs.findIndex(job => job.id === early) < jobs.findIndex(job => job.id === late));
+});
+
 test("rejected paid listings are refunded once; second payments and payments for rejected listings are refunded", async () => {
   const calls: { url: string; body: string; key: string | null }[] = [];
   const fetcher = (async (url: string, init: RequestInit) => {
@@ -152,6 +163,10 @@ test("price ladder starts at the base, rises per active spot and stops at the ca
   assert.equal(featuredPriceCents(3), FEATURED_BASE_CENTS + 3 * FEATURED_STEP_CENTS);
   assert.equal(featuredPriceCents(1000), FEATURED_MAX_CENTS);
   assert.equal(featuredPriceCents(-2), FEATURED_BASE_CENTS);
+  // Never below the most a listing holding a spot paid.
+  assert.equal(featuredPriceCents(1, 24900), 24900);
+  assert.equal(featuredPriceCents(8, 24900), FEATURED_MAX_CENTS);
+  assert.equal(featuredPriceCents(0, 0), FEATURED_BASE_CENTS);
   assert.equal(priceLabel(9900), "$99");
   assert.equal(priceLabel(12450), "$124.50");
 });
@@ -174,6 +189,12 @@ test("active spots count live features and paid listings in review, not refunded
     ]);
     assert.equal(await activeFeaturedCount(local, now), 2);
     assert.deepEqual(await currentFeaturedPrice(local, now), { cents: FEATURED_BASE_CENTS + 2 * FEATURED_STEP_CENTS, activeFeatured: 2 });
+    // A listing holding a spot at $249 sets the floor; expired or refunded ones paid more but don't count.
+    await local.batch([
+      local.prepare("UPDATE board_jobs SET featured_amount_cents=24900 WHERE id='live'"),
+      local.prepare("UPDATE board_jobs SET featured_amount_cents=29900 WHERE id IN ('expired','refunded')"),
+    ]);
+    assert.deepEqual(await currentFeaturedPrice(local, now), { cents: 24900, activeFeatured: 2 });
   } finally { await fresh.dispose(); }
 });
 

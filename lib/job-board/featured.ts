@@ -2,20 +2,26 @@ import type { D1Database } from "@/cloudflare-env";
 
 // Paid "featured listing" upgrade. Posting stays free; a brand can pay once to
 // pin its listing above the rest of the feed for FEATURED_DAYS after it
-// is published. Listings are still reviewed first, and a listing an admin
+// is published. Featured listings rank by payment time, newest first. Listings are still reviewed first, and a listing an admin
 // rejects is refunded automatically (the review agent can only flag it).
 import { FEATURED_CURRENCY, FEATURED_DAYS, FEATURED_KIND, featuredPriceCents, featuredUntil } from "./featured-terms";
 export * from "./featured-terms";
 
-/** Listings holding a featured spot now: live features plus paid listings still in review. */
-export async function activeFeaturedCount(db: D1Database, now = new Date().toISOString()) {
-  const row = await db.prepare(`SELECT COUNT(*) AS n FROM board_jobs WHERE featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL
-    AND (featured_until>? OR (featured_until IS NULL AND status='pending_review'))`).bind(now).first<{ n: number }>();
-  return row?.n || 0;
+// Listings holding a featured spot now: live features plus paid listings still in review.
+const HOLDING_SPOT = `featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL
+    AND (featured_until>? OR (featured_until IS NULL AND status='pending_review'))`;
+async function heldSpots(db: D1Database, now: string) {
+  const row = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(featured_amount_cents), 0) AS highest FROM board_jobs WHERE ${HOLDING_SPOT}`)
+    .bind(now).first<{ n: number; highest: number }>();
+  return { activeFeatured: row?.n || 0, highestHeldCents: row?.highest || 0 };
 }
+export async function activeFeaturedCount(db: D1Database, now = new Date().toISOString()) {
+  return (await heldSpots(db, now)).activeFeatured;
+}
+/** The ladder price, raised to the most any listing holding a spot paid. */
 export async function currentFeaturedPrice(db: D1Database, now = new Date().toISOString()) {
-  const activeFeatured = await activeFeaturedCount(db, now);
-  return { cents: featuredPriceCents(activeFeatured), activeFeatured };
+  const { activeFeatured, highestHeldCents } = await heldSpots(db, now);
+  return { cents: featuredPriceCents(activeFeatured, highestHeldCents), activeFeatured };
 }
 
 export interface FeaturableJob {
