@@ -1,11 +1,27 @@
 import { BrandLink } from "@/components/brand-link";
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: "Privacy — ugc.community",
-  description: "How ugc.community handles job listings, creator profiles, applications, accounts, and analytics.",
+  description: "What ugc.community collects, why, who processes it, how long it is kept, and your rights over it.",
   alternates: { canonical: "/privacy" },
 };
+
+const EMAIL = "cody@isolated.tech";
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <section><h2 className="text-2xl text-warm-gray-900">{title}</h2>{children}</section>;
+}
+function P({ children }: { children: ReactNode }) {
+  return <p className="mt-3">{children}</p>;
+}
+function List({ children }: { children: ReactNode }) {
+  return <ul className="mt-3 list-disc space-y-2 pl-5">{children}</ul>;
+}
+function Mail() {
+  return <a className="text-rose-deep hover:underline" href={`mailto:${EMAIL}`}>{EMAIL}</a>;
+}
 
 export default function PrivacyPage() {
   return (
@@ -15,13 +31,105 @@ export default function PrivacyPage() {
         <h1 className="mt-8 text-4xl sm:text-5xl text-warm-gray-900">Privacy</h1>
         <p className="mt-3 text-sm text-warm-gray-600">Last updated December 5, 2026</p>
         <div className="mt-10 space-y-8 leading-7 text-warm-gray-600">
-          <section><h2 className="text-2xl text-warm-gray-900">Job listings</h2><p className="mt-3">Job submissions include the terms you provide and our review decisions. Your contact email is used for submission administration and is not displayed in the public listing. Posting a job requires an account. We associate submissions with your account and use it to enforce daily submission limits. For corrections or removal requests, email cody@isolated.tech with the listing link.</p></section>
-          <section><h2 className="text-2xl text-warm-gray-900">Accounts</h2><p className="mt-3">When you create an account or submit creator details, ugc.community processes your account information to provide sign-in, creator profiles, job applications, and administrative support.</p></section>
-          <section><h2 className="text-2xl text-warm-gray-900">Creator profiles and job applications</h2><p className="mt-3">Saving a quick-apply profile creates a page accessible to anyone with its link, containing the name, bio, location, availability, and social or portfolio links you choose to provide. Your email address is not shown on that profile page. That page is hidden from search engines unless you choose to list your profile in the UGC creator directory. If you do, the same details appear on a public page at ugc.community/ugc-creators that search engines can index; turning the option off removes the page from the directory and our sitemap right away, though search engines may take a few weeks to drop it. When you confirm an email application, we share your profile, application message, and reply email with the listed employer through our email provider. We retain an application snapshot and sending status for your application history and safe retries. Editing your profile affects future applications; it does not change an application already submitted or recall an employer’s email. For profile or application removal requests, contact cody@isolated.tech.</p></section>
-          <section><h2 className="text-2xl text-warm-gray-900">Legacy account records</h2><p className="mt-3">Earlier versions of ugc.community offered hosted portfolios and connected-platform features. Existing files and account activity records may remain stored after those features are retired. Contact cody@isolated.tech for questions about earlier records or to request removal.</p></section>
-          <section><h2 className="text-2xl text-warm-gray-900">Analytics and referral measurement</h2><p className="mt-3">If you visit from the European Economic Area, the United Kingdom or Switzerland, analytics is optional and starts only when you choose Allow analytics. Everywhere else, analytics is on by default and you can turn it off at any time: choose No thanks under Analytics preferences on this page, or turn on Do Not Track or Global Privacy Control in your browser. To decide which applies, the site asks our server once per browser tab, which reads your country from our hosting provider; your country and IP address are not stored. We measure browser performance (loading time, responsiveness and layout stability), page views, viewable listing impressions, coarse referral sources and device groups, time on visible pages, scroll milestones, job brief opens, application clicks, form starts and errors, and completed profile saves, applications, and job submissions. A random anonymous session cookie expires after 30 minutes without measured activity. Your analytics choice is stored in this browser. Analytics events do not contain account IDs, email addresses, IP addresses, form text, search terms, complete referral URLs, or profile share links. We retain activity events for 90 days. Sitewide reports are restricted to administrators. Job posters can view aggregate activity for postings submitted from their own account. Do Not Track and Global Privacy Control disable analytics. Use Analytics preferences on this page to change your choice; turning analytics off stops collection and clears the anonymous session cookie. Previously collected anonymous events expire under the retention policy. External application clicks do not tell us whether an application was completed.</p><p className="mt-3">Visit counts: separately from the optional analytics above, every page loads Cloudflare Web Analytics, which counts page views, referring sites, browsers, countries and page-load performance in aggregate. It sets no cookies, does not use local storage, and does not fingerprint your browser or track you across sites, so it runs regardless of your analytics choice.</p><p className="mt-3">Design tests: if you choose Allow analytics, we may show you one of two site designs, chosen at random, to learn which works better. Your design is stored in this browser and in a cookie named ugc_exp so it stays the same on later visits, and your analytics events record which design you saw. Unless you choose Allow analytics, you always see the standard design, including when analytics is on by default. Declining or withdrawing consent clears the stored design and the cookie.</p></section>
-          <section><h2 className="text-2xl text-warm-gray-900">Forms and service providers</h2><p className="mt-3">Contact submissions and support messages are used to deliver and respond to the request. Hosting, database, file-storage, email, security, and analytics providers process information as needed to operate the service. ugc.community does not sell creator profile content as an advertising profile.</p></section>
-          <section><h2 className="text-2xl text-warm-gray-900">Contact</h2><p className="mt-3">Questions or account requests can be sent to <a className="text-rose-deep hover:underline" href="mailto:cody@isolated.tech">cody@isolated.tech</a>.</p></section>
+          <Section title="Who we are">
+            <P>Cody Bontecou operates ugc.community and decides how the personal information described here is used. For any privacy question or request, email <Mail />.</P>
+            <P>We do not sell your personal information, and we do not share it for cross-context behavioral advertising. ugc.community shows no third-party ads.</P>
+          </Section>
+
+          <Section title="Accounts and sign-in">
+            <P>To create an account you sign in with an emailed sign-in link or with Google. We store your email address, your name, and, if you use Google, the profile picture Google provides, plus any username, display name, bio or website you add. A sign-in cookie keeps you signed in. We use this information to provide your account, creator profile, applications and job postings, and to give support.</P>
+            <P>Legal basis (EU and UK): providing the service you asked for.</P>
+          </Section>
+
+          <Section title="Job listings">
+            <P>Posting a job requires an account. We store the listing terms you submit, your contact email, the account that submitted it, and our review notes and decisions. Your contact email is used to administer the submission and is not shown in the public listing. We use the account link to enforce daily submission limits.</P>
+            <P>Featured listings are paid through Stripe&apos;s checkout page. Stripe receives your email address and your payment details; we never see your card number. We keep the payment reference, amount, featured period and any refund.</P>
+            <P>Legal basis (EU and UK): providing the service; for payment records, our legal obligation to keep accounting records.</P>
+          </Section>
+
+          <Section title="Creator profiles, pages and applications">
+            <P>Saving a quick-apply profile creates a page that anyone with its link can open, showing the name, bio, location, availability and social or portfolio links you choose to provide. Your email address is not shown on it. The page is hidden from search engines unless you list your profile in the UGC creator directory; then the same details appear at ugc.community/ugc-creators, which search engines can index. Turning that option off removes the page from the directory and our sitemap right away, though search engines may take a few weeks to drop it. Media you upload to your creator page is stored with our hosting provider.</P>
+            <P>When you confirm an email application, we send your profile, application message and reply email to the employer named in the listing. We keep a copy of each application and its sending status for your application history. Editing your profile affects future applications only; it cannot change or recall an application already sent. Once an employer receives your application, their own privacy practices apply to their copy.</P>
+            <P>Anyone can report a creator page. We store the report reasons and, so each person counts only once, either the reporter&apos;s account or a one-way hash of their IP address (not the address itself). A page reported by three different people is hidden automatically until an administrator reviews it, and administrators are emailed about new reports. The creator is not told who reported them.</P>
+            <P>Legal basis (EU and UK): providing the service you asked for; for reports and moderation, our legitimate interest in keeping the site safe.</P>
+          </Section>
+
+          <Section title="Automated review">
+            <P>Job listings are reviewed by an AI agent built on Claude, by Anthropic. It reads the listing terms and our review notes, checks the brand&apos;s public website and application link, and can publish, reject or close a listing on its own when it is confident. It never receives the submitter&apos;s account or contact email, and it never rejects or closes a paid Featured listing; those decisions are left to an administrator. An administrator can override any of its decisions. If you think the agent got your listing wrong, email <Mail /> and a person will review it.</P>
+            <P>New listings and reported creator pages are also scored by a decision model, Jev by TypeSafe, which we reach through OpenRouter. For a listing it receives what the public listing shows, our review flags and only the domain of the application email. For a reported creator page it receives the page&apos;s visible text and links and the report reasons, but not the reporter&apos;s identity. We store the scores. They are currently used only to measure the model&apos;s accuracy against our other review decisions; nothing is published, rejected or hidden because of a score.</P>
+            <P>Legal basis (EU and UK): our legitimate interest in reviewing listings and reports quickly and accurately.</P>
+          </Section>
+
+          <Section title="Analytics">
+            <P>We measure how the site is used so we can improve it. If you visit from the European Economic Area, the United Kingdom or Switzerland, this analytics is optional and starts only when you choose Allow analytics. Everywhere else it is on by default, and you can turn it off at any time: choose No thanks under Analytics preferences on this page, or turn on Do Not Track or Global Privacy Control in your browser, which we treat as an opt-out. To decide which rule applies, the site asks our server once per browser tab, and the server reads your country from our hosting provider. Neither your country nor your IP address is stored in our analytics.</P>
+            <P>We measure browser performance (loading time, responsiveness and layout stability), page views, viewable listing impressions, coarse referral sources (such as Google or ChatGPT) and device groups, time on visible pages, scroll milestones, job brief opens, application clicks, form starts and errors, and completed profile saves, applications and job submissions. Events are grouped by a random session ID in a cookie that expires after 30 minutes without activity. They are not linked to your account and do not contain email addresses, IP addresses, form text, search terms, complete referral URLs or profile share links. Clicking an external application link does not tell us whether you completed the application.</P>
+            <P>We keep analytics events for 90 days. Sitewide reports are only for administrators. Job posters can see aggregate activity for the listings they submitted. Turning analytics off stops collection and clears the session cookie; events already collected expire after 90 days.</P>
+            <P>Design tests: if you choose Allow analytics, we may show you one of two site designs, chosen at random, to learn which works better. Your design is stored in this browser and in a cookie named ugc_exp so it stays the same on later visits, and your analytics events record which design you saw. Unless you choose Allow analytics, you always see the standard design. Turning analytics off clears the stored design and the cookie.</P>
+            <P>Visit counts: separately from the analytics above, every page loads Cloudflare Web Analytics, which counts page views, referring sites, browsers, countries and page-load performance in aggregate. It sets no cookies, does not use local storage, and does not fingerprint your browser or track you across sites, so it runs whatever your analytics choice.</P>
+            <P>Legal basis (EU and UK): your consent. Elsewhere: our legitimate interest in understanding and improving the site.</P>
+          </Section>
+
+          <Section title="Security and request logs">
+            <P>Like any website, our hosting provider handles your IP address and browser details to deliver pages, stop abuse and keep short-lived request logs. We use your IP address briefly to limit how often a single connection can call our APIs, and we do not store it in our own database, except as a one-way hash when you report a creator page.</P>
+            <P>Legal basis (EU and UK): our legitimate interest in running a secure service.</P>
+          </Section>
+
+          <Section title="Cookies and browser storage">
+            <List>
+              <li><strong>Sign-in cookies</strong> keep you signed in. They are needed for accounts to work.</li>
+              <li><strong>ugc_analytics_session</strong> groups analytics events for one visit and expires after 30 minutes without activity. It is set only when analytics is on.</li>
+              <li><strong>ugc_exp</strong> keeps your design-test version, and is set only if you choose Allow analytics.</li>
+              <li><strong>Browser storage</strong> remembers your analytics choice, your theme, your design-test version and, for the current tab only, whether the opt-in rule applies and your coarse referral source.</li>
+            </List>
+          </Section>
+
+          <Section title="Service providers">
+            <P>These companies process information for us, under their own data-protection terms, only to run the service:</P>
+            <List>
+              <li><strong>Cloudflare</strong>: hosting, database, file storage, email sending, security and Web Analytics.</li>
+              <li><strong>Stripe</strong>: payments for featured listings.</li>
+              <li><strong>Google</strong>: sign-in, only if you choose Sign in with Google.</li>
+              <li><strong>Anthropic</strong>: the AI agent that reviews job listings.</li>
+              <li><strong>OpenRouter</strong> and <strong>TypeSafe</strong>: scoring of listings and reported pages.</li>
+            </List>
+            <P>Apart from these providers, we share your information only with the employers you apply to, in the public pages you choose to publish, or when the law requires it.</P>
+          </Section>
+
+          <Section title="Where information is processed">
+            <P>Our providers process information in the United States and other countries. If you are in the EU, the UK or Switzerland, your information may therefore be transferred outside your country, under the safeguards in those providers&apos; data-protection terms.</P>
+          </Section>
+
+          <Section title="How long we keep information">
+            <List>
+              <li>Analytics events: 90 days.</li>
+              <li>Accounts, creator profiles and creator pages: while your account exists. Ask us and we will delete them.</li>
+              <li>Job listings and review records: kept after a listing closes, so we can handle disputes and repeat submissions, until you ask us to delete them.</li>
+              <li>Applications: kept for your application history until you ask us to delete them. Employers keep their own copy.</li>
+              <li>Payment records: as long as accounting and tax law requires.</li>
+              <li>Automated review scores: as long as the listing or report they belong to.</li>
+            </List>
+          </Section>
+
+          <Section title="Your rights">
+            <P>You can ask us to give you a copy of your personal information, correct it, delete it, or send it to you in a portable format. You can also object to or ask us to limit how we use it, and withdraw consent at any time without affecting what happened before. To make a request, email <Mail /> from the address on your account, or with enough detail for us to find the records. We may need to confirm it is you. We answer within the time the law allows, which is one month for requests under EU or UK law.</P>
+            <P>If you are in the EU, the UK or Switzerland, you can also complain to your data-protection authority. If you live in a US state with a privacy law, you have the rights that law gives you, and we will not treat you differently for using them.</P>
+          </Section>
+
+          <Section title="Children">
+            <P>ugc.community is not intended for anyone under 16, and we do not knowingly collect information from them. If you believe a child has given us information, email <Mail /> and we will delete it.</P>
+          </Section>
+
+          <Section title="Legacy account records">
+            <P>Earlier versions of ugc.community offered hosted portfolios and connected-platform features. Files and account activity records from those features may still be stored. Email <Mail /> with questions about earlier records or to have them removed.</P>
+          </Section>
+
+          <Section title="Changes to this policy">
+            <P>When we change this policy, we update the date at the top. For a significant change, we also show a notice on the site or email account holders before it takes effect.</P>
+          </Section>
+
+          <Section title="Contact">
+            <P>Questions or requests: <Mail />.</P>
+          </Section>
         </div>
       </article>
     </main>
