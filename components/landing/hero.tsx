@@ -16,7 +16,7 @@ export function Hero() {
               Find your next <em className="gradient-text">UGC job.</em>
             </h1>
             <p className="mb-7 max-w-xl text-base text-warm-gray-600 sm:text-lg">
-              Briefs posted by brands and gathered from across the web, each one reviewed before it reaches the feed. Compare pay, then apply in a couple of taps.
+              Briefs posted directly by brands, each one reviewed before it reaches the feed. Compare pay, then apply in a couple of taps.
             </p>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <a href="#jobs" className="primary-action inline-flex min-h-13 items-center justify-center gap-2 rounded-full px-7 text-base font-semibold shadow-glow-hover">

@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "ugc.community — UGC Job Board & Creator Opportunities",
     description:
-      "Find reviewed UGC jobs, clear compensation terms, and original application links. Free for creators.",
+      "Find reviewed UGC jobs posted by brands, with pay, deliverables and usage rights up front. Free for creators.",
     images: [{ url: "/social-preview.png?v=brand-icon", width: 1200, height: 630, alt: "ugc.community — UGC jobs and creator opportunities" }],
     type: "website",
     locale: "en_US",
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
     images: ["/social-preview.png?v=brand-icon"],
     title: "ugc.community — UGC Job Board & Creator Opportunities",
     description:
-      "Find reviewed UGC jobs, clear compensation terms, and original application links. Free for creators.",
+      "Find reviewed UGC jobs posted by brands, with pay, deliverables and usage rights up front. Free for creators.",
   },
   alternates: { canonical: "/" },
 };

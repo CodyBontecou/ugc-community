@@ -3,9 +3,13 @@
 //   node scripts/verify-sitemap.mjs [base-url]
 const base = (process.argv[2] || "https://ugc.community").replace(/\/$/, "");
 const userAgent = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
-const sitemap = await fetch(`${base}/sitemap.xml`, { headers: { "User-Agent": userAgent } });
-if (sitemap.status !== 200) throw new Error(`sitemap.xml answered ${sitemap.status}`);
-const urls = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+// /jobs/sitemap.xml lists one page per open job; it is empty, not missing, when no job is open.
+const urls = [];
+for (const path of ["/sitemap.xml", "/jobs/sitemap.xml"]) {
+  const sitemap = await fetch(`${base}${path}`, { headers: { "User-Agent": userAgent } });
+  if (sitemap.status !== 200) throw new Error(`${path} answered ${sitemap.status}`);
+  urls.push(...[...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]));
+}
 if (!urls.length) throw new Error("sitemap.xml lists no URLs");
 const failures = [];
 for (const url of urls) {
