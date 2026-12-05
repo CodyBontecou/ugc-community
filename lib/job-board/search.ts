@@ -16,8 +16,9 @@ export async function listBoardJobs(db: D1Database, filters: JobFilters, now = n
   const where = clauses.join(" AND ");
   const pageSize = 20;
   const requestedPage = Math.max(1, Math.floor(filters.page) || 1);
-  const selectPage = (page: number) => db.prepare(`SELECT ${PUBLIC_FIELDS} FROM board_jobs WHERE ${where} ORDER BY CASE WHEN featured_until>? THEN 0 ELSE 1 END, published_at DESC, id LIMIT ? OFFSET ?`)
-    .bind(...values, now, pageSize, Math.min(Number.MAX_SAFE_INTEGER, (page - 1) * pageSize)).all<BoardJob>();
+  const selectPage = (page: number) => db.prepare(`SELECT ${PUBLIC_FIELDS} FROM board_jobs WHERE ${where} ORDER BY CASE WHEN featured_until>? THEN 0 ELSE 1 END,
+    CASE WHEN featured_until>? THEN featured_paid_at END DESC, published_at DESC, id LIMIT ? OFFSET ?`)
+    .bind(...values, now, now, pageSize, Math.min(Number.MAX_SAFE_INTEGER, (page - 1) * pageSize)).all<BoardJob>();
   // The normal page does not depend on the count. Start both reads together
   // instead of adding a second database round trip to every public page load.
   const [count, requestedJobs] = await Promise.all([
