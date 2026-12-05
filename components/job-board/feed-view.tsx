@@ -17,7 +17,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
     return `${basePath}${query.size ? `?${query}` : ""}#jobs`;
   };
   const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-deep";
-  const controlClass = `h-12 min-w-0 w-full rounded-2xl border-[1.5px] border-[#EFE2DB] bg-[#FFFCFB] px-4 text-base text-warm-gray-800 hover:border-peach-300 ${focusRing}`;
+  const controlClass = `h-12 min-w-0 w-full rounded-2xl border-[1.5px] border-field-line bg-field px-4 text-base text-warm-gray-800 hover:border-peach-300 ${focusRing}`;
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
 
   return (
@@ -29,14 +29,14 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
             { label: "All jobs", count: counts?.total, show: true, query: "", active: !activeFilters.length },
             { label: "Guaranteed cash", count: counts?.cash, show: !counts || counts.cash > 0 || filters.pay === "cash", query: "?pay=cash", active: filters.pay === "cash" && !filters.q },
           ].filter(filter => filter.show).map(({ label, count, query, active }) => (
-            <Link prefetch={false} key={label} href={`${basePath}${query}#jobs`} aria-current={active ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium ${focusRing} ${active ? "border-warm-gray-900 bg-warm-gray-900 text-white" : "border-peach-300/70 bg-white/85 text-warm-gray-700 hover:bg-peach-100"}`}>
-              {label}{count !== undefined && <span className={`rounded-full px-2 py-px text-xs tabular-nums ${active ? "bg-white/20 text-white" : "bg-peach-100 text-clay"}`}>{count}</span>}
+            <Link prefetch={false} key={label} href={`${basePath}${query}#jobs`} aria-current={active ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium ${focusRing} ${active ? "border-ink bg-ink text-on-ink" : "border-peach-300/70 bg-surface/85 text-warm-gray-700 hover:bg-peach-100"}`}>
+              {label}{count !== undefined && <span className={`rounded-full px-2 py-px text-xs tabular-nums ${active ? "bg-on-ink/15 text-on-ink" : "bg-peach-100 text-clay"}`}>{count}</span>}
             </Link>
           ))}
         </div>
 
-        <div className="overflow-hidden rounded-[28px] border border-peach-200 bg-white shadow-warm">
-          <form key={JSON.stringify([filters.q, filters.pay])} action={`${basePath}#jobs`} role="search" className="grid gap-2.5 bg-gradient-to-b from-[#FFFAF6] to-white p-3.5 sm:p-5 lg:grid-cols-[minmax(0,1fr)_210px_auto] lg:items-center">
+        <div className="overflow-hidden rounded-[28px] border border-peach-200 bg-surface shadow-warm">
+          <form key={JSON.stringify([filters.q, filters.pay])} action={`${basePath}#jobs`} role="search" className="grid gap-2.5 bg-gradient-to-b from-field to-surface p-3.5 sm:p-5 lg:grid-cols-[minmax(0,1fr)_210px_auto] lg:items-center">
             <label className="min-w-0">
               <span className="sr-only">Search opportunities</span>
               <span className="relative block"><Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-[15px] text-clay" /><input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} placeholder="Search roles, brands, keywords…" className={`${controlClass} pl-11`} /></span>
@@ -63,9 +63,9 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
           </div> : <JobTable jobs={result.jobs} />}
 
           {result && result.total > result.pageSize && <nav aria-label="Job pagination" className="flex items-center justify-between gap-2 border-t border-peach-100 px-3 py-3 text-sm sm:px-6">
-            {result.page > 1 ? <Link prefetch={false} href={filterUrl(undefined, result.page - 1)} className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-[#EFE2DB] bg-white px-4 font-medium hover:bg-peach-100"><ArrowLeft size={15} aria-hidden="true" />Previous</Link> : <span className="inline-flex min-h-11 items-center gap-2 px-4 text-warm-gray-400"><ArrowLeft size={15} aria-hidden="true" />Previous</span>}
+            {result.page > 1 ? <Link prefetch={false} href={filterUrl(undefined, result.page - 1)} className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-field-line bg-surface px-4 font-medium hover:bg-peach-100"><ArrowLeft size={15} aria-hidden="true" />Previous</Link> : <span className="inline-flex min-h-11 items-center gap-2 px-4 text-warm-gray-400"><ArrowLeft size={15} aria-hidden="true" />Previous</span>}
             <span className="tabular-nums text-warm-gray-600">Page {result.page} of {pages}</span>
-            {result.page * result.pageSize < result.total ? <Link prefetch={false} href={filterUrl(undefined, result.page + 1)} className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-[#EFE2DB] bg-white px-4 font-medium hover:bg-peach-100">Next<ArrowRight size={15} aria-hidden="true" /></Link> : <span className="inline-flex min-h-11 items-center gap-2 px-4 text-warm-gray-400">Next<ArrowRight size={15} aria-hidden="true" /></span>}
+            {result.page * result.pageSize < result.total ? <Link prefetch={false} href={filterUrl(undefined, result.page + 1)} className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-field-line bg-surface px-4 font-medium hover:bg-peach-100">Next<ArrowRight size={15} aria-hidden="true" /></Link> : <span className="inline-flex min-h-11 items-center gap-2 px-4 text-warm-gray-400">Next<ArrowRight size={15} aria-hidden="true" /></span>}
           </nav>}
         </div>
         {basePath === "/jobs" && <p className="mt-5 text-center text-sm"><Link prefetch={false} href="/apply-profile" className="font-medium text-rose-deep underline underline-offset-4">Create your quick-apply profile</Link></p>}

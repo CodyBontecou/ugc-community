@@ -3,7 +3,7 @@ import { PAY_LABELS, safeLink } from "@/lib/job-board/display";
 import type { BoardJob } from "@/lib/job-board/model";
 
 export function JobCard({ job }: { job: BoardJob }) {
-  return <article className="rounded-3xl border border-peach-200 bg-white p-5 sm:p-7">
+  return <article className="rounded-3xl border border-peach-200 bg-surface p-5 sm:p-7">
     <p className="mb-5 max-w-3xl whitespace-pre-line break-words leading-relaxed text-warm-gray-700">{job.description}</p>
     <div className="mb-6 rounded-2xl bg-peach-100/70 px-4 py-3.5">
       <p className="text-xs font-semibold uppercase tracking-wider text-clay">{PAY_LABELS[job.compensation_type]}</p>

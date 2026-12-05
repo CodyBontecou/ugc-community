@@ -36,7 +36,7 @@ export default async function DashboardLayout({
   return (
     <div className="min-h-dvh bg-warm-gray-50">
       {/* Header */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-warm-gray-200">
+      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-sm border-b border-warm-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center gap-3 h-14">
             <BrandLink className="hover:text-coral transition-colors" />

@@ -33,7 +33,7 @@ function FeatureCard({
 }) {
   return (
     <motion.div
-      className="bg-white rounded-[var(--radius-xl)] p-5 sm:p-8 border border-warm-gray-100 transition-all duration-300 hover:shadow-lg hover:border-warm-gray-200"
+      className="bg-surface rounded-[var(--radius-xl)] p-5 sm:p-8 border border-warm-gray-100 transition-all duration-300 hover:shadow-lg hover:border-warm-gray-200"
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}

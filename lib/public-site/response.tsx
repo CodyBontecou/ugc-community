@@ -22,7 +22,7 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  const title = home ? "ugc.community — UGC Job Board & Creator Opportunities" : "UGC Jobs — ugc.community";
  const description = "Find reviewed UGC jobs, clear compensation terms, and original application links. Free for creators.";
  const html = renderToStaticMarkup(<html lang="en" className={assets.htmlClass}><head>
- <meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><meta name="theme-color" content="#FFF5F3"/>
+ <meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFF5F3"/><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1C1714"/>
  <title>{title}</title><meta name="description" content={description}/><meta name="is-agentic-site-type" content="app"/>
  <link rel="canonical" href={`https://ugc.community${path}`}/><link rel="icon" href="/favicon.ico"/>
  <meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={`https://ugc.community${path}`}/><meta property="og:type" content="website"/><meta property="og:image" content="https://ugc.community/social-preview.png?v=brand-icon"/><meta name="twitter:card" content="summary_large_image"/>

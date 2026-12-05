@@ -62,7 +62,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="bg-white rounded-[var(--radius-xl)] p-5 sm:p-8 shadow-lg border border-warm-gray-100"
+          className="bg-surface rounded-[var(--radius-xl)] p-5 sm:p-8 shadow-lg border border-warm-gray-100"
         >
           <div className="text-center">
             <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-green-50 flex items-center justify-center">
@@ -101,7 +101,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="bg-white rounded-[var(--radius-xl)] p-5 sm:p-8 shadow-lg border border-warm-gray-100"
+        className="bg-surface rounded-[var(--radius-xl)] p-5 sm:p-8 shadow-lg border border-warm-gray-100"
       >
         <div className="text-center mb-6 sm:mb-8">
           <h1 className="text-3xl sm:text-4xl font-[family-name:var(--font-display)] text-warm-gray-900 mb-2">
@@ -177,7 +177,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
           type="button"
           onClick={handleGoogleSignIn}
           disabled={anyLoading}
-          className="min-h-12 w-full py-3 px-3 sm:px-4 bg-white border border-warm-gray-200 text-warm-gray-700 font-medium rounded-[var(--radius-md)] hover:bg-warm-gray-50 hover:border-warm-gray-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-3"
+          className="min-h-12 w-full py-3 px-3 sm:px-4 bg-surface border border-warm-gray-200 text-warm-gray-700 font-medium rounded-[var(--radius-md)] hover:bg-warm-gray-50 hover:border-warm-gray-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-3"
           whileHover={{ scale: anyLoading ? 1 : 1.01 }}
           whileTap={{ scale: anyLoading ? 1 : 0.99 }}
         >
