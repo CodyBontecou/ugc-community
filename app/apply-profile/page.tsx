@@ -25,7 +25,7 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
   };
   return <div className="relative overflow-hidden min-h-screen"><BackgroundBlobs /><Navbar /><main className="container relative z-[1] max-w-6xl pt-28 sm:pt-36 pb-20 space-y-8">
     {job && /^[a-zA-Z0-9-]+$/.test(job) && <a href={`/jobs/${job}/apply`} className="inline-flex min-h-11 items-center font-semibold text-clay underline underline-offset-4">Return to your application after saving</a>}
-    <ProfileEditor initial={initial} initialShareId={saved?.shareId} accountEmail={user.email} accountName={saved?.profile.name || account?.displayName || account?.name || undefined} />
+    <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialPublicSlug={saved?.publicSlug} accountEmail={user.email} accountName={saved?.profile.name || account?.displayName || account?.name || undefined} />
     <a href="/dashboard#applications" className="inline-flex min-h-11 items-center font-semibold text-clay underline underline-offset-4">View your applications</a>
   </main><Footer /></div>;
 }
