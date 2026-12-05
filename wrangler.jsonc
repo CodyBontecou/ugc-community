@@ -39,7 +39,6 @@
       "bucket_name": "subscrape-exports"
     },
     {
-      // Images creators upload for their custom space, and video card thumbnails (lib/job-board/space-media.ts).
       "binding": "CREATOR_MEDIA",
       "bucket_name": "ugc-creator-media"
     }
