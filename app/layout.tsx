@@ -2,6 +2,7 @@ import { structuredData } from "@/lib/public-site/metadata";
 import type { Metadata, Viewport } from "next";
 import { Instrument_Serif, Outfit, Inter, Inter_Tight } from "next/font/google";
 import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
+import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "@/lib/analytics/cloudflare";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { EXPERIMENT_SCRIPT } from "@/lib/experiments/design";
 import "./globals.css";
@@ -95,6 +96,7 @@ export default function RootLayout({
       <body>
         {children}
         <AIReferralTracker />
+        <script type="module" src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG} />
       </body>
     </html>
   );
