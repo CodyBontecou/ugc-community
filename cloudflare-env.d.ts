@@ -4,6 +4,7 @@
 interface __BaseEnv_CloudflareEnv {
 	NEXT_INC_CACHE_R2_BUCKET: R2Bucket;
 	SUBSCRAPE_EXPORTS: R2Bucket;
+	CREATOR_MEDIA: R2Bucket;
 	CREATOR_DATABASE: D1Database;
 	JOB_BOARD: D1Database;
 	EMAIL: SendEmail;
@@ -14715,5 +14716,5 @@ declare abstract class WorkflowInstance {
     }): Promise<void>;
 }
 
-export type { D1Database, R2Object };
+export type { D1Database, R2Bucket, R2Object };
 declare global { interface CloudflareEnv extends __BaseEnv_CloudflareEnv {} }

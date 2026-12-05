@@ -54,9 +54,10 @@ const PUBLIC_CREATOR = `FROM board_creator_profiles p JOIN users u ON u.id=p.use
 
 export async function publicCreator(db: D1Database, slug: string) {
   if (!/^[a-z0-9-]{1,60}$/.test(slug)) return null;
-  const row = await db.prepare(`SELECT p.profile_json, p.public_slug, p.updated_at ${PUBLIC_CREATOR} AND p.public_slug=?`).bind(slug)
-    .first<{ profile_json: string; public_slug: string; updated_at: string }>();
-  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), slug: row.public_slug, updatedAt: row.updated_at } : null;
+  const row = await db.prepare(`SELECT p.user_id, p.profile_json, p.public_slug, p.updated_at ${PUBLIC_CREATOR} AND p.public_slug=?`).bind(slug)
+    .first<{ user_id: string; profile_json: string; public_slug: string; updated_at: string }>();
+  // userId is for server-side lookups (the creator's space); pages must not render it.
+  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), slug: row.public_slug, updatedAt: row.updated_at, userId: row.user_id } : null;
 }
 
 export async function listPublicCreators(db: D1Database, limit = 500) {
