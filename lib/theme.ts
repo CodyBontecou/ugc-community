@@ -19,7 +19,7 @@ export const THEME_SCRIPT = `(function(){var d=document.documentElement,k=${JSON
 function pref(){try{var v=localStorage.getItem(k);return v==="light"||v==="dark"?v:"system"}catch(e){return "system"}}
 function apply(){var p=pref(),t=p==="system"?(m.matches?"dark":"light"):p;d.setAttribute("data-theme",t);d.setAttribute("data-theme-pref",p);
 var c=t==="dark"?${JSON.stringify(THEME_COLORS.dark)}:${JSON.stringify(THEME_COLORS.light)};var tc=document.getElementById("theme-color");if(!tc){tc=document.createElement("meta");tc.id="theme-color";tc.name="theme-color";document.head.appendChild(tc)}tc.setAttribute("content",c);
-document.querySelectorAll("[data-theme-choice]").forEach(function(b){if(!b.closest("[data-theme-react]"))b.setAttribute("aria-pressed",String(b.getAttribute("data-theme-choice")===p))});
+document.querySelectorAll("[data-theme-choice]").forEach(function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-theme-choice")===p))});
 window.dispatchEvent(new Event(${JSON.stringify(THEME_EVENT)}))}
 apply();
 if(m.addEventListener)m.addEventListener("change",apply);
