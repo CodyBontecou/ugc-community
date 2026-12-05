@@ -141,7 +141,7 @@ export function SpaceEditor({ initial, initialUploads, name }: { initial: Creato
         <label className="sr-only" htmlFor="space-code">{tab === "html" ? "HTML for your space" : "CSS for your space"}</label>
         <textarea ref={code} id="space-code" spellCheck={false} value={tab === "html" ? html : css} onChange={e => (tab === "html" ? setHtml : setCss)(e.target.value)}
           className="block h-96 w-full resize-y bg-[#1A1614] px-5 py-4 font-mono text-sm leading-relaxed text-[#FFE8E3] focus:outline-none" />
-        <p className="border-t border-[#453D37] px-5 py-3 text-xs leading-relaxed text-[#D4CBC4]"><strong className="text-white">HTML and CSS only.</strong> Scripts, forms, buttons and embeds are removed, and nothing loads from other sites: put small images in as data: URIs. Links open in a new tab. Your space grows to fit its content and is as wide as your profile, from phone width up to {SPACE_LIMITS.maxWidth}px.</p>
+        <p className="border-t border-[#453D37] px-5 py-3 text-xs leading-relaxed text-[#D4CBC4]"><strong className="text-white">HTML and CSS only.</strong> Scripts, forms, buttons and embeds are removed, and nothing loads from other sites: upload your images below and use them by name. Links open in a new tab. Your space grows to fit its content and is as wide as your profile, from phone width up to {SPACE_LIMITS.maxWidth}px.</p>
       </div>
 
       <div className="space-y-3 rounded-[22px] border border-peach-200 p-4">
