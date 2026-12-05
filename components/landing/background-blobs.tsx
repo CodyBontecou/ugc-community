@@ -3,6 +3,7 @@ export function BackgroundBlobs() {
   return (
     <div
       aria-hidden="true"
+      data-background-blobs=""
       className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-cream"
       style={{
         top: 'calc(-1 * env(safe-area-inset-top, 0px))',

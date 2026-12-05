@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BROWSER_EVENTS, SOURCES, SESSION_COOKIE, analyticsPath } from "./browser";
+import { DESIGN_EXPERIMENT } from "../experiments/design";
 export { CONSENT_KEY, SESSION_COOKIE, SESSION_SECONDS, RETENTION_DAYS, BROWSER_EVENTS, SERVER_EVENTS, SOURCES, analyticsPath, referralSource } from "./browser";
 export type { Source, Device, BrowserEvent, ServerEvent } from "./browser";
 
@@ -29,6 +30,8 @@ export const eventSchema = z.object({
 export const batchSchema = z.object({
   consent: z.literal(true), sessionId: z.uuid(), source: z.enum(SOURCES),
   device: z.enum(["mobile", "tablet", "desktop"]), events: z.array(eventSchema).min(1).max(20),
+  // Design experiment arm the page was shown with (docs/experiments.md). Absent when not exposed.
+  arm: z.enum(DESIGN_EXPERIMENT.arms).optional(),
 }).strict();
 export type EventBatch = z.infer<typeof batchSchema>;
 export function reportDays(value: string | null | undefined): number {

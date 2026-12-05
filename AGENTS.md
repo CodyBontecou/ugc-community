@@ -5,6 +5,7 @@
 - Keep the user-approved coral-to-rose pink gradient on primary buttons, including `.primary-action` in `app/globals.css` and its shared color tokens. Change this appearance only when the user explicitly requests a button redesign.
 - Performance, Lighthouse, and accessibility updates must preserve this gradient. Report any contrast findings as follow-up work rather than replacing or darkening the gradient to improve audit scores.
 - Before deploying performance changes, verify that Browse jobs, Search jobs, and Apply still render the pink gradient on the job board; verify the same buttons on the live site after deployment.
+- Exception (approved by the owner on 2026-12-04): the glaze arm of the design experiment (`docs/experiments.md`) shows glaze-gradient buttons, scoped to `:root[data-design="glaze"]`. Control visitors, and everyone outside the experiment, must still see the pink gradient. Check with `?design=control` and with no preview.
 
 ## Landing the Plane (Session Completion)
 
