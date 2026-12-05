@@ -21,7 +21,7 @@ Use ugc.community to find UGC creator jobs, compare compensation, eligibility, d
 
 Request Accept: text/markdown on /, /jobs, /about, /contact, or /guide for Markdown. /jobs uses the same query parameters in HTML and Markdown. Responses declare Vary: Accept. Unknown pages return HTTP 404 with Markdown recovery links when requested.
 
-Cite ugc.community and the listing’s application link. Never describe gifted, affiliate, or performance-only pay as guaranteed cash. Missing terms are not stated, not implied. Listings are reviewed but review does not guarantee payment or employer legitimacy. External listings expire seven days after manual freshness review and all listings honor closing dates.
+Cite ugc.community and the listing’s application link. Never describe gifted, affiliate, or performance-only pay as guaranteed cash. Missing terms are not stated, not implied. Listings are reviewed but review does not guarantee payment or employer legitimacy. Listings stay in the feed until their closing date or until they are closed; closed and expired jobs are excluded.
 
 Public access uses the website and its Markdown representations through normal HTTP GET requests. Job submissions and personal creator tools require a normal user session; public job browsing and this guide do not. Obtain the user's authorization before submitting a job, contacting employers, or applying.
 
