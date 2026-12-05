@@ -5,7 +5,8 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join("") || "·";
 }
 
-export function CreatorProfileView({ profile }: { profile: CreatorProfile }) {
+export function CreatorProfileView({ profile, headingLevel = 2 }: { profile: CreatorProfile; headingLevel?: 1 | 2 }) {
+  const Name = headingLevel === 1 ? "h1" : "h2";
   const links = [["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]].filter(([, url]) => url);
   const tags = [profile.location, ...profile.niches.split(",")].map(value => value?.trim()).filter(Boolean);
   return <article className="min-w-0 overflow-hidden rounded-[28px] border border-peach-200 bg-surface [overflow-wrap:anywhere]">
@@ -14,7 +15,7 @@ export function CreatorProfileView({ profile }: { profile: CreatorProfile }) {
       <div className="-mt-11 flex size-[88px] items-center justify-center rounded-full border-[5px] border-surface bg-gradient-to-br from-sun via-coral-dark to-rose text-[28px] font-bold text-white" aria-hidden="true">{initials(profile.name)}</div>
       <div>
         <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-clay">Creator profile</p>
-        <h2 className="mb-2 text-[clamp(2rem,4vw,2.6rem)] leading-[1.05]">{profile.name}</h2>
+        <Name className="mb-2 text-[clamp(2rem,4vw,2.6rem)] leading-[1.05]">{profile.name}</Name>
         <p className="text-lg leading-snug text-warm-gray-700">{profile.headline}</p>
       </div>
       {tags.length > 0 && <ul aria-label="Location and niches" className="flex flex-wrap gap-2">{tags.map((tag, index) => <li key={`${tag}-${index}`} className={`rounded-full px-3 py-1.5 text-[13px] font-medium ${index === 0 && profile.location ? "bg-butter-soft text-amber-deep" : "bg-peach-100 text-clay"}`}>{tag}</li>)}</ul>}
