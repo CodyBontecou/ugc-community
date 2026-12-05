@@ -12,6 +12,7 @@ import { PublicConsent } from "@/components/public/consent";
 import { publicFeed, feedFilters } from "./feed";
 import { structuredData } from "./metadata";
 import { THEME_SCRIPT } from "../theme";
+import { EXPERIMENT_SCRIPT } from "../experiments/design";
 import { publicRenderState } from "../performance/public-page-cache";
 export interface PublicAssets { css: string; fonts: string[]; htmlClass: string; script: string }
 export async function publicDocument(request: Request, env: Pick<CloudflareEnv, "JOB_BOARD">, assets: PublicAssets) {
@@ -23,7 +24,7 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  const title = home ? "ugc.community — UGC Job Board & Creator Opportunities" : "UGC Jobs — ugc.community";
  const description = "Find reviewed UGC jobs, clear compensation terms, and original application links. Free for creators.";
  const html = renderToStaticMarkup(<html lang="en" className={assets.htmlClass}><head>
- <meta charSet="utf-8"/><script dangerouslySetInnerHTML={{__html: THEME_SCRIPT}}/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+ <meta charSet="utf-8"/><script dangerouslySetInnerHTML={{__html: THEME_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: EXPERIMENT_SCRIPT}}/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
  <title>{title}</title><meta name="description" content={description}/><meta name="is-agentic-site-type" content="app"/>
  <link rel="canonical" href={`https://ugc.community${path}`}/><link rel="icon" href="/favicon.ico"/>
  <meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={`https://ugc.community${path}`}/><meta property="og:type" content="website"/><meta property="og:image" content="https://ugc.community/social-preview.png?v=brand-icon"/><meta name="twitter:card" content="summary_large_image"/>

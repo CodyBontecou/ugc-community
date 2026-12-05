@@ -28,6 +28,8 @@ export default async function AdminLayout({
 
       <a href="/dashboard/admin/analytics" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Product analytics →</a>
 
+      <a href="/dashboard/admin/experiments" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Design experiment →</a>
+
       {children}
     </div>
   );

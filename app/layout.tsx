@@ -1,8 +1,9 @@
 import { structuredData } from "@/lib/public-site/metadata";
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Outfit } from "next/font/google";
+import { Instrument_Serif, Outfit, Inter, Inter_Tight } from "next/font/google";
 import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { EXPERIMENT_SCRIPT } from "@/lib/experiments/design";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -16,6 +17,23 @@ const outfit = Outfit({
   variable: "--font-body",
   subsets: ["latin"],
   display: "swap",
+});
+
+// Glaze design experiment fonts (lib/experiments/design.ts). Not preloaded:
+// browsers fetch them only when the glaze skin uses them.
+const glazeDisplay = Inter_Tight({
+  variable: "--font-glaze-display",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  preload: false,
+});
+
+const glazeBody = Inter({
+  variable: "--font-glaze-body",
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
 });
 
 export const viewport: Viewport = {
@@ -64,9 +82,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${instrumentSerif.variable} ${outfit.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${instrumentSerif.variable} ${outfit.variable} ${glazeDisplay.variable} ${glazeBody.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: EXPERIMENT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{if(localStorage.getItem("ugc.analytics.consent")!==null||navigator.doNotTrack==="1"||navigator.globalPrivacyControl)document.documentElement.dataset.analyticsPreference="set"}catch(e){document.documentElement.dataset.analyticsPreference="set"}})()` }} />
         <script
           type="application/ld+json"
