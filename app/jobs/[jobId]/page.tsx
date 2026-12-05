@@ -23,7 +23,9 @@ export async function generateMetadata({ params }: { params: Promise<{ jobId: st
   const summary = job.description.replace(/\s+/g, " ").trim();
   const full = `${pay.replace(/\.$/, "")}. ${summary}`;
   const description = full.length <= 158 ? full : `${full.slice(0, 157).replace(/\s+\S*$/, "")}…`;
-  const title = `${job.title} at ${job.company} — UGC job`;
+  // Many brands already put their name in the job title; don't repeat it.
+  const named = job.title.toLowerCase().includes(job.company.toLowerCase().trim()) ? job.title : `${job.title} at ${job.company}`;
+  const title = `${named} — UGC job`;
   return {
     title, description,
     alternates: { canonical: `/jobs/${job.id}` },
