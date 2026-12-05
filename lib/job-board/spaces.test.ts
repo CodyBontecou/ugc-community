@@ -134,6 +134,26 @@ test("image types come from the bytes, and location metadata is stripped", () =>
   assert.equal(new DataView(webp.buffer).getUint32(4, true), webp.length - 8, "RIFF size matches");
 });
 
+test("images whose structure can't be followed are refused, not stored with their metadata", () => {
+  const jpeg = jpegWithExif();
+  const badLength = jpeg.slice(); badLength[5] = 250; // APP1 claims to run past the end of the file.
+  assert.throws(() => stripImageMetadata(badLength, "jpg"), /couldn't be read/);
+  const strayByte = Uint8Array.from([0xff, 0xd8, 0x00, ...jpeg.slice(2)]); // EXIF hidden after a non-marker byte.
+  assert.throws(() => stripImageMetadata(strayByte, "jpg"), /couldn't be read/);
+  assert.throws(() => stripImageMetadata(jpeg.slice(0, 10), "jpg"), /couldn't be read/, "no scan data");
+  const filled = Uint8Array.from([0xff, 0xd8, 0xff, ...jpeg.slice(2)]); // Fill bytes before a marker are valid.
+  assert.equal(has(stripImageMetadata(filled, "jpg"), "Exif"), false);
+
+  const png = pngWithText();
+  const truncated = png.slice(0, png.length - 20);
+  assert.throws(() => stripImageMetadata(truncated, "png"), /couldn't be read/);
+  const noEnd = png.slice(0, png.length - 12);
+  assert.throws(() => stripImageMetadata(noEnd, "png"), /couldn't be read/);
+
+  const webp = webpWithExif();
+  assert.throws(() => stripImageMetadata(webp.slice(0, webp.length - 2), "webp"), /couldn't be read/);
+});
+
 test("uploaded images are the only outside images a space can show", () => {
   const media = "/space-media/0123456789abcdef0123456789abcdef.jpg";
   assert.equal(sanitizeSpaceHtml(`<img src="${media}" alt="me">`), `<img src="${media}" alt="me">`);
@@ -184,6 +204,9 @@ test("uploads are checked, stripped, limited to their owner and served safely", 
   assert.equal((await serveSpaceMedia(bucket, upload.file)).status, 404);
   assert.deepEqual(await listSpaceUploads(db, "uploader"), []);
   await assert.rejects(uploadSpaceImage(db, bucket, "uploader", { name: "big.png", bytes: new Uint8Array(6 * 1024 * 1024) }), /up to 5 MB/);
+  const broken = jpegWithExif(); broken[5] = 250;
+  await assert.rejects(uploadSpaceImage(db, bucket, "uploader", { name: "broken.jpg", bytes: broken }), /couldn't be read/);
+  assert.deepEqual(await listSpaceUploads(db, "uploader"), []);
 });
 
 test("video thumbnails are fetched once on save and cleaned up when the link goes", async () => {
