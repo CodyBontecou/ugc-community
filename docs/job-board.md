@@ -72,3 +72,22 @@ Stay quiet for unchanged/non-actionable runs. Report meaningful publication/remo
 Rollout: apply all job-board migrations, including `0003_email_retry_safety.sql`, before deployment (`pnpm db:jobs:migrate`). Transactional emails use the native `EMAIL` binding, restricted to `noreply@ugc.community`; no email API key is used. Enable the domain with `pnpm exec wrangler email sending enable ugc.community` and inspect its DNS with `pnpm exec wrangler email sending dns get ugc.community`. All account, application, portfolio-contact, invitation, milestone, and portfolio-status emails use this transport. HTML templates include plain-text alternatives. Local UI development does not send email unless a remote binding is explicitly enabled. No production email or application submission is required for automated tests; the integration suite injects a fake sender.
 
 Production rollout is tracked in [issue #4](https://github.com/CodyBontecou/ugc-community/issues/4).
+
+## Creator custom space (HTML/CSS)
+
+Creators can add one optional section of their own HTML and CSS under their profile card, MySpace style. It is for technical creators: the basic profile stays the default. They edit it on `/apply-profile` under **Custom HTML & CSS** (collapsed until they have a space), with a live preview in the same sandbox and width brands see, and can open `.html`/`.css` files an agent wrote. It shows on the shared profile (`/creator-profile/<shareId>`), the public creator page (`/ugc-creators/<slug>`) and the applicant profile brands open from application emails. That page shows the creator's current space, not a snapshot, so switching it off removes it everywhere.
+
+Code: `lib/job-board/profile-space.ts` (sanitizer, frame document, limits), `lib/job-board/spaces.ts` (storage), `components/job-board/space-editor.tsx`, `components/job-board/custom-space-frame.tsx`, `app/api/job-board/space/route.ts`. Table: `creator_spaces` (migration `0012`).
+
+Safety, in layers:
+
+1. **Sandboxed iframe, opaque origin.** `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"` with `srcdoc`: no access to the page, its cookies or session, no forms, no top navigation, no drawing outside the box. Never add `allow-same-origin`, `allow-forms` or `allow-top-navigation`.
+2. **CSP with a per-view nonce.** `default-src 'none'; script-src 'nonce-…'`: no requests at all (images only as `data:` URIs), and the only script that runs is ours, which reports the content height so the frame fits it. The frame is rendered in the browser only, so each view gets a fresh nonce. The parent accepts only a number, only from that frame's own window, clamped to 40–8000px.
+3. **Allowlist on save and on render.** Known tags and attributes only. Scripts, iframes, SVG, forms, buttons and `<meta>`/`<base>`/`<link>` are removed with their content; `<style>` elements are moved into the CSS. Links must be `http(s):` or `mailto:` and open in a new tab with `rel="noopener noreferrer nofollow ugc"`. CSS loses `@import`, `@font-face`, outside `url()` and any `<`.
+
+Limits: 100 KB of HTML and CSS, up to 8000px tall (then it scrolls), 672px wide on desktop. The frame follows the site theme (`<html data-theme>` inside the frame too) and is transparent.
+
+**Agent skill.** `/skills/ugc-profile-space/SKILL.md` is an Agent Skill creators give their coding agent; the editor shows the Claude Code install command. It is generated from the sanitizer's constants (`lib/job-board/space-skill.ts`), so the rules it states are the rules enforced, and its local-preview wrapper is the real frame document. It is listed in `public/llms.txt`.
+
+Not built yet: reporting a space and an admin view to hide one. A space can't run code, but it can carry misleading text (a fake payment request), so add moderation before promoting the feature widely.
+

@@ -39,6 +39,7 @@ Each guide has a linked Markdown copy at its URL plus /content.md. These guides 
 - [API documentation](https://ugc.community/docs): Public access, REST examples, errors, limits, MCP, and CLI.
 - [Versioning and deprecation policy](https://ugc.community/docs/deprecation): v1 compatibility, 90-day notice, Deprecation and Sunset signals.
 - [OpenAPI specification](https://ugc.community/openapi.json): Typed searchJobs and getJob operations.
+- [Profile space skill](https://ugc.community/skills/ugc-profile-space/SKILL.md): Agent Skill for writing a creator's custom HTML/CSS profile space: sandbox rules, allowed tags, limits, and workflow.
 - [Jobs API](https://ugc.community/api/v1/jobs): GET public, current opportunities. Same q, pay, page filters as the website. Twenty per page; follow next until null.
 - [MCP server card](https://ugc.community/.well-known/mcp/server-card.json): Streamable HTTP endpoint https://ugc.community/mcp with read-only search_jobs and get_job tools.
 - [CLI package](https://ugc.community/downloads/ugc-community-cli-1.0.2.tgz): Install with npm install -g using this URL; ugc-jobs jobs --json reads current public jobs.
