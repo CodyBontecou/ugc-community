@@ -14,6 +14,7 @@ export function JobCard({ job }: { job: BoardJob }) {
       <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-1.5 text-xs text-warm-gray-600">
         <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} aria-hidden="true" />{job.closing_at ? `Closes ${job.closing_at.slice(0, 10)} (UTC)` : "Closing date not stated"}</span>
         <span>Posted {job.published_at?.slice(0, 10)}</span>
+        <a href={`/jobs/${job.id}`} className="font-medium text-warm-gray-800 underline underline-offset-4">Full job page</a>
         <span>Terms provided by the brand, employer not independently verified</span>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-4">

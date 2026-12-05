@@ -21,7 +21,8 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  try { data = await publicFeed(env.JOB_BOARD, filters); } catch { /* Show unavailable view; never cache it. */ }
  if (data) { const state = publicRenderState(env); if (state) { state.ready = true; state.validUntil = data.validUntil; } }
  const title = home ? "ugc.community — UGC Job Board & Creator Opportunities" : "UGC Jobs — ugc.community";
- const description = "Find reviewed UGC jobs, clear compensation terms, and original application links. Free for creators.";
+ // The Next pages carry the same descriptions; keep them in step with app/layout.tsx and app/jobs/page.tsx.
+ const description = home ? "Find reviewed UGC jobs posted by brands, with pay, deliverables and usage rights up front. Free for creators." : "Find reviewed UGC jobs posted by brands. Search roles by keyword and compensation, with the full terms up front.";
  const html = renderToStaticMarkup(<html lang="en" className={assets.htmlClass}><head>
  <meta charSet="utf-8"/><script dangerouslySetInnerHTML={{__html: THEME_SCRIPT}}/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
  <title>{title}</title><meta name="description" content={description}/><meta name="is-agentic-site-type" content="app"/>
