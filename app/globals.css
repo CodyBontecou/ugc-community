@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark: utilities follow the chosen theme (data-theme on <html>, set by lib/theme.ts). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* =====================================================
    UGC.COMMUNITY - Design Tokens & Global Styles
    ===================================================== */
@@ -95,102 +98,102 @@
 }
 
 /* =====================================================
-   Dark mode: follows the system setting. Overriding the tokens flips every
+   Dark mode. lib/theme.ts sets data-theme="light|dark" on <html> from the
+   user's choice (light, dark, or system). Overriding the tokens flips every
    utility that uses them; the brand accents (sun, coral, rose) stay the same.
    ===================================================== */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-cream: #14110F;
-    --color-warm-white: #171310;
-    --color-peach-100: #1C1714;
-    --color-peach-200: #3A2A24;
-    --color-peach-300: #5A3E33;
-    --color-rose-soft: #3D1C2A;
-    --color-butter: #4A3812;
-    --color-butter-soft: #3A2C12;
-    --color-clay: #FF8E78;
-    --color-rose-deep: #FF85AA;
-    --color-amber-deep: #FFD27A;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-cream: #14110F;
+  --color-warm-white: #171310;
+  --color-peach-100: #1C1714;
+  --color-peach-200: #3A2A24;
+  --color-peach-300: #5A3E33;
+  --color-rose-soft: #3D1C2A;
+  --color-butter: #4A3812;
+  --color-butter-soft: #3A2C12;
+  --color-clay: #FF8E78;
+  --color-rose-deep: #FF85AA;
+  --color-amber-deep: #FFD27A;
 
-    --color-warm-gray-50: #1D1815;
-    --color-warm-gray-100: #2A231F;
-    --color-warm-gray-200: #3A312C;
-    --color-warm-gray-300: #4E443D;
-    --color-warm-gray-400: #8F8277;
-    --color-warm-gray-500: #A3968B;
-    --color-warm-gray-600: #BBAEA3;
-    --color-warm-gray-700: #DCCFC6;
-    --color-warm-gray-800: #F2E8E1;
-    --color-warm-gray-900: #FBF4EF;
+  --color-warm-gray-50: #1D1815;
+  --color-warm-gray-100: #2A231F;
+  --color-warm-gray-200: #3A312C;
+  --color-warm-gray-300: #4E443D;
+  --color-warm-gray-400: #8F8277;
+  --color-warm-gray-500: #A3968B;
+  --color-warm-gray-600: #BBAEA3;
+  --color-warm-gray-700: #DCCFC6;
+  --color-warm-gray-800: #F2E8E1;
+  --color-warm-gray-900: #FBF4EF;
 
-    --color-surface: #1F1A17;
-    --color-field: #1A1613;
-    --color-field-line: #3D332D;
-    --color-field-line-strong: #4E433C;
-    --color-tint: #262019;
-    --color-peach-line: #5A3E33;
-    --color-blush: #4A1F31;
-    --color-ember-deep: #FFC39A;
-    --color-glow-sun: #3A2C12;
-    --color-glow-peach: #3A2420;
-    --color-chosen-from: #33270F;
-    --color-chosen-to: #3A221D;
-    --color-error: #FF8A9B;
-    --color-error-soft: #33171F;
-    --color-error-line: #FF7A93;
-    --color-success: #8FE0B5;
-    --color-success-soft: #12291D;
+  --color-surface: #1F1A17;
+  --color-field: #1A1613;
+  --color-field-line: #3D332D;
+  --color-field-line-strong: #4E433C;
+  --color-tint: #262019;
+  --color-peach-line: #5A3E33;
+  --color-blush: #4A1F31;
+  --color-ember-deep: #FFC39A;
+  --color-glow-sun: #3A2C12;
+  --color-glow-peach: #3A2420;
+  --color-chosen-from: #33270F;
+  --color-chosen-to: #3A221D;
+  --color-error: #FF8A9B;
+  --color-error-soft: #33171F;
+  --color-error-line: #FF7A93;
+  --color-success: #8FE0B5;
+  --color-success-soft: #12291D;
 
-    --color-ink: #FBF3EE;
-    --color-ink-hover: #E8DCD3;
-    --color-on-ink: #1A1614;
-    --color-night: #0D0B0A;
+  --color-ink: #FBF3EE;
+  --color-ink-hover: #E8DCD3;
+  --color-on-ink: #1A1614;
+  --color-night: #0D0B0A;
 
-    /* Tailwind palette colors used for status text and badges. */
-    --color-red-50: #2E1517;
-    --color-red-100: #3D1B1F;
-    --color-red-200: #5A2A2F;
-    --color-red-500: #F87171;
-    --color-red-600: #FF8A8A;
-    --color-red-700: #FFA3A3;
-    --color-green-50: #102A1C;
-    --color-green-100: #15392A;
-    --color-green-500: #4ADE80;
-    --color-green-600: #6FD3A0;
-    --color-green-700: #8FE0B5;
-    --color-emerald-50: #0F2A20;
-    --color-emerald-100: #133827;
-    --color-emerald-200: #1E4D38;
-    --color-emerald-300: #2F6B50;
-    --color-emerald-600: #5FD6A8;
-    --color-emerald-950: #D1FAE5;
-    --color-amber-50: #2E2410;
-    --color-amber-100: #3A2C12;
-    --color-amber-200: #5A4418;
-    --color-amber-600: #FBBF24;
-    --color-amber-700: #FCD34D;
-    --color-amber-900: #FDE68A;
-    --color-sky-50: #0E2430;
-    --color-sky-200: #1D4A5E;
-    --color-sky-600: #7DD3FC;
-    --color-blue-600: #93C5FD;
+  /* Tailwind palette colors used for status text and badges. */
+  --color-red-50: #2E1517;
+  --color-red-100: #3D1B1F;
+  --color-red-200: #5A2A2F;
+  --color-red-500: #F87171;
+  --color-red-600: #FF8A8A;
+  --color-red-700: #FFA3A3;
+  --color-green-50: #102A1C;
+  --color-green-100: #15392A;
+  --color-green-500: #4ADE80;
+  --color-green-600: #6FD3A0;
+  --color-green-700: #8FE0B5;
+  --color-emerald-50: #0F2A20;
+  --color-emerald-100: #133827;
+  --color-emerald-200: #1E4D38;
+  --color-emerald-300: #2F6B50;
+  --color-emerald-600: #5FD6A8;
+  --color-emerald-950: #D1FAE5;
+  --color-amber-50: #2E2410;
+  --color-amber-100: #3A2C12;
+  --color-amber-200: #5A4418;
+  --color-amber-600: #FBBF24;
+  --color-amber-700: #FCD34D;
+  --color-amber-900: #FDE68A;
+  --color-sky-50: #0E2430;
+  --color-sky-200: #1D4A5E;
+  --color-sky-600: #7DD3FC;
+  --color-blue-600: #93C5FD;
 
-    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.45);
-    --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.5);
-    --shadow-warm: 0 24px 60px rgba(0, 0, 0, 0.35);
-  }
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.45);
+  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.5);
+  --shadow-warm: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
 
-  /* :root raises specificity over the base rule further down. */
-  :root .gradient-text {
-    background-image: linear-gradient(135deg, #FF9A7A, #FF7FA5);
-  }
+/* The attribute selector outranks the base rule further down. */
+:root[data-theme="dark"] .gradient-text {
+  background-image: linear-gradient(135deg, #FF9A7A, #FF7FA5);
 }
 
 /* =====================================================

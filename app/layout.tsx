@@ -2,6 +2,7 @@ import { structuredData } from "@/lib/public-site/metadata";
 import type { Metadata, Viewport } from "next";
 import { Instrument_Serif, Outfit } from "next/font/google";
 import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -21,10 +22,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FFF5F3" },
-    { media: "(prefers-color-scheme: dark)", color: "#1C1714" },
-  ],
+  // theme-color is set by THEME_SCRIPT (lib/theme.ts) to match the chosen theme.
 };
 
 export const metadata: Metadata = {
@@ -68,6 +66,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={`${instrumentSerif.variable} ${outfit.variable}`}>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{if(localStorage.getItem("ugc.analytics.consent")!==null||navigator.doNotTrack==="1"||navigator.globalPrivacyControl)document.documentElement.dataset.analyticsPreference="set"}catch(e){document.documentElement.dataset.analyticsPreference="set"}})()` }} />
         <script
           type="application/ld+json"

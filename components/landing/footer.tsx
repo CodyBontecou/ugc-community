@@ -1,5 +1,6 @@
 import Link from "@/components/public/link";
 import { BrandLink } from "@/components/brand-link";
+import { ThemeSwitch } from "@/components/theme-switch";
 
 export function Footer() {
   return (
@@ -25,7 +26,8 @@ export function Footer() {
           </nav>
         </div>
 
-        <div className="pt-8 border-t border-night-line text-center">
+        <div className="flex flex-col items-center gap-5 pt-8 border-t border-night-line text-center sm:flex-row sm:justify-between sm:text-left">
+          <ThemeSwitch />
           <p className="text-sm text-night-muted">
             &copy; {new Date().getFullYear()} ugc.community. Made with love for
             creators.
