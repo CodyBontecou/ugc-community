@@ -5,6 +5,7 @@ import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
 import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "@/lib/analytics/cloudflare";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { EXPERIMENT_SCRIPT } from "@/lib/experiments/design";
+import { I18nProvider } from "@/lib/i18n/provider";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -94,7 +95,7 @@ export default function RootLayout({
         />
       </head>
       <body>
-        {children}
+        <I18nProvider>{children}</I18nProvider>
         <AIReferralTracker />
         <script type="module" src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG} />
       </body>

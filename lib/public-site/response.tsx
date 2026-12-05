@@ -15,10 +15,11 @@ import { THEME_SCRIPT } from "../theme";
 import { EXPERIMENT_SCRIPT } from "../experiments/design";
 import { publicRenderState } from "../performance/public-page-cache";
 import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "../analytics/cloudflare";
+import { listingRobotsContent } from "../seo/listing-robots";
 export interface PublicAssets { css: string; fonts: string[]; htmlClass: string; script: string }
 export async function publicDocument(request: Request, env: Pick<CloudflareEnv, "JOB_BOARD">, assets: PublicAssets) {
  const url = new URL(request.url), home = url.pathname === "/", path = home ? "/" : "/jobs";
- const filters = feedFilters(Object.fromEntries(url.searchParams));
+ const filters = feedFilters(Object.fromEntries(url.searchParams)), robots = listingRobotsContent(url.searchParams);
  let data: Awaited<ReturnType<typeof publicFeed>> | null = null;
  try { data = await publicFeed(env.JOB_BOARD, filters); } catch { /* Show unavailable view; never cache it. */ }
  if (data) { const state = publicRenderState(env); if (state) { state.ready = true; state.validUntil = data.validUntil; } }
@@ -27,7 +28,7 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  const description = home ? "Find reviewed UGC jobs posted by brands, with pay, deliverables and usage rights up front. Free for creators." : "Find reviewed UGC jobs posted by brands. Search roles by keyword and compensation, with the full terms up front.";
  const html = renderToStaticMarkup(<html lang="en" className={assets.htmlClass}><head>
  <meta charSet="utf-8"/><script dangerouslySetInnerHTML={{__html: THEME_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: EXPERIMENT_SCRIPT}}/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
- <title>{title}</title><meta name="description" content={description}/><meta name="is-agentic-site-type" content="app"/>
+ <title>{title}</title><meta name="description" content={description}/><meta name="is-agentic-site-type" content="app"/>{robots && <meta name="robots" content={robots}/>}
  <link rel="canonical" href={`https://ugc.community${path}`}/><link rel="icon" href="/favicon.ico"/>
  <meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={`https://ugc.community${path}`}/><meta property="og:type" content="website"/><meta property="og:image" content="https://ugc.community/social-preview.png?v=brand-icon"/><meta name="twitter:card" content="summary_large_image"/>
  {assets.fonts.map((font: string) => <link key={font} rel="preload" href={font} as="font" type="font/woff2" crossOrigin="anonymous"/>)}

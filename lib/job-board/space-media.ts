@@ -27,17 +27,24 @@ export function detectImage(bytes: Uint8Array): Ext | null {
   return null;
 }
 
-/** Removes location and other metadata: JPEG APP1/APP13/comments, PNG eXIf/text chunks, WebP EXIF/XMP chunks. */
+/**
+ * Removes location and other metadata: JPEG APP1/APP13/comments, PNG eXIf/text chunks, WebP EXIF/XMP chunks.
+ * A file whose structure can't be followed is refused rather than stored as sent, since its metadata would stay in.
+ */
 export function stripImageMetadata(bytes: Uint8Array, type: Ext): Uint8Array {
   if (type === "jpg") {
     const kept: Uint8Array[] = [bytes.subarray(0, 2)];
     let at = 2;
-    while (at + 4 <= bytes.length && bytes[at] === 0xff) {
+    for (;;) {
+      if (at + 2 > bytes.length || bytes[at] !== 0xff) throw unreadable();
       const marker = bytes[at + 1];
+      if (marker === 0xff) { at += 1; continue; } // Fill byte before a marker.
       if (marker === 0xda) break; // Start of scan: the rest is image data.
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { kept.push(bytes.subarray(at, at + 2)); at += 2; continue; } // No length.
+      if (marker === 0xd9 || at + 4 > bytes.length) throw unreadable(); // Ended before any image data.
       const length = (bytes[at + 2] << 8) | bytes[at + 3];
       const end = at + 2 + length;
-      if (length < 2 || end > bytes.length) return bytes;
+      if (length < 2 || end > bytes.length) throw unreadable();
       if (!(marker === 0xe1 || marker === 0xed || marker === 0xfe)) kept.push(bytes.subarray(at, end));
       at = end;
     }
@@ -46,16 +53,17 @@ export function stripImageMetadata(bytes: Uint8Array, type: Ext): Uint8Array {
   }
   if (type === "png") {
     const kept: Uint8Array[] = [bytes.subarray(0, 8)];
-    let at = 8;
-    while (at + 12 <= bytes.length) {
+    let at = 8, ended = false;
+    while (!ended && at + 12 <= bytes.length) {
       const length = ((bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3]) >>> 0;
       const name = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
       const end = at + 12 + length;
-      if (end > bytes.length) return bytes;
+      if (end > bytes.length) throw unreadable();
       if (!["eXIf", "tEXt", "iTXt", "zTXt", "tIME"].includes(name)) kept.push(bytes.subarray(at, end));
       at = end;
-      if (name === "IEND") break;
+      ended = name === "IEND";
     }
+    if (!ended) throw unreadable();
     return concat(kept);
   }
   if (type === "webp") {
@@ -64,6 +72,7 @@ export function stripImageMetadata(bytes: Uint8Array, type: Ext): Uint8Array {
     while (at + 8 <= bytes.length) {
       const name = String.fromCharCode(...bytes.subarray(at, at + 4));
       const length = (bytes[at + 4] | (bytes[at + 5] << 8) | (bytes[at + 6] << 16) | (bytes[at + 7] << 24)) >>> 0;
+      if (at + 8 + length > bytes.length) throw unreadable();
       const end = Math.min(bytes.length, at + 8 + length + (length % 2));
       if (name !== "EXIF" && name !== "XMP ") {
         const chunk = bytes.slice(at, end);
@@ -80,6 +89,8 @@ export function stripImageMetadata(bytes: Uint8Array, type: Ext): Uint8Array {
   }
   return bytes;
 }
+
+const unreadable = () => new ApplicationError("This image couldn't be read. Export it again as PNG or JPEG and retry.", 415);
 
 function concat(parts: Uint8Array[]) {
   const out = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));

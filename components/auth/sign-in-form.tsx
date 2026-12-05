@@ -4,8 +4,10 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Mail, Loader2, CheckCircle } from "lucide-react";
 import { signIn } from "@/lib/auth/client";
+import { useI18n } from "@/lib/i18n/provider";
 
 export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: string }) {
+  const { t, locale, dir } = useI18n();
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -24,13 +26,13 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
       });
 
       if (result.error) {
-        setError(result.error.message || "Failed to send sign-in link");
+        setError(result.error.message || t("auth.signIn.errorSendLink"));
         return;
       }
 
       setMagicLinkSent(true);
     } catch {
-      setError("An unexpected error occurred");
+      setError(t("auth.signIn.errorUnexpected"));
     } finally {
       setIsLoading(false);
     }
@@ -46,18 +48,18 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
       });
 
       if (result?.error) {
-        setError(result.error.message || "Failed to sign in with Google");
+        setError(result.error.message || t("auth.signIn.errorGoogle"));
         setIsGoogleLoading(false);
       }
     } catch {
-      setError("Failed to sign in with Google");
+      setError(t("auth.signIn.errorGoogle"));
       setIsGoogleLoading(false);
     }
   };
 
   if (magicLinkSent) {
     return (
-      <div className="w-full min-w-0 max-w-md mx-auto">
+      <div lang={locale} dir={dir} className="w-full min-w-0 max-w-md mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -69,14 +71,13 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
               <CheckCircle className="w-8 h-8 text-green-500" />
             </div>
             <h1 className="text-2xl font-[family-name:var(--font-display)] text-warm-gray-900 mb-3">
-              Check your email
+              {t("auth.signIn.sentTitle")}
             </h1>
             <p className="text-warm-gray-600 mb-6 break-words">
-              We sent a sign-in link to{" "}
-              <span className="font-medium text-warm-gray-700">{email}</span>
+              {t("auth.signIn.sentBody", { email })}
             </p>
             <p className="text-sm text-warm-gray-600 mb-6">
-              Click the link in the email to sign in. It expires in 5 minutes.
+              {t("auth.signIn.sentHint")}
             </p>
             <button
               onClick={() => {
@@ -85,7 +86,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
               }}
               className="text-rose-deep hover:text-rose-deep/80 font-medium transition-colors text-sm"
             >
-              Use a different email
+              {t("auth.signIn.useDifferentEmail")}
             </button>
           </div>
         </motion.div>
@@ -96,7 +97,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
   const anyLoading = isLoading || isGoogleLoading;
 
   return (
-    <div className="w-full min-w-0 max-w-md mx-auto">
+    <div lang={locale} dir={dir} className="w-full min-w-0 max-w-md mx-auto">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -105,10 +106,10 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
       >
         <div className="text-center mb-6 sm:mb-8">
           <h1 className="text-3xl sm:text-4xl font-[family-name:var(--font-display)] text-warm-gray-900 mb-2">
-            Welcome to ugc.community
+            {t("auth.signIn.title")}
           </h1>
           <p className="text-warm-gray-600">
-            Create an account or sign in with your email
+            {t("auth.signIn.subtitle")}
           </p>
         </div>
 
@@ -124,12 +125,12 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
               htmlFor="email"
               className="block text-sm font-medium text-warm-gray-700 mb-1.5"
             >
-              Email
+              {t("auth.signIn.emailLabel")}
             </label>
             <div className="relative">
               <Mail
                 size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-warm-gray-600"
+                className="absolute start-3 top-1/2 -translate-y-1/2 text-warm-gray-600"
               />
               <input
                 id="email"
@@ -141,8 +142,8 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
                 enterKeyHint="send"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="min-h-12 w-full min-w-0 text-base pl-10 pr-4 py-3 border border-warm-gray-200 rounded-[var(--radius-md)] text-warm-gray-900 placeholder:text-warm-gray-600 focus:outline-none focus:ring-2 focus:ring-rose/20 focus:border-rose transition-colors"
-                placeholder="you@example.com"
+                className="min-h-12 w-full min-w-0 text-base ps-10 pe-4 py-3 border border-warm-gray-200 rounded-[var(--radius-md)] text-warm-gray-900 placeholder:text-warm-gray-600 focus:outline-none focus:ring-2 focus:ring-rose/20 focus:border-rose transition-colors"
+                placeholder={t("auth.signIn.emailPlaceholder")}
                 required
                 disabled={anyLoading}
               />
@@ -159,17 +160,17 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
             {isLoading ? (
               <>
                 <Loader2 size={18} className="animate-spin" />
-                Sending link...
+                {t("auth.signIn.sending")}
               </>
             ) : (
-              "Send sign-in link"
+              t("auth.signIn.submit")
             )}
           </motion.button>
         </form>
 
         <div className="my-6 flex items-center gap-4">
           <div className="flex-1 h-px bg-warm-gray-200" />
-          <span className="text-sm text-warm-gray-600">or continue with</span>
+          <span className="text-sm text-warm-gray-600">{t("auth.signIn.divider")}</span>
           <div className="flex-1 h-px bg-warm-gray-200" />
         </div>
 
@@ -203,7 +204,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
               />
             </svg>
           )}
-          Continue with Google
+          {t("auth.signIn.google")}
         </motion.button>
 
 
