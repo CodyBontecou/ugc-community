@@ -4,10 +4,7 @@ import { CustomSpaceFrame } from "./custom-space-frame";
 import type { PublicSpace } from "@/lib/job-board/spaces";
 import type { ReportTarget } from "@/lib/job-board/space-report-reasons";
 import { ReportSpace } from "./report-space";
-
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join("") || "·";
-}
+import { creatorInitials as initials } from "./creator-display";
 
 /** The profile card, and under it the creator's own HTML/CSS space when they have one switched on. */
 export function CreatorProfileView({ profile, headingLevel = 2, space, reportTarget }: { profile: CreatorProfile; headingLevel?: 1 | 2; space?: PublicSpace | null; reportTarget?: ReportTarget }) {

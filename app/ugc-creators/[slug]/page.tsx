@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Navbar, Footer, BackgroundBlobs } from "@/components/landing";
-import { CreatorProfileView } from "@/components/job-board/creator-profile-view";
+import { CreatorProfilePage } from "@/components/job-board/creator-profile-page";
+import { firstName } from "@/components/job-board/creator-display";
 import { boardBindings } from "@/lib/job-board/access";
 import { publicCreator } from "@/lib/job-board/profiles";
 import { visibleCreatorSpace } from "@/lib/job-board/spaces";
@@ -32,11 +33,13 @@ export default async function CreatorPage({ params }: { params: Promise<{ slug: 
   const creator = await loadCreator((await params).slug);
   if (!creator) notFound();
   const space = await visibleCreatorSpace((await boardBindings()).JOB_BOARD, creator.userId);
-  return <div className="relative min-h-screen overflow-hidden"><BackgroundBlobs /><Navbar /><main className="container relative z-[1] max-w-2xl space-y-6 pt-28 pb-20 sm:pt-32">
+  const first = firstName(creator.profile.name);
+  return <div className="relative min-h-screen overflow-hidden"><BackgroundBlobs /><Navbar /><main className="container relative z-[1] max-w-6xl pt-24 pb-24 sm:pt-28">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(creatorProfileData(creator.profile, creator.slug, creator.updatedAt)) }} />
-    <a href="/ugc-creators" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />All UGC creators</a>
-    <CreatorProfileView profile={creator.profile} headingLevel={1} space={space} reportTarget={{ source: "public", id: creator.slug }} />
-    <div className="flex flex-col items-start gap-3 rounded-[28px] bg-gradient-to-r from-glow-sun to-glow-peach p-6 sm:flex-row sm:items-center sm:justify-between"><p className="font-semibold text-warm-gray-900">Want to work with {creator.profile.name.split(/\s+/)[0]}? Post your brief for free.</p><a href="/post-job" className="primary-action inline-flex min-h-12 items-center rounded-full px-6 font-semibold">Post a free job</a></div>
-    <p className="text-xs text-warm-gray-600">Profile written by the creator. ugc.community doesn’t verify follower counts or past work.</p>
+    <a href="/ugc-creators" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />All UGC creators</a>
+    <CreatorProfilePage profile={creator.profile} space={space} reportTarget={{ source: "public", id: creator.slug }} contact={<>
+      <p className="text-[15px] text-warm-gray-600">Post your brief for free. Once it’s reviewed and live, {first} and other creators can find it on the job board and apply.</p>
+      <a href="/post-job" className="primary-action inline-flex min-h-[54px] items-center justify-center rounded-full px-6 text-base font-semibold shadow-[0_10px_26px_rgba(240,79,128,0.3)]">Post a free job</a>
+    </>} />
   </main><Footer /></div>;
 }
