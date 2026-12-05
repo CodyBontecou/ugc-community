@@ -3,6 +3,7 @@ import { EmailDeliveryError } from "@/lib/email/delivery";
 import type { D1Database } from "@/cloudflare-env";
 import { VISIBLE, visibleBindings } from "./search";
 import { getCreatorProfile, type CreatorProfile } from "./profiles";
+import { DEMAND, noteSocialDemand } from "./social-stats/refresh";
 export const applicationSchema = z.object({
   message: z.string().trim().min(20, "Add a short message explaining your fit (at least 20 characters)").max(3000),
   consent: z.literal(true, { error: "Confirm that you want to share your profile and email with this employer" }),
@@ -25,6 +26,8 @@ export async function submitApplication(db: D1Database, user: { id: string; emai
   if (!job?.application_email) throw new ApplicationError("This job does not accept email applications or is no longer open", 409);
   const saved = await getCreatorProfile(db, user.id);
   if (!saved) throw new ApplicationError("Save your creator profile before applying");
+  // A brand is about to see this profile: numbers older than a day are refreshed on the next cron run.
+  await noteSocialDemand(db, user.id, DEMAND.apply, { freshWithin: 86400_000 });
   // One immutable snapshot per applicant and job. Retries reuse the original payload.
   await db.prepare(`INSERT OR IGNORE INTO board_applications
     (id, job_id, user_id, recipient, reply_email, job_title, company, profile_json, message, status, created_at)

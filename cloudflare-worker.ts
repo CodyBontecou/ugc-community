@@ -6,6 +6,9 @@ import { appHandler } from "./.open-next/lazy/next-loader.js";
 
 interface ScheduledEnv extends CloudflareEnv {
   STRIPE_SECRET_KEY?: string;
+  SCRAPECREATORS_API_KEY?: string;
+  YOUTUBE_API_KEY?: string;
+  SOCIAL_DAILY_CREDITS?: string;
 }
 
 interface ScheduledEventLike {
@@ -44,6 +47,11 @@ const worker = {
       if (env.STRIPE_SECRET_KEY) {
         const { refundRejectedFeatured } = await import("./lib/job-board/featured");
         await refundRejectedFeatured(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Featured refund sweep failed", error));
+      }
+      // Creator follower counts and recent posts, refreshed by demand within a daily credit budget.
+      if (env.SCRAPECREATORS_API_KEY || env.YOUTUBE_API_KEY) {
+        const { socialRefreshCron } = await import("./lib/job-board/social-stats/cron");
+        await socialRefreshCron(env).catch(error => console.error("Social stats refresh failed", error));
       }
       return;
     }

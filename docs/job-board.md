@@ -72,3 +72,22 @@ Stay quiet for unchanged/non-actionable runs. Report meaningful publication/remo
 Rollout: apply all job-board migrations, including `0003_email_retry_safety.sql`, before deployment (`pnpm db:jobs:migrate`). Transactional emails use the native `EMAIL` binding, restricted to `noreply@ugc.community`; no email API key is used. Enable the domain with `pnpm exec wrangler email sending enable ugc.community` and inspect its DNS with `pnpm exec wrangler email sending dns get ugc.community`. All account, application, portfolio-contact, invitation, milestone, and portfolio-status emails use this transport. HTML templates include plain-text alternatives. Local UI development does not send email unless a remote binding is explicitly enabled. No production email or application submission is required for automated tests; the integration suite injects a fake sender.
 
 Production rollout is tracked in [issue #4](https://github.com/CodyBontecou/ugc-community/issues/4).
+
+## Creator social stats
+
+Shared creator profiles (`/creator-profile/<shareId>`) and the applicant profile brands open from an application email (`/applications/<id>/profile`) show follower counts and the best recent posts for the Instagram, TikTok and YouTube accounts the profile links to. Code: `lib/job-board/social-stats/`. Tables: `creator_social_accounts` and `creator_social_refresh_log` (migration `0011`).
+
+- **Sources.** Instagram and TikTok come from [ScrapeCreators](https://docs.scrapecreators.com) (prepaid credits, about 1 credit per call, cached answers under a day old are free). YouTube comes from the official YouTube Data API (free, 3 quota units per refresh).
+- **When it refreshes.** The 10-minute cron spends credits only where someone is likely to look and the data has likely changed:
+  - *Demand.* Applying (+5, and day-old numbers become due at once), a brand opening an application (+3), a view of the shared profile (+2) and saving the profile (+2) raise a score that halves every 7 days. Below 0.25 the account is dormant and is not refreshed until someone views it again. Pages always show the cached numbers with "Updated … ago".
+  - *Adaptive interval.* Each account starts at one day. A refresh that finds new data (a new post, followers ±2%, recent views ±10%) halves the interval; one that finds nothing doubles it, between 1 and 30 days.
+  - *Change detection.* The profile call returns the post count. Recent posts are fetched only when it changed or when the post numbers are older than 3 days (busy profiles) or 14 days. Instagram's profile call includes recent posts, so it never needs a second call.
+  - *Budget.* `SOCIAL_DAILY_CREDITS` (default 600) is a firm cap per UTC day, spread across runs with room for bursts. Due accounts run in order of demand × how overdue they are, at most 25 per run.
+  - *Failures.* Missing, private or restricted accounts back off by weeks and stop after three misses; other errors back off by hours and stop after eight. Editing the link starts the account fresh. A bad key or empty credit balance (HTTP 401/402) stops the run without counting against any account.
+- **Setup.** `wrangler secret put SCRAPECREATORS_API_KEY` and `wrangler secret put YOUTUBE_API_KEY` (either alone works; with neither the step is skipped). Optional `SOCIAL_DAILY_CREDITS`. Apply the migration with `pnpm db:jobs:migrate`. Profiles saved before the migration are backfilled as dormant accounts, 100 per run.
+- **Tuning.** `socialRefreshReport(db, since)` returns credits spent and the change hit rate (refreshes that found new data ÷ all refreshes). Around 40–60% is healthy: much lower wastes credits, close to 100% means numbers go stale between refreshes.
+  ```sql
+  SELECT date(at/1000, 'unixepoch') AS day, SUM(credits) AS credits,
+    ROUND(AVG(outcome = 'changed') * 100) AS changed_pct, COUNT(*) AS refreshes
+  FROM creator_social_refresh_log GROUP BY day ORDER BY day DESC LIMIT 14;
+  ```

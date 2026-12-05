@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { safeLink } from "./model";
+import { syncSocialAccounts } from "./social-stats/refresh";
 const short = (max: number) => z.string().trim().max(max);
 const link = short(2000).refine(value => !value || Boolean(safeLink(value)), "Use a full HTTP or HTTPS link");
 export const creatorProfileSchema = z.object({
@@ -28,5 +29,7 @@ export async function saveCreatorProfile(db: D1Database, userId: string, input: 
   await db.prepare(`INSERT INTO board_creator_profiles (user_id, share_id, profile_json, updated_at) VALUES (?, ?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET profile_json=excluded.profile_json, updated_at=excluded.updated_at`)
     .bind(userId, crypto.randomUUID(), JSON.stringify(profile), new Date().toISOString()).run();
+  // Stats are extra: a failure here leaves social_synced_at NULL and the refresh cron syncs the links later.
+  await syncSocialAccounts(db, userId, profile).catch(error => console.error("Social account sync failed", error));
   return (await getCreatorProfile(db, userId))!;
 }
