@@ -1,0 +1,17 @@
+{
+  "auth.signIn.title": "Welcome to ugc.community",
+  "auth.signIn.subtitle": "Create an account or sign in with your email",
+  "auth.signIn.emailLabel": "Email",
+  "auth.signIn.emailPlaceholder": "you@example.com",
+  "auth.signIn.submit": "Send sign-in link",
+  "auth.signIn.sending": "Sending link...",
+  "auth.signIn.divider": "or continue with",
+  "auth.signIn.google": "Continue with Google",
+  "auth.signIn.sentTitle": "Check your email",
+  "auth.signIn.sentBody": "We sent a sign-in link to {email}",
+  "auth.signIn.sentHint": "Click the link in the email to sign in. It expires in 5 minutes.",
+  "auth.signIn.useDifferentEmail": "Use a different email",
+  "auth.signIn.errorSendLink": "Failed to send sign-in link",
+  "auth.signIn.errorUnexpected": "An unexpected error occurred",
+  "auth.signIn.errorGoogle": "Failed to sign in with Google"
+}

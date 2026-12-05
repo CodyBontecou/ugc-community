@@ -4,6 +4,7 @@ import { Instrument_Serif, Outfit, Inter, Inter_Tight } from "next/font/google";
 import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { EXPERIMENT_SCRIPT } from "@/lib/experiments/design";
+import { I18nProvider } from "@/lib/i18n/provider";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -93,7 +94,7 @@ export default function RootLayout({
         />
       </head>
       <body>
-        {children}
+        <I18nProvider>{children}</I18nProvider>
         <AIReferralTracker />
       </body>
     </html>
