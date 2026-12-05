@@ -8,4 +8,6 @@ export const reviewSchema = z.object({
   applicationEmail: z.union([z.email().max(254), z.literal("")]).optional(),
   applicationUrl: z.string().max(2000), closingAt: z.iso.datetime().nullable(), campaignKey: z.string().max(200),
   notes: z.string().max(3000), verified: z.boolean(),
+  /** Omitted: keep the stored countries. Empty: clear them (worldwide or unknown). */
+  applicantCountries: z.array(z.string().regex(/^[A-Z]{2}$/)).max(60).optional(),
 });

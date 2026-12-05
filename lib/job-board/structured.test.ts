@@ -89,9 +89,12 @@ test("a structured submission is saved pending with its terms, clean link and fl
   assert.equal(row.compensation_text, "USD 250 per video, guaranteed. Paid within 14 days of approval.");
   assert.equal(JSON.parse(row.submission_terms).deliverables.videos, 3);
   assert.equal(JSON.parse(row.submission_terms).contactEmail, undefined);
+  assert.equal(row.applicant_countries, '["US","CA"]');
   assert.deepEqual(JSON.parse(row.review_flags).map((flag: { code: string }) => flag.code), ["referral_removed"]);
   const again = await submitStructuredJob(db, parse(), { id: "another-account", email: "x@glowlab.com" }, async () => "ok");
   const repeat = await db.prepare("SELECT review_flags FROM board_jobs WHERE id=?").bind(again).first<{ review_flags: string }>();
+  const worldwide = await submitStructuredJob(db, parse({ eligibility: { ...base.eligibility, worldwide: true, countries: [] } }), user, async () => "ok");
+  assert.equal((await db.prepare("SELECT applicant_countries FROM board_jobs WHERE id=?").bind(worldwide).first<{ applicant_countries: string | null }>())?.applicant_countries, null);
   assert.deepEqual(JSON.parse(repeat!.review_flags).map((flag: { code: string }) => flag.code), ["repeat_submitter"]);
   await assert.rejects(() => submitStructuredJob(db, parse(), user, async () => "missing"), SubmissionError);
 });
