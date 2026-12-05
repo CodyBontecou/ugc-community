@@ -3,7 +3,7 @@ import { BrandLink } from "@/components/brand-link";
 import { ThemeSwitch } from "@/components/theme-switch";
 
 const LINKS = [
-  ["/jobs", "Browse jobs"], ["/ugc-creators", "Creators"], ["/tutorials", "Guides"], ["/post-job", "Post a job"],
+  ["/jobs", "Browse jobs"], ["/ugc-jobs", "Jobs by category"], ["/ugc-creators", "Creators"], ["/tutorials", "Guides"], ["/post-job", "Post a job"],
   ["/#faq", "FAQ"], ["/about", "About"], ["/contact", "Contact"], ["/docs", "API & MCP"], ["/guide", "Agent guide"],
   ["/privacy", "Privacy"], ["/terms", "Terms"],
 ];
@@ -16,6 +16,7 @@ export function Footer() {
           <BrandLink iconSize={20} className="text-[13px] [&>span]:inline" />
           <nav aria-label="Site information" className="flex flex-wrap gap-x-5 sm:gap-y-1">
             {LINKS.map(([href, label]) => <Link key={href} prefetch={false} href={href} className="inline-flex min-h-11 items-center hover:text-warm-gray-900 sm:min-h-8">{label}</Link>)}
+            <a href="/jobs.rss" className="inline-flex min-h-11 items-center hover:text-warm-gray-900 sm:min-h-8">RSS feed</a>
             <a href="mailto:cody@isolated.tech" className="inline-flex min-h-11 items-center hover:text-warm-gray-900 sm:min-h-8">Support</a>
           </nav>
         </div>

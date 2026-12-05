@@ -2,6 +2,8 @@ import { boardAdmin, boardBindings } from "@/lib/job-board/access";
 import { reviewSchema } from "@/lib/job-board/review-schema";
 import { reviewJob } from "@/lib/job-board/store";
 import { refundRejectedFeatured } from "@/lib/job-board/featured";
+import { refundRejectedUpgrades } from "@/lib/job-board/upgrades";
+import { resolveJobReports } from "@/lib/job-board/job-reports";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 
 export async function POST(request: Request) {
@@ -14,9 +16,14 @@ export async function POST(request: Request) {
   try {
     const { JOB_BOARD } = await boardBindings();
     await reviewJob(JOB_BOARD, result.data);
+    // A review settles the listing's open reports: publishing it again dismisses them, rejecting or closing acts on them.
+    await resolveJobReports(JOB_BOARD, result.data.id, result.data.action === "publish" ? "dismissed" : "actioned");
     // A rejected listing that paid to be featured is refunded right away; the cron sweep retries failures.
     if (result.data.action === "reject" && process.env.STRIPE_SECRET_KEY) {
-      try { await refundRejectedFeatured(JOB_BOARD, process.env.STRIPE_SECRET_KEY, undefined, result.data.id); }
+      try {
+        await refundRejectedFeatured(JOB_BOARD, process.env.STRIPE_SECRET_KEY, undefined, result.data.id);
+        await refundRejectedUpgrades(JOB_BOARD, process.env.STRIPE_SECRET_KEY, undefined, result.data.id);
+      }
       catch (error) { console.error("Featured refund failed; the cron sweep will retry", error); }
     }
     return Response.json({ success: true });

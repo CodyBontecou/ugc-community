@@ -17,6 +17,7 @@ import {
   Search,
   Users,
   Home,
+  Bookmark,
 } from "lucide-react";
 import { signOut } from "@/lib/auth/client";
 
@@ -36,6 +37,7 @@ const dashboardItem = { href: "/dashboard", label: "Dashboard", icon: LayoutDash
 const creatorItems = [
   { href: "/apply-profile", label: "Creator profile", icon: User },
   { href: "/jobs", label: "Browse jobs", icon: Search },
+  { href: "/dashboard/saved", label: "Saved jobs", icon: Bookmark },
 ];
 const brandItems = [
   { href: "/dashboard/postings", label: "Your postings", icon: Briefcase },

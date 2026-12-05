@@ -8,6 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // /post-job redirect anonymous crawlers and must stay out of the sitemap.
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/jobs`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
+    { url: `${baseUrl}/ugc-jobs`, lastModified: new Date(), changeFrequency: "daily", priority: 0.7 },
     {
       url: `${baseUrl}/`,
       lastModified: new Date(),

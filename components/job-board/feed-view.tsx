@@ -1,24 +1,39 @@
 import Link from "@/components/public/link";
-import { ArrowLeft, ArrowRight, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Search, X } from "lucide-react";
 import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-board/search";
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { JobTable } from "./job-table";
 import { EmailSignup } from "@/components/email/email-signup";
+import { MIN_PAY_OPTIONS, minPayLabel } from "@/lib/job-board/pay";
+import { NICHES, PLATFORM_TAGS, TAG_INFO, isTag, tagPath } from "@/lib/job-board/tags";
+
+type Query = { q?: string; pay?: string; tag?: string; minPay?: number | null; sort?: string; page?: number };
 
 // Rendered as static HTML by the public Worker: every control works as a plain link or form submit.
-export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: "/" | "/jobs" }) {
+// basePath is the page the filters stay on: "/", "/jobs", or a tag page ("/ugc-jobs/tiktok"), whose tag is fixed.
+export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string }) {
+  const tag = isTag(filters.tag) ? filters.tag : "";
+  const current: Query = { q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, minPay: filters.minPay, sort: filters.sort };
   const activeFilters = [
     ...(filters.q ? [{ key: "q", label: `Search: ${filters.q}` }] : []),
     ...(filters.pay ? [{ key: "pay", label: PAY_LABELS[filters.pay] }] : []),
-  ];
-  const url = (next: { q?: string; pay?: string; page?: number }) => {
+    ...(tag && !fixedTag ? [{ key: "tag", label: TAG_INFO[tag].label }] : []),
+    ...(filters.minPay ? [{ key: "minPay", label: minPayLabel(filters.minPay) }] : []),
+  ] as { key: keyof Query; label: string }[];
+  const url = (next: Query) => {
     const query = new URLSearchParams();
     if (next.q) query.set("q", next.q);
     if (next.pay) query.set("pay", next.pay);
+    if (next.tag) query.set("tag", next.tag);
+    if (next.minPay) query.set("min", String(next.minPay));
+    if (next.sort) query.set("sort", next.sort);
     if (next.page && next.page > 1) query.set("page", String(next.page));
     return `${basePath}${query.size ? `?${query}` : ""}#jobs`;
   };
-  const filterUrl = (remove?: string, page?: number) => url({ q: remove === "q" ? undefined : filters.q, pay: remove === "pay" ? undefined : filters.pay, page });
+  const filterUrl = (remove?: keyof Query, page?: number) => url({ ...current, ...(remove ? { [remove]: undefined } : {}), page });
+  // Tag chips link to the tag pages. Only tags with live jobs are shown, platforms first.
+  const tagChips = [...PLATFORM_TAGS, ...NICHES].filter(item => (counts?.tags?.[item] || 0) > 0 || item === tag)
+    .sort((a, b) => (PLATFORM_TAGS.includes(a as never) ? 0 : 1) - (PLATFORM_TAGS.includes(b as never) ? 0 : 1) || (counts?.tags?.[b] || 0) - (counts?.tags?.[a] || 0)).slice(0, 10);
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
   const pill = "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px]";
   const pageLink = "inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-field-line bg-surface px-3 text-[13px] text-warm-gray-900 hover:bg-peach-100";
@@ -35,21 +50,40 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
         </div>}
 
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <form key={JSON.stringify([filters.q, filters.pay])} action={`${basePath}#jobs`} role="search" className="relative min-w-0 flex-[1_1_280px] sm:max-w-[360px]">
+          <form key={JSON.stringify([filters.q, filters.pay, filters.minPay, tag, filters.sort])} action={`${basePath}#jobs`} role="search" className="flex min-w-0 flex-[1_1_280px] gap-2 sm:max-w-[520px]">
+            <div className="relative min-w-0 flex-1">
             <label><span className="sr-only">Search jobs</span>
               <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-warm-gray-500" />
               <input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} autoComplete="off" placeholder="Search briefs, brands, platforms…" className="h-10 w-full rounded-[6px] border border-field-line bg-surface pl-9 pr-3 text-sm text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong max-sm:h-11 max-sm:text-base" />
             </label>
+            </div>
+            <label className="relative shrink-0"><span className="sr-only">Minimum guaranteed pay per video</span>
+              <select name="min" defaultValue={filters.minPay ? String(filters.minPay) : ""} className="h-10 appearance-none rounded-[6px] border border-field-line bg-surface pl-3 pr-8 text-sm text-warm-gray-900 hover:border-field-line-strong max-sm:h-11 forced-colors:appearance-auto">
+                <option value="">Any pay</option>{MIN_PAY_OPTIONS.map(value => <option key={value} value={value}>{minPayLabel(value)}</option>)}
+              </select>
+              <ChevronDown size={14} aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-warm-gray-500 forced-colors:hidden" />
+            </label>
             {filters.pay && <input type="hidden" name="pay" value={filters.pay} />}
-            <button type="submit" className="sr-only">Search jobs</button>
+            {tag && !fixedTag && <input type="hidden" name="tag" value={tag} />}
+            {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
+            <button type="submit" className="inline-flex h-10 shrink-0 items-center rounded-[6px] border border-field-line bg-surface px-3 text-sm font-medium text-warm-gray-900 hover:bg-peach-100 max-sm:h-11">Search</button>
           </form>
           <nav aria-label="Compensation" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0">
             {[{ value: "", label: "All jobs", count: counts?.total }, ...PAY_TYPES.filter(type => type !== "unspecified").map(type => ({ value: type as string, label: PAY_LABELS[type], count: type === "cash" ? counts?.cash : undefined }))].map(({ value, label, count }) => {
               const active = (filters.pay || "") === value;
-              return <Link prefetch={false} key={label} href={url({ q: filters.q, pay: value })} aria-current={active ? "page" : undefined} className={`${pill} ${active ? "sunset-badge border-peach-line font-semibold" : "border-field-line bg-surface text-warm-gray-900 hover:bg-peach-100"}`}>{label}{count !== undefined && <span className="font-mono text-xs opacity-70">{count}</span>}</Link>;
+              return <Link prefetch={false} key={label} href={url({ ...current, pay: value, page: undefined })} aria-current={active ? "page" : undefined} className={`${pill} ${active ? "sunset-badge border-peach-line font-semibold" : "border-field-line bg-surface text-warm-gray-900 hover:bg-peach-100"}`}>{label}{count !== undefined && <span className="font-mono text-xs opacity-70">{count}</span>}</Link>;
             })}
           </nav>
         </div>
+
+        {tagChips.length > 0 && <nav aria-label="Platforms and niches" className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0">
+          {fixedTag && <Link prefetch={false} href="/jobs#jobs" className={`${pill} border-field-line bg-surface text-warm-gray-900 hover:bg-peach-100`}>All categories</Link>}
+          {tagChips.map(item => { const active = item === (fixedTag || tag); return <Link prefetch={false} key={item} href={`${tagPath(item)}#jobs`} aria-current={active ? "page" : undefined} className={`${pill} ${active ? "border-ink bg-ink font-semibold text-on-ink" : "border-field-line bg-surface text-warm-gray-700 hover:bg-peach-100"}`}>{TAG_INFO[item].label}<span className="font-mono text-xs opacity-70">{counts?.tags?.[item] ?? ""}</span></Link>; })}
+        </nav>}
+
+        {result && result.total > 1 && <p className="mb-3 flex flex-wrap items-center gap-1 text-[13px] text-warm-gray-600"><span>Sort:</span>
+          {([["", "Featured, then newest"], ["pay", "Highest pay"]] as const).map(([value, label]) => { const active = (filters.sort || "") === value; return <Link prefetch={false} key={value} href={url({ ...current, sort: value })} aria-current={active ? "true" : undefined} className={`inline-flex min-h-8 items-center rounded-full px-2.5 ${active ? "bg-peach-100 font-medium text-warm-gray-900" : "underline-offset-4 hover:underline"}`}>{label}</Link>; })}
+        </p>}
 
         {activeFilters.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-warm-gray-600">
           <span>{result ? <><span className="font-mono font-medium text-warm-gray-900">{result.total}</span> {result.total === 1 ? "job" : "jobs"} found</> : "Filters"}</span>
@@ -63,6 +97,13 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
             <p className="mb-4 text-sm text-warm-gray-600">Try another pay type, or clear the search. New briefs arrive every week.</p>
             <div className="flex flex-wrap justify-center gap-2">
               <Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex h-10 items-center rounded-[6px] border border-field-line bg-surface px-3.5 text-sm hover:bg-peach-100">Clear All</Link>
+              <a href="#alerts" className="inline-flex h-10 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Email Me New Jobs</a>
+            </div>
+          </div> : fixedTag ? <div className="px-5 py-12 text-center">
+            <h2 className="mb-1.5 text-[15px] font-medium tracking-normal">No {TAG_INFO[fixedTag as keyof typeof TAG_INFO]?.label || ""} jobs right now</h2>
+            <p className="mb-4 text-sm text-warm-gray-600">New briefs are reviewed every day. Get them by email below, or browse every open job.</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link prefetch={false} href="/jobs#jobs" className="inline-flex h-10 items-center rounded-[6px] border border-field-line bg-surface px-3.5 text-sm hover:bg-peach-100">Browse All Jobs</Link>
               <a href="#alerts" className="inline-flex h-10 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Email Me New Jobs</a>
             </div>
           </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} />}

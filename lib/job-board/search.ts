@@ -1,24 +1,57 @@
 import type { D1Database } from "@/cloudflare-env";
 import type { BoardJob } from "./model";
+import { PAY_TYPES } from "./display";
+import { isTag } from "./tags";
+import { minPayValue } from "./pay";
 
-export interface JobFilters { q: string; pay: string; page: number }
-export const PUBLIC_FIELDS = "id, company, title, description, compensation_type, compensation_text, cash_amount, deliverables, eligibility, usage_rights, application_url, CASE WHEN application_email IS NOT NULL THEN 1 ELSE 0 END AS email_apply_enabled, closing_at, verified_at, published_at, featured_until";
+export interface JobFilters {
+  q: string; pay: string; page: number;
+  /** A tag from lib/job-board/tags.ts, or empty. */
+  tag?: string;
+  /** Minimum guaranteed pay per video in approximate USD (lib/job-board/pay.ts), or null. */
+  minPay?: number | null;
+  /** "pay": highest guaranteed pay per video first. Empty: featured first, then newest. */
+  sort?: string;
+}
+// tags is a comma-separated list. highlight_until and the pay column feed the row's look and pay filter.
+export const PUBLIC_FIELDS = `id, company, title, description, compensation_type, compensation_text, cash_amount, deliverables, eligibility, usage_rights, application_url, CASE WHEN application_email IS NOT NULL THEN 1 ELSE 0 END AS email_apply_enabled, closing_at, verified_at, published_at, featured_until,
+  highlight_until, pay_per_video_usd, company_slug, (SELECT group_concat(tag) FROM board_job_tags t WHERE t.job_id=board_jobs.id) AS tags`;
+/**
+ * Public interest in a listing from consented analytics (lib/analytics): distinct sessions that opened its brief or
+ * page, and that clicked apply or sent a quick application. Analytics keep 90 days, so these are recent counts and
+ * undercount visitors who declined analytics. Uses the analytics_events_job_time expression index.
+ */
+export const STATS_FIELDS = `(SELECT COUNT(DISTINCT e.session_id) FROM analytics_events e WHERE json_extract(e.properties,'$.jobId')=board_jobs.id AND e.name='job_brief_open') AS view_count,
+  (SELECT COUNT(DISTINCT e.session_id) FROM analytics_events e WHERE json_extract(e.properties,'$.jobId')=board_jobs.id AND (e.name='apply_click' OR (e.name='application_sent' AND e.origin='server'))) AS apply_count`;
 export const VISIBLE = "status='published' AND (closing_at IS NULL OR closing_at>?)";
 export function visibleBindings(now: string) { return [now]; }
-export async function listBoardJobs(db: D1Database, filters: JobFilters, now = new Date().toISOString()) {
+/** Newest first, where an auto-bumped listing counts as new again from its last bump. */
+export const RECENCY = "COALESCE(bumped_at, published_at)";
+
+/** The WHERE clause and bindings for a set of feed filters (also used by alerts and RSS). */
+export function filterClauses(filters: Partial<JobFilters>, now: string) {
   const clauses = [VISIBLE];
   const values: (string | number)[] = visibleBindings(now);
   if (filters.q) {
     clauses.push("(title LIKE ? ESCAPE '\\' OR company LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\')");
     const q = `%${filters.q.slice(0, 100).replace(/[\\%_]/g, x => `\\${x}`)}%`; values.push(q, q, q);
   }
-  if (["cash", "mixed", "performance_only", "affiliate", "gifted_or_unpaid", "unspecified"].includes(filters.pay)) { clauses.push("compensation_type=?"); values.push(filters.pay); }
-  const where = clauses.join(" AND ");
+  if (filters.pay && (PAY_TYPES as readonly string[]).includes(filters.pay)) { clauses.push("compensation_type=?"); values.push(filters.pay); }
+  if (isTag(filters.tag)) { clauses.push("id IN (SELECT job_id FROM board_job_tags WHERE tag=?)"); values.push(filters.tag); }
+  const minPay = minPayValue(filters.minPay);
+  if (minPay !== null) { clauses.push("pay_per_video_usd>=?"); values.push(minPay); }
+  return { where: clauses.join(" AND "), values };
+}
+
+export async function listBoardJobs(db: D1Database, filters: JobFilters, now = new Date().toISOString()) {
+  const { where, values } = filterClauses(filters, now);
   const pageSize = 20;
   const requestedPage = Math.max(1, Math.floor(filters.page) || 1);
-  const selectPage = (page: number) => db.prepare(`SELECT ${PUBLIC_FIELDS} FROM board_jobs WHERE ${where} ORDER BY CASE WHEN featured_until>? THEN 0 ELSE 1 END,
-    CASE WHEN featured_until>? THEN featured_paid_at END DESC, published_at DESC, id LIMIT ? OFFSET ?`)
-    .bind(...values, now, now, pageSize, Math.min(Number.MAX_SAFE_INTEGER, (page - 1) * pageSize)).all<BoardJob>();
+  const order = filters.sort === "pay"
+    ? { sql: `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, values: [] as string[] }
+    : { sql: `CASE WHEN featured_until>? THEN 0 ELSE 1 END, CASE WHEN featured_until>? THEN featured_paid_at END DESC, ${RECENCY} DESC, id`, values: [now, now] };
+  const selectPage = (page: number) => db.prepare(`SELECT ${PUBLIC_FIELDS}, ${STATS_FIELDS} FROM board_jobs WHERE ${where} ORDER BY ${order.sql} LIMIT ? OFFSET ?`)
+    .bind(...values, ...order.values, pageSize, Math.min(Number.MAX_SAFE_INTEGER, (page - 1) * pageSize)).all<BoardJob>();
   // The normal page does not depend on the count. Start both reads together
   // instead of adding a second database round trip to every public page load.
   const [count, requestedJobs] = await Promise.all([
@@ -31,14 +64,22 @@ export async function listBoardJobs(db: D1Database, filters: JobFilters, now = n
   return { jobs: jobs.results, total, page, pageSize };
 }
 export async function boardFilterSnapshot(db: D1Database, now = new Date().toISOString()) {
-  const counts = await db.prepare(`SELECT COUNT(*) AS total,
-    COALESCE(SUM(CASE WHEN compensation_type='cash' THEN 1 ELSE 0 END), 0) AS cash,
-    MIN(closing_at) AS nextClosing,
-    MIN(CASE WHEN featured_until>? THEN featured_until END) AS nextFeatureEnd
-    FROM board_jobs WHERE ${VISIBLE}`).bind(now, ...visibleBindings(now)).first<{ total: number; cash: number; nextClosing: string | null; nextFeatureEnd: string | null }>();
-  // Cached pages expire when a featured listing drops back into date order.
-  const deadlines = [counts?.nextClosing ? Date.parse(counts.nextClosing) : Infinity, counts?.nextFeatureEnd ? Date.parse(counts.nextFeatureEnd) : Infinity];
-  return { counts: { total: counts?.total || 0, cash: counts?.cash || 0 }, validUntil: Math.min(...deadlines) };
+  const [counts, tags] = await Promise.all([
+    db.prepare(`SELECT COUNT(*) AS total,
+      COALESCE(SUM(CASE WHEN compensation_type='cash' THEN 1 ELSE 0 END), 0) AS cash,
+      MIN(closing_at) AS nextClosing,
+      MIN(CASE WHEN featured_until>? THEN featured_until END) AS nextFeatureEnd,
+      MIN(CASE WHEN highlight_until>? THEN highlight_until END) AS nextHighlightEnd
+      FROM board_jobs WHERE ${VISIBLE}`).bind(now, now, ...visibleBindings(now))
+      .first<{ total: number; cash: number; nextClosing: string | null; nextFeatureEnd: string | null; nextHighlightEnd: string | null }>(),
+    db.prepare(`SELECT tag, COUNT(*) AS n FROM board_job_tags WHERE job_id IN (SELECT id FROM board_jobs WHERE ${VISIBLE}) GROUP BY tag`)
+      .bind(...visibleBindings(now)).all<{ tag: string; n: number }>(),
+  ]);
+  // Cached pages expire when a featured or highlighted listing drops back to a plain row.
+  const deadlines = [counts?.nextClosing, counts?.nextFeatureEnd, counts?.nextHighlightEnd].map(value => value ? Date.parse(value) : Infinity);
+  const tagCounts: Record<string, number> = {};
+  for (const row of tags.results) if (isTag(row.tag)) tagCounts[row.tag] = row.n;
+  return { counts: { total: counts?.total || 0, cash: counts?.cash || 0, tags: tagCounts }, validUntil: Math.min(...deadlines) };
 }
 
 export async function boardFilterCounts(db: D1Database, now = new Date().toISOString()) {

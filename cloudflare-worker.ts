@@ -9,6 +9,17 @@ interface ScheduledEnv extends CloudflareEnv {
   OPENROUTER_API_KEY?: string;
   /** The postal address CAN-SPAM requires in list email. The Monday email doesn't send until it is set. */
   EMAIL_POSTAL_ADDRESS?: string;
+  BETTER_AUTH_SECRET?: string;
+  // Social channels (lib/job-board/social.ts): each is on when its secrets are set.
+  DISCORD_JOBS_WEBHOOK_URL?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHANNEL_ID?: string;
+  BLUESKY_HANDLE?: string;
+  BLUESKY_APP_PASSWORD?: string;
+  X_API_KEY?: string;
+  X_API_SECRET?: string;
+  X_ACCESS_TOKEN?: string;
+  X_ACCESS_TOKEN_SECRET?: string;
 }
 
 interface ScheduledEventLike {
@@ -47,7 +58,24 @@ const worker = {
       if (env.STRIPE_SECRET_KEY) {
         const { refundRejectedFeatured } = await import("./lib/job-board/featured");
         await refundRejectedFeatured(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Featured refund sweep failed", error));
+        const { refundRejectedUpgrades } = await import("./lib/job-board/upgrades");
+        await refundRejectedUpgrades(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Upgrade refund sweep failed", error));
       }
+      // Auto-bumped listings go back to the top of the newest jobs once a week.
+      const { runAutoBumps } = await import("./lib/job-board/upgrades");
+      await runAutoBumps(env.JOB_BOARD).catch(error => console.error("Auto-bump sweep failed", error));
+      // Company pages for listings saved before company slugs existed.
+      const { fillCompanySlugs } = await import("./lib/job-board/companies");
+      await fillCompanySlugs(env.JOB_BOARD).catch(error => console.error("Company slug backfill failed", error));
+      // Daily and weekly job alert emails.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET) {
+        const [{ sendDueAlerts }, { deliverEmail }] = await Promise.all([import("./lib/job-board/alerts"), import("./lib/email/delivery")]);
+        const mailer = { send: (message: { to: string; subject: string; html: string; text: string }) => deliverEmail(env.EMAIL, { ...message, from: { email: "noreply@ugc.community", name: "ugc.community" } }) };
+        await sendDueAlerts(env.JOB_BOARD, mailer, env.BETTER_AUTH_SECRET).catch(error => console.error("Job alert sweep failed", error));
+      }
+      // New listings to the social channels that are configured.
+      const { postNewListings } = await import("./lib/job-board/social");
+      await postNewListings(env.JOB_BOARD, env).catch(error => console.error("Social post sweep failed", error));
       // Shadow decision-model scores for listings the submit request didn't score (failed or before the key was set).
       if (env.OPENROUTER_API_KEY) {
         const { jevDecider, sweepListingScores } = await import("./lib/job-board/decision-shadow");
