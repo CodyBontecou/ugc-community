@@ -28,4 +28,15 @@ export interface BoardJob {
   review_notes: string; created_at: string; updated_at: string; published_at: string | null;
   featured_until?: string | null;
   company_website?: string | null; review_flags?: string; submission_terms?: string | null;
+  /** JSON array of ISO country codes creators may apply from; NULL when worldwide or not set. */
+  applicant_countries?: string | null;
+}
+
+/** The applicant countries stored on a job, as upper-case ISO codes. */
+export function applicantCountries(value: string | null | undefined): string[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((code): code is string => typeof code === "string" && /^[A-Z]{2}$/.test(code)) : [];
+  } catch { return []; }
 }
