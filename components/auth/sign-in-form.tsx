@@ -7,7 +7,7 @@ import { signIn } from "@/lib/auth/client";
 import { useI18n } from "@/lib/i18n/provider";
 
 export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: string }) {
-  const { t } = useI18n();
+  const { t, locale, dir } = useI18n();
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -59,7 +59,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
 
   if (magicLinkSent) {
     return (
-      <div className="w-full min-w-0 max-w-md mx-auto">
+      <div lang={locale} dir={dir} className="w-full min-w-0 max-w-md mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -97,7 +97,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
   const anyLoading = isLoading || isGoogleLoading;
 
   return (
-    <div className="w-full min-w-0 max-w-md mx-auto">
+    <div lang={locale} dir={dir} className="w-full min-w-0 max-w-md mx-auto">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -130,7 +130,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
             <div className="relative">
               <Mail
                 size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-warm-gray-600"
+                className="absolute start-3 top-1/2 -translate-y-1/2 text-warm-gray-600"
               />
               <input
                 id="email"
@@ -142,7 +142,7 @@ export function SignInForm({ callbackURL = "/dashboard" }: { callbackURL?: strin
                 enterKeyHint="send"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="min-h-12 w-full min-w-0 text-base pl-10 pr-4 py-3 border border-warm-gray-200 rounded-[var(--radius-md)] text-warm-gray-900 placeholder:text-warm-gray-600 focus:outline-none focus:ring-2 focus:ring-rose/20 focus:border-rose transition-colors"
+                className="min-h-12 w-full min-w-0 text-base ps-10 pe-4 py-3 border border-warm-gray-200 rounded-[var(--radius-md)] text-warm-gray-900 placeholder:text-warm-gray-600 focus:outline-none focus:ring-2 focus:ring-rose/20 focus:border-rose transition-colors"
                 placeholder={t("auth.signIn.emailPlaceholder")}
                 required
                 disabled={anyLoading}

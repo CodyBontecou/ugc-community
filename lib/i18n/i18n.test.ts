@@ -19,6 +19,17 @@ test("locale files only use keys that exist in en.json", () => {
   }
 });
 
+test("translations keep the English placeholders", () => {
+  const en = JSON.parse(readFileSync(new URL("en.json", dir), "utf8"));
+  const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+  for (const l of LOCALES) {
+    const messages = JSON.parse(readFileSync(new URL(`${l}.json`, dir), "utf8"));
+    for (const [key, text] of Object.entries<string>(messages)) {
+      if (key in en) assert.deepEqual(placeholders(text), placeholders(en[key]), `${l}: ${key} placeholders`);
+    }
+  }
+});
+
 test("resolveLocale maps browser languages and falls back to English", () => {
   assert.equal(resolveLocale(["de-AT", "en"]), "de");
   assert.equal(resolveLocale(["pt-PT"]), "pt-BR");
