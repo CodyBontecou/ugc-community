@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Search, UserRound } from "lucide-react";
+import { RoleSwitch } from "@/components/dashboard/role-choice";
 import { ApplicationHistory } from "@/components/job-board/application-history";
 import type { ApplicationHistoryEntry } from "@/lib/job-board/application-history";
 
@@ -11,7 +12,7 @@ export function DashboardShell({ userName, profileSaved, profileShareId, applica
 }) {
   const firstName = userName.trim().split(/\s+/)[0] || "Creator";
   return (
-    <div className="mx-auto min-w-0 max-w-5xl space-y-6 sm:space-y-8">
+    <div className="mx-auto min-w-0 max-w-5xl space-y-6 sm:space-y-8" data-testid="creator-dashboard">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <p className="mb-2 text-xs font-medium uppercase tracking-[0.16em] text-warm-gray-500">Your job search</p>
@@ -37,8 +38,7 @@ export function DashboardShell({ userName, profileSaved, profileShareId, applica
       </section>
 
       <ApplicationHistory applications={applications} />
-      <p className="text-center text-sm"><Link href="/dashboard/postings" className="inline-flex min-h-11 items-center text-rose underline underline-offset-4">View your job postings and analytics</Link></p>
-      <p className="text-center text-sm text-warm-gray-600">Hiring a creator? <Link href="/post-job" className="inline-flex min-h-11 items-center text-rose underline underline-offset-4">Post a job for free</Link></p>
+      <p className="text-center"><RoleSwitch current="creator" /></p>
     </div>
   );
 }
