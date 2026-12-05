@@ -14,7 +14,7 @@ const tutorials = await Promise.all(files.map(async file => {
   const { data, content } = matter(await readFile(path.join(source, file), "utf8"));
   // Workers forbid the Function constructor that runtime MDX evaluation needs,
   // so every tutorial is rendered to HTML here instead of on request.
-  const rendered = await compileMDX({ source: content, components: mdxComponents, options: { mdxOptions: { remarkPlugins: [remarkGfm] } } });
+  const rendered = await compileMDX({ source: content, components: mdxComponents, options: { blockJS: false, mdxOptions: { remarkPlugins: [remarkGfm] } } });
   const html = renderToStaticMarkup(rendered.content);
   if (!html.trim()) throw new Error(`Tutorial ${file} rendered no HTML`);
   return { ...data, slug: file.slice(0, -4), content, html };
