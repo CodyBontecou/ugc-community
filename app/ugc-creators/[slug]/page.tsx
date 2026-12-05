@@ -35,7 +35,7 @@ export default async function CreatorPage({ params }: { params: Promise<{ slug: 
   return <div className="relative min-h-screen overflow-hidden"><BackgroundBlobs /><Navbar /><main className="container relative z-[1] max-w-2xl space-y-6 pt-28 pb-20 sm:pt-32">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(creatorProfileData(creator.profile, creator.slug, creator.updatedAt)) }} />
     <a href="/ugc-creators" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />All UGC creators</a>
-    <CreatorProfileView profile={creator.profile} headingLevel={1} space={space} />
+    <CreatorProfileView profile={creator.profile} headingLevel={1} space={space} reportTarget={{ source: "public", id: creator.slug }} />
     <div className="flex flex-col items-start gap-3 rounded-[28px] bg-gradient-to-r from-glow-sun to-glow-peach p-6 sm:flex-row sm:items-center sm:justify-between"><p className="font-semibold text-warm-gray-900">Want to work with {creator.profile.name.split(/\s+/)[0]}? Post your brief for free.</p><a href="/post-job" className="primary-action inline-flex min-h-12 items-center rounded-full px-6 font-semibold">Post a free job</a></div>
     <p className="text-xs text-warm-gray-600">Profile written by the creator. ugc.community doesn’t verify follower counts or past work.</p>
   </main><Footer /></div>;

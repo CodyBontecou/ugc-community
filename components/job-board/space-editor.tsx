@@ -49,7 +49,9 @@ export function SpaceEditor({ initial, initialUploads, name }: { initial: Creato
         result.removed ? "Some code was removed: spaces can’t use scripts, forms, buttons, embeds, or images and fonts from other sites." : "",
         result.missingUploads?.length ? `No uploaded image is called ${result.missingUploads.join(", ")}: upload it, then save again.` : "",
       ].filter(Boolean);
-      setNotice([space.enabled ? "Saved. Brands see your space under your profile." : "Saved. Your space is hidden.", ...notes].join(" "));
+      const status = space.moderation === "hidden" ? "Saved. Your space stays hidden until an admin reviews your changes."
+        : space.enabled ? "Saved. Brands see your space under your profile." : "Saved. Your space is switched off.";
+      setNotice([status, ...notes].join(" "));
     } catch (error) { setError(error instanceof Error ? error.message : "Could not save your space"); }
     finally { setBusy(false); }
   }
@@ -114,6 +116,11 @@ export function SpaceEditor({ initial, initialUploads, name }: { initial: Creato
       <span aria-hidden="true" className="text-2xl text-warm-gray-600 transition-transform group-open:rotate-45">+</span>
     </summary>
     <div className="space-y-6 px-5 pb-6 sm:px-8 sm:pb-8">
+      {saved?.moderation === "hidden" && <div role="status" className="rounded-2xl border border-[#F3B8C6] bg-[#FFF6F8] p-4 text-sm text-[#7A1F33]">
+        <p className="font-semibold">Your space is hidden from your profile.</p>
+        {saved.moderationNote && <p className="mt-1 whitespace-pre-wrap">{saved.moderationNote}</p>}
+        <p className="mt-1">{saved.reviewRequested ? "Thanks for your changes. An admin will review them and show your space again if it follows the rules." : "Change it and save to ask for a review. It stays hidden until an admin approves it."}</p>
+      </div>}
       <div className="rounded-2xl bg-butter-soft p-4 text-sm text-warm-gray-800">
         <p className="font-semibold text-warm-gray-900">Using a coding agent?</p>
         <p className="mt-1">Give it our skill: it explains what your space can and can’t do, so the agent writes code that works here. For Claude Code, run:</p>

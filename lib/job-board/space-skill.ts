@@ -87,6 +87,7 @@ ugc.community shows spaces to brands next to job applications. Keep it to the cr
 - Only facts the creator gave you. Never invent follower counts, brand names, rates, results or testimonials: leave \`[PLACEHOLDERS]\` for anything you don't know and tell the creator to fill them in.
 - No fake buttons or forms that look like ugc.community's (no "Apply", "Pay", "Log in"), no payment requests or off-platform payment instructions, and nothing that impersonates a brand.
 - Readable text: at least 14px body text and 4.5:1 contrast against your own background.
+- Anyone viewing a space can report it, and ugc.community admins hide spaces that break these rules. A hidden space stays hidden until an admin reviews the creator's changes.
 
 ## Workflow
 
