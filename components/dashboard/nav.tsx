@@ -13,6 +13,9 @@ import {
   Briefcase,
   Settings,
   LayoutDashboard,
+  Plus,
+  Search,
+  Users,
 } from "lucide-react";
 import { signOut } from "@/lib/auth/client";
 
@@ -24,21 +27,33 @@ interface DashboardNavProps {
     image?: string | null;
   };
   isAdmin?: boolean;
+  /** The dashboard the user picked; null until they pick (then both sides show). */
+  role?: "creator" | "brand" | null;
 }
 
-const navItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+const dashboardItem = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
+const creatorItems = [
   { href: "/apply-profile", label: "Creator profile", icon: User },
+  { href: "/jobs", label: "Browse jobs", icon: Search },
+];
+const brandItems = [
   { href: "/dashboard/postings", label: "Your postings", icon: Briefcase },
-  { href: "/jobs", label: "Browse jobs", icon: Briefcase },
+  { href: "/post-job", label: "Post a job", icon: Plus },
+  { href: "/ugc-creators", label: "Browse creators", icon: Users },
 ];
 
-export function DashboardNav({ user, isAdmin = false }: DashboardNavProps) {
+function navItemsFor(role: DashboardNavProps["role"]) {
+  if (role === "creator") return [dashboardItem, ...creatorItems];
+  if (role === "brand") return [dashboardItem, ...brandItems];
+  return [dashboardItem, creatorItems[0], brandItems[0], creatorItems[1]];
+}
+
+export function DashboardNav({ user, isAdmin = false, role = null }: DashboardNavProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
 
-  let allNavItems = [...navItems];
+  let allNavItems = navItemsFor(role);
   if (isAdmin) {
     allNavItems = [
       ...allNavItems,
