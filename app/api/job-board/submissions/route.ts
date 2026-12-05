@@ -4,6 +4,7 @@ import { boardBindings } from "@/lib/job-board/access";
 import { structuredSubmissionSchema } from "@/lib/job-board/structured";
 import { SubmissionError, submitStructuredJob } from "@/lib/job-board/store";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
+import { shadowScore } from "@/lib/job-board/decision-shadow-context";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
     const { JOB_BOARD } = await boardBindings();
     const id = await submitStructuredJob(JOB_BOARD, parsed.data, { id: session.user.id, email: parsed.data.contactEmail });
     await recordOutcome(request, "job_submitted", "/post-job", {}, id);
+    await shadowScore("job", id);
     return Response.json({ id, status: "pending_review" }, { status: 201 });
   } catch (error) {
     if (error instanceof SubmissionError) return Response.json({ error: error.message, field: "applicationUrl" }, { status: 400 });
