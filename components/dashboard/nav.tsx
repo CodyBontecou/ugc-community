@@ -121,7 +121,7 @@ export function DashboardNav({ user, isAdmin = false }: DashboardNavProps) {
                 exit={{ opacity: 0, y: -8, scale: 0.97 }}
                 transition={{ duration: 0.14, ease: "easeOut" }}
                 id="dashboard-account-menu"
-                className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] bg-white rounded-[var(--radius-lg)] shadow-lg border border-warm-gray-200 py-1.5 z-50"
+                className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] bg-surface rounded-[var(--radius-lg)] shadow-lg border border-warm-gray-200 py-1.5 z-50"
               >
                 {/* User info header */}
                 <div className="px-4 py-2.5 border-b border-warm-gray-100">

@@ -37,11 +37,11 @@ export function NavbarView({ account }: { account: import("react").ReactNode }) 
       </nav>
 
       {/* Phone tab bar: the three things people come here to do. */}
-      <nav aria-label="Quick links" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[100] flex items-center gap-1.5 rounded-[22px] bg-warm-gray-900/95 p-1.5 shadow-[0_18px_40px_rgba(26,22,20,0.25)] md:hidden">
-        <Link prefetch={false} href="/jobs" className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl text-sm font-medium text-warm-gray-100 hover:bg-white/10">
+      <nav aria-label="Quick links" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[100] flex items-center gap-1.5 rounded-[22px] bg-night/95 p-1.5 dark:ring-1 dark:ring-white/10 shadow-[0_18px_40px_rgba(26,22,20,0.25)] md:hidden">
+        <Link prefetch={false} href="/jobs" className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl text-sm font-medium text-night-bright hover:bg-white/10">
           <BriefcaseBusiness size={16} aria-hidden="true" />Jobs
         </Link>
-        <Link prefetch={false} href="/apply-profile" className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl text-sm font-medium text-warm-gray-100 hover:bg-white/10">
+        <Link prefetch={false} href="/apply-profile" className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl text-sm font-medium text-night-bright hover:bg-white/10">
           <UserRound size={16} aria-hidden="true" />Profile
         </Link>
         <Link prefetch={false} href="/post-job" className="primary-action flex min-h-12 flex-[1.3] items-center justify-center gap-1.5 rounded-2xl text-sm font-semibold">

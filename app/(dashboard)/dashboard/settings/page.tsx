@@ -38,7 +38,7 @@ async function SettingsContent() {
       </div>
 
       {/* Account info */}
-      <div className="bg-white rounded-[var(--radius-xl)] border border-warm-gray-200 p-5 sm:p-6">
+      <div className="bg-surface rounded-[var(--radius-xl)] border border-warm-gray-200 p-5 sm:p-6">
         <div className="flex items-center gap-4 mb-6">
           {session.user.image ? (
             <AvatarImage size={64}
@@ -73,7 +73,7 @@ async function SettingsContent() {
       </div>
 
       {/* Sign out */}
-      <div className="bg-white rounded-[var(--radius-xl)] border border-warm-gray-200 p-5 sm:p-6">
+      <div className="bg-surface rounded-[var(--radius-xl)] border border-warm-gray-200 p-5 sm:p-6">
         <h3 className="font-medium text-warm-gray-900 mb-2">Sign Out</h3>
         <p className="text-sm text-warm-gray-500 mb-4">
           Sign out of your account on this device.

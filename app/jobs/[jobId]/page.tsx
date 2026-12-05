@@ -52,13 +52,13 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <article className="min-w-0">
         <p className="mb-3 text-sm font-semibold text-warm-gray-800">{job.company}</p>
         <h1 className="mb-6 break-words text-[clamp(2.4rem,5.5vw,4rem)] leading-[1] tracking-[-0.02em]">{job.title}</h1>
-        <dl className="mb-7 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-peach-200 shadow-warm sm:grid-cols-3">{facts.map(([term, value, note]) => <div key={term} className="min-w-0 bg-white px-5 py-4"><dt className="text-xs text-warm-gray-600">{term}</dt><dd className="mt-1 line-clamp-2 break-words font-[family-name:var(--font-display)] text-2xl leading-tight text-warm-gray-900">{value}</dd><dd className="mt-0.5 text-xs text-warm-gray-600">{note}</dd></div>)}</dl>
+        <dl className="mb-7 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-peach-200 shadow-warm sm:grid-cols-3">{facts.map(([term, value, note]) => <div key={term} className="min-w-0 bg-surface px-5 py-4"><dt className="text-xs text-warm-gray-600">{term}</dt><dd className="mt-1 line-clamp-2 break-words font-[family-name:var(--font-display)] text-2xl leading-tight text-warm-gray-900">{value}</dd><dd className="mt-0.5 text-xs text-warm-gray-600">{note}</dd></div>)}</dl>
         {countries.length > 0 && <p className="mb-6 rounded-2xl bg-peach-100/70 px-4 py-3.5 text-warm-gray-800"><span className="font-semibold">Remote.</span> {remoteStatement(countries)}</p>}
         <section className="border-t border-peach-200 py-6"><h2 className="mb-2.5 font-[family-name:var(--font-body)] text-lg font-semibold">About the job</h2><p className="whitespace-pre-line break-words leading-relaxed text-warm-gray-700">{job.description}</p></section>
         {sections.map(([title, value, dot]) => <section key={title} className="border-t border-peach-200 py-6"><h2 className="mb-2.5 flex items-center gap-2.5 font-[family-name:var(--font-body)] text-lg font-semibold"><span aria-hidden="true" className={`size-2.5 rounded-full ${dot}`} />{title}</h2><p className="whitespace-pre-line break-words leading-relaxed text-warm-gray-700">{value || "Not stated"}</p></section>)}
         <p className="border-t border-peach-200 pt-6 text-xs text-warm-gray-600">Terms provided by the brand. The employer is not independently verified.</p>
       </article>
-      <aside className="min-w-0 space-y-4 rounded-[28px] border border-peach-200 bg-white p-7 shadow-warm lg:sticky lg:top-28">
+      <aside className="min-w-0 space-y-4 rounded-[28px] border border-peach-200 bg-surface p-7 shadow-warm lg:sticky lg:top-28">
         <h2 className="text-2xl leading-tight">Apply to {job.company}</h2>
         {job.email_apply_enabled
           ? <><p className="text-sm text-warm-gray-700">Send your quick-apply profile and a short note by email. You'll sign in first.</p><a href={`/jobs/${job.id}/apply`} className="primary-action inline-flex min-h-12 items-center rounded-full px-6 font-semibold">Quick apply by email</a></>

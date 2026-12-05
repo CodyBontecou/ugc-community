@@ -25,7 +25,7 @@ export function JobTable({ jobs }: { jobs: BoardJob[] }) {
 
   return (
     <div>
-      <div aria-hidden="true" className={`hidden border-y border-peach-100 bg-[#FFFAF7] px-6 py-2.5 text-xs font-medium text-warm-gray-600 ${columns}`}>
+      <div aria-hidden="true" className={`hidden border-y border-peach-100 bg-field px-6 py-2.5 text-xs font-medium text-warm-gray-600 ${columns}`}>
         <span>Role / company</span><span>Compensation</span><span>Posted</span><span className="text-right">Apply</span>
       </div>
       <ul aria-label="UGC opportunities, featured first, then newest" className="divide-y divide-peach-100 max-lg:border-t max-lg:border-peach-100">
@@ -36,7 +36,7 @@ export function JobTable({ jobs }: { jobs: BoardJob[] }) {
           return (
             <li key={job.id} className={`relative ${featured ? "bg-gradient-to-r from-butter/30 to-peach-300/20" : ""}`} data-analytics-job-id={job.id} data-featured={featured || undefined}>
               <details name="job-briefs" className="group peer">
-                <summary className={`block cursor-pointer list-none p-4 hover:bg-[#FFF8F5]/80 group-open:bg-[#FFF8F5]/80 sm:px-6 sm:py-5 [&::-webkit-details-marker]:hidden ${columns}`}>
+                <summary className={`block cursor-pointer list-none p-4 hover:bg-tint/80 group-open:bg-tint/80 sm:px-6 sm:py-5 [&::-webkit-details-marker]:hidden ${columns}`}>
                   <span className="flex min-w-0 items-start gap-3 pr-12 lg:items-center lg:pr-0">
                     <span aria-hidden="true" className={`flex size-11 shrink-0 items-center justify-center rounded-[14px] text-base font-bold ${tile(job.company)}`}>{job.company.trim().charAt(0).toUpperCase() || "·"}</span>
                     <span className="block min-w-0">
@@ -56,7 +56,7 @@ export function JobTable({ jobs }: { jobs: BoardJob[] }) {
                     {date ? <time dateTime={date.value} title={`${date.value.slice(0, 10)} (UTC)`}>{date.label}</time> : "Not stated"}
                   </span>
                   <span className="absolute right-4 top-4 lg:static lg:flex lg:justify-start">
-                    <span className="inline-flex size-10 items-center justify-center rounded-xl border-[1.5px] border-[#EFE2DB] bg-white text-warm-gray-700 lg:size-auto lg:min-h-10 lg:gap-1.5 lg:border-0 lg:bg-transparent lg:px-0 lg:text-[13px] lg:font-medium lg:text-warm-gray-600">
+                    <span className="inline-flex size-10 items-center justify-center rounded-xl border-[1.5px] border-field-line bg-surface text-warm-gray-700 lg:size-auto lg:min-h-10 lg:gap-1.5 lg:border-0 lg:bg-transparent lg:px-0 lg:text-[13px] lg:font-medium lg:text-warm-gray-600">
                       <span className="sr-only lg:not-sr-only"><span className="group-open:hidden">Brief</span><span className="hidden group-open:inline">Hide</span></span><ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
                     </span>
                   </span>

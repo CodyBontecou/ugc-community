@@ -11,6 +11,7 @@ import { JobFeedView } from "@/components/job-board/feed-view";
 import { PublicConsent } from "@/components/public/consent";
 import { publicFeed, feedFilters } from "./feed";
 import { structuredData } from "./metadata";
+import { THEME_SCRIPT } from "../theme";
 import { publicRenderState } from "../performance/public-page-cache";
 export interface PublicAssets { css: string; fonts: string[]; htmlClass: string; script: string }
 export async function publicDocument(request: Request, env: Pick<CloudflareEnv, "JOB_BOARD">, assets: PublicAssets) {
@@ -23,7 +24,7 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  // The Next pages carry the same descriptions; keep them in step with app/layout.tsx and app/jobs/page.tsx.
  const description = home ? "Find reviewed UGC jobs posted by brands, with pay, deliverables and usage rights up front. Free for creators." : "Find reviewed UGC jobs posted by brands. Search roles by keyword and compensation, with the full terms up front.";
  const html = renderToStaticMarkup(<html lang="en" className={assets.htmlClass}><head>
- <meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><meta name="theme-color" content="#FFF5F3"/>
+ <meta charSet="utf-8"/><script dangerouslySetInnerHTML={{__html: THEME_SCRIPT}}/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
  <title>{title}</title><meta name="description" content={description}/><meta name="is-agentic-site-type" content="app"/>
  <link rel="canonical" href={`https://ugc.community${path}`}/><link rel="icon" href="/favicon.ico"/>
  <meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={`https://ugc.community${path}`}/><meta property="og:type" content="website"/><meta property="og:image" content="https://ugc.community/social-preview.png?v=brand-icon"/><meta name="twitter:card" content="summary_large_image"/>

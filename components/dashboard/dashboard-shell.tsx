@@ -21,7 +21,7 @@ export function DashboardShell({ userName, profileSaved, profileShareId, applica
         <Link href="/jobs" className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-coral to-rose px-6 py-3 font-medium text-white"><Search size={18} aria-hidden="true" />Browse jobs</Link>
       </div>
 
-      <section aria-labelledby="profile-heading" className="rounded-[28px] border border-warm-gray-200 bg-white p-5 sm:p-8">
+      <section aria-labelledby="profile-heading" className="rounded-[28px] border border-warm-gray-200 bg-surface p-5 sm:p-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-peach-100 text-rose"><UserRound size={22} aria-hidden="true" /></div>
           <div className="min-w-0 flex-1">

@@ -27,12 +27,12 @@ const PAY_HINTS: Record<string, string> = {
 };
 const DATE_CHIPS = [["In 1 week", 7], ["In 2 weeks", 14], ["In 30 days", 30]] as const;
 
-const input = "block w-full mt-2 rounded-2xl border-[1.5px] border-[#EFE2DB] bg-[#FFFCFB] px-4 py-3.5 text-base font-normal text-warm-gray-900 placeholder:text-warm-gray-400 hover:border-[#E4CFC6] focus:border-coral-dark focus:bg-white focus:outline-none focus:ring-4 focus:ring-coral/25 aria-[invalid=true]:border-[#D63A5E] aria-[invalid=true]:bg-[#FFF6F8]";
+const input = "block w-full mt-2 rounded-2xl border-[1.5px] border-field-line bg-field px-4 py-3.5 text-base font-normal text-warm-gray-900 placeholder:text-warm-gray-400 hover:border-field-line-strong focus:border-coral-dark focus:bg-surface focus:outline-none focus:ring-4 focus:ring-coral/25 aria-[invalid=true]:border-error-line aria-[invalid=true]:bg-error-soft";
 const label = "block text-sm font-semibold text-warm-gray-800";
 const hint = "mt-1.5 block text-[13px] font-normal text-warm-gray-600";
-const check = "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl border-[1.5px] border-[#EFE2DB] bg-white px-3.5 py-2 text-sm font-medium text-warm-gray-800 hover:border-[#E4CFC6] has-[:checked]:border-coral-dark has-[:checked]:bg-[#FFF5F1]";
+const check = "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl border-[1.5px] border-field-line bg-surface px-3.5 py-2 text-sm font-medium text-warm-gray-800 hover:border-field-line-strong has-[:checked]:border-coral-dark has-[:checked]:bg-peach-100";
 const sub = "block text-[13px] font-semibold uppercase tracking-wider text-clay";
-const chip = "inline-flex min-h-9 items-center rounded-full border-[1.5px] border-dashed border-[#F0C9BC] bg-white px-3 text-[13px] font-medium text-clay hover:border-solid hover:bg-peach-100";
+const chip = "inline-flex min-h-9 items-center rounded-full border-[1.5px] border-dashed border-peach-line bg-surface px-3 text-[13px] font-medium text-clay hover:border-solid hover:bg-peach-100";
 
 const num = (form: FormData, key: string) => { const value = String(form.get(key) || "").trim(); return value ? Number(value) : null; };
 const words = (value: string) => value.split(",").map(item => item.trim()).filter(Boolean);
@@ -138,11 +138,11 @@ export function SubmissionForm() {
     } catch (error) { setState("idle"); setError(error instanceof Error ? error.message : "Please try again"); }
   }
 
-  if (state === "success") return <div role="status" className="mx-auto max-w-2xl rounded-[28px] border border-peach-200 bg-white p-7 text-center shadow-warm sm:p-10">
+  if (state === "success") return <div role="status" className="mx-auto max-w-2xl rounded-[28px] border border-peach-200 bg-surface p-7 text-center shadow-warm sm:p-10">
     <span aria-hidden="true" className="mx-auto mb-5 flex size-[72px] items-center justify-center rounded-full bg-gradient-to-br from-sun via-coral-dark to-rose text-white shadow-[0_12px_30px_rgba(255,122,104,0.35)]"><Check size={34} strokeWidth={2.6} /></span>
     <h2 ref={revealSuccess} tabIndex={-1} style={{ outline: "none" }} className="mb-3 text-[clamp(2rem,4vw,2.6rem)] leading-tight">Your job is in the review queue.</h2>
     <p className="mx-auto mb-7 max-w-md text-warm-gray-600">It will appear in the feed after it passes our daily agent review. There’s no posting fee.</p>
-    {jobId && <div className="mb-7 rounded-3xl bg-gradient-to-r from-[#FFF1C9] to-[#FFE1D6] p-6 text-left"><h3 className="font-[family-name:var(--font-body)] text-lg font-semibold">Want more creators to see it?</h3><p className="mb-4 mt-1.5 text-sm text-warm-gray-700">Feature this listing to pin it above other jobs for {FEATURED_DAYS} days with a Featured badge. The {FEATURED_DAYS} days start when it’s published, and if it isn’t approved you’re refunded automatically.</p><FeatureButton jobId={jobId} /></div>}
+    {jobId && <div className="mb-7 rounded-3xl bg-gradient-to-r from-glow-sun to-glow-peach p-6 text-left"><h3 className="font-[family-name:var(--font-body)] text-lg font-semibold">Want more creators to see it?</h3><p className="mb-4 mt-1.5 text-sm text-warm-gray-700">Feature this listing to pin it above other jobs for {FEATURED_DAYS} days with a Featured badge. The {FEATURED_DAYS} days start when it’s published, and if it isn’t approved you’re refunded automatically.</p><FeatureButton jobId={jobId} /></div>}
     <a href="/jobs" className="inline-flex min-h-11 items-center font-semibold text-clay underline-offset-4 hover:underline">Back to opportunities</a>
   </div>;
 
@@ -158,7 +158,7 @@ export function SubmissionForm() {
           const current = index === step, done = !current && (index < step || index < reached);
           return <li key={name}>
             <button type="button" disabled={index > reached} onClick={() => go(index)} aria-current={current ? "step" : undefined} className="flex w-full items-center gap-2.5 rounded-xl py-1.5 text-left disabled:cursor-not-allowed">
-              <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold sm:size-9 ${current ? "primary-action shadow-[0_6px_16px_rgba(255,107,149,0.3)]" : done ? "bg-butter text-amber-deep" : "border-[1.5px] border-[#EFE2DB] bg-white text-warm-gray-500"}`}>{done ? <Check size={15} strokeWidth={2.8} /> : index + 1}</span>
+              <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold sm:size-9 ${current ? "primary-action shadow-[0_6px_16px_rgba(255,107,149,0.3)]" : done ? "bg-butter text-amber-deep" : "border-[1.5px] border-field-line bg-surface text-warm-gray-500"}`}>{done ? <Check size={15} strokeWidth={2.8} /> : index + 1}</span>
               <span className="min-w-0 leading-tight max-sm:sr-only"><span className="block text-xs text-warm-gray-600">Step {index + 1}</span><span className={`block truncate text-sm font-semibold ${current || done ? "text-warm-gray-900" : "text-warm-gray-500"}`}>{name}</span></span>
             </button>
             <span aria-hidden="true" className="mt-2 block h-1 overflow-hidden rounded-full bg-peach-200/70"><span className={`block h-full rounded-full bg-gradient-to-r from-sun via-coral-dark to-rose transition-[width] duration-300 ${index < step ? "w-full" : current ? "w-1/2" : "w-0"}`} /></span>
@@ -167,7 +167,7 @@ export function SubmissionForm() {
       </ol>
       <p className="mb-4 text-sm font-semibold text-warm-gray-800 sm:hidden">Step {step + 1} of 3 · {STEPS[step]}</p>
 
-      <form ref={formRef} noValidate onSubmit={submit} onKeyDown={event => { if (event.key === "Enter" && step < STEPS.length - 1 && (event.target as HTMLElement).tagName === "INPUT") { event.preventDefault(); next(); } }} onChange={event => { const target = event.target as unknown as HTMLSelectElement; if (target.tagName === "SELECT" && target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); }} onInput={event => { const target = event.target as HTMLInputElement; if (target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); if (target.getAttribute("aria-invalid") === "true" && target.checkValidity()) target.setAttribute("aria-invalid", "false"); }} className="rounded-[28px] border border-peach-200 bg-white p-5 shadow-warm sm:p-9">
+      <form ref={formRef} noValidate onSubmit={submit} onKeyDown={event => { if (event.key === "Enter" && step < STEPS.length - 1 && (event.target as HTMLElement).tagName === "INPUT") { event.preventDefault(); next(); } }} onChange={event => { const target = event.target as unknown as HTMLSelectElement; if (target.tagName === "SELECT" && target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); }} onInput={event => { const target = event.target as HTMLInputElement; if (target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); if (target.getAttribute("aria-invalid") === "true" && target.checkValidity()) target.setAttribute("aria-invalid", "false"); }} className="rounded-[28px] border border-peach-200 bg-surface p-5 shadow-warm sm:p-9">
         <fieldset ref={el => { steps.current[0] = el; }} hidden={step !== 0} className="min-w-0 space-y-6">
           <legend className="mb-6 font-[family-name:var(--font-body)] text-xl font-semibold text-warm-gray-900">The brief</legend>
           <label className={label}>Work email
@@ -190,7 +190,7 @@ export function SubmissionForm() {
           <fieldset>
             <legend className={`${label} mb-2.5`}>How will you pay?</legend>
             <div className="grid gap-2.5 sm:grid-cols-2">
-              {SUBMIT_PAY_TYPES.map(type => <label key={type} className="flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-peach-200 bg-white p-4 hover:border-peach-300 has-[:checked]:border-coral-dark has-[:checked]:bg-gradient-to-br has-[:checked]:from-[#FFF8E6] has-[:checked]:to-[#FFF0EC] has-[:checked]:shadow-[0_6px_18px_rgba(255,122,104,0.15)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose-deep">
+              {SUBMIT_PAY_TYPES.map(type => <label key={type} className="flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-peach-200 bg-surface p-4 hover:border-peach-300 has-[:checked]:border-coral-dark has-[:checked]:bg-gradient-to-br has-[:checked]:from-chosen-from has-[:checked]:to-chosen-to has-[:checked]:shadow-[0_6px_18px_rgba(255,122,104,0.15)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose-deep">
                 <input type="radio" name="compensationType" value={type} checked={payType === type} onChange={() => setPayType(type)} className="size-5 shrink-0 accent-coral-dark" />
                 <span className="min-w-0"><span className="block text-[15px] font-semibold text-warm-gray-900">{PAY_LABELS[type]}</span><span className="block text-[13px] text-warm-gray-600">{PAY_HINTS[type]}</span></span>
               </label>)}
@@ -255,7 +255,7 @@ export function SubmissionForm() {
             <label className={label}>Closing date (end of day, UTC)<input ref={closing} name="closingDate" type="date" required className={input} /></label>
             <div className="mt-2.5 flex flex-wrap gap-2" aria-label="Closing date shortcuts">{DATE_CHIPS.map(([text, days]) => <button key={text} type="button" onClick={() => setClosingIn(days)} className={chip}>{text}</button>)}</div>
           </div>
-          <details className="group rounded-2xl bg-[#FFF8F5] px-5 py-4">
+          <details className="group rounded-2xl bg-tint px-5 py-4">
             <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-warm-gray-900 [&::-webkit-details-marker]:hidden">
               <span>Also accept applications by email <span className="font-normal text-warm-gray-600">(optional)</span></span><ChevronDown size={16} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
             </summary>
@@ -264,9 +264,9 @@ export function SubmissionForm() {
           <p className="text-sm text-warm-gray-600">We’ll review the listing before publication. Your contact email stays private. Email-enabled listings support quick apply; otherwise applications go to your original destination.</p>
         </fieldset>
 
-        {error && <p role="alert" className="mt-6 rounded-2xl bg-[#FFF6F8] px-4 py-3 text-sm font-medium text-[#B0213F]">{error}</p>}
+        {error && <p role="alert" className="mt-6 rounded-2xl bg-error-soft px-4 py-3 text-sm font-medium text-error">{error}</p>}
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-peach-100 pt-6">
-          <button type="button" onClick={() => go(step - 1)} className={`inline-flex min-h-12 items-center rounded-full border-[1.5px] border-[#EFE2DB] bg-white px-5 font-medium text-warm-gray-700 hover:bg-peach-100 ${step === 0 ? "invisible" : ""}`}>← Back</button>
+          <button type="button" onClick={() => go(step - 1)} className={`inline-flex min-h-12 items-center rounded-full border-[1.5px] border-field-line bg-surface px-5 font-medium text-warm-gray-700 hover:bg-peach-100 ${step === 0 ? "invisible" : ""}`}>← Back</button>
           <span className="text-[13px] text-warm-gray-600 max-sm:hidden">All fields required unless marked optional</span>
           {step < STEPS.length - 1
             ? <button type="button" onClick={next} className="primary-action inline-flex min-h-13 items-center rounded-full px-8 text-base font-semibold shadow-[0_10px_26px_rgba(255,107,149,0.3)]">Continue →</button>
@@ -277,7 +277,7 @@ export function SubmissionForm() {
 
     <aside aria-label="Listing preview" className="space-y-4 lg:sticky lg:top-28">
       <p className="flex items-center gap-2 text-[13px] font-semibold text-warm-gray-600"><span aria-hidden="true" className="size-2 rounded-full bg-sun" />Live preview · how creators see it</p>
-      <div className="rounded-3xl border border-peach-200 bg-white p-5 shadow-[0_14px_40px_rgba(255,122,104,0.12)]">
+      <div className="rounded-3xl border border-peach-200 bg-surface p-5 shadow-[0_14px_40px_rgba(255,122,104,0.12)]">
         <div className="flex items-center gap-3">
           <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-butter text-base font-bold text-amber-deep">{(preview.company.trim() || "B").charAt(0).toUpperCase()}</span>
           <div className="min-w-0"><p className="truncate text-[13px] text-warm-gray-600">{preview.company || "Your brand"}</p><p className="break-words font-semibold leading-snug text-warm-gray-900">{preview.title || "Your job title shows here"}</p></div>

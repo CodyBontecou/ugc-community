@@ -1,9 +1,10 @@
 import Link from "@/components/public/link";
 import { BrandLink } from "@/components/brand-link";
+import { ThemeSwitch } from "@/components/theme-switch";
 
 export function Footer() {
   return (
-    <footer className="relative z-[1] bg-warm-gray-900 pt-16 pb-32 text-warm-gray-300 md:pb-16">
+    <footer className="relative z-[1] bg-night pt-16 pb-32 text-night-fg md:pb-16">
       <div className="container">
         <div className="mb-12">
           <BrandLink light iconSize={36} className="mb-6" />
@@ -25,8 +26,9 @@ export function Footer() {
           </nav>
         </div>
 
-        <div className="pt-8 border-t border-warm-gray-800 text-center">
-          <p className="text-sm text-warm-gray-400">
+        <div className="flex flex-col items-center gap-5 pt-8 border-t border-night-line text-center sm:flex-row sm:justify-between sm:text-left">
+          <ThemeSwitch />
+          <p className="text-sm text-night-muted">
             &copy; {new Date().getFullYear()} ugc.community. Made with love for
             creators.
           </p>

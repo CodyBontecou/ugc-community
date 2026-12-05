@@ -10,13 +10,13 @@ export function BackgroundBlobs() {
       }}
     >
       <div
-        className="absolute w-[640px] h-[640px] rounded-full blur-[80px] opacity-60 bg-gradient-to-br from-butter via-peach-300 to-coral -top-[240px] -right-[140px]"
+        className="absolute w-[640px] h-[640px] rounded-full blur-[80px] opacity-60 dark:opacity-30 bg-gradient-to-br from-butter via-peach-300 to-coral -top-[240px] -right-[140px]"
       />
       <div
-        className="absolute w-[520px] h-[520px] rounded-full blur-[90px] opacity-40 bg-gradient-to-br from-sun to-apricot bottom-[18%] -left-[200px]"
+        className="absolute w-[520px] h-[520px] rounded-full blur-[90px] opacity-40 dark:opacity-15 bg-gradient-to-br from-sun to-apricot bottom-[18%] -left-[200px]"
       />
       <div
-        className="absolute w-[400px] h-[400px] rounded-full blur-[90px] opacity-35 bg-gradient-to-br from-rose to-peach-300 top-[50%] right-[8%]"
+        className="absolute w-[400px] h-[400px] rounded-full blur-[90px] opacity-35 dark:opacity-15 bg-gradient-to-br from-rose to-peach-300 top-[50%] right-[8%]"
       />
     </div>
   );

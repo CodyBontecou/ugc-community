@@ -28,7 +28,7 @@ export function ReviewForm({ job }: { job: BoardJob }) {
     } catch (error) { setError(error instanceof Error ? error.message : "Review failed"); }
     finally { setPending(false); }
   }
-  const input = "block w-full mt-1 rounded-xl border border-warm-gray-200 bg-white px-3 py-2 font-normal";
+  const input = "block w-full mt-1 rounded-xl border border-warm-gray-200 bg-surface px-3 py-2 font-normal";
   return <form onSubmit={save} className="mt-5 grid gap-4 text-sm">
     <div className="grid sm:grid-cols-2 gap-4"><label>Company<input name="company" defaultValue={job.company} maxLength={160} className={input} /></label><label>Title<input name="title" defaultValue={job.title} maxLength={200} className={input} /></label></div>
     <label>Description<textarea name="description" defaultValue={job.description} maxLength={12000} rows={3} className={input} /></label>

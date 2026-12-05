@@ -22,7 +22,7 @@ export function FinalCTA() {
           </p>
           <motion.a
             href="/jobs"
-            className="inline-flex items-center justify-center gap-2 font-medium rounded-full py-4 px-8 text-base bg-white text-warm-gray-900 shadow-md hover:shadow-lg transition-shadow"
+            className="inline-flex items-center justify-center gap-2 font-medium rounded-full py-4 px-8 text-base bg-surface text-warm-gray-900 shadow-md hover:shadow-lg transition-shadow"
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.98 }}
           >
