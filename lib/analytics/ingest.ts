@@ -1,10 +1,11 @@
 import type { D1Database } from "@/cloudflare-env";
-import { batchSchema, privacySignal, sessionCookie } from "./model";
+import { batchSchema, privacySignal, regionRule, sessionCookie } from "./model";
 import { writeEvents } from "./store";
 import { readBody, sameOrigin } from "../job-board/http";
 
 export type AnalyticsBindings = { JOB_BOARD: D1Database; PUBLIC_API_RATE_LIMITER?: { limit(input: { key: string }): Promise<{ success: boolean }> } };
-export async function collectEvents(request: Request, bindings: () => Promise<AnalyticsBindings>, production = true) {
+// `country` is the visitor's ISO country from Cloudflare; null when unknown (local development).
+export async function collectEvents(request: Request, bindings: () => Promise<AnalyticsBindings>, production = true, country: string | null = request.headers.get("cf-ipcountry")) {
   const headers = { "Cache-Control": "no-store" };
   if (!request.headers.get("origin") || !sameOrigin(request) || request.headers.get("sec-fetch-site") === "cross-site") return new Response(null, { status: 403, headers });
   if (privacySignal(request.headers) || /bot|spider|crawler|headless/i.test(request.headers.get("user-agent") || "")) return new Response(null, { status: 204, headers });
@@ -12,6 +13,9 @@ export async function collectEvents(request: Request, bindings: () => Promise<An
   try { batch = batchSchema.parse(await readBody(request, 24_000)); }
   catch { return Response.json({ error: "Invalid analytics batch" }, { status: 400, headers }); }
   if (sessionCookie(request.headers) !== batch.sessionId) return new Response(null, { status: 403, headers });
+  // Default-on measurement is never stored for opt-in regions, whatever the client decided.
+  // An unknown country counts as opt-in in production; local development has no Cloudflare country.
+  if (batch.consent === "default" && (country || production) && regionRule(country) === "opt-in") return new Response(null, { status: 204, headers });
   try {
     const env = await bindings();
     // Do not persist or log the IP; the edge limiter uses it only as an opaque key.

@@ -1,7 +1,7 @@
 import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
-import { analyticsPath, batchSchema, referralSource, reportDays, SESSION_COOKIE, type EventBatch } from "./model";
+import { analyticsPath, batchSchema, referralSource, regionRule, reportDays, SESSION_COOKIE, type EventBatch } from "./model";
 import { writeEvents, writeServerEvent, pruneEvents } from "./store";
 import { analyticsReport, reportCsv } from "./report";
 import { collectEvents } from "./ingest";
@@ -106,6 +106,18 @@ test("collector enforces origin, consent cookie, privacy signals, and payload si
   for (const headers of ([{ dnt: "1" }, { "sec-gpc": "1" }, { "user-agent": "Googlebot" }] as Record<string, string>[])) assert.equal((await collectEvents(request(payload, headers), noBinding)).status, 204);
   assert.equal(calls, 0);
   assert.equal((await collectEvents(request({ padding: "x".repeat(25000) }), bindings)).status, 400);
+});
+test("default-on batches are stored only outside opt-in regions", async () => {
+  const count = async () => (await db.prepare("SELECT COUNT(*) AS n FROM analytics_events").first<{ n: number }>())?.n;
+  const payload = { ...batch([{ name: "page_view" }]), consent: "default" as const };
+  for (const country of ["DE", "GB", "CH", "NO", null, "XX", "T1"]) assert.equal((await collectEvents(request(payload), bindings, true, country)).status, 204);
+  assert.equal(await count(), 0, "EEA/UK/CH and unknown countries drop default-on events");
+  assert.equal((await collectEvents(request(payload), bindings, true, "US")).status, 204);
+  assert.equal(await count(), 1);
+  const explicit = { ...batch([{ name: "page_view" }]), consent: "explicit" as const };
+  assert.equal((await collectEvents(request(explicit), bindings, true, "DE")).status, 204);
+  assert.equal(await count(), 2, "explicit opt-in is stored everywhere");
+  assert.equal(regionRule("us"), "opt-out"); assert.equal(regionRule("FR"), "opt-in"); assert.equal(regionRule(""), "opt-in");
 });
 test("collector rate limits and fails closed without production protections", async () => {
   const payload = batch([{ name: "page_view" }]);

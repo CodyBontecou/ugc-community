@@ -1,14 +1,10 @@
-import { CONSENT_KEY } from "../analytics/browser";
-import { clearTracking, setTrackingConsent, trackingAllowed } from "../analytics/client";
+import { clearTracking, promptNeeded, resolveRegion, setTrackingConsent, trackingAllowed } from "../analytics/client";
 let stop: (() => void) | undefined;
 let prompt: HTMLElement | null = null;
 let generation = 0;
 async function update() {
   const current = ++generation;
-  const signal = navigator.doNotTrack === "1" || Boolean((navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl);
-  let chosen = true;
-  try { chosen = localStorage.getItem(CONSENT_KEY) !== null; } catch { /* Remain off. */ }
-  if (prompt) prompt.hidden = chosen || signal;
+  if (prompt) prompt.hidden = !promptNeeded();
   stop?.(); stop = undefined;
   if (!trackingAllowed()) { clearTracking(); return; }
   const { observePage } = await import("../analytics/observe-page");
@@ -24,6 +20,7 @@ function start() {
   window.addEventListener("pageshow", event => { if (event.persisted) void update(); });
   window.addEventListener("storage", () => void update());
   void update();
+  void resolveRegion(); // Answers once per tab, then fires analytics-consent, which calls update().
   if (document.cookie.split(";").some(c => /^(?:__Secure-)?better-auth\.session_token=/.test(c.trim()))) {
     void fetch("/api/auth/get-session", { credentials: "same-origin", cache: "no-store" }).then(r => r.ok ? r.json() : null).then(session => {
       const link = document.querySelector<HTMLAnchorElement>("#public-account");

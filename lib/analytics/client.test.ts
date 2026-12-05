@@ -1,11 +1,11 @@
 import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { CONSENT_KEY, SESSION_COOKIE, batchSchema } from "./model";
-import { clearTracking, flush, setTrackingConsent, track, trackingAllowed } from "./client";
+import { CONSENT_KEY, REGION_KEY, SESSION_COOKIE, batchSchema } from "./model";
+import { clearTracking, flush, promptNeeded, resolveRegion, setTrackingConsent, track, trackingAllowed } from "./client";
 const originals = new Map<string, PropertyDescriptor | undefined>();
 const local = new Map<string, string>(), session = new Map<string, string>();
 const storage = (map: Map<string, string>) => ({ getItem: (key: string) => map.get(key) || null, setItem: (key: string, value: string) => map.set(key, value), removeItem: (key: string) => map.delete(key) });
-let cookie = "", requests: string[] = [];
+let cookie = "", requests: string[] = [], region = "opt-in", lookups = 0;
 const nav = { doNotTrack: "0", globalPrivacyControl: false, sendBeacon: () => false };
 function install(key: string, value: unknown) {
   originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -17,11 +17,14 @@ before(() => {
   install("document", { get cookie() { return cookie; }, set cookie(value: string) { cookie = value.split(";")[0]; }, referrer: "https://chatgpt.com/c/private-conversation" });
   install("location", { pathname: "/jobs", origin: "https://ugc.community", protocol: "https:" });
   install("matchMedia", () => ({ matches: false }));
-  install("fetch", async (_url: string, init: RequestInit) => { requests.push(String(init.body)); return new Response(null, { status: 204 }); });
+  install("fetch", async (url: string, init: RequestInit) => {
+    if (url === "/api/analytics/region") { lookups++; return Response.json({ rule: region }); }
+    requests.push(String(init.body)); return new Response(null, { status: 204 });
+  });
 });
 after(() => { for (const [key, descriptor] of originals) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); });
-beforeEach(() => { local.clear(); session.clear(); requests = []; cookie = ""; nav.doNotTrack = "0"; nav.globalPrivacyControl = false; clearTracking(); });
-test("no activity is sent without explicit consent", async () => {
+beforeEach(() => { local.clear(); session.clear(); requests = []; cookie = ""; region = "opt-in"; lookups = 0; nav.doNotTrack = "0"; nav.globalPrivacyControl = false; clearTracking(); });
+test("no activity is sent before the region is known", async () => {
   assert.equal(trackingAllowed(), false); track("page_view"); await flush();
   assert.equal(requests.length, 0); assert.equal(cookie, `${SESSION_COOKIE}=`);
 });
@@ -67,4 +70,35 @@ test("a consented tutorial landing keeps only the recognized AI campaign categor
     Object.defineProperty(document, "referrer", { value: oldReferrer, configurable: true, writable: true });
     Object.defineProperty(globalThis, "location", oldLocation);
   }
+});
+test("outside opt-in regions analytics is on by default and marked as such", async () => {
+  region = "opt-out"; await resolveRegion();
+  assert.equal(session.get(REGION_KEY), "opt-out"); assert.equal(promptNeeded(), false); assert.equal(trackingAllowed(), true);
+  track("page_view"); await flush();
+  assert.equal(requests.length, 1);
+  const payload = batchSchema.parse(JSON.parse(requests[0]));
+  assert.equal(payload.consent, "default");
+  await resolveRegion(); assert.equal(lookups, 1, "the region is looked up once per tab");
+});
+test("opt-in regions show the prompt and send nothing until Allow analytics", async () => {
+  region = "opt-in"; await resolveRegion();
+  assert.equal(promptNeeded(), true); assert.equal(trackingAllowed(), false);
+  track("page_view"); await flush(); assert.equal(requests.length, 0);
+  setTrackingConsent(true); assert.equal(promptNeeded(), false);
+  track("page_view"); await flush();
+  assert.equal(JSON.parse(requests[0]).consent, "explicit");
+});
+test("No thanks and privacy signals still turn default-on analytics off", async () => {
+  region = "opt-out"; await resolveRegion();
+  setTrackingConsent(false); track("page_view"); await flush();
+  assert.equal(requests.length, 0); assert.equal(cookie, `${SESSION_COOKIE}=`);
+  local.clear(); nav.globalPrivacyControl = true;
+  assert.equal(trackingAllowed(), false); assert.equal(promptNeeded(), false);
+  track("page_view"); await flush(); assert.equal(requests.length, 0);
+});
+test("a failed region lookup falls back to opt-in", async () => {
+  const failing = Object.getOwnPropertyDescriptor(globalThis, "fetch")!;
+  Object.defineProperty(globalThis, "fetch", { value: async () => { throw new Error("offline"); }, configurable: true, writable: true });
+  try { await resolveRegion(); } finally { Object.defineProperty(globalThis, "fetch", failing); }
+  assert.equal(session.get(REGION_KEY), "opt-in"); assert.equal(trackingAllowed(), false); assert.equal(promptNeeded(), true);
 });
