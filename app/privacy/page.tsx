@@ -116,7 +116,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Children">
-            <P>ugc.community is not intended for anyone under 16, and we do not knowingly collect information from them. If you believe a child has given us information, email <Mail /> and we will delete it.</P>
+            <P>ugc.community is for people aged 18 and over. It is not intended for anyone younger, and we do not knowingly collect their information. If you believe a child has given us information, email <Mail /> and we will delete it.</P>
           </Section>
 
           <Section title="Legacy account records">
@@ -124,7 +124,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Changes to this policy">
-            <P>When we change this policy, we update the date at the top. For a significant change, we also show a notice on the site or email account holders before it takes effect.</P>
+            <P>When we change this policy, we update the date at the top of this page.</P>
           </Section>
 
           <Section title="Contact">
