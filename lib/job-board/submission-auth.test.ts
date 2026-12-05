@@ -6,6 +6,8 @@ let bindingReads = 0;
 const saved: unknown[][] = [];
 const outcomes: unknown[][] = [];
 mock.module("../../lib/analytics/server.ts", { namedExports: { recordOutcome: async (...args: unknown[]) => { outcomes.push(args); } } });
+const shadowScored: unknown[][] = [];
+mock.module("../../lib/job-board/decision-shadow-context.ts", { namedExports: { shadowScore: async (...args: unknown[]) => { shadowScored.push(args); } } });
 mock.module("../../lib/auth/session.ts", { namedExports: { getServerSession: async () => session } });
 mock.module("../../lib/job-board/access.ts", { namedExports: { boardBindings: async () => { bindingReads++; return { JOB_BOARD: "test-db" }; } } });
 class SubmissionError extends Error {}
@@ -39,6 +41,7 @@ test("signed-in submissions use the session account and retain the private conta
   assert.equal(outcomes.length, 1);
   assert.equal(outcomes[0][1], "job_submitted");
   assert.equal(outcomes[0][4], "new-job");
+  assert.deepEqual(shadowScored, [["job", "new-job"]]);
 });
 
 test("incomplete structured terms are refused with the field to fix", async () => {

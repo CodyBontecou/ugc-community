@@ -6,6 +6,7 @@ import { ApplicationError } from "@/lib/job-board/applications";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 import { anonymousReporterKey, reportInputSchema, reportSpace, reportedCreator } from "@/lib/job-board/space-moderation";
 import { notifyAdminsOfSpaceReport } from "@/lib/job-board/space-report-email";
+import { shadowScore } from "@/lib/job-board/decision-shadow-context";
 
 /** Anyone viewing a creator's space can report it. Signed-in or not; rate-limited by IP and counted once per reporter. */
 export async function POST(request: Request) {
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
       try { name = String(JSON.parse(profile?.profile_json ?? "{}").name || name); } catch { /* keep default */ }
       await notifyAdminsOfSpaceReport({ name, reason: input.reason, details: input.details, autoHidden: result.autoHidden, openReports: result.openReports });
     }
+    if (result.firstReport) await shadowScore("space", userId);
     return Response.json({ ok: true });
   } catch (error) {
     if (error instanceof ApplicationError) return Response.json({ error: error.message }, { status: error.status });

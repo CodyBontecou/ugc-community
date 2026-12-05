@@ -59,6 +59,17 @@ A decision file may contain one decision or an array of up to 100 (applied seque
 
 Stay quiet for unchanged/non-actionable runs. Report meaningful publication/removal changes, persistent evidence/access failures, or a backlog requiring attention. Never change application code, deploy, or alter approval rules as part of routine reviews.
 
+## Decision-model shadow scores
+
+A decision model (TypeSafe's Jev, `typesafe/jev-1.13` through OpenRouter's alpha Decisions endpoint; client in `lib/decisions/jev.ts`) scores each new listing when it is submitted, and a creator space when it gets its first open report. It answers fixed questions (`lib/job-board/decision-shadow.ts`): for listings, the probability that it is a scam, asks creators to pay, moves applicants to a messaging app, or isn't a real UGC job, plus a publish/review/reject recommendation; for spaces, which kind of violation fits the page and how severe it is.
+
+This is shadow mode, started December 2026. Scores go to `decision_scores` (migration 0015) and nothing acts on them: no publish, reject or hide depends on them, and neither the review agent nor the admin queue shows them, so their decisions stay an unbiased label. Compare the two with `pnpm db:jobs:decision-report` (`scripts/decision-shadow-report.sql`, which also shows spend). Only after enough reviewed listings agree should a threshold be allowed to sort the queue or skip the agent for obvious spam.
+
+- Scoring runs after the response (`waitUntil`) and never delays or fails a submission or report. A failed listing score is retried by the 10-minute cron, up to 3 attempts, for pending listings from the last 7 days.
+- The model gets only what the listing or space shows (and the review flags). Never send submitter or reporter ids or emails.
+- Setup: `wrangler secret put OPENROUTER_API_KEY` (preferably a key with a monthly credit limit). Without it nothing is scored. Cost is about $0.042 per million input tokens, a few hundredths of a cent per listing.
+- The endpoint is alpha, so its shape may change; keep provider details inside `lib/decisions/jev.ts`. The model is pinned so scores stay comparable; the stored `model` is the dated snapshot that answered.
+
 ## Creator profiles and email applications
 
 - `/apply-profile` requires an active account. Email magic links now permit new creator registrations and verify email before applying. Google remains available for existing accounts.

@@ -6,6 +6,7 @@ import { appHandler } from "./.open-next/lazy/next-loader.js";
 
 interface ScheduledEnv extends CloudflareEnv {
   STRIPE_SECRET_KEY?: string;
+  OPENROUTER_API_KEY?: string;
 }
 
 interface ScheduledEventLike {
@@ -44,6 +45,11 @@ const worker = {
       if (env.STRIPE_SECRET_KEY) {
         const { refundRejectedFeatured } = await import("./lib/job-board/featured");
         await refundRejectedFeatured(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Featured refund sweep failed", error));
+      }
+      // Shadow decision-model scores for listings the submit request didn't score (failed or before the key was set).
+      if (env.OPENROUTER_API_KEY) {
+        const { jevDecider, sweepListingScores } = await import("./lib/job-board/decision-shadow");
+        await sweepListingScores(env.JOB_BOARD, jevDecider(env.OPENROUTER_API_KEY)).catch(error => console.error("Decision shadow sweep failed", error));
       }
       return;
     }

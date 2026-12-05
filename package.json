@@ -25,6 +25,7 @@
     "creators:sync": "tsx scripts/sync-creator-database.ts",
     "test:job-board": "node --import tsx --experimental-test-module-mocks --test lib/job-board/*.test.ts",
     "db:jobs:migrate": "wrangler d1 migrations apply JOB_BOARD --remote",
+    "db:jobs:decision-report": "wrangler d1 execute JOB_BOARD --remote --file scripts/decision-shadow-report.sql",
     "jobs:review": "tsx scripts/review-job-board.ts",
     "test:analytics": "node --import tsx --experimental-test-module-mocks --test lib/analytics/*.test.ts",
     "test:experiments": "node --import tsx --experimental-test-module-mocks --test lib/experiments/*.test.ts",
