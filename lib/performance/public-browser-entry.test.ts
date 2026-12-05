@@ -26,7 +26,10 @@ test("the public entry waits for the DOM before wiring the consent prompt", asyn
   install("navigator", { doNotTrack: "0", globalPrivacyControl: false });
   const local = new Map<string, string>();
   install("localStorage", { getItem: (key: string) => local.get(key) ?? null, setItem: (key: string, value: string) => local.set(key, value), removeItem: (key: string) => local.delete(key) });
-  install("sessionStorage", { getItem: () => null, setItem() {}, removeItem() {} });
+  const session = new Map<string, string>();
+  install("sessionStorage", { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => session.set(key, value), removeItem: (key: string) => session.delete(key) });
+  let regionLookups = 0;
+  install("fetch", async (url: string) => { regionLookups++; assert.equal(url, "/api/analytics/region"); return Response.json({ rule: "opt-in" }); });
   install("location", { pathname: "/jobs", search: "", origin: "https://ugc.community", protocol: "https:" });
 
   await import("../public-site/browser");
@@ -35,7 +38,10 @@ test("the public entry waits for the DOM before wiring the consent prompt", asyn
   doc.parsed = true;
   doc.readyState = "interactive";
   doc.dispatchEvent(new Event("DOMContentLoaded"));
-  assert.equal(prompt.hidden, false, "the prompt is shown once the DOM is ready");
+  assert.equal(prompt.hidden, true, "the prompt waits for the region answer");
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(regionLookups, 1);
+  assert.equal(prompt.hidden, false, "an opt-in region shows the prompt once the DOM is ready");
 
   button.dispatchEvent(new Event("click"));
   assert.equal(local.get("ugc.analytics.consent"), "denied", "the consent buttons work");
