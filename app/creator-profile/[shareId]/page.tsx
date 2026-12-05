@@ -1,10 +1,10 @@
 import { BrandLink } from "@/components/brand-link";
-import { BackgroundBlobs } from "@/components/landing/background-blobs";
 import { notFound } from "next/navigation";
 import { boardBindings } from "@/lib/job-board/access";
+import { profileCalendar } from "@/lib/job-board/availability-links";
 import { creatorProfileSchema } from "@/lib/job-board/profiles";
 import { visibleCreatorSpace } from "@/lib/job-board/spaces";
-import { CreatorProfileView } from "@/components/job-board/creator-profile-view";
+import { CreatorProfilePage } from "@/components/job-board/creator-profile-page";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Creator profile — ugc.community", robots: { index: false, follow: false } };
 export default async function SharedProfilePage({ params }: { params: Promise<{ shareId: string }> }) {
@@ -12,6 +12,11 @@ export default async function SharedProfilePage({ params }: { params: Promise<{ 
   const db = (await boardBindings()).JOB_BOARD;
   const row = await db.prepare("SELECT user_id, profile_json FROM board_creator_profiles WHERE share_id=?").bind(shareId).first<{ user_id: string; profile_json: string }>();
   if (!row) notFound();
-  const space = await visibleCreatorSpace(db, row.user_id);
-  return <div className="relative min-h-screen overflow-hidden"><BackgroundBlobs /><main className="container relative z-[1] max-w-2xl space-y-6 py-10 sm:py-16"><BrandLink href="/jobs" /><CreatorProfileView profile={creatorProfileSchema.parse(JSON.parse(row.profile_json))} space={space} reportTarget={{ source: "share", id: shareId }} /><div className="flex flex-col items-start gap-3 rounded-[28px] bg-gradient-to-r from-glow-sun to-glow-peach p-6 sm:flex-row sm:items-center sm:justify-between"><p className="font-semibold text-warm-gray-900">Hiring creators? Post a job for free.</p><a href="/post-job" className="primary-action inline-flex min-h-12 items-center rounded-full px-6 font-semibold">Post a free job</a></div></main></div>;
+  const [space, calendar] = await Promise.all([visibleCreatorSpace(db, row.user_id), profileCalendar(db, row.user_id)]);
+  return <div className="min-h-screen bg-warm-white"><main className="mx-auto max-w-[1200px] space-y-6 px-4 py-8 sm:px-6 sm:py-10"><BrandLink href="/jobs" />
+    <div><CreatorProfilePage calendar={calendar} profile={creatorProfileSchema.parse(JSON.parse(row.profile_json))} space={space} reportTarget={{ source: "share", id: shareId }} eyebrowText="Creator profile" contact={<>
+      <p className="text-[15px] text-warm-gray-600">Hiring creators? Post your brief for free and creators on ugc.community can apply.</p>
+      <a href="/post-job" className="primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold">Post a free job</a>
+    </>} /></div>
+  </main></div>;
 }

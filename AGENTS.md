@@ -1,11 +1,12 @@
 # Agent Instructions
 
-## Preserve the pink gradient buttons
+## Preserve the sunset gradient buttons
 
-- Keep the user-approved coral-to-rose pink gradient on primary buttons, including `.primary-action` in `app/globals.css` and its shared color tokens. Change this appearance only when the user explicitly requests a button redesign.
+- Primary buttons (`.primary-action` in `app/globals.css`) use the sunset gradient (sun → coral → rose, 120deg) with ink text `#1A1614`. The owner approved this on 2026-12-05 as part of the redesign from the Vercel-inspired canvas; it replaced the earlier coral-to-rose gradient with white text. Change this appearance only when the user explicitly requests a button redesign.
+- One gradient action per view; secondary actions are white with a hairline border, and the header's "Post a Job" is ink.
 - Performance, Lighthouse, and accessibility updates must preserve this gradient. Report any contrast findings as follow-up work rather than replacing or darkening the gradient to improve audit scores.
-- Before deploying performance changes, verify that Browse jobs, Search jobs, and Apply still render the pink gradient on the job board; verify the same buttons on the live site after deployment.
-- Exception (approved by the owner on 2026-12-04): the glaze arm of the design experiment (`docs/experiments.md`) shows glaze-gradient buttons, scoped to `:root[data-design="glaze"]`. Control visitors, and everyone outside the experiment, must still see the pink gradient. Check with `?design=control` and with no preview.
+- Before deploying performance changes, verify that Browse jobs, Search jobs, and Apply still render the sunset gradient on the job board; verify the same buttons on the live site after deployment.
+- Exception (approved by the owner on 2026-12-04): the glaze arm of the design experiment (`docs/experiments.md`) shows glaze-gradient buttons, scoped to `:root[data-design="glaze"]`. Control visitors, and everyone outside the experiment, must still see the sunset gradient. Check with `?design=control` and with no preview.
 
 ## Landing the Plane (Session Completion)
 

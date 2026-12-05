@@ -74,11 +74,12 @@ export default async function TutorialPage({ params }: PageProps) {
   };
 
   return (
-    <div className="relative overflow-hidden">
+    <div className="relative min-h-screen overflow-hidden bg-warm-white">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(article).replace(/</g, "\\u003c") }} />
       <Navbar />
+      <div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
 
-      <section className="pt-32 pb-16 sm:pt-36 sm:pb-20">
+      <section className="pt-6 pb-16 sm:pt-8 sm:pb-20">
         <div className="container">
           <div className="max-w-5xl mx-auto">
             {/* Back link */}
@@ -104,7 +105,7 @@ export default async function TutorialPage({ params }: PageProps) {
                       {tutorial.estimatedReadTime}
                     </span>
                   </div>
-                  <h1 className="text-3xl md:text-4xl font-[family-name:var(--font-display)] text-warm-gray-900 mb-3">
+                  <h1 className="text-[clamp(2rem,4.5vw,2.75rem)] leading-[1.08] tracking-[-0.04em] text-warm-gray-900 mb-3">
                     {tutorial.title}
                   </h1>
                   <p className="text-lg text-warm-gray-500">
@@ -128,7 +129,7 @@ export default async function TutorialPage({ params }: PageProps) {
                   {prev ? (
                     <Link
                       href={`/tutorials/${prev.slug}`}
-                      className="group flex flex-col p-4 rounded-[--radius-lg] border border-warm-gray-200 hover:border-warm-gray-300 hover:shadow-sm transition-all"
+                      className="group flex flex-col p-4 rounded-[12px] border border-warm-gray-200 hover:border-warm-gray-300 hover:shadow-sm transition-all"
                     >
                       <span className="text-xs text-warm-gray-400 flex items-center gap-1 mb-1">
                         <ChevronLeft size={12} />
@@ -144,7 +145,7 @@ export default async function TutorialPage({ params }: PageProps) {
                   {next ? (
                     <Link
                       href={`/tutorials/${next.slug}`}
-                      className="group flex flex-col items-end text-right p-4 rounded-[--radius-lg] border border-warm-gray-200 hover:border-warm-gray-300 hover:shadow-sm transition-all"
+                      className="group flex flex-col items-end text-right p-4 rounded-[12px] border border-warm-gray-200 hover:border-warm-gray-300 hover:shadow-sm transition-all"
                     >
                       <span className="text-xs text-warm-gray-400 flex items-center gap-1 mb-1">
                         Next

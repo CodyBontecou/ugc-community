@@ -1,12 +1,13 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink } from "lucide-react";
-import { Navbar, Footer, BackgroundBlobs } from "@/components/landing";
+import { Check, ExternalLink } from "lucide-react";
+import { Navbar, Footer } from "@/components/landing";
+import { PayType, shortDate } from "@/components/job-board/pay-type";
 import { boardBindings } from "@/lib/job-board/access";
 import { publicJob } from "@/lib/job-board/job-page";
 import { applicantCountries } from "@/lib/job-board/model";
-import { PAY_LABELS, safeLink } from "@/lib/job-board/display";
+import { safeLink } from "@/lib/job-board/display";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { jobPostingData, jsonLd, remoteStatement } from "@/lib/seo/job-posting";
 
@@ -39,32 +40,56 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   const countries = applicantCountries(job.applicant_countries);
   const structured = jobPostingData(job);
   const applicationUrl = safeLink(job.application_url);
-  const facts: [string, string, string][] = [
-    ["Pay", compensationSummary(job.compensation_text, job.compensation_type), PAY_LABELS[job.compensation_type]],
-    ["Closes", job.closing_at ? job.closing_at.slice(0, 10) : "Not stated", "end of day UTC"],
-    ["Posted", job.published_at?.slice(0, 10) || "Not stated", "reviewed by ugc.community"],
+  const reviewed = shortDate(job.verified_at || job.published_at);
+  const facts: [string, string][] = [
+    ["Pay", compensationSummary(job.compensation_text, job.compensation_type)],
+    ["Closes", shortDate(job.closing_at) || "Not stated"],
+    ["Posted", shortDate(job.published_at) || "Not stated"],
   ];
-  const sections: [string, string, string][] = [["Deliverables", job.deliverables, "bg-coral-dark"], ["Usage rights", job.usage_rights, "bg-sun"], ["Eligibility", job.eligibility, "bg-rose"], ["Compensation details", job.compensation_text, "bg-apricot"]];
-  return <div className="relative overflow-hidden min-h-screen"><BackgroundBlobs /><Navbar /><main className="container relative z-[1] max-w-6xl pt-28 sm:pt-32 pb-20">
+  const prose = "whitespace-pre-line break-words text-[15px] leading-[1.6] text-warm-gray-700";
+  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
+  <main className="mx-auto max-w-[1200px] px-4 pb-[88px] pt-8 sm:px-6">
     {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />}
-    <a href="/jobs" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />All UGC jobs</a>
-    <div className="mt-4 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
-      <article className="min-w-0">
-        <p className="mb-3 text-sm font-semibold text-warm-gray-800">{job.company}</p>
-        <h1 className="mb-6 break-words text-[clamp(2.4rem,5.5vw,4rem)] leading-[1] tracking-[-0.02em]">{job.title}</h1>
-        <dl className="mb-7 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-peach-200 shadow-warm sm:grid-cols-3">{facts.map(([term, value, note]) => <div key={term} className="min-w-0 bg-surface px-5 py-4"><dt className="text-xs text-warm-gray-600">{term}</dt><dd className="mt-1 line-clamp-2 break-words font-[family-name:var(--font-display)] text-2xl leading-tight text-warm-gray-900">{value}</dd><dd className="mt-0.5 text-xs text-warm-gray-600">{note}</dd></div>)}</dl>
-        {countries.length > 0 && <p className="mb-6 rounded-2xl bg-peach-100/70 px-4 py-3.5 text-warm-gray-800"><span className="font-semibold">Remote.</span> {remoteStatement(countries)}</p>}
-        <section className="border-t border-peach-200 py-6"><h2 className="mb-2.5 font-[family-name:var(--font-body)] text-lg font-semibold">About the job</h2><p className="whitespace-pre-line break-words leading-relaxed text-warm-gray-700">{job.description}</p></section>
-        {sections.map(([title, value, dot]) => <section key={title} className="border-t border-peach-200 py-6"><h2 className="mb-2.5 flex items-center gap-2.5 font-[family-name:var(--font-body)] text-lg font-semibold"><span aria-hidden="true" className={`size-2.5 rounded-full ${dot}`} />{title}</h2><p className="whitespace-pre-line break-words leading-relaxed text-warm-gray-700">{value || "Not stated"}</p></section>)}
-        <p className="border-t border-peach-200 pt-6 text-xs text-warm-gray-600">Terms provided by the brand. The employer is not independently verified.</p>
+    <nav aria-label="Breadcrumb" className="mb-6 flex min-w-0 gap-2 text-[13px] text-warm-gray-600"><a href="/jobs" className="hover:text-warm-gray-900">Jobs</a><span aria-hidden="true">/</span><span className="truncate text-warm-gray-900">{job.title}</span></nav>
+    <div className="flex flex-wrap items-start gap-8">
+      <article className="min-w-0 flex-[999_1_560px]">
+        <div className="mb-4 flex flex-wrap gap-2">
+          <PayType type={job.compensation_type} />
+          {reviewed && <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-field-line bg-surface px-2 text-xs font-medium text-warm-gray-700"><Check size={12} strokeWidth={2.5} aria-hidden="true" />Reviewed {reviewed}</span>}
+        </div>
+        <h1 className="mb-2 break-words text-[clamp(2rem,4.5vw,2.5rem)] leading-[1.1] tracking-[-0.04em]">{job.title}</h1>
+        <p className="mb-8 text-base text-warm-gray-600">{job.company}{countries.length > 0 && <> · Remote, {remoteStatement(countries).replace(/\.$/, "")}</>}</p>
+
+        <dl className="mb-10 grid grid-cols-1 overflow-hidden rounded-[12px] border border-field-line bg-surface sm:grid-cols-3">
+          {facts.map(([term, value], index) => <div key={term} className={`min-w-0 px-[18px] py-4 ${index ? "border-field-line max-sm:border-t sm:border-l" : ""}`}><dt className="mb-1 text-xs text-warm-gray-600">{term}</dt><dd className="line-clamp-2 break-words font-mono text-lg font-medium">{value}</dd></div>)}
+        </dl>
+
+        <section className="mb-8 max-w-[680px]"><h2 className="mb-3 text-xl tracking-[-0.02em]">The brief</h2><p className={`${prose} text-base`}>{job.description}</p></section>
+        <section className="mb-8 max-w-[680px]"><h2 className="mb-3 text-xl tracking-[-0.02em]">Deliverables</h2><p className={`${prose} border-y border-field-line py-3`}>{job.deliverables || "Not stated"}</p></section>
+        <section className="mb-8 grid max-w-[680px] gap-6 sm:grid-cols-2">
+          <div><h2 className="mb-2 text-base">Eligibility</h2><p className={prose}>{job.eligibility || "Not stated"}</p></div>
+          <div><h2 className="mb-2 text-base">Usage rights</h2><p className={prose}>{job.usage_rights || "Not stated"}</p></div>
+        </section>
+        {job.compensation_text && <section className="mb-8 max-w-[680px]"><h2 className="mb-2 text-base">Compensation details</h2><p className={prose}>{job.compensation_text}</p></section>}
+        <p className="max-w-[680px] border-t border-field-line pt-6 text-xs text-warm-gray-600">Terms provided by the brand. The employer is not independently verified.</p>
       </article>
-      <aside className="min-w-0 space-y-4 rounded-[28px] border border-peach-200 bg-surface p-7 shadow-warm lg:sticky lg:top-28">
-        <h2 className="text-2xl leading-tight">Apply to {job.company}</h2>
-        {job.email_apply_enabled
-          ? <><p className="text-sm text-warm-gray-700">Send your quick-apply profile and a short note by email. You'll sign in first.</p><a href={`/jobs/${job.id}/apply`} className="primary-action inline-flex min-h-12 items-center rounded-full px-6 font-semibold">Quick apply by email</a></>
-          : applicationUrl
-            ? <><p className="text-sm text-warm-gray-700">This brand takes applications on its own site.</p><a href={applicationUrl} target="_blank" rel="noopener noreferrer nofollow" className="primary-action inline-flex min-h-12 items-center gap-2 rounded-full px-6 font-semibold">Apply on the brand’s site<ExternalLink size={15} aria-hidden="true" /></a></>
-            : <p className="text-sm text-warm-gray-700">This listing has no application link. Report it to cody@isolated.tech.</p>}
+
+      <aside aria-label="Apply" className="sunset-ring w-full min-w-0 flex-[1_1_340px] rounded-[14px] shadow-warm max-w-[380px] lg:sticky lg:top-24">
+        <div className="border-b border-field-line p-5">
+          <h2 className="mb-1 text-base tracking-[-0.01em]">{job.email_apply_enabled ? "Quick apply" : "Apply"}</h2>
+          <p className="text-sm leading-[1.5] text-warm-gray-600">{job.email_apply_enabled ? "Sends your saved profile and a short note to the brand by email. You’ll sign in first." : applicationUrl ? `${job.company} takes applications on its own site.` : "This listing has no application link."}</p>
+        </div>
+        <div className="p-5">
+          {job.email_apply_enabled
+            ? <a href={`/jobs/${job.id}/apply`} className="primary-action flex h-11 w-full items-center justify-center rounded-[6px] text-[15px] font-semibold">Apply to This Job</a>
+            : applicationUrl
+              ? <a href={applicationUrl} target="_blank" rel="noopener noreferrer nofollow" className="primary-action flex h-11 w-full items-center justify-center gap-2 rounded-[6px] text-[15px] font-semibold">Apply on Their Site<ExternalLink size={15} aria-hidden="true" /></a>
+              : <p className="text-sm text-warm-gray-700">Report it to cody@isolated.tech and we’ll fix or close it.</p>}
+        </div>
+        <div className="flex justify-between rounded-b-[12px] border-t border-field-line bg-warm-white px-5 py-3.5 text-[13px] text-warm-gray-600">
+          <a href={`mailto:cody@isolated.tech?subject=${encodeURIComponent(`Report listing ${job.id}`)}`} className="inline-flex min-h-8 items-center hover:text-warm-gray-900">Report this listing</a>
+          <a href="/jobs" className="inline-flex min-h-8 items-center hover:text-warm-gray-900">More jobs</a>
+        </div>
       </aside>
     </div>
   </main><Footer /></div>;

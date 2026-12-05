@@ -28,7 +28,7 @@ function current(): ThemePreference {
 export function ThemeSwitch({ className = "" }: { className?: string }) {
   const preference = useSyncExternalStore<ThemePreference>(subscribe, current, () => "system");
   return (
-    <div role="group" aria-label="Color theme" className={`inline-flex gap-1 rounded-full border border-night-line p-1 ${className}`}>
+    <div role="group" aria-label="Color theme" className={`inline-flex gap-0.5 rounded-[8px] border border-field-line p-0.5 ${className}`}>
       {CHOICES.map(({ value, label, Icon }) => (
         <button
           key={value}
@@ -36,7 +36,7 @@ export function ThemeSwitch({ className = "" }: { className?: string }) {
           data-theme-choice={value}
           aria-pressed={preference === value}
           suppressHydrationWarning
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-night-fg hover:text-white aria-pressed:bg-white/12 aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-[6px] px-3 text-[13px] font-medium text-warm-gray-600 hover:text-warm-gray-900 aria-pressed:bg-peach-100 aria-pressed:text-warm-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <Icon size={15} aria-hidden="true" />
           {label}

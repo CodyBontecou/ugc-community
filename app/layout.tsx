@@ -1,6 +1,6 @@
 import { structuredData } from "@/lib/public-site/metadata";
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Outfit, Inter, Inter_Tight } from "next/font/google";
+import { Geist, Geist_Mono, Inter, Inter_Tight } from "next/font/google";
 import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
 import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "@/lib/analytics/cloudflare";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -8,17 +8,19 @@ import { EXPERIMENT_SCRIPT } from "@/lib/experiments/design";
 import { I18nProvider } from "@/lib/i18n/provider";
 import "./globals.css";
 
-const instrumentSerif = Instrument_Serif({
-  variable: "--font-display",
+// Geist for all text, Geist Mono for pay, dates and other figures (redesign, 2026-12).
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin"],
-  weight: "400",
   display: "swap",
 });
 
-const outfit = Outfit({
-  variable: "--font-body",
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
   subsets: ["latin"],
+  weight: ["400", "500"],
   display: "swap",
+  preload: false,
 });
 
 // Glaze design experiment fonts (lib/experiments/design.ts). Not preloaded:
@@ -84,7 +86,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${instrumentSerif.variable} ${outfit.variable} ${glazeDisplay.variable} ${glazeBody.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${geist.variable} ${geistMono.variable} ${glazeDisplay.variable} ${glazeBody.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: EXPERIMENT_SCRIPT }} />
