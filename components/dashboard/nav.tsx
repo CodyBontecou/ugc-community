@@ -13,6 +13,7 @@ import {
   Briefcase,
   Settings,
   LayoutDashboard,
+  Bookmark,
 } from "lucide-react";
 import { signOut } from "@/lib/auth/client";
 
@@ -29,6 +30,7 @@ interface DashboardNavProps {
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/apply-profile", label: "Creator profile", icon: User },
+  { href: "/dashboard/saved", label: "Saved jobs", icon: Bookmark },
   { href: "/dashboard/postings", label: "Your postings", icon: Briefcase },
   { href: "/jobs", label: "Browse jobs", icon: Briefcase },
 ];

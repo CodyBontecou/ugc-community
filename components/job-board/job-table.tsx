@@ -4,11 +4,13 @@ import type { BoardJob } from "@/lib/job-board/model";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { JobCard } from "./job-card";
 import { isFeatured } from "@/lib/job-board/featured-terms";
+import { isHighlighted } from "@/lib/job-board/upgrade-terms";
+import { isNew, postedAgo } from "@/lib/job-board/freshness";
 
 function postedDate(job: BoardJob) {
-  const value = job.published_at;
-  if (!value || Number.isNaN(Date.parse(value))) return null;
-  return { value, label: new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(value)) };
+  const value = job.published_at, label = postedAgo(value);
+  if (!value || !label) return null;
+  return { value, label };
 }
 
 // Warm tile colours for the company initial, picked from the company name so a brand keeps its colour.
@@ -32,15 +34,18 @@ export function JobTable({ jobs }: { jobs: BoardJob[] }) {
         {jobs.map(job => {
           const date = postedDate(job);
           const applicationUrl = safeLink(job.application_url);
-          const featured = isFeatured(job, now);
+          const featured = isFeatured(job, now), highlighted = !featured && isHighlighted(job, now), fresh = isNew(job.published_at);
           return (
-            <li key={job.id} className={`relative ${featured ? "bg-gradient-to-r from-butter/30 to-peach-300/20" : ""}`} data-analytics-job-id={job.id} data-featured={featured || undefined}>
+            <li key={job.id} className={`relative ${featured ? "bg-gradient-to-r from-butter/30 to-peach-300/20" : highlighted ? "bg-butter/25 shadow-[inset_4px_0_0_var(--color-sun)]" : ""}`} data-analytics-job-id={job.id} data-featured={featured || undefined} data-highlighted={highlighted || undefined}>
               <details name="job-briefs" className="group peer">
                 <summary className={`block cursor-pointer list-none p-4 hover:bg-tint/80 group-open:bg-tint/80 sm:px-6 sm:py-5 [&::-webkit-details-marker]:hidden ${columns}`}>
                   <span className="flex min-w-0 items-start gap-3 pr-12 lg:items-center lg:pr-0">
                     <span aria-hidden="true" className={`flex size-11 shrink-0 items-center justify-center rounded-[14px] text-base font-bold ${tile(job.company)}`}>{job.company.trim().charAt(0).toUpperCase() || "·"}</span>
                     <span className="block min-w-0">
-                      {featured && <span className="sunset-badge mb-1 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide">Featured</span>}
+                      {(featured || fresh) && <span className="mb-1 flex flex-wrap gap-1.5">
+                        {featured && <span className="sunset-badge inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide">Featured</span>}
+                        {fresh && <span className="inline-block rounded-full bg-peach-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-clay">New</span>}
+                      </span>}
                       <span role="heading" aria-level={2} className="block break-words text-base font-semibold leading-snug text-warm-gray-900">{job.title}</span>
                       <span className="mt-0.5 block break-words text-sm text-warm-gray-600">{job.company}</span>
                     </span>
@@ -53,7 +58,7 @@ export function JobTable({ jobs }: { jobs: BoardJob[] }) {
                     {date && <time dateTime={date.value} className="text-xs text-warm-gray-600">Posted {date.label}</time>}
                   </span>
                   <span className="hidden text-[13px] text-warm-gray-600 lg:block">
-                    {date ? <time dateTime={date.value} title={`${date.value.slice(0, 10)} (UTC)`}>{date.label}</time> : "Not stated"}
+                    {date ? <time dateTime={date.value} title={`Posted ${date.value.slice(0, 10)} (UTC)`}>{date.label}</time> : "Not stated"}
                   </span>
                   <span className="absolute right-4 top-4 lg:static lg:flex lg:justify-start">
                     <span className="inline-flex size-10 items-center justify-center rounded-xl border-[1.5px] border-field-line bg-surface text-warm-gray-700 lg:size-auto lg:min-h-10 lg:gap-1.5 lg:border-0 lg:bg-transparent lg:px-0 lg:text-[13px] lg:font-medium lg:text-warm-gray-600">

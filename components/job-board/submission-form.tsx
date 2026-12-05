@@ -7,7 +7,9 @@ import {
   SUBMIT_PAY_TYPES, USAGE_DURATIONS, USAGE_DURATION_LABELS, VIDEO_PERIODS, VIDEO_PERIOD_LABELS,
 } from "@/lib/job-board/structured-terms";
 import { FEATURED_DAYS } from "@/lib/job-board/featured-terms";
+import { MAX_NICHES, NICHES, TAG_INFO } from "@/lib/job-board/tags";
 import { FeatureButton } from "./feature-button";
+import { UpgradeButton } from "./upgrade-button";
 
 // The submit button sits far below where the success card renders, so bring the
 // card (and its Feature offer) into view and move focus to its heading.
@@ -48,6 +50,7 @@ function structuredBody(form: FormData) {
   const countries = [...new Set([...all("countries"), ...words(value("otherCountries")).map(code => code.toUpperCase())])];
   return {
     contactEmail: value("contactEmail"), company: value("company"), companyWebsite: value("companyWebsite"), title: value("title"), description: value("description"),
+    niches: all("niches"),
     pay: {
       type, amount: guaranteed ? num(form, "payAmount") : null, upTo: type === "performance_only" ? num(form, "payUpTo") : null,
       unit: value("payUnit") || "per_video", currency: value("currency") || "USD",
@@ -87,6 +90,8 @@ export function SubmissionForm() {
     const data = new FormData(form);
     const set = (name: string, message: string) => form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.setCustomValidity(message);
     set("platforms", data.getAll("platforms").length ? "" : "Choose at least one platform");
+    const niches = data.getAll("niches").length;
+    set("niches", !niches ? "Choose your brand's niche" : niches > MAX_NICHES ? `Choose up to ${MAX_NICHES} niches` : "");
     const min = num(data, "minSeconds"), max = num(data, "maxSeconds");
     set("maxSeconds", min !== null && max !== null && max < min ? "The longest length must be at least the shortest" : "");
     const countries = data.getAll("countries").length + words(String(data.get("otherCountries") || "")).length;
@@ -142,7 +147,7 @@ export function SubmissionForm() {
     <span aria-hidden="true" className="mx-auto mb-5 flex size-[72px] items-center justify-center rounded-full bg-gradient-to-br from-sun via-coral-dark to-rose text-white shadow-[0_12px_30px_rgba(255,122,104,0.35)]"><Check size={34} strokeWidth={2.6} /></span>
     <h2 ref={revealSuccess} tabIndex={-1} style={{ outline: "none" }} className="mb-3 text-[clamp(2rem,4vw,2.6rem)] leading-tight">Your job is in the review queue.</h2>
     <p className="mx-auto mb-7 max-w-md text-warm-gray-600">It will appear in the feed after it passes our daily agent review. There’s no posting fee.</p>
-    {jobId && <div className="mb-7 rounded-3xl bg-gradient-to-r from-glow-sun to-glow-peach p-6 text-left"><h3 className="font-[family-name:var(--font-body)] text-lg font-semibold">Want more creators to see it?</h3><p className="mb-4 mt-1.5 text-sm text-warm-gray-700">Feature this listing to pin it above other jobs for {FEATURED_DAYS} days with a Featured badge. The {FEATURED_DAYS} days start when it’s published, and if it isn’t approved you’re refunded automatically.</p><FeatureButton jobId={jobId} /></div>}
+    {jobId && <div className="mb-7 rounded-3xl bg-gradient-to-r from-glow-sun to-glow-peach p-6 text-left"><h3 className="font-[family-name:var(--font-body)] text-lg font-semibold">Want more creators to see it?</h3><p className="mb-4 mt-1.5 text-sm text-warm-gray-700">Feature this listing to pin it above other jobs for {FEATURED_DAYS} days with a Featured badge. The {FEATURED_DAYS} days start when it’s published, and if it isn’t approved you’re refunded automatically.</p><FeatureButton jobId={jobId} /><div className="mt-5 flex flex-wrap gap-4 border-t border-peach-300/50 pt-5"><UpgradeButton jobId={jobId} kind="highlight" /><UpgradeButton jobId={jobId} kind="bump" /></div><p className="mt-3 text-xs text-warm-gray-600">Add-ons also start when the listing is published and are refunded if it isn’t approved.</p></div>}
     <a href="/jobs" className="inline-flex min-h-11 items-center font-semibold text-clay underline-offset-4 hover:underline">Back to opportunities</a>
   </div>;
 
@@ -179,6 +184,10 @@ export function SubmissionForm() {
             <label className={label}>Job title<input name="title" required maxLength={200} placeholder="3 TikToks for our new serum" className={input} /></label>
           </div>
           <label className={label}>Brand website<input name="companyWebsite" type="url" inputMode="url" required maxLength={2000} placeholder="https://glowlab.com" className={input} /><span className={hint}>Creators see your brand name; we use the website to check the listing.</span></label>
+          <fieldset><legend className={`${label} mb-2`}>Your niche <span className="font-normal text-warm-gray-600">(up to {MAX_NICHES})</span></legend>
+            <div className="flex flex-wrap gap-2">{NICHES.map(niche => <label key={niche} className={check}><input type="checkbox" name="niches" value={niche} className="size-4 accent-coral-dark" />{TAG_INFO[niche].label}</label>)}</div>
+            <span className={hint}>Creators browse jobs by niche, and get alerts for theirs.</span>
+          </fieldset>
           <label className={label}>What’s the job?
             <textarea name="description" required maxLength={12000} rows={6} placeholder="The product, the vibe you’re after, and what a great video looks like." className={input} />
             <span className="flex justify-between gap-3"><span className={hint}>Tip: link one example video you love.</span><span className={`${hint} tabular-nums`}>{preview.description.length.toLocaleString()} / 12,000</span></span>

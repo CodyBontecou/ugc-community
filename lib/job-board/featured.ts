@@ -42,8 +42,9 @@ export async function featurableJob(db: D1Database, jobId: string, userId: strin
   return job;
 }
 
-type StripeFetch = typeof fetch;
-async function stripe<T>(secretKey: string, path: string, params: URLSearchParams, options: { idempotencyKey?: string; fetcher?: StripeFetch } = {}) {
+export type StripeFetch = typeof fetch;
+/** A form-encoded POST to the Stripe API. Shared with lib/job-board/upgrades.ts. */
+export async function stripe<T>(secretKey: string, path: string, params: URLSearchParams, options: { idempotencyKey?: string; fetcher?: StripeFetch } = {}) {
   const response = await (options.fetcher || fetch)(`https://api.stripe.com/v1/${path}`, {
     method: "POST",
     headers: {

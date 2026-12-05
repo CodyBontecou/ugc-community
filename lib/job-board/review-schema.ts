@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PAY_TYPES } from "./model";
+import { TAGS } from "./tags";
 export const reviewSchema = z.object({
   id: z.string().min(1).max(100), expectedUpdatedAt: z.iso.datetime(), action: z.enum(["publish", "reject", "close"]),
   company: z.string().max(160), title: z.string().max(200), description: z.string().max(12_000),
@@ -10,4 +11,6 @@ export const reviewSchema = z.object({
   notes: z.string().max(3000), verified: z.boolean(),
   /** Omitted: keep the stored countries. Empty: clear them (worldwide or unknown). */
   applicantCountries: z.array(z.string().regex(/^[A-Z]{2}$/)).max(60).optional(),
+  /** Omitted: keep the stored tags. */
+  tags: z.array(z.enum(TAGS)).max(TAGS.length).optional(),
 });

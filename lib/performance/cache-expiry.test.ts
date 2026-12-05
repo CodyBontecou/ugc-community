@@ -18,7 +18,7 @@ test("cache deadline follows the next closing date across the entire feed", asyn
     const next = await boardFilterSnapshot(db, "2026-10-25T12:00:02.000Z");
     assert.equal(next.counts.total, 2);
     assert.equal(next.validUntil, Date.parse("2026-10-25T12:15:00.000Z"));
-    assert.deepEqual(await boardFilterCounts(db, now), { total: 3, cash: 0 });
+    assert.deepEqual(await boardFilterCounts(db, now), { total: 3, cash: 0, tags: {} });
     // A listing without a closing date stays until it is closed, however long ago it was reviewed.
     const later = await boardFilterSnapshot(db, "2026-10-25T12:20:00.000Z");
     assert.equal(later.counts.total, 1);

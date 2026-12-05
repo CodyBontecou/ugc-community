@@ -40,6 +40,7 @@ export function analyticsPath(value: string): string | null {
   if (path === "/tutorials" || publicTutorialPaths.has(path)) return path;
   if (["/", "/jobs", "/post-job", "/apply-profile", "/sign-in", "/sign-up", "/about", "/contact", "/guide", "/docs", "/database", "/privacy", "/terms", "/dashboard", "/dashboard/settings"].includes(path)) return path;
   if (/^\/jobs\/[^/]+\/apply$/.test(path)) return "/jobs/:id/apply";
+  if (/^\/jobs\/[a-zA-Z0-9-]+$/.test(path) && path !== "/jobs/sitemap.xml") return "/jobs/:id";
   if (/^\/creator-profile\/[^/]+$/.test(path)) return "/creator-profile/:id";
   if (/^\/(guide|docs)\/[a-z0-9-]+$/.test(path)) return `/${path.split("/")[1]}/:slug`;
   return null;

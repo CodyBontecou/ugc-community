@@ -19,6 +19,9 @@ export function observePage(pathname: string, query: string) {
         track("job_search", { hasQuery: Boolean(search.get("q")), pay: ["cash", "mixed", "gifted_or_unpaid", "affiliate", "performance_only", "unspecified", "all"].includes(pay) ? pay as EventProperties["pay"] : "other", page: Math.min(10000, Math.max(1, Math.floor(Number(search.get("page")) || 1))) });
       }
     }
+    // A job's own page is its full brief: count it as a brief view of that job.
+    const jobPage = pathname.match(/^\/jobs\/([a-zA-Z0-9-]+)$/)?.[1];
+    if (jobPage) track("job_brief_open", { jobId: jobPage });
     const stopImpressions = ["/", "/jobs"].includes(pathname)
       ? observeListingImpressions(jobId => track("job_impression", { jobId }, pathname))
       : () => {};

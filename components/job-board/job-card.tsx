@@ -1,9 +1,12 @@
 import { ExternalLink, CalendarDays } from "lucide-react";
 import { PAY_LABELS, safeLink } from "@/lib/job-board/display";
 import type { BoardJob } from "@/lib/job-board/model";
+import { companyPath } from "@/lib/job-board/company-path";
+import { JobStats, JobTags, SaveJobButton } from "./job-meta";
 
 export function JobCard({ job }: { job: BoardJob }) {
   return <article className="rounded-3xl border border-peach-200 bg-surface p-5 sm:p-7">
+    <JobTags job={job} className="mb-4" />
     <p className="mb-5 max-w-3xl whitespace-pre-line break-words leading-relaxed text-warm-gray-700">{job.description}</p>
     <div className="mb-6 rounded-2xl bg-peach-100/70 px-4 py-3.5">
       <p className="text-xs font-semibold uppercase tracking-wider text-clay">{PAY_LABELS[job.compensation_type]}</p>
@@ -15,9 +18,12 @@ export function JobCard({ job }: { job: BoardJob }) {
         <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} aria-hidden="true" />{job.closing_at ? `Closes ${job.closing_at.slice(0, 10)} (UTC)` : "Closing date not stated"}</span>
         <span>Posted {job.published_at?.slice(0, 10)}</span>
         <a href={`/jobs/${job.id}`} className="font-medium text-warm-gray-800 underline underline-offset-4">Full job page</a>
+        {job.company_slug && <a href={companyPath(job.company_slug)} className="font-medium text-warm-gray-800 underline underline-offset-4">More from {job.company}</a>}
+        <JobStats job={job} />
         <span>Terms provided by the brand, employer not independently verified</span>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-4">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <SaveJobButton jobId={job.id} />
         {job.email_apply_enabled ? <a href={`/jobs/${job.id}/apply`} className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Quick apply by email</a> : safeLink(job.application_url) && <a href={safeLink(job.application_url)!} target="_blank" rel="noopener noreferrer nofollow" className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Apply on the brand’s site<ExternalLink size={15} aria-hidden="true" /></a>}
       </div>
     </div>
