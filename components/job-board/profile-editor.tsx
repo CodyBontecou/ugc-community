@@ -37,7 +37,7 @@ function PreviewCard({ profile, shadow = false }: { profile: CreatorProfile; sha
   const niches = profile.niches.split(",").map(niche => niche.trim()).filter(Boolean).slice(0, 4);
   const links = LINKS.filter(([key]) => profile[key].trim()).map(([, name]) => name);
   return <div className={`${card} overflow-hidden ${shadow ? "shadow-[0_16px_40px_-22px_rgba(122,52,18,0.45)]" : ""}`}>
-    <div aria-hidden="true" className="h-16 sunset-fill" />
+    <div aria-hidden="true" className="h-16 sunset-fill dark:bg-warm-gray-100!" />
     <div className="px-5 pb-5 [overflow-wrap:anywhere]">
       <span aria-hidden="true" className="-mt-[26px] flex size-[52px] items-center justify-center rounded-full border-[3px] border-surface bg-[#FFE7A3] text-[19px] font-semibold text-[#7A3412]">{(profile.name.trim().charAt(0) || "?").toUpperCase()}</span>
       <p className="mb-0.5 mt-2.5 text-lg font-semibold">{profile.name.trim() || <span className="font-normal italic text-[#857A70]">Your name</span>}</p>
