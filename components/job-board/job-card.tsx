@@ -1,5 +1,5 @@
 import { ExternalLink, CalendarDays } from "lucide-react";
-import { PAY_LABELS, safeLink } from "@/lib/job-board/display";
+import { APPLY_LINK_REL, PAY_LABELS, applyLink } from "@/lib/job-board/display";
 import type { BoardJob } from "@/lib/job-board/model";
 import { companyPath } from "@/lib/job-board/company-path";
 import { JobStats, JobTags, SaveJobButton } from "./job-meta";
@@ -24,7 +24,7 @@ export function JobCard({ job }: { job: BoardJob }) {
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <SaveJobButton jobId={job.id} />
-        {job.email_apply_enabled ? <a href={`/jobs/${job.id}/apply`} className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Quick apply by email</a> : safeLink(job.application_url) && <a href={safeLink(job.application_url)!} target="_blank" rel="noopener noreferrer nofollow" className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Apply on the brand’s site<ExternalLink size={15} aria-hidden="true" /></a>}
+        {job.email_apply_enabled ? <a href={`/jobs/${job.id}/apply`} className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Quick apply by email</a> : applyLink(job.application_url, job.id) && <a href={applyLink(job.application_url, job.id)!} target="_blank" rel={APPLY_LINK_REL} className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Apply on the brand’s site<ExternalLink size={15} aria-hidden="true" /></a>}
       </div>
     </div>
   </article>;

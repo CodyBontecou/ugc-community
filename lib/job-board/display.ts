@@ -8,3 +8,20 @@ export function safeLink(value: string) {
     return url.href;
   } catch { return null; }
 }
+
+/**
+ * The outbound Apply link, tagged so the brand's analytics credits ugc.community.
+ * Submissions have referral and utm parameters stripped (stripReferral), so these are ours;
+ * a utm parameter the stored link still carries is kept rather than overwritten.
+ */
+export function applyLink(value: string, jobId: string) {
+  const safe = safeLink(value);
+  if (!safe) return null;
+  const url = new URL(safe);
+  const tags = { utm_source: "ugc.community", utm_medium: "referral", utm_campaign: "job_board", utm_content: jobId };
+  for (const [key, tag] of Object.entries(tags)) if (!url.searchParams.has(key)) url.searchParams.set(key, tag);
+  return url.href;
+}
+
+/** rel for outbound Apply links: no noreferrer, so the destination sees ugc.community as the referrer. */
+export const APPLY_LINK_REL = "noopener nofollow";

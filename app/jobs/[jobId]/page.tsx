@@ -7,7 +7,7 @@ import { PayType, shortDate } from "@/components/job-board/pay-type";
 import { boardBindings } from "@/lib/job-board/access";
 import { publicJob } from "@/lib/job-board/job-page";
 import { applicantCountries } from "@/lib/job-board/model";
-import { safeLink } from "@/lib/job-board/display";
+import { APPLY_LINK_REL, applyLink } from "@/lib/job-board/display";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { jobPostingData, jsonLd, remoteStatement } from "@/lib/seo/job-posting";
 import { EmailSignup } from "@/components/email/email-signup";
@@ -47,7 +47,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   const saved = session ? await isSaved((await boardBindings()).JOB_BOARD, session.user.id, job.id).catch(() => false) : false;
   const countries = applicantCountries(job.applicant_countries);
   const structured = jobPostingData(job);
-  const applicationUrl = safeLink(job.application_url);
+  const applicationUrl = applyLink(job.application_url, job.id);
   const reviewed = shortDate(job.verified_at || job.published_at);
   const facts: [string, string][] = [
     ["Pay", compensationSummary(job.compensation_text, job.compensation_type)],
@@ -57,7 +57,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   const applyAction = job.email_apply_enabled
     ? <a href={`/jobs/${job.id}/apply`} className="primary-action flex h-11 w-full items-center justify-center rounded-[6px] text-[15px] font-semibold">Apply to This Job</a>
     : applicationUrl
-      ? <a href={applicationUrl} target="_blank" rel="noopener noreferrer nofollow" className="primary-action flex h-11 w-full items-center justify-center gap-2 rounded-[6px] text-[15px] font-semibold">Apply on Their Site<ExternalLink size={15} aria-hidden="true" /></a>
+      ? <a href={applicationUrl} target="_blank" rel={APPLY_LINK_REL} className="primary-action flex h-11 w-full items-center justify-center gap-2 rounded-[6px] text-[15px] font-semibold">Apply on Their Site<ExternalLink size={15} aria-hidden="true" /></a>
       : null;
   const prose = "whitespace-pre-line break-words text-[15px] leading-[1.6] text-warm-gray-700";
   return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
