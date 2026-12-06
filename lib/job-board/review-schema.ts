@@ -13,4 +13,9 @@ export const reviewSchema = z.object({
   applicantCountries: z.array(z.string().regex(/^[A-Z]{2}$/)).max(60).optional(),
   /** Omitted: keep the stored tags. */
   tags: z.array(z.enum(TAGS)).max(TAGS.length).optional(),
+  /**
+   * Guaranteed pay per video in approximate USD, for listings without structured pay terms (older listings). Omitted:
+   * keep the stored figure. Null: clear it. Ignored when the listing has structured terms: it is worked out from them.
+   */
+  payPerVideoUsd: z.number().positive().max(1_000_000).nullable().optional(),
 });

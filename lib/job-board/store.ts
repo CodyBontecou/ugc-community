@@ -81,6 +81,8 @@ export interface ReviewInput {
   applicantCountries?: string[];
   /** Omitted: keep the stored tags. Empty: clear them. */
   tags?: string[];
+  /** For listings without structured pay terms. Omitted: keep the stored figure. Null: clear it. */
+  payPerVideoUsd?: number | null;
 }
 export async function reviewJob(db: D1Database, input: ReviewInput) {
   const job = await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(input.id).first<BoardJob>();
@@ -99,8 +101,14 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
     if (duplicate) throw new Error("Campaign already exists; reject this duplicate or update its existing listing");
   }
   const status = input.action === "publish" ? "published" : input.action === "reject" ? "rejected" : "closed";
-  // Pay can be corrected in review; the comparable per-video figure follows it.
-  const payPerVideo = perVideoUsd(input.compensationType, input.cashAmount, storedPayTerms(job.submission_terms));
+  // Pay can be corrected in review. With structured terms the comparable per-video figure follows it. Older listings
+  // have no terms to work it out from, so the reviewer sets it, and a review that doesn't send one keeps it.
+  const terms = storedPayTerms(job.submission_terms);
+  const guaranteed = ["cash", "mixed"].includes(input.compensationType);
+  const payPerVideo = terms ? perVideoUsd(input.compensationType, input.cashAmount, terms)
+    : !guaranteed ? null
+    : input.payPerVideoUsd === undefined ? job.pay_per_video_usd ?? null
+    : input.payPerVideoUsd === null ? null : Math.round(input.payPerVideoUsd * 100) / 100;
   const update = db.prepare(`UPDATE board_jobs SET status=?, company=?, title=?, description=?, compensation_type=?, compensation_text=?, cash_amount=?,
     deliverables=?, eligibility=?, usage_rights=?, application_url=?, application_email=?, applicant_countries=?, closing_at=?, campaign_key=?, review_notes=?, verified_at=?,
     company_slug=?, pay_per_video_usd=?,
