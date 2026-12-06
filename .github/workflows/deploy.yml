@@ -1,9 +1,11 @@
-# Deploys ugc.community on every push to main: both Cloudflare Workers
-# (OpenNext app + public static Worker), then live smoke checks against
-# https://ugc.community (scripts/deploy-with-indexnow.sh).
+# Deploys ugc.community on every push to main: pending D1 migrations for both
+# databases first, then both Cloudflare Workers (OpenNext app + public static
+# Worker), then live smoke checks against https://ugc.community
+# (scripts/deploy-with-indexnow.sh).
 #
-# Not deployed here: D1 migrations (pnpm db:jobs:migrate / db:creators:migrate)
-# and the Fly Inngest worker. Run those by hand when a change needs them.
+# Migrations run before the new code, while the previous code is still live,
+# so each one must work with both (add columns and tables; drop or rename only
+# after the code that uses them is gone). A failed migration stops the deploy.
 #
 # isobot's content jobs wait for a successful push run of this workflow
 # before they publish (content.deploy: { "workflow": "deploy.yml" }).
@@ -46,5 +48,9 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Apply D1 migrations
+        run: |
+          pnpm db:jobs:migrate
+          pnpm db:creators:migrate
       - name: Deploy and verify
         run: pnpm run deploy

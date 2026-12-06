@@ -61,4 +61,4 @@ This builds for Cloudflare, deploys the Worker and assets, and submits recent si
 
 Milestones, rewards, posting quotas, generated portfolio onboarding, campaign tracking, and media management are retired. Their private endpoints return HTTP 410; old dashboard pages redirect to the current job-board tools. Existing files and database records are preserved. External portfolio and social links remain supported in creator profiles.
 
-The former Fly/Inngest worker workflow is manual-only. External-service and archived-data cleanup is tracked in [issue #6](https://github.com/CodyBontecou/ugc-community/issues/6).
+The Fly/Inngest worker is retired (see `docs/legacy-infrastructure.md`). External-service and archived-data cleanup is tracked in [issue #6](https://github.com/CodyBontecou/ugc-community/issues/6).
