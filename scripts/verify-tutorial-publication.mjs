@@ -27,5 +27,5 @@ for (const slug of slugs) {
 }
 assert.ok((await (await fetch(base + '/about')).text()).includes('href="/tutorials"'));
 assert.equal((await fetch(base + '/tutorials/unknown-guide/content.md')).status, 404);
-assert.equal((await fetch(base + '/tutorials/getting-started/content.md')).status, 404);
+assert.equal((await fetch(base + '/tutorials/platform-setup/content.md')).status, 404);
 console.log('PASS sitemap, index, footer discovery, unknown and unsupported Markdown 404');
