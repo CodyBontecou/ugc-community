@@ -67,6 +67,9 @@ const worker = {
       // Company pages for listings saved before company slugs existed.
       const { fillCompanySlugs } = await import("./lib/job-board/companies");
       await fillCompanySlugs(env.JOB_BOARD).catch(error => console.error("Company slug backfill failed", error));
+      // Tags and per-video pay for listings saved without structured terms, read from their text.
+      const { fillInferredTerms } = await import("./lib/job-board/infer");
+      await fillInferredTerms(env.JOB_BOARD).catch(error => console.error("Inferred terms backfill failed", error));
       // Daily and weekly job alert emails. Like the Monday email, they don't send until EMAIL_POSTAL_ADDRESS is set.
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
         const [{ sendDueAlerts }, { deliverEmail }] = await Promise.all([import("./lib/job-board/alerts"), import("./lib/email/delivery")]);
