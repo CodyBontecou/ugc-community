@@ -139,7 +139,7 @@ function Menu({ label, value, placeholder, items, note, align = "left", classNam
       </summary>
       <div className={`absolute top-[calc(100%+6px)] z-20 min-w-[220px] rounded-[10px] border border-field-line bg-surface p-1 shadow-[0_8px_24px_rgba(26,22,20,0.12)] ${align === "right" ? "right-0" : "left-0"} ${panelClass} max-sm:max-w-[calc(100vw-32px)]`}>
         <ul>
-          {items.map(item => <li key={item.label}><Link prefetch={false} href={item.href} aria-current={item.active ? "true" : undefined} className={`flex min-h-9 items-center gap-2 rounded-[6px] px-2.5 text-sm hover:bg-peach-100 ${item.active ? "font-medium text-warm-gray-900" : "text-warm-gray-700"} ${item.count === 0 && !item.active ? "opacity-50" : ""}`}>
+          {items.map(item => <li key={item.label}><Link prefetch={false} href={item.href} aria-current={item.active ? "true" : undefined} className={`flex min-h-9 items-center gap-2 rounded-[6px] px-2.5 text-sm hover:bg-peach-100 ${item.active ? "font-medium text-warm-gray-900" : "text-warm-gray-700"} ${item.count === 0 && !item.active ? "!text-warm-gray-500" : ""}`}>
             <Check size={14} aria-hidden="true" className={item.active ? "" : "invisible"} />
             <span className="flex-1 whitespace-nowrap">{item.label}</span>
             {item.count !== undefined && <span className="text-xs tabular-nums text-warm-gray-500">{item.count}</span>}
