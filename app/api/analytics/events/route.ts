@@ -1,5 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { collectEvents } from "@/lib/analytics/ingest";
+import { requestCountry } from "@/lib/analytics/model";
 export async function POST(request: Request) {
-  return collectEvents(request, async () => (await getCloudflareContext({ async: true })).env, process.env.NODE_ENV === "production");
+  const context = await getCloudflareContext({ async: true });
+  return collectEvents(request, async () => context.env, process.env.NODE_ENV === "production", requestCountry(request.headers, context.cf));
 }

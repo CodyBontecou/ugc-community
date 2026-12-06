@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { BROWSER_EVENTS, SOURCES, SESSION_COOKIE, analyticsPath } from "./browser";
 import { DESIGN_EXPERIMENT } from "../experiments/design";
-export { CONSENT_KEY, SESSION_COOKIE, SESSION_SECONDS, RETENTION_DAYS, BROWSER_EVENTS, SERVER_EVENTS, SOURCES, analyticsPath, referralSource } from "./browser";
-export type { Source, Device, BrowserEvent, ServerEvent } from "./browser";
+export { CONSENT_KEY, REGION_KEY, OPT_IN_COUNTRIES, regionRule, SESSION_COOKIE, SESSION_SECONDS, RETENTION_DAYS, BROWSER_EVENTS, SERVER_EVENTS, SOURCES, analyticsPath, referralSource } from "./browser";
+export type { Source, Device, BrowserEvent, ServerEvent, RegionRule, ConsentMode } from "./browser";
 
 export const propertiesSchema = z.object({
   metric: z.enum(["LCP", "INP", "CLS", "FCP", "TTFB"]).optional(),
@@ -28,7 +28,9 @@ export const eventSchema = z.object({
   if (event.name === "job_impression" && !event.properties.jobId) ctx.addIssue({ code: "custom", path: ["properties", "jobId"], message: "Listing impressions require a job ID" });
 });
 export const batchSchema = z.object({
-  consent: z.literal(true), sessionId: z.uuid(), source: z.enum(SOURCES),
+  // "explicit": the visitor chose Allow analytics. "default": on by default where opt-in is not required.
+  // Pages cached before default-on send `true`, which only ever meant explicit consent.
+  consent: z.union([z.literal(true), z.enum(["explicit", "default"])]), sessionId: z.uuid(), source: z.enum(SOURCES),
   device: z.enum(["mobile", "tablet", "desktop"]), events: z.array(eventSchema).min(1).max(20),
   // Design experiment arm the page was shown with (docs/experiments.md). Absent when not exposed.
   arm: z.enum(DESIGN_EXPERIMENT.arms).optional(),
@@ -36,6 +38,11 @@ export const batchSchema = z.object({
 export type EventBatch = z.infer<typeof batchSchema>;
 export function reportDays(value: string | null | undefined): number {
   return [7, 30, 90].includes(Number(value)) ? Number(value) : 30;
+}
+/** The visitor's country from Cloudflare (the CF-IPCountry header, else request.cf.country). */
+export function requestCountry(headers: Headers, cf?: { country?: unknown } | null): string | null {
+  const value = headers.get("cf-ipcountry") || (typeof cf?.country === "string" ? cf.country : null);
+  return value || null;
 }
 export function privacySignal(headers: Headers) {
   return headers.get("dnt") === "1" || headers.get("sec-gpc") === "1";
