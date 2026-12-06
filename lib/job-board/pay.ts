@@ -6,7 +6,10 @@
 
 export const USD_RATES: Record<string, number> = { USD: 1, EUR: 1.08, GBP: 1.27, CAD: 0.73, AUD: 0.66 };
 export const MIN_PAY_OPTIONS = [50, 100, 250, 500] as const;
-export const SORTS = ["", "pay"] as const;
+/** Feed sorts. Empty: featured first, then newest. */
+export const SORTS = ["", "new", "pay", "closing"] as const;
+export const SORT_LABELS: Record<Sort, string> = { "": "Featured first", new: "Newest", pay: "Highest pay", closing: "Closing soon" };
+export const sortValue = (value: unknown): Sort => (SORTS as readonly unknown[]).includes(value) ? value as Sort : "";
 export type Sort = (typeof SORTS)[number];
 
 export interface PayTerms { unit?: string | null; currency?: string | null; per?: string | null; videos?: number | null }

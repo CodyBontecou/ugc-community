@@ -10,7 +10,8 @@ export interface JobFilters {
   tag?: string;
   /** Minimum guaranteed pay per video in approximate USD (lib/job-board/pay.ts), or null. */
   minPay?: number | null;
-  /** "pay": highest guaranteed pay per video first. Empty: featured first, then newest. */
+  /** "pay": highest guaranteed pay per video first. "new": newest first. "closing": soonest closing date first,
+   *  open-ended listings last. Empty: featured first, then newest. */
   sort?: string;
 }
 // tags is a comma-separated list. highlight_until and the pay column feed the row's look and pay filter.
@@ -47,8 +48,9 @@ export async function listBoardJobs(db: D1Database, filters: JobFilters, now = n
   const { where, values } = filterClauses(filters, now);
   const pageSize = 20;
   const requestedPage = Math.max(1, Math.floor(filters.page) || 1);
-  const order = filters.sort === "pay"
-    ? { sql: `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, values: [] as string[] }
+  const order = filters.sort === "pay" ? { sql: `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, values: [] as string[] }
+    : filters.sort === "new" ? { sql: `${RECENCY} DESC, id`, values: [] as string[] }
+    : filters.sort === "closing" ? { sql: `closing_at IS NULL, closing_at, ${RECENCY} DESC, id`, values: [] as string[] }
     : { sql: `CASE WHEN featured_until>? THEN 0 ELSE 1 END, CASE WHEN featured_until>? THEN featured_paid_at END DESC, ${RECENCY} DESC, id`, values: [now, now] };
   const selectPage = (page: number) => db.prepare(`SELECT ${PUBLIC_FIELDS}, ${STATS_FIELDS} FROM board_jobs WHERE ${where} ORDER BY ${order.sql} LIMIT ? OFFSET ?`)
     .bind(...values, ...order.values, pageSize, Math.min(Number.MAX_SAFE_INTEGER, (page - 1) * pageSize)).all<BoardJob>();
@@ -64,7 +66,7 @@ export async function listBoardJobs(db: D1Database, filters: JobFilters, now = n
   return { jobs: jobs.results, total, page, pageSize };
 }
 export async function boardFilterSnapshot(db: D1Database, now = new Date().toISOString()) {
-  const [counts, tags] = await Promise.all([
+  const [counts, tags, types] = await Promise.all([
     db.prepare(`SELECT COUNT(*) AS total,
       COALESCE(SUM(CASE WHEN compensation_type='cash' THEN 1 ELSE 0 END), 0) AS cash,
       MIN(closing_at) AS nextClosing,
@@ -74,12 +76,31 @@ export async function boardFilterSnapshot(db: D1Database, now = new Date().toISO
       .first<{ total: number; cash: number; nextClosing: string | null; nextFeatureEnd: string | null; nextHighlightEnd: string | null }>(),
     db.prepare(`SELECT tag, COUNT(*) AS n FROM board_job_tags WHERE job_id IN (SELECT id FROM board_jobs WHERE ${VISIBLE}) GROUP BY tag`)
       .bind(...visibleBindings(now)).all<{ tag: string; n: number }>(),
+    db.prepare(`SELECT compensation_type AS type, COUNT(*) AS n FROM board_jobs WHERE ${VISIBLE} GROUP BY compensation_type`)
+      .bind(...visibleBindings(now)).all<{ type: string; n: number }>(),
   ]);
   // Cached pages expire when a featured or highlighted listing drops back to a plain row.
   const deadlines = [counts?.nextClosing, counts?.nextFeatureEnd, counts?.nextHighlightEnd].map(value => value ? Date.parse(value) : Infinity);
   const tagCounts: Record<string, number> = {};
   for (const row of tags.results) if (isTag(row.tag)) tagCounts[row.tag] = row.n;
-  return { counts: { total: counts?.total || 0, cash: counts?.cash || 0, tags: tagCounts }, validUntil: Math.min(...deadlines) };
+  const payCounts: Record<string, number> = {};
+  for (const row of types.results) payCounts[row.type] = row.n;
+  return { counts: { total: counts?.total || 0, cash: counts?.cash || 0, tags: tagCounts, pay: payCounts }, validUntil: Math.min(...deadlines) };
+}
+
+/** Counts for the feed's filter menus under the current filters: each facet ignores only its own filter, so
+ *  "TikTok 4" means 4 results if you pick TikTok now. */
+export async function facetCounts(db: D1Database, filters: Partial<JobFilters>, now = new Date().toISOString()) {
+  const payWhere = filterClauses({ ...filters, pay: "" }, now), tagWhere = filterClauses({ ...filters, tag: "" }, now);
+  const [types, tags] = await Promise.all([
+    db.prepare(`SELECT compensation_type AS type, COUNT(*) AS n FROM board_jobs WHERE ${payWhere.where} GROUP BY compensation_type`).bind(...payWhere.values).all<{ type: string; n: number }>(),
+    db.prepare(`SELECT tag, COUNT(*) AS n FROM board_job_tags WHERE job_id IN (SELECT id FROM board_jobs WHERE ${tagWhere.where}) GROUP BY tag`).bind(...tagWhere.values).all<{ tag: string; n: number }>(),
+  ]);
+  const pay: Record<string, number> = {}, tagCounts: Record<string, number> = {};
+  let total = 0;
+  for (const row of types.results) { pay[row.type] = row.n; total += row.n; }
+  for (const row of tags.results) if (isTag(row.tag)) tagCounts[row.tag] = row.n;
+  return { total, cash: pay.cash || 0, pay, tags: tagCounts };
 }
 
 export async function boardFilterCounts(db: D1Database, now = new Date().toISOString()) {
