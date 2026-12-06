@@ -22,7 +22,9 @@ export async function POST(request: Request) {
     const reporterUserId = session?.user.id ?? null;
     const reporterKey = reporterUserId ? `user:${reporterUserId}` : await anonymousReporterKey(ip, process.env.BETTER_AUTH_SECRET || "ugc-job-reports");
     const result = await reportJob((await boardBindings()).JOB_BOARD, { ...input, reporterKey, reporterUserId });
-    if (result.firstReport || result.paused) await notifyAdminsOfJobReport({ ...result.job, reason: input.reason, details: input.details, paused: result.paused, openReports: result.openReports });
+    if (result.firstReport || result.paused || (result.reachedThreshold && result.paid)) {
+      await notifyAdminsOfJobReport({ ...result.job, reason: input.reason, details: input.details, paused: result.paused, paidKeptLive: result.reachedThreshold && result.paid, openReports: result.openReports });
+    }
     return Response.json({ ok: true });
   } catch (error) {
     if (error instanceof ApplicationError) return Response.json({ error: error.message }, { status: error.status });

@@ -9,9 +9,10 @@ import { applyJobBoardMigrations, jobBoardMigrations } from "./test-migrations";
 import { boardFilterCounts, listBoardJobs } from "./search";
 import { perVideoUsd } from "./pay";
 import { postedAgo } from "./freshness";
-import { activateUpgrades, recordUpgradePayment, refundRejectedUpgrades, runAutoBumps, upgradeableJob, UpgradeUnavailable } from "./upgrades";
-import { alertToken, createAlert, digestEmail, manageAlerts, markConfirmationSent, sendDueAlerts, verifyAlertToken, type Alert, type AlertMessage } from "./alerts";
-import { reportJob, AUTO_PAUSE_REPORTS } from "./job-reports";
+import { activateUpgrades, markUpgradeRefunded, recordUpgradePayment, refundUnusableUpgrades, runAutoBumps, upgradeableJob, UpgradeUnavailable } from "./upgrades";
+import { alertToken, createAlert, digestEmail, manageAlerts, markConfirmationSent, sendDueAlerts, verifyAlertToken, type Alert, type AlertMessage, MAX_ALERTS_PER_EMAIL } from "./alerts";
+import { refundRejectedFeatured } from "./featured";
+import { reportJob, resolveJobReports, AUTO_PAUSE_REPORTS } from "./job-reports";
 import { isSaved, saveJob, savedJobs, unsaveJob } from "./saved";
 import { companyPage, companySlug, fillCompanySlugs } from "./companies";
 import { oauth1Header, postNewListings, postText } from "./social";
@@ -117,6 +118,10 @@ test("add-ons wait for publication, refund duplicates and rejected listings, and
   assert.deepEqual(await recordUpgradePayment(db, session("cs_1", "highlight")), { handled: true, jobId: id, refund: null });
   assert.deepEqual(await recordUpgradePayment(db, session("cs_1", "highlight")), { handled: true, jobId: id, refund: null }, "a retried webhook changes nothing");
   assert.equal((await recordUpgradePayment(db, session("cs_2", "highlight"))).refund, "pi_cs_2", "a second highlight from another tab is refunded");
+  // The Stripe refund failed, so the webhook errored and Stripe retries it: the refund is still owed.
+  assert.equal((await recordUpgradePayment(db, session("cs_2", "highlight"))).refund, "pi_cs_2", "a refund that failed is asked for again");
+  await markUpgradeRefunded(db, "cs_2");
+  assert.equal((await recordUpgradePayment(db, session("cs_2", "highlight"))).refund, null, "and not after it succeeded");
   await assert.rejects(() => upgradeableJob(db, id, owner("d").id, "highlight"), UpgradeUnavailable);
   await assert.rejects(() => upgradeableJob(db, id, "someone-else", "bump"), /not found/);
   let row = await db.prepare("SELECT highlight_until FROM board_jobs WHERE id=?").bind(id).first<{ highlight_until: string | null }>();
@@ -141,9 +146,9 @@ test("add-ons wait for publication, refund duplicates and rejected listings, and
   await db.prepare("UPDATE board_jobs SET status='rejected' WHERE id=?").bind(rejected).run();
   const calls: string[] = [];
   const fetcher = (async (url: string, init: RequestInit) => { calls.push(`${url} ${init.body}`); return new Response(JSON.stringify({ id: "re_1", status: "succeeded" })); }) as unknown as typeof fetch;
-  assert.equal((await refundRejectedUpgrades(db, "sk_test", fetcher)).length, 1);
+  assert.equal((await refundUnusableUpgrades(db, "sk_test", fetcher)).length, 1);
   assert.match(calls[0], /refunds payment_intent=pi_cs_4/);
-  assert.equal((await refundRejectedUpgrades(db, "sk_test", fetcher)).length, 0, "refunded once");
+  assert.equal((await refundUnusableUpgrades(db, "sk_test", fetcher)).length, 0, "refunded once");
   await activateUpgrades(db, rejected);
   assert.equal((await db.prepare("SELECT highlight_until FROM board_jobs WHERE id=?").bind(rejected).first<{ highlight_until: string | null }>())?.highlight_until, null);
 });
@@ -292,4 +297,85 @@ test("RSS escapes listing text and links each job", () => {
   assert.match(xml, /<link>https:\/\/ugc.community\/jobs\/j-1<\/link>/);
   assert.match(xml, /<category>TikTok<\/category><category>Beauty &amp; skincare<\/category>/);
   assert.match(xml, /jobs.rss\?pay=cash&amp;tag=tiktok/);
+});
+
+test("refunds the sweep owes: failed refunds, and add-ons or features of listings that never went live", async () => {
+  const calls: string[] = [];
+  const fetcher = (async (url: string, init: RequestInit) => { calls.push(`${url} ${init.body}`); return new Response(JSON.stringify({ id: "re_x", status: "succeeded" })); }) as unknown as typeof fetch;
+  const failing = (async () => new Response("{}", { status: 500 })) as unknown as typeof fetch;
+  const paid = (id: string, checkout: string, kind = "highlight") => ({ id: checkout, payment_status: "paid", payment_intent: `pi_${checkout}`, metadata: { kind: "listing_upgrade", upgrade: kind, job_id: id }, amount_total: 2900 });
+
+  // Paid for a listing that has meanwhile closed: owed at once. The first refund attempt fails, the sweep sends it.
+  const closed = await submit("s1");
+  await db.prepare("UPDATE board_jobs SET status='closed' WHERE id=?").bind(closed).run();
+  assert.equal((await recordUpgradePayment(db, paid(closed, "cs_s1"))).refund, "pi_cs_s1");
+  await assert.rejects(() => refundUnusableUpgrades(db, "sk_test", failing, closed));
+  assert.deepEqual(await refundUnusableUpgrades(db, "sk_test", fetcher, closed), ["cs_s1"]);
+  assert.deepEqual(await refundUnusableUpgrades(db, "sk_test", fetcher, closed), [], "refunded once");
+
+  // Bought while in review, and the listing expired before anyone published it.
+  const expired = await submit("s2");
+  assert.equal((await recordUpgradePayment(db, paid(expired, "cs_s2", "bump"))).refund, null);
+  assert.deepEqual(await refundUnusableUpgrades(db, "sk_test", fetcher, expired), [], "still waiting for review");
+  await db.prepare("UPDATE board_jobs SET closing_at=? WHERE id=?").bind("2026-01-01T00:00:00.000Z", expired).run();
+  assert.deepEqual(await refundUnusableUpgrades(db, "sk_test", fetcher, expired), ["cs_s2"]);
+
+  // A live listing that later closes keeps what it used.
+  const used = await submit("s3");
+  await recordUpgradePayment(db, paid(used, "cs_s3"));
+  await publish(used);
+  await db.prepare("UPDATE board_jobs SET status='closed' WHERE id=?").bind(used).run();
+  assert.deepEqual(await refundUnusableUpgrades(db, "sk_test", fetcher, used), []);
+
+  // Featured follows the same rule: closed before publication is refunded, closed after it is not.
+  const featured = async (n: string) => {
+    const id = await submit(n);
+    await db.prepare("UPDATE board_jobs SET featured_paid_at='2026-12-01T00:00:00.000Z', featured_payment_intent=? WHERE id=?").bind(`pi_f_${n}`, id).run();
+    return id;
+  };
+  const neverLive = await featured("s4"), wasLive = await featured("s5");
+  await publish(wasLive);
+  await db.prepare("UPDATE board_jobs SET status='closed' WHERE id IN (?, ?)").bind(neverLive, wasLive).run();
+  assert.deepEqual(await refundRejectedFeatured(db, "sk_test", fetcher, neverLive), [neverLive]);
+  assert.deepEqual(await refundRejectedFeatured(db, "sk_test", fetcher, wasLive), []);
+});
+
+test("reports never pull a paid listing, and the same people can't pull a republished one", async () => {
+  const report = (id: string, key: string) => reportJob(db, { jobId: id, reporterKey: key, reporterUserId: null, reason: "scam", details: "" });
+  const paid = await submit("r1");
+  await publish(paid);
+  await db.prepare("UPDATE board_jobs SET highlight_until=? WHERE id=?").bind(new Date(Date.now() + 86400_000).toISOString(), paid).run();
+  await report(paid, "ip:a"); await report(paid, "ip:b");
+  const third = await report(paid, "ip:c");
+  assert.deepEqual([third.paused, third.paid, third.reachedThreshold], [false, true, true], "stays live, admins are told");
+  assert.equal((await db.prepare("SELECT status FROM board_jobs WHERE id=?").bind(paid).first<{ status: string }>())?.status, "published");
+  assert.equal((await report(paid, "ip:d")).reachedThreshold, false, "admins are told once");
+
+  const plain = await submit("r2");
+  await publish(plain);
+  for (const key of ["ip:a", "ip:b"]) await report(plain, key);
+  assert.ok((await report(plain, "ip:c")).paused);
+  await resolveJobReports(db, plain, "dismissed");
+  await publish(plain);
+  for (const key of ["ip:a", "ip:b", "ip:c"]) {
+    const again = await report(plain, key);
+    assert.equal(again.paused, false);
+    assert.equal(again.openReports, 0, "an earlier reporter isn't counted again");
+  }
+});
+
+test("alerts: unconfirmed ones don't fill an address's quota, and confirming past it is refused", async () => {
+  const base = { email: "quota@example.com", q: "", pay: "" as const, minPay: null, frequency: "daily" as const };
+  const tags = ["tiktok", "instagram", "youtube", "beauty", "tech", "apps", "food", "pets", "parenting", "fitness", "fashion", "travel", "gaming", "home"] as const;
+  // A stranger asks for alerts on this address: a few confirmation emails, but the owner's quota is untouched.
+  const strangers: Alert[] = [];
+  for (const tag of tags.slice(0, 3)) {
+    const result = await createAlert(db, { ...base, tag: tag as never }, null, "2026-12-01T00:00:00.000Z");
+    if (result.status === "confirm") strangers.push(result.alert);
+  }
+  assert.equal(strangers.length, 3);
+  const owner = { userId: "quota-owner", email: "quota@example.com" };
+  for (const tag of tags.slice(3, 3 + MAX_ALERTS_PER_EMAIL)) assert.equal((await createAlert(db, { ...base, tag: tag as never }, owner)).status, "active");
+  assert.equal((await createAlert(db, { ...base, tag: "" }, owner)).status, "limited", "the owner's own quota still applies");
+  assert.equal(await manageAlerts(db, SECRET, await alertToken(SECRET, strangers[0].id), "confirm"), "limit", "confirming past the quota is refused");
 });

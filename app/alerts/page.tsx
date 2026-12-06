@@ -15,7 +15,7 @@ const STATUS: Record<string, { title: string; body: string }> = {
 };
 const DONE: Record<string, string> = {
   confirm: "Confirmed. New matching jobs will arrive by email.", unsubscribe: "Unsubscribed from that alert.",
-  unsubscribe_all: "Done. This address won’t get job alerts or Monday emails from ugc.community any more.", daily: "You’ll get that alert daily.", weekly: "You’ll get that alert weekly.",
+  unsubscribe_all: "Done. This address won’t get job alerts or Monday emails from ugc.community any more.", limit: "You already have 10 alerts. Unsubscribe from one, then confirm this one.", daily: "You’ll get that alert daily.", weekly: "You’ll get that alert weekly.",
 };
 
 const button = "inline-flex h-9 items-center rounded-[6px] border border-field-line bg-surface px-3 text-[13px] font-medium text-warm-gray-900 hover:bg-peach-100";

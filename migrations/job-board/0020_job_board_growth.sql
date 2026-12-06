@@ -55,6 +55,9 @@ CREATE TABLE IF NOT EXISTS board_job_upgrades (
   paid_at TEXT NOT NULL,
   starts_at TEXT,
   ends_at TEXT,
+  -- Set when the payment can't be used (listing gone, or the same add-on already held). refunded_at is set only once
+  -- Stripe confirms the refund, so a failed refund stays due and the webhook retry or the cron sends it again.
+  refund_due_at TEXT,
   refunded_at TEXT
 );
 CREATE INDEX IF NOT EXISTS board_job_upgrades_job ON board_job_upgrades(job_id, kind);
@@ -83,6 +86,7 @@ CREATE INDEX IF NOT EXISTS board_alerts_email ON board_alerts(email);
 CREATE INDEX IF NOT EXISTS board_alerts_due ON board_alerts(confirmed_at, unsubscribed_at, last_run_at);
 
 -- Reports on job listings (lib/job-board/job-reports.ts). reporter_key works as for creator space reports.
+-- One report per reporter per listing, ever: after an admin republishes a listing, the same people can't pause it again.
 CREATE TABLE IF NOT EXISTS board_job_reports (
   id TEXT PRIMARY KEY,
   job_id TEXT NOT NULL,
@@ -94,7 +98,7 @@ CREATE TABLE IF NOT EXISTS board_job_reports (
   resolved_at TEXT,
   resolution TEXT CHECK (resolution IN ('dismissed', 'actioned'))
 );
-CREATE UNIQUE INDEX IF NOT EXISTS board_job_reports_once ON board_job_reports(job_id, reporter_key) WHERE resolved_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS board_job_reports_once ON board_job_reports(job_id, reporter_key);
 CREATE INDEX IF NOT EXISTS board_job_reports_open ON board_job_reports(resolved_at, job_id);
 
 -- Jobs a signed-in creator saved for later.

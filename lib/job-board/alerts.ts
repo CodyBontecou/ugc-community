@@ -15,6 +15,7 @@ import { TAGS } from "./tags";
 // HMAC of it, so nothing secret is stored and a link can't be guessed or pointed at another alert.
 
 /** Active alerts one address may hold. */
+// Confirmed alerts one address may hold. Unconfirmed ones don't count, so a stranger can't fill someone's quota.
 export const MAX_ALERTS_PER_EMAIL = 10;
 /** New alerts one address may be sent a confirmation for a day, so the form can't be used to flood someone's inbox. */
 export const MAX_CONFIRMATIONS_PER_DAY = 3;
@@ -77,6 +78,8 @@ export async function createAlert(db: D1Database, input: AlertInput, viewer: { u
   const existing = await db.prepare(`SELECT * FROM board_alerts WHERE email=? AND q=? AND pay=? AND tag=? AND min_pay IS ? AND unsubscribed_at IS NULL`)
     .bind(input.email, input.q, input.pay, input.tag, input.minPay).first<Alert>();
   if (existing) {
+    // Confirming a signed-in person's own alert counts toward their quota like confirming by email.
+    if (own && !existing.confirmed_at && await confirmedCount(db, input.email) >= MAX_ALERTS_PER_EMAIL) return { status: "limited" };
     if (existing.frequency !== input.frequency || (own && !existing.confirmed_at)) {
       await db.prepare("UPDATE board_alerts SET frequency=?, confirmed_at=COALESCE(confirmed_at, ?), last_run_at=COALESCE(last_run_at, ?), user_id=COALESCE(user_id, ?) WHERE id=?")
         .bind(input.frequency, own ? now : null, own ? now : null, own ? viewer!.userId : null, existing.id).run();
@@ -86,8 +89,7 @@ export async function createAlert(db: D1Database, input: AlertInput, viewer: { u
     const recent = alert.confirm_sent_at && Date.parse(now) - Date.parse(alert.confirm_sent_at) < RESEND_AFTER_MS;
     return recent || alert.confirmations_sent >= MAX_RESENDS ? { status: "limited" } : { status: "confirm", alert };
   }
-  const counts = await db.prepare(`SELECT COALESCE(SUM(unsubscribed_at IS NULL), 0) AS active FROM board_alerts WHERE email=?`).bind(input.email).first<{ active: number }>();
-  if ((counts?.active || 0) >= MAX_ALERTS_PER_EMAIL) return { status: "limited" };
+  if (await confirmedCount(db, input.email) >= MAX_ALERTS_PER_EMAIL) return { status: "limited" };
   if (!own && await confirmationsToday(db, input.email, now) >= MAX_CONFIRMATIONS_PER_DAY) return { status: "limited" };
   const id = crypto.randomUUID();
   await db.prepare(`INSERT INTO board_alerts (id, email, user_id, q, pay, tag, min_pay, frequency, created_at, confirmed_at, last_run_at)
@@ -98,6 +100,10 @@ export async function createAlert(db: D1Database, input: AlertInput, viewer: { u
 }
 
 /** Call after sending an alert's confirmation email. */
+async function confirmedCount(db: D1Database, email: string) {
+  return (await db.prepare("SELECT COUNT(*) AS n FROM board_alerts WHERE email=? AND confirmed_at IS NOT NULL AND unsubscribed_at IS NULL").bind(email).first<{ n: number }>())?.n || 0;
+}
+
 export async function markConfirmationSent(db: D1Database, id: string, now = new Date().toISOString()) {
   await db.prepare("UPDATE board_alerts SET confirm_sent_at=?, confirmations_sent=confirmations_sent+1 WHERE id=?").bind(now, id).run();
 }
@@ -122,13 +128,17 @@ export type ManageAction = "confirm" | "unsubscribe" | "unsubscribe_all" | "dail
  * Applies an action from the manage page. The token proves the person received an email about one alert of this
  * address. Confirming only confirms that alert; the others of the address can be stopped or changed.
  */
-export async function manageAlerts(db: D1Database, secret: string, token: string, action: ManageAction, targetId?: string, now = new Date().toISOString()) {
+export async function manageAlerts(db: D1Database, secret: string, token: string, action: ManageAction, targetId?: string, now = new Date().toISOString()): Promise<false | "done" | "limit"> {
   const found = await alertsForToken(db, secret, token);
   if (!found) return false;
   const email = found.alert.email, target = targetId || found.alert.id;
   if (action === "confirm") {
-    await db.prepare("UPDATE board_alerts SET confirmed_at=COALESCE(confirmed_at, ?), last_run_at=COALESCE(last_run_at, ?) WHERE id=? AND unsubscribed_at IS NULL")
-      .bind(now, now, found.alert.id).run();
+    if (found.alert.confirmed_at || found.alert.unsubscribed_at) return "done";
+    // The quota is checked in the same statement, so two confirms at once can't both slip past it.
+    const result = await db.prepare(`UPDATE board_alerts SET confirmed_at=?, last_run_at=COALESCE(last_run_at, ?) WHERE id=? AND confirmed_at IS NULL AND unsubscribed_at IS NULL
+        AND (SELECT COUNT(*) FROM board_alerts WHERE email=? AND confirmed_at IS NOT NULL AND unsubscribed_at IS NULL) < ?`)
+      .bind(now, now, found.alert.id, email, MAX_ALERTS_PER_EMAIL).run();
+    if (!result.meta.changes) return "limit";
   } else if (action === "unsubscribe_all") {
     // Everything we send this address: its alerts and the Monday lists (the link proves it gets our email).
     await db.batch([
@@ -140,7 +150,7 @@ export async function manageAlerts(db: D1Database, secret: string, token: string
   } else {
     await db.prepare("UPDATE board_alerts SET frequency=? WHERE id=? AND email=? AND unsubscribed_at IS NULL").bind(action, target, email).run();
   }
-  return true;
+  return "done";
 }
 
 /** Jobs published since the alert last ran that match it, newest first. */

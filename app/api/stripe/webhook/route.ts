@@ -1,6 +1,6 @@
 import { boardBindings } from "@/lib/job-board/access";
 import { markFeaturedRefunded, recordFeaturedPayment, refundFeatured, verifyStripeSignature, type CheckoutSession } from "@/lib/job-board/featured";
-import { recordUpgradePayment, refundUpgrade, UPGRADE_KIND } from "@/lib/job-board/upgrades";
+import { markUpgradeRefunded, recordUpgradePayment, refundUpgrade, UPGRADE_KIND } from "@/lib/job-board/upgrades";
 
 // Stripe webhook. Configure it in the Stripe dashboard for
 // checkout.session.completed and checkout.session.async_payment_succeeded.
@@ -15,9 +15,13 @@ export async function POST(request: Request) {
   if (!["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)) return Response.json({ received: true });
   const { JOB_BOARD } = await boardBindings();
   if (event.data.object.metadata?.kind === UPGRADE_KIND) {
-    // A highlight or auto-bump; a payment the listing can't use is stored as refunded, then refunded here.
+    // A highlight or auto-bump. A payment the listing can't use is refunded here and only then marked refunded:
+    // if Stripe fails, this request errors, Stripe retries the webhook and the cron sweep tries again too.
     const result = await recordUpgradePayment(JOB_BOARD, event.data.object);
-    if (result.handled && result.refund) await refundUpgrade(secretKey, result.refund, result.jobId);
+    if (result.handled && result.refund) {
+      await refundUpgrade(secretKey, result.refund, result.jobId);
+      await markUpgradeRefunded(JOB_BOARD, event.data.object.id);
+    }
     return Response.json({ received: true });
   }
   const result = await recordFeaturedPayment(JOB_BOARD, event.data.object);

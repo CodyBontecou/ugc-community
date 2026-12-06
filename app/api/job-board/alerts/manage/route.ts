@@ -22,5 +22,5 @@ export async function POST(request: Request) {
   const id = typeof input.id === "string" ? input.id.slice(0, 64) : undefined;
   if (!ACTIONS.includes(action)) return seeOther(request, `/alerts?token=${encodeURIComponent(token)}`);
   const done = await manageAlerts((await boardBindings()).JOB_BOARD, secret, token, action, id);
-  return seeOther(request, done ? `/alerts?token=${encodeURIComponent(token)}&done=${action}` : "/alerts?status=invalid-link");
+  return seeOther(request, done ? `/alerts?token=${encodeURIComponent(token)}&done=${done === "limit" ? "limit" : action}` : "/alerts?status=invalid-link");
 }

@@ -58,8 +58,8 @@ const worker = {
       if (env.STRIPE_SECRET_KEY) {
         const { refundRejectedFeatured } = await import("./lib/job-board/featured");
         await refundRejectedFeatured(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Featured refund sweep failed", error));
-        const { refundRejectedUpgrades } = await import("./lib/job-board/upgrades");
-        await refundRejectedUpgrades(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Upgrade refund sweep failed", error));
+        const { refundUnusableUpgrades } = await import("./lib/job-board/upgrades");
+        await refundUnusableUpgrades(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Upgrade refund sweep failed", error));
       }
       // Auto-bumped listings go back to the top of the newest jobs once a week.
       const { runAutoBumps } = await import("./lib/job-board/upgrades");
