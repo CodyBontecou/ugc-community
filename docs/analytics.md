@@ -44,6 +44,16 @@ Browser event batches are strict allowlists, capped at 20 events / 24 KB. No arb
 
 Collection is best effort. A bounded in-memory queue flushes periodically and uses beacons on departures. Failures use backoff and do not affect navigation or business actions. Client occurrence times are clamped to the preceding five minutes to handle beacon arrival order without allowing arbitrary historical data. Server timestamps govern reporting windows and retention.
 
+## Server-counted apply clicks
+
+Outbound Apply buttons (job page, feed card, the apply page's "Continue to their site", and `site-content.md`) link to `/go/<jobId>`. That route (`app/go/[jobId]/route.ts`, `lib/job-board/apply-clicks.ts`) adds one to `board_apply_clicks` (job, local day, count; migration `0022_apply_clicks.sql`) and redirects with a 302 to the brand's link with our utm tags (`applyLink`). Listings that aren't live redirect to their `/jobs/<id>` page and aren't counted.
+
+- It stores nothing about the visitor: no cookie, IP, user agent or session. So it counts every person, including opt-in regions, privacy signals and blockers, where the browser `apply_click` event does not.
+- Not counted (the redirect still happens): HEAD requests, prefetch/prerender, empty user agents and known bots, unfurlers and HTTP libraries (`AUTOMATED` in `apply-clicks.ts`), and requests over the edge rate limit (`go:<ip>` key, not stored). `/go/` is disallowed in robots.txt and sends `X-Robots-Tag: noindex`.
+- Counts are per local day (UTC-4), so report windows cover whole days. Rows are aggregate and are kept; they are not pruned with the 90-day event retention.
+- Reports: "Sent to your site" on the poster analytics page, "Sent to brand sites" and a "Sent to site" column in the admin report. The poster dashboard's "Apply clicks" shows the larger of the browser and server counts, because email apply clicks only appear in the browser count.
+- `/api/v1` keeps returning the brand's own `applicationUrl`.
+
 ## Interpreting reports
 
 - Sessions count distinct anonymous IDs with browser events. They are not unique users. Server-only outcomes do not fabricate browser sessions or device/referral dimensions.

@@ -16,7 +16,7 @@ const number = (n: number) => new Intl.NumberFormat("en-US").format(n);
 const day = (value: string) => new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(value.length === 10 ? `${value}T12:00:00Z` : value));
 const percent = (value: number | null) => value === null ? "—" : `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
 const facts = (job: PostingRow): ListingFacts => ({ status: job.status, closingAt: job.closingAt, featuredPaidAt: job.featuredPaidAt, featuredUntil: job.featuredUntil, featuredRefundedAt: job.featuredRefundedAt });
-const silent = (m: PostingMetrics) => !m.impressions && !m.briefs && !m.clicks && !m.sent;
+const silent = (m: PostingMetrics) => !m.impressions && !m.briefs && !m.clicks && !m.sent && !m.sentToSite;
 
 function Change({ now, before, days }: { now: number; before: number; days: number }) {
   if (!before) return <span className="block text-xs leading-snug text-warm-gray-600">{now ? `New: nothing in the prior ${days} days` : "No change"}</span>;
@@ -118,7 +118,7 @@ function Quiet({ report, featureHref }: { report: PostingReport; featureHref?: s
   </aside>;
 }
 
-const FOOTNOTE = "Metrics show consented activity for your own postings. Sessions are anonymous browser sessions, not people. Impressions count once per listing and session; brief opens and clicks can repeat. An external apply click shows intent; completion on another website is unknown. Email sends mean the provider accepted the email, not a hire. Activity is kept for 90 days.";
+const FOOTNOTE = "Metrics show consented activity for your own postings. Sessions are anonymous browser sessions, not people. Impressions count once per listing and session; brief opens and clicks can repeat. An external apply click shows intent; completion on another website is unknown. Email sends mean the provider accepted the email, not a hire. Activity is kept for 90 days. “Sent to your site” counts every click through to your application page, including visitors we don’t otherwise measure, by whole days; those visits arrive tagged utm_source=ugc.community.";
 
 export function PostingReportView({ report, featured, upgrade }: { report: PostingReport; featured?: string; upgrade?: string }) {
   const url = (days = report.days, page = 1, job: string | null = report.jobId) => {
@@ -158,7 +158,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
       <div className="flex flex-wrap items-center gap-2"><Period report={report} href={days => url(days)} /><Link href="/post-job" className={secondary}><Plus size={15} aria-hidden="true" />Post a job</Link></div>
     </div>
     <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-      {([["Listing impressions", "impressions"], ["Brief opens", "briefs"], ["Apply clicks", "clicks"], ["Email applications sent", "sent"]] as const).map(([label, metric]) => <section key={metric} className={`${card} px-5 py-[18px] ${metric === "sent" ? "border-[#FFC2D2] dark:border-[#5A2A3A]" : ""}`}>
+      {([["Listing impressions", "impressions"], ["Brief opens", "briefs"], ["Apply clicks", "clicks"], ["Sent to your site", "sentToSite"], ["Email applications sent", "sent"]] as const).map(([label, metric]) => <section key={metric} className={`${card} px-5 py-[18px] ${metric === "sent" ? "border-[#FFC2D2] dark:border-[#5A2A3A]" : ""}`}>
         <h2 className="text-[13px] font-medium tracking-normal text-warm-gray-600">{label}</h2>
         <p className={`my-1.5 font-mono text-[30px] font-medium tracking-[-0.02em] ${metric === "sent" ? "text-[#C4265F] dark:text-[#FF8FB0]" : ""}`}>{number(current[metric])}</p>
         <Change now={current[metric]} before={previous[metric]} days={report.days} />
@@ -188,14 +188,14 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
         return <li key={job.id} className="border-t border-[#F4EAE5] px-[18px] py-3.5 first:border-t-0 [overflow-wrap:anywhere] dark:border-field-line">
           <Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4">{job.title}</Link>
           <span className="mt-1.5 block"><ListingPills job={facts(job)} now={now} compact /></span>
-          <span className={`mt-1.5 block text-[13px] text-warm-gray-600 ${pending ? "" : "font-mono"}`}>{pending ? "Not live, nothing measured" : `${number(job.impressions)} views · ${number(job.clicks)} clicks · ${number(job.sent)} sent`}</span>
+          <span className={`mt-1.5 block text-[13px] text-warm-gray-600 ${pending ? "" : "font-mono"}`}>{pending ? "Not live, nothing measured" : `${number(job.impressions)} views · ${number(job.clicks)} clicks · ${number(job.sentToSite)} to your site · ${number(job.sent)} sent`}</span>
         </li>;
       })}</ul>
-      <div className="overflow-x-auto max-sm:hidden"><table className="w-full min-w-[720px] border-collapse text-sm">
+      <div className="overflow-x-auto max-sm:hidden"><table className="w-full min-w-[820px] border-collapse text-sm">
         <caption className="sr-only">Your listings with activity in the last {report.days} days</caption>
         <thead><tr className="text-xs text-warm-gray-500">
           <th scope="col" className="px-[22px] py-2.5 text-left font-medium">Listing</th>
-          {["Impressions", "Brief opens", "Apply clicks", "Emails sent"].map(label => <th key={label} scope="col" className="px-3 py-2.5 text-right font-medium">{label}</th>)}
+          {["Impressions", "Brief opens", "Apply clicks", "Sent to your site", "Emails sent"].map(label => <th key={label} scope="col" className="px-3 py-2.5 text-right font-medium">{label}</th>)}
           <th scope="col" className="py-2.5 pl-3 pr-[22px] text-right font-medium">View → sent</th>
         </tr></thead>
         <tbody>{report.jobs.map(job => {
@@ -206,7 +206,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700">{job.title}</Link><ListingPills job={facts(job)} now={now} compact /></span>
               <span className="block text-[13px] text-warm-gray-500">{job.company}</span>
             </td>
-            {cell(number(job.impressions))}{cell(number(job.briefs))}{cell(number(job.clicks))}{cell(number(job.sent))}
+            {cell(number(job.impressions))}{cell(number(job.briefs))}{cell(number(job.clicks))}{cell(number(job.sentToSite))}{cell(number(job.sent))}
             <td className={`py-3.5 pl-3 pr-[22px] text-right font-mono ${pending ? "text-[#857A70]" : ""}`}>{pending ? "—" : percent(job.conversions.emailRate)}</td>
           </tr>;
         })}</tbody>

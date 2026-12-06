@@ -6,27 +6,27 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "Googlebot",
         allow: ["/", "/api/v1/"],
-        disallow: ["/api/", "/dashboard/", "/admin/"],
+        disallow: ["/api/", "/dashboard/", "/admin/", "/go/"],
       },
       {
         userAgent: "OAI-SearchBot",
         allow: ["/", "/api/v1/"],
-        disallow: ["/api/", "/dashboard/", "/admin/"],
+        disallow: ["/api/", "/dashboard/", "/admin/", "/go/"],
       },
       {
         userAgent: "PerplexityBot",
         allow: ["/", "/api/v1/"],
-        disallow: ["/api/", "/dashboard/", "/admin/"],
+        disallow: ["/api/", "/dashboard/", "/admin/", "/go/"],
       },
       {
         userAgent: "Claude-SearchBot",
         allow: ["/", "/api/v1/"],
-        disallow: ["/api/", "/dashboard/", "/admin/"],
+        disallow: ["/api/", "/dashboard/", "/admin/", "/go/"],
       },
       {
         userAgent: "*",
         allow: ["/", "/api/v1/"],
-        disallow: ["/api/", "/dashboard/", "/admin/"],
+        disallow: ["/api/", "/dashboard/", "/admin/", "/go/"],
       },
       // Training crawlers remain separate from search and user-directed retrieval.
       {

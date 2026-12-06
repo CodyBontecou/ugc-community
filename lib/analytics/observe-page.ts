@@ -43,10 +43,12 @@ export function observePage(pathname: string, query: string) {
         const jobId = target.closest("[data-analytics-job-id]")?.getAttribute("data-analytics-job-id")
           || pathname.match(/^\/jobs\/([^/]+)\/apply$/)?.[1];
         const emailApply = url.origin === location.origin && /^\/jobs\/[^/]+\/apply$/.test(url.pathname);
+        // Outbound Apply buttons go through /go/<jobId> (counted on the server), then on to the brand's site.
+        const outbound = url.origin !== location.origin || (url.origin === location.origin && url.pathname === `/go/${jobId}`);
         if (jobId && url.origin === location.origin && url.pathname === `/jobs/${jobId}`) {
           // Feed rows open the full brief on its own page.
           track("job_brief_open", { jobId });
-        } else if (jobId && (emailApply || url.origin !== location.origin)) {
+        } else if (jobId && (emailApply || outbound)) {
           track("apply_click", { jobId, destination: emailApply ? "email" : "external" });
         } else if (url.origin === location.origin) {
           const destination = url.pathname === "/apply-profile" ? "profile" : url.pathname === "/jobs" || url.pathname === "/" ? "jobs" : ["/post-job", "/sign-in", "/sign-up"].includes(url.pathname) ? url.pathname.slice(1) as "post-job" | "sign-in" | "sign-up" : "other";
