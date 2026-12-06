@@ -97,7 +97,7 @@ function ProfileCard({ profile, initial }: { profile: DashboardProfile | null | 
   const niches = details.niches.split(",").map(niche => niche.trim()).filter(Boolean).slice(0, 3);
   return (
     <section aria-labelledby="profile-heading" className={`${dashCard} w-full min-w-0 flex-[1_1_320px] overflow-hidden md:max-w-[380px]`}>
-      <div aria-hidden="true" className="h-[72px] sunset-fill" />
+      <div aria-hidden="true" className="h-[72px] sunset-fill dark:bg-warm-gray-100!" />
       <div className="px-[22px] pb-[22px]">
         <span aria-hidden="true" className="-mt-7 flex size-14 items-center justify-center rounded-full border-4 border-surface bg-[#FFF5F3] text-lg font-semibold text-warm-gray-900">{(details.name.charAt(0) || initial).toUpperCase()}</span>
         <h2 id="profile-heading" className="mb-0.5 mt-2.5 text-[19px]">Your profile is ready</h2>
