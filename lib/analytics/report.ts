@@ -3,7 +3,14 @@ import type { D1Database } from "@/cloudflare-env";
 import { reportDays } from "./model";
 import { clickDay } from "../job-board/apply-clicks";
 
-export type MetricRow = { label: string; events: number; sessions: number };
+export type MetricRow = { label: string; events: number; sessions: number; engaged?: number };
+// A session counts as engaged when someone did something or read for a while. Every visit, including audits and
+// crawlers that run scripts, sends a page_engagement event on departure, so its presence alone means nothing.
+export const ENGAGED_SECONDS = 10;
+export const ENGAGEMENT_EVENTS = ["job_brief_open", "apply_click", "navigation_click", "job_search", "form_start", "profile_draft", "application_preview"] as const;
+const engagedSessions = (range: string) => `SELECT session_id FROM analytics_events WHERE origin='browser' AND ${range}
+  GROUP BY session_id HAVING SUM(CASE WHEN name='page_engagement' THEN COALESCE(json_extract(properties,'$.seconds'),0) ELSE 0 END) >= ${ENGAGED_SECONDS}
+  OR SUM(name IN (${ENGAGEMENT_EVENTS.map(name => `'${name}'`).join(",")})) > 0`;
 export type Summary = { sessions: number; pageviews: number; engaged: number; seconds: number; applyClicks: number; sent: number; profiles: number; submissions: number };
 export type FunnelStep = { label: string; sessions: number };
 export type AnalyticsReport = {
@@ -19,13 +26,13 @@ export type AnalyticsReport = {
 const SUMMARY = `SELECT
   COUNT(DISTINCT CASE WHEN origin='browser' THEN session_id END) AS sessions,
   SUM(CASE WHEN name='page_view' THEN 1 ELSE 0 END) AS pageviews,
-  COUNT(DISTINCT CASE WHEN name='page_engagement' THEN session_id END) AS engaged,
+  (SELECT COUNT(*) FROM (${engagedSessions("received_at >= ?1 AND received_at < ?2")})) AS engaged,
   COALESCE(SUM(CASE WHEN name='page_engagement' THEN json_extract(properties,'$.seconds') ELSE 0 END),0) AS seconds,
   SUM(CASE WHEN name='apply_click' THEN 1 ELSE 0 END) AS applyClicks,
   SUM(CASE WHEN name='application_sent' THEN 1 ELSE 0 END) AS sent,
   SUM(CASE WHEN name='profile_saved' THEN 1 ELSE 0 END) AS profiles,
   SUM(CASE WHEN name='job_submitted' THEN 1 ELSE 0 END) AS submissions
-  FROM analytics_events WHERE received_at >= ? AND received_at < ?`;
+  FROM analytics_events WHERE received_at >= ?1 AND received_at < ?2`;
 const summary = (row: Partial<Summary> | null): Summary => Object.fromEntries(
   ["sessions", "pageviews", "engaged", "seconds", "applyClicks", "sent", "profiles", "submissions"].map(key => [key, Number(row?.[key as keyof Summary] || 0)])
 ) as Summary;
@@ -50,9 +57,10 @@ export async function analyticsReport(db: D1Database, requestedDays = 30, now = 
     db.prepare(`SELECT date(received_at, '-4 hours') AS day, COUNT(DISTINCT CASE WHEN origin='browser' THEN session_id END) AS sessions, SUM(name='page_view') AS pageviews, SUM(name='application_sent') AS applications FROM analytics_events WHERE received_at >= ? AND received_at < ? GROUP BY day ORDER BY day`).bind(start, end).all<{ day: string; sessions: number; pageviews: number; applications: number }>(),
     breakdown("path"), breakdown("name"),
     // Attribute a session once, using its first browser event in the selected window.
-    db.prepare(`WITH first_events AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY occurred_at,sequence) AS n FROM analytics_events WHERE origin='browser' AND received_at >= ? AND received_at < ?)
-      SELECT 'source' AS dimension, source AS label, COUNT(*) AS sessions FROM first_events WHERE n=1 GROUP BY source
-      UNION ALL SELECT 'device' AS dimension, device AS label, COUNT(*) AS sessions FROM first_events WHERE n=1 GROUP BY device`).bind(start, end).all<{ dimension: string; label: string; sessions: number }>(),
+    db.prepare(`WITH first_events AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY occurred_at,sequence) AS n FROM analytics_events WHERE origin='browser' AND received_at >= ?1 AND received_at < ?2)
+      , engaged AS (${engagedSessions("received_at >= ?1 AND received_at < ?2")})
+      SELECT 'source' AS dimension, source AS label, COUNT(*) AS sessions, SUM(session_id IN (SELECT session_id FROM engaged)) AS engaged FROM first_events WHERE n=1 GROUP BY source
+      UNION ALL SELECT 'device' AS dimension, device AS label, COUNT(*) AS sessions, SUM(session_id IN (SELECT session_id FROM engaged)) AS engaged FROM first_events WHERE n=1 GROUP BY device`).bind(start, end).all<{ dimension: string; label: string; sessions: number; engaged: number }>(),
     db.prepare(`SELECT json_extract(e.properties,'$.jobId') AS id, COALESCE(j.title, 'Unavailable listing') AS title, SUM(e.name='job_brief_open') AS briefs, SUM(e.name='apply_click') AS clicks, SUM(e.name='application_sent') AS sent
       FROM analytics_events e LEFT JOIN board_jobs j ON j.id=json_extract(e.properties,'$.jobId')
       WHERE e.received_at >= ? AND e.received_at < ? AND e.name IN ('job_brief_open','apply_click','application_sent') AND json_extract(e.properties,'$.jobId') IS NOT NULL
@@ -77,13 +85,13 @@ export async function analyticsReport(db: D1Database, requestedDays = 30, now = 
     const day = new Date(t - 4 * 3600_000).toISOString().slice(0, 10);
     daily.push(dailyRows.results.find(row => row.day === day) || { day, sessions: 0, pageviews: 0, applications: 0 });
   }
-  const dimension = (type: string) => dimensions.results.filter(r => r.dimension === type).map(r => ({ label: r.label, events: r.sessions, sessions: r.sessions })).sort((a, b) => b.sessions - a.sessions);
+  const dimension = (type: string) => dimensions.results.filter(r => r.dimension === type).map(r => ({ label: r.label, events: r.sessions, sessions: r.sessions, engaged: Number(r.engaged || 0) })).sort((a, b) => b.sessions - a.sessions);
   return { performance: await performanceReport(db, start, end), days, startsAt: start, endsAt: end, current: summary(current), previous: summary(previous), daily, pages: pages.results, events: events.results, sources: dimension("source"), devices: dimension("device"), jobs: topJobs, sentToSite: { current: [...sentByJob.values()].reduce((a, b) => a + b, 0), previous: Number(sentPrevious?.clicks || 0) }, browserFunnel, applicationFunnel, employerFunnel };
 }
 export function reportCsv(report: AnalyticsReport) {
   const cell = (value: string | number) => `"${String(value).replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`;
-  const rows: (string | number)[][] = [["Section", "Label", "Events", "Sessions"]];
-  for (const section of ["pages", "sources", "devices", "events"] as const) for (const row of report[section]) rows.push([section, row.label, row.events, row.sessions]);
+  const rows: (string | number)[][] = [["Section", "Label", "Events", "Sessions", "Engaged sessions"]];
+  for (const section of ["pages", "sources", "devices", "events"] as const) for (const row of report[section]) rows.push([section, row.label, row.events, row.sessions, row.engaged ?? ""]);
   for (const row of report.daily) rows.push(["daily pageviews", row.day, row.pageviews, row.sessions]);
   for (const section of ["browserFunnel", "applicationFunnel", "employerFunnel"] as const) for (const row of report[section]) rows.push([section, row.label, "", row.sessions]);
   for (const row of report.jobs) rows.push(["job apply clicks", `${row.id}: ${row.title}`, row.clicks, ""]);
