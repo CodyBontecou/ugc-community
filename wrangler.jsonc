@@ -90,5 +90,73 @@
   "version_metadata": {
     "binding": "CF_VERSION_METADATA"
   },
-  "base_dir": ".open-next/lazy"
+  "base_dir": ".open-next/lazy",
+  "env": {
+    "staging": {
+      "workers_dev": true,
+      "preview_urls": false,
+      "routes": [],
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "ugc-community-staging"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "NEXT_INC_CACHE_R2_BUCKET",
+          "bucket_name": "ugc-community-opennext-cache-staging"
+        },
+        {
+          "binding": "SUBSCRAPE_EXPORTS",
+          "bucket_name": "subscrape-exports"
+        },
+        {
+          "binding": "CREATOR_MEDIA",
+          "bucket_name": "ugc-creator-media"
+        }
+      ],
+      "images": {
+        "binding": "IMAGES"
+      },
+      "triggers": {
+        "crons": []
+      },
+      "d1_databases": [
+        {
+          "binding": "CREATOR_DATABASE",
+          "database_name": "ugc-creator-database-staging",
+          "database_id": "17358b1a-c257-46a3-9ab6-49d10759ac29",
+          "migrations_dir": "migrations/creator-database"
+        },
+        {
+          "binding": "JOB_BOARD",
+          "database_name": "ugc-job-board-staging",
+          "database_id": "5b5eba37-1ec2-4e7c-b5d0-1690b573d5ea",
+          "migrations_dir": "migrations/job-board"
+        }
+      ],
+      "ratelimits": [
+        {
+          "name": "PUBLIC_API_RATE_LIMITER",
+          "namespace_id": "472914",
+          "simple": {
+            "limit": 120,
+            "period": 60
+          }
+        }
+      ],
+      "send_email": [
+        {
+          "name": "EMAIL",
+          "allowed_sender_addresses": [
+            "noreply@ugc.community"
+          ]
+        }
+      ],
+      "version_metadata": {
+        "binding": "CF_VERSION_METADATA"
+      }
+    }
+  }
 }
