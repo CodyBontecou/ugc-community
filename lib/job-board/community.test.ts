@@ -100,6 +100,9 @@ test("portfolio uploads go through Stream and show publicly only when ready and 
   await assert.rejects(startUpload(db, stream, "uploader", { title: "Long", size: 10, type: "video/mp4", durationSeconds: 134 }), /2:14 long/);
   await assert.rejects(startUpload(db, stream, "uploader", { title: "Big", size: 300 * 1024 * 1024, type: "video/mp4" }), /200 MB/);
   await assert.rejects(startUpload(db, stream, "uploader", { title: "Gif", size: 10, type: "image/gif" }), /MP4, MOV or WebM/);
+  // No Stream storage (no plan, or full): a clear message instead of "try again".
+  const full: StreamConfig = { accountId: "acct", apiToken: "token", fetcher: (async () => Response.json({ success: false, errors: [{ message: "Storage capacity exceeded: You have exceeded your allocated storage quota." }] }, { status: 413 })) as typeof fetch };
+  await assert.rejects(startUpload(db, full, "uploader", { title: "Full", size: 10, type: "video/mp4" }), /Uploads are paused for now/);
   const { item, uploadURL } = await startUpload(db, stream, "uploader", { title: "Unboxing", size: 1000, type: "video/mp4", durationSeconds: 42 });
   assert.equal(uploadURL, "https://upload.example/vid123");
   assert.equal(item.streamStatus, "uploading");

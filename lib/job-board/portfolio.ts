@@ -3,7 +3,7 @@ import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { ApplicationError } from "./applications";
 import { IMAGE_TYPES, detectImage, getImage, stripImageMetadata, videoDetails } from "./space-media";
 import { parseVideoUrl } from "./space-video";
-import { createDirectUpload, deleteStreamVideo, getStreamVideo, type StreamConfig } from "./stream";
+import { StreamError, createDirectUpload, deleteStreamVideo, getStreamVideo, type StreamConfig } from "./stream";
 import {
   PLATFORM_LABELS, PORTFOLIO_FORMATS, PORTFOLIO_LIMITS, UPLOAD_TYPES, streamThumbnailUrl,
   type PortfolioFormat, type PortfolioItem, type PublicPortfolioItem, type StreamStatus,
@@ -226,7 +226,15 @@ export async function startUpload(db: D1Database, stream: StreamConfig | null, u
   const current = await counts(db, userId);
   if (current.total >= PORTFOLIO_LIMITS.maxItems) throw new ApplicationError(`You have ${PORTFOLIO_LIMITS.maxItems} of ${PORTFOLIO_LIMITS.maxItems} videos. Remove one to add another.`, 409);
   if ((current.uploads ?? 0) >= PORTFOLIO_LIMITS.maxUploads) throw new ApplicationError(`You’ve used all ${PORTFOLIO_LIMITS.maxUploads} uploads. You can still add links.`, 409);
-  const upload = await createDirectUpload(stream, { maxDurationSeconds: PORTFOLIO_LIMITS.maxDurationSeconds, creator: userId, name: input.name });
+  let upload: Awaited<ReturnType<typeof createDirectUpload>>;
+  try { upload = await createDirectUpload(stream, { maxDurationSeconds: PORTFOLIO_LIMITS.maxDurationSeconds, creator: userId, name: input.name }); }
+  catch (error) {
+    if (error instanceof StreamError && error.outOfStorage) {
+      console.error("Stream storage is full or not set up: uploads are refused until minutes are added", error.message);
+      throw new ApplicationError("Uploads are paused for now. Add a link instead, or try again in a day or two.", 503);
+    }
+    throw error;
+  }
   const id = crypto.randomUUID();
   await db.prepare(`INSERT INTO creator_portfolio_items (id, user_id, kind, stream_id, stream_status, duration_s, title, formats_json, made_for, featured, position, created_at, updated_at)
     VALUES (?, ?, 'upload', ?, 'uploading', ?, ?, ?, ?, 0, ?, ?, ?)`)

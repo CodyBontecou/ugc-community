@@ -19,7 +19,11 @@ export function streamConfig(env: Record<string, string | undefined> = process.e
   return accountId && apiToken ? { accountId, apiToken } : null;
 }
 
-export class StreamError extends Error {}
+export class StreamError extends Error {
+  constructor(message: string, readonly status?: number) { super(message); }
+  /** Stream refused for lack of storage (no plan, or the plan is full): no retry helps until minutes are added. */
+  get outOfStorage() { return this.status === 413 || /storage (capacity|quota)/i.test(this.message); }
+}
 
 async function call<T>(config: StreamConfig, path: string, init: RequestInit = {}): Promise<T> {
   const response = await (config.fetcher ?? fetch)(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.accountId)}/stream${path}`, {
@@ -28,7 +32,7 @@ async function call<T>(config: StreamConfig, path: string, init: RequestInit = {
     signal: AbortSignal.timeout(10_000),
   });
   const body = await response.json().catch(() => null) as { success?: boolean; result?: T; errors?: { message?: string }[] } | null;
-  if (!response.ok || !body?.success) throw new StreamError(`Stream ${path} failed: ${response.status} ${body?.errors?.[0]?.message ?? ""}`.trim());
+  if (!response.ok || !body?.success) throw new StreamError(`Stream ${path} failed: ${response.status} ${body?.errors?.[0]?.message ?? ""}`.trim(), response.status);
   return body.result as T;
 }
 
