@@ -61,6 +61,10 @@ test("flags note what review should check, without blocking", () => {
   const codes = reviewFlags(parse({ contactEmail: "glowlab@gmail.com", applicationUrl: "https://forms.gle/abc", applicationEmail: "casting@agency.io" }), { removedParams: ["ref"], link: "unverified", priorSubmissions: 2 }).map(flag => flag.code);
   assert.deepEqual(codes, ["free_email_contact", "application_offsite", "application_email_offsite", "referral_removed", "link_unverified", "repeat_submitter"]);
   assert.deepEqual(reviewFlags(parse({ contactEmail: "alison@glowlab-marketing.com" }), { removedParams: [], link: "ok", priorSubmissions: 0 }).map(flag => flag.code), ["contact_domain_mismatch"]);
+  const daily = reviewFlags(parse({ description: "Post 1-2 TikToks a day.", deliverables: { ...base.deliverables, videos: 4, per: "month" } }), { removedParams: [], link: "ok", priorSubmissions: 0 });
+  assert.deepEqual(daily.map(flag => flag.code), ["cadence_mismatch"]);
+  assert.match(daily[0].message, /4 videos per month/);
+  assert.deepEqual(reviewFlags(parse({ description: "Post 1-2 TikToks a day.", deliverables: { ...base.deliverables, videos: 2, per: "day" } }), { removedParams: [], link: "ok", priorSubmissions: 0 }), []);
 });
 
 test("the link check blocks only a definite not-found", async () => {

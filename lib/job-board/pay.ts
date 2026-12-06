@@ -3,6 +3,7 @@
 // Listings state pay in their own currency and unit ("USD 300 for the campaign" for 3 videos). To compare them we
 // put guaranteed pay per video in approximate US dollars. Exchange rates are fixed and only used to filter and
 // sort, never shown as a price. Migration 0020 backfilled older listings with the same rule and rates: keep them in step.
+import { PERIOD_DAYS } from "./cadence";
 
 export const USD_RATES: Record<string, number> = { USD: 1, EUR: 1.08, GBP: 1.27, CAD: 0.73, AUD: 0.66 };
 export const MIN_PAY_OPTIONS = [50, 100, 250, 500] as const;
@@ -24,6 +25,8 @@ export function perVideoUsd(compensationType: string, amount: number | null | un
   let perVideo: number | null = null;
   if (terms.unit === "per_video") perVideo = amount;
   else if (terms.unit && periods[terms.unit] === terms.per) perVideo = amount / videos;
+  // "2 videos per day" paid per week or month: count the videos in that period (a month is 30 days).
+  else if (terms.per === "day" && (terms.unit === "per_week" || terms.unit === "per_month")) perVideo = amount / (videos * PERIOD_DAYS[periods[terms.unit] as "week" | "month"]);
   return perVideo === null ? null : Math.round(perVideo * rate * 100) / 100;
 }
 

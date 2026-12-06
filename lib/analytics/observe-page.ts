@@ -71,23 +71,48 @@ export function observePage(pathname: string, query: string) {
       const form = formType(pathname, event.target);
       if (form) { track("form_submit", { form }); void flush(true); }
     };
-    const errors = new WeakSet<Element>();
+    // form_error counts errors a visitor was shown, with the fields involved. An alert counts when it is visible
+    // with a message, and again when its message changes. Hidden placeholders (the email form keeps an empty one)
+    // and alerts that belong to no form don't count.
+    const shown = new WeakMap<Element, string>();
+    const invalidFields = (form: HTMLFormElement) => [...new Set([...form.querySelectorAll("[aria-invalid='true'][name]")]
+      .map(field => field.getAttribute("name")!).filter(name => /^[a-zA-Z0-9_.-]{1,60}$/.test(name)))].slice(0, 20);
+    const formError = (form: HTMLFormElement, type: NonNullable<EventProperties["form"]>, fields: string[]) =>
+      track("form_error", fields.length ? { form: type, fields } : { form: type });
     const observeErrors = () => {
-      document.querySelectorAll("form [role='alert']").forEach(element => {
-        if (errors.has(element)) return;
-        errors.add(element);
-        const form = element.closest("form");
+      // An error summary shown above its form names the form with data-analytics-form="<form id>".
+      document.querySelectorAll("form [role='alert'], [role='alert'][data-analytics-form]").forEach(element => {
+        const message = element.closest("[hidden]") ? "" : (element.textContent || "").trim();
+        if (message === (shown.get(element) || "")) return;
+        shown.set(element, message);
+        if (!message) return;
+        const linked = document.getElementById(element.getAttribute("data-analytics-form") || "");
+        const form = element.closest("form") || (linked instanceof HTMLFormElement ? linked : null);
         const type = form && formType(pathname, form);
-        if (type) track("form_error", { form: type });
+        if (form && type) formError(form, type, invalidFields(form));
       });
     };
     const observer = new MutationObserver(observeErrors);
-    observer.observe(document.body, { childList: true, subtree: true });
-    const invalidAt = new WeakMap<HTMLFormElement, number>();
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+    // The browser's own validation on submit fires one "invalid" event per bad field: report them as one error.
+    // Forms with noValidate check fields themselves (checkValidity() also fires "invalid", on every keystroke in
+    // /post-job) and show their errors as alerts, so their "invalid" events are not errors a visitor saw.
+    const pending = new Map<HTMLFormElement, Set<string>>();
     const invalid = (event: Event) => {
       const form = event.target instanceof Element ? event.target.closest("form") : null;
-      const type = form && formType(pathname, form);
-      if (type && form && Date.now() - (invalidAt.get(form) || 0) > 1000) { invalidAt.set(form, Date.now()); track("form_error", { form: type }); }
+      if (!form || form.noValidate) return;
+      const type = formType(pathname, form);
+      if (!type) return;
+      const name = event.target instanceof Element ? event.target.getAttribute("name") : null;
+      if (!pending.has(form)) {
+        pending.set(form, new Set());
+        setTimeout(() => {
+          const fields = [...pending.get(form) || []].filter(field => /^[a-zA-Z0-9_.-]{1,60}$/.test(field)).slice(0, 20);
+          pending.delete(form);
+          formError(form, type, fields);
+        }, 0);
+      }
+      if (name) pending.get(form)!.add(name);
     };
     const tick = () => {
       if (document.visibilityState !== "visible" || !document.hasFocus()) return;
