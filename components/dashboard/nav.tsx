@@ -18,6 +18,8 @@ import {
   Users,
   Home,
   Bookmark,
+  Clapperboard,
+  BadgeCheck,
 } from "lucide-react";
 import { signOut } from "@/lib/auth/client";
 
@@ -34,9 +36,13 @@ interface DashboardNavProps {
 }
 
 const dashboardItem = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
+const profileItem = { href: "/apply-profile", label: "Creator profile", icon: User };
+const browseJobsItem = { href: "/jobs", label: "Browse jobs", icon: Search };
 const creatorItems = [
-  { href: "/apply-profile", label: "Creator profile", icon: User },
-  { href: "/jobs", label: "Browse jobs", icon: Search },
+  profileItem,
+  { href: "/dashboard/portfolio", label: "Portfolio", icon: Clapperboard },
+  { href: "/dashboard/verified", label: "Verified work", icon: BadgeCheck },
+  browseJobsItem,
   { href: "/dashboard/saved", label: "Saved jobs", icon: Bookmark },
 ];
 const brandItems = [
@@ -48,7 +54,7 @@ const brandItems = [
 function navItemsFor(role: DashboardNavProps["role"]) {
   if (role === "creator") return [dashboardItem, ...creatorItems];
   if (role === "brand") return [dashboardItem, ...brandItems];
-  return [dashboardItem, creatorItems[0], brandItems[0], creatorItems[1]];
+  return [dashboardItem, profileItem, brandItems[0], browseJobsItem];
 }
 
 export function DashboardNav({ user, isAdmin = false, role = null }: DashboardNavProps) {

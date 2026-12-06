@@ -3,6 +3,8 @@ import { BriefcaseBusiness } from "lucide-react";
 import { applicationStatusLabel, type ApplicationHistoryEntry } from "@/lib/job-board/application-history";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { shortDate } from "./apply-panels";
+import { ConfirmHire } from "@/components/community/confirm-hire";
+import type { CreatorCollab } from "@/lib/job-board/collabs";
 
 function statusTone(application: Pick<ApplicationHistoryEntry, "status" | "failure_retryable">) {
   if (application.status === "sent") return "bg-[#E9F8EE] text-[#0F6B33] dark:bg-[#12291D] dark:text-[#8FE0B5]";
@@ -12,7 +14,8 @@ function statusTone(application: Pick<ApplicationHistoryEntry, "status" | "failu
 
 const card = "rounded-[12px] border border-field-line bg-surface";
 
-export function ApplicationHistory({ applications }: { applications: ApplicationHistoryEntry[] | null }) {
+export function ApplicationHistory({ applications, collabs }: { applications: ApplicationHistoryEntry[] | null; /** Verified-work requests by application id; undefined hides the control. */ collabs?: Record<string, CreatorCollab> }) {
+  const openRequests = collabs ? Object.values(collabs).filter(collab => collab.status === "requested").length : 0;
   if (applications === null) return (
     <section id="applications" role="alert" aria-labelledby="applications-heading" className={`${card} scroll-mt-24 border-[#F5C2C4] p-7 dark:border-[#5A2A2D]`}>
       <h2 id="applications-heading" className="mb-1.5 text-[19px]">Your applications</h2>
@@ -45,6 +48,7 @@ export function ApplicationHistory({ applications }: { applications: Application
             <time dateTime={application.created_at} className="font-mono text-[13px] text-warm-gray-600">{shortDate(application.created_at)}</time>
             <span className={`inline-flex h-6 items-center whitespace-nowrap rounded-full px-2 text-xs font-medium ${statusTone(application)}`}>{applicationStatusLabel(application)}</span>
           </span>
+          {collabs && application.status === "sent" && <ConfirmHire applicationId={application.id} company={application.company} jobTitle={application.job_title} initial={collabs[application.id] ?? null} openRequests={openRequests} />}
         </li>;
       })}</ul>
       <p className="border-t border-field-line bg-warm-white px-[22px] py-3 text-[13px] text-warm-gray-600">Applications sent by email through ugc.community appear here. Ones made on a brand’s own site are tracked by the brand.{applications.length === 50 ? " Showing your 50 most recent." : ""}</p>

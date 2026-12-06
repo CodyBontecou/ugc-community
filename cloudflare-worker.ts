@@ -10,6 +10,7 @@ interface ScheduledEnv extends CloudflareEnv {
   /** The postal address CAN-SPAM requires in list email. The Monday email doesn't send until it is set. */
   EMAIL_POSTAL_ADDRESS?: string;
   BETTER_AUTH_SECRET?: string;
+  BETTER_AUTH_URL?: string;
   // Social channels (lib/job-board/social.ts): each is on when its secrets are set.
   DISCORD_JOBS_WEBHOOK_URL?: string;
   TELEGRAM_BOT_TOKEN?: string;
@@ -76,6 +77,13 @@ const worker = {
         await sendDueAlerts(env.JOB_BOARD, { send: message => deliverEmail(env.EMAIL!, message) }, env.BETTER_AUTH_SECRET, { postalAddress: env.EMAIL_POSTAL_ADDRESS })
           .then(result => { if (result.sent || result.failed || result.status === "throttled") console.log("Job alerts", result); })
           .catch(error => console.error("Job alert sweep failed", error));
+      }
+      // Verified work: one reminder to brands on day 7, open requests expire on day 14.
+      if (env.EMAIL) {
+        const [{ sweepCollabs }, { deliverEmail }] = await Promise.all([import("./lib/job-board/collabs"), import("./lib/email/delivery")]);
+        await sweepCollabs(env.JOB_BOARD, { send: mail => deliverEmail(env.EMAIL!, { ...mail, from: { email: "noreply@ugc.community", name: "ugc.community" } }), origin: env.BETTER_AUTH_URL || "https://ugc.community" })
+          .then(result => { if (result.expired || result.reminded) console.log("Verified work sweep", result); })
+          .catch(error => console.error("Verified work sweep failed", error));
       }
       // New listings to the social channels that are configured.
       const { postNewListings } = await import("./lib/job-board/social");

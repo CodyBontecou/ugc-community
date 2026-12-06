@@ -1,6 +1,6 @@
 import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { ApplicationError } from "./applications";
-import { VIDEO_PLATFORMS, parseVideoUrl, type VideoMap } from "./space-video";
+import { VIDEO_PLATFORMS, parseVideoUrl, type VideoLink, type VideoMap } from "./space-video";
 
 /**
  * Images for creator spaces: uploads and video card thumbnails, kept in the CREATOR_MEDIA R2 bucket and served from
@@ -10,8 +10,8 @@ import { VIDEO_PLATFORMS, parseVideoUrl, type VideoMap } from "./space-video";
  */
 
 export const MEDIA_LIMITS = { maxUploadBytes: 5 * 1024 * 1024, maxUploads: 30, maxThumbBytes: 2 * 1024 * 1024 } as const;
-const TYPES = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" } as const;
-type Ext = keyof typeof TYPES;
+export const IMAGE_TYPES = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" } as const;
+type Ext = keyof typeof IMAGE_TYPES;
 export const MEDIA_FILE = /^[a-z0-9]{32}\.(png|jpg|gif|webp)$/;
 
 export interface SpaceUpload { id: string; file: string; originalName: string; size: number; createdAt: number }
@@ -105,9 +105,9 @@ async function store(db: D1Database, bucket: R2Bucket, userId: string, bytes: Ui
   const clean = stripImageMetadata(bytes, type);
   const id = crypto.randomUUID().replace(/-/g, "");
   const file = `${id}.${type}`;
-  await bucket.put(`space-media/${file}`, clean, { httpMetadata: { contentType: TYPES[type], cacheControl: "public, max-age=86400" } });
+  await bucket.put(`space-media/${file}`, clean, { httpMetadata: { contentType: IMAGE_TYPES[type], cacheControl: "public, max-age=86400" } });
   await db.prepare(`INSERT INTO creator_space_media (id, user_id, kind, file, original_name, content_type, size, source_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(id, userId, kind, file, originalName.slice(0, 200), TYPES[type], clean.length, sourceUrl, now).run();
+    .bind(id, userId, kind, file, originalName.slice(0, 200), IMAGE_TYPES[type], clean.length, sourceUrl, now).run();
   return { id, file, originalName: originalName.slice(0, 200), size: clean.length, createdAt: now } satisfies SpaceUpload;
 }
 
@@ -146,7 +146,28 @@ async function getJson(fetcher: Fetch, url: string) {
   return await response.json() as Record<string, unknown>;
 }
 
-async function getImage(fetcher: Fetch, url: string) {
+/**
+ * A video link's title and thumbnail URL from its platform (YouTube, Vimeo and TikTok; Instagram has no public
+ * thumbnail). A platform that can't be reached gives an empty title and no thumbnail.
+ */
+export async function videoDetails(link: VideoLink, fetcher: Fetch = fetch) {
+  let title = "", thumbnail: string | null = null;
+  try {
+    if (link.platform === "youtube") {
+      thumbnail = `https://i.ytimg.com/vi/${link.id}/hqdefault.jpg`;
+      title = String((await getJson(fetcher, `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(link.url)}`))?.title ?? "");
+    } else if (link.platform === "vimeo" || link.platform === "tiktok") {
+      const endpoint = link.platform === "vimeo" ? "https://vimeo.com/api/oembed.json?url=" : "https://www.tiktok.com/oembed?url=";
+      const data = await getJson(fetcher, endpoint + encodeURIComponent(link.url));
+      title = String(data?.title ?? "");
+      thumbnail = typeof data?.thumbnail_url === "string" && data.thumbnail_url.startsWith("https://") ? data.thumbnail_url : null;
+    }
+  } catch { /* No title: the card says "Watch on <platform>". */ }
+  return { title: title.replace(/\s+/g, " ").trim().slice(0, 140), thumbnail };
+}
+
+/** A remote thumbnail's bytes when it is a supported image under the size limit, else null. */
+export async function getImage(fetcher: Fetch, url: string) {
   const response = await fetcher(url, { signal: AbortSignal.timeout(8000) });
   if (!response.ok) return null;
   const bytes = new Uint8Array(await response.arrayBuffer());
@@ -164,18 +185,7 @@ export async function resolveSpaceVideos(db: D1Database, bucket: R2Bucket, userI
     if (previous[url]) { next[url] = previous[url]; continue; }
     const link = parseVideoUrl(url);
     if (!link) continue;
-    let title = "", thumbnail: string | null = null;
-    try {
-      if (link.platform === "youtube") {
-        thumbnail = `https://i.ytimg.com/vi/${link.id}/hqdefault.jpg`;
-        title = String((await getJson(fetcher, `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(link.url)}`))?.title ?? "");
-      } else if (link.platform === "vimeo" || link.platform === "tiktok") {
-        const endpoint = link.platform === "vimeo" ? "https://vimeo.com/api/oembed.json?url=" : "https://www.tiktok.com/oembed?url=";
-        const data = await getJson(fetcher, endpoint + encodeURIComponent(link.url));
-        title = String(data?.title ?? "");
-        thumbnail = typeof data?.thumbnail_url === "string" && data.thumbnail_url.startsWith("https://") ? data.thumbnail_url : null;
-      }
-    } catch { /* No title: the card says "Watch on <platform>". */ }
+    const { title, thumbnail } = await videoDetails(link, fetcher);
     let file: string | null = null;
     if (thumbnail) {
       try {
@@ -183,7 +193,7 @@ export async function resolveSpaceVideos(db: D1Database, bucket: R2Bucket, userI
         if (bytes) file = (await store(db, bucket, userId, bytes, "video_thumb", `${VIDEO_PLATFORMS[link.platform]} thumbnail`, url, now)).file;
       } catch (error) { console.error("Video thumbnail unavailable", url, error); }
     }
-    next[url] = { platform: link.platform, title: title.replace(/\s+/g, " ").trim().slice(0, 140), file };
+    next[url] = { platform: link.platform, title, file };
   }
   const kept = new Set(Object.values(next).map(info => info.file).filter(Boolean));
   const stale = Object.values(previous).map(info => info.file).filter((file): file is string => Boolean(file) && !kept.has(file));
@@ -199,7 +209,7 @@ export async function serveSpaceMedia(bucket: R2Bucket, file: string) {
   if (!MEDIA_FILE.test(file)) return new Response("Not found", { status: 404 });
   const object = await bucket.get(`space-media/${file}`);
   if (!object) return new Response("Not found", { status: 404 });
-  const type = TYPES[file.split(".")[1] as Ext];
+  const type = IMAGE_TYPES[file.split(".")[1] as Ext];
   // R2's stream type and the DOM's are the same object at runtime but distinct types.
   return new Response(object.body as unknown as BodyInit, { headers: {
     "Content-Type": type, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff",
