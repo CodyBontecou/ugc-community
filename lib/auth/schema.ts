@@ -17,6 +17,7 @@ export const users = sqliteTable("users", {
   bio: text("bio"),
   websiteUrl: text("website_url"),
   role: text("role").notNull().default("creator"), // "creator" | "brand"
+  roleChosenAt: timestamp("role_chosen_at"), // set when the user picks a dashboard on /dashboard; NULL = not asked yet
   status: text("status").notNull().default("active"), // "active" | "suspended" | "banned"
   statusChangedAt: timestamp("status_changed_at"),
   statusChangedBy: text("status_changed_by"),

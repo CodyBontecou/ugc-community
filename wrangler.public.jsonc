@@ -42,5 +42,29 @@
       "pattern": "www.ugc.community",
       "custom_domain": true
     }
-  ]
+  ],
+  "env": {
+    "staging": {
+      "workers_dev": true,
+      "preview_urls": false,
+      "routes": [],
+      "services": [
+        {
+          "binding": "APP",
+          "service": "ugc-community-staging"
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "JOB_BOARD",
+          "database_name": "ugc-job-board-staging",
+          "database_id": "5b5eba37-1ec2-4e7c-b5d0-1690b573d5ea",
+          "migrations_dir": "migrations/job-board"
+        }
+      ],
+      "version_metadata": {
+        "binding": "CF_VERSION_METADATA"
+      }
+    }
+  }
 }

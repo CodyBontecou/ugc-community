@@ -43,7 +43,7 @@ test("unfiltered listings stay indexable, tracking parameters included, and an e
     assert.doesNotMatch(full, /How the job board works/);
   }
   const noMatch = await render("/jobs?q=skincare", 0);
-  assert.match(noMatch, /No matching opportunities/);
+  assert.match(noMatch, /No jobs match these filters/);
   assert.doesNotMatch(noMatch, /How the job board works/);
 });
 

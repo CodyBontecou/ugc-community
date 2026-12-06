@@ -1,54 +1,223 @@
 "use client";
+import Link from "next/link";
+import { useRef, useState, type FormEvent } from "react";
+import { AlertCircle, Check, Copy, LoaderCircle, Sparkles } from "lucide-react";
 import { track } from "@/lib/analytics/client";
-import { useState, type FormEvent } from "react";
 import { creatorProfileSchema, generateProfile, type CreatorProfile } from "@/lib/job-board/profiles";
-import { CreatorProfileView } from "./creator-profile-view";
-import { ProfileAccountHeader } from "./profile-account-header";
-export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialPublicSlug, accountEmail, accountName }: { initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialPublicSlug?: string | null; accountEmail: string; accountName?: string }) {
+
+type Key = keyof CreatorProfile | "links" | "consent";
+const LABEL: Partial<Record<Key, string>> = { name: "Name", headline: "Headline", bio: "About you", links: "work links", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", portfolio: "Portfolio", consent: "sharing consent" };
+const LINKS = [["instagram", "Instagram", "https://instagram.com/…"], ["tiktok", "TikTok", "https://tiktok.com/@…"], ["youtube", "YouTube", "https://youtube.com/@…"], ["portfolio", "Portfolio", "https://…"]] as const;
+
+const card = "rounded-[12px] border border-field-line bg-surface";
+const field = "mt-1.5 block w-full min-w-0 rounded-[6px] border border-field-line bg-surface px-3 py-2.5 text-[15px] text-warm-gray-900 placeholder:text-[#857A70] hover:border-field-line-strong focus:border-[#E0457B] focus:outline-none focus:ring-4 focus:ring-[#FF6B95]/15 aria-[invalid=true]:border-[#E5484D] aria-[invalid=true]:bg-[#FFF5F5] dark:aria-[invalid=true]:bg-[#2A1517]";
+const label = "block text-sm font-medium text-warm-gray-900";
+const optional = "font-normal text-warm-gray-500";
+const secondary = "inline-flex h-10 items-center justify-center gap-2 rounded-[8px] border border-field-line bg-surface px-3.5 text-sm font-medium text-warm-gray-900 hover:bg-peach-100 disabled:opacity-60";
+const primary = "primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold";
+
+/** Field errors from the profile rules, keyed by field; the "at least one link" rule belongs to the links group. */
+function problemsOf(profile: CreatorProfile, needsConsent: boolean, consent: boolean) {
+  const out = new Map<Key, string>();
+  const parsed = creatorProfileSchema.safeParse(profile);
+  if (!parsed.success) for (const issue of parsed.error.issues) {
+    const key = (issue.path[0] as Key | undefined) || "links";
+    if (!out.has(key)) out.set(key, issue.message);
+  }
+  if (needsConsent && !consent) out.set("consent", "Agree to share your profile with the brands you apply to");
+  return out;
+}
+
+function Err({ id, children }: { id: string; children: string }) {
+  return <p id={id} className="mt-1.5 flex items-center gap-1.5 text-[13px] text-[#C4262F] dark:text-[#FF8A8F]"><AlertCircle size={14} aria-hidden="true" className="shrink-0" />{children}</p>;
+}
+
+/** The card brands see, kept in step with the form. */
+function PreviewCard({ profile, shadow = false }: { profile: CreatorProfile; shadow?: boolean }) {
+  const niches = profile.niches.split(",").map(niche => niche.trim()).filter(Boolean).slice(0, 4);
+  const links = LINKS.filter(([key]) => profile[key].trim()).map(([, name]) => name);
+  return <div className={`${card} overflow-hidden ${shadow ? "shadow-[0_16px_40px_-22px_rgba(122,52,18,0.45)]" : ""}`}>
+    <div aria-hidden="true" className="h-16 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)]" />
+    <div className="px-5 pb-5 [overflow-wrap:anywhere]">
+      <span aria-hidden="true" className="-mt-[26px] flex size-[52px] items-center justify-center rounded-full border-[3px] border-surface bg-[#FFE7A3] text-[19px] font-semibold text-[#7A3412]">{(profile.name.trim().charAt(0) || "?").toUpperCase()}</span>
+      <p className="mb-0.5 mt-2.5 text-lg font-semibold">{profile.name.trim() || <span className="font-normal italic text-[#857A70]">Your name</span>}</p>
+      <p className="mb-3 text-sm text-warm-gray-600">{profile.headline.trim() || <span className="italic text-[#857A70]">Your headline</span>}</p>
+      {profile.availability.trim() && <span className="mb-3 inline-flex min-h-[26px] items-center gap-1.5 rounded-full bg-[#FFF1EA] px-2.5 text-xs font-medium dark:bg-[#2A1C18]"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#FF6B95]" />{profile.availability.trim()}</span>}
+      <p className={`mb-3.5 whitespace-pre-line text-sm leading-[1.55] ${profile.bio.trim() ? "" : "italic text-[#857A70]"}`}>{profile.bio.trim() || "About you will show here."}</p>
+      {niches.length > 0 && <div className="mb-3.5 flex flex-wrap gap-1.5">{niches.map(niche => <span key={niche} className="inline-flex h-[26px] items-center rounded-full bg-peach-100 px-2.5 text-xs capitalize">{niche}</span>)}</div>}
+      {links.length > 0 && <p className="text-[13px] text-warm-gray-600">{links.join(" · ")}</p>}
+    </div>
+  </div>;
+}
+
+/** The calendar card's data: two weeks of painted days from this Monday, the next opening and a summary. */
+export type CalendarCard = { strip: ("open" | "limited" | "booked" | "away" | "past" | null)[]; next: string | null; summary: string } | null;
+const STRIP: Record<string, string> = { open: "bg-[#FF9A8B]", limited: "bg-[#FFE1B0]", booked: "bg-[#3A302B] dark:bg-[#E8DFDA]", away: "bg-[#EAE1DB] dark:bg-[#3A302B]", past: "bg-transparent", none: "bg-[#F4EFEC] dark:bg-[#2A2320]" };
+
+export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialPublicSlug, returnTo, calendar }: {
+  initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialPublicSlug?: string | null;
+  /** The application to go back to after saving, when the creator came here from one. */
+  returnTo?: string;
+  /** undefined: no saved profile yet, so no calendar; null: none set up. */
+  calendar?: CalendarCard;
+}) {
   const [profile, setProfile] = useState(initial);
   const [brief, setBrief] = useState(initial.bio);
   const [shareId, setShareId] = useState(initialShareId);
   const [searchable, setSearchable] = useState(initialSearchable);
   const [publicSlug, setPublicSlug] = useState(initialPublicSlug);
   const [savedSearchable, setSavedSearchable] = useState(initialSearchable);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [saved, setSaved] = useState(false);
-  const [generated, setGenerated] = useState(Boolean(initialShareId));
-  const input = "block min-w-0 w-full mt-2 rounded-2xl border-[1.5px] border-field-line bg-field px-4 py-3.5 text-base font-normal text-warm-gray-900 placeholder:text-warm-gray-400 hover:border-field-line-strong focus:border-coral-dark focus:bg-surface focus:outline-none focus:ring-4 focus:ring-coral/25";
-  function update(key: keyof CreatorProfile, value: string) { setProfile(current => ({ ...current, [key]: value })); setSaved(false); }
+  const [consent, setConsent] = useState(false);
+  const [state, setState] = useState<"editing" | "saving" | "failed" | "saved">("editing");
+  const [attempted, setAttempted] = useState(false), [failure, setFailure] = useState("");
+  const [draftNote, setDraftNote] = useState(""), [copied, setCopied] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const needsConsent = !shareId;
+  const problems = attempted ? problemsOf(profile, needsConsent, consent) : new Map<Key, string>();
+  const err = (key: Key) => problems.get(key);
+  const aria = (key: Key) => ({ "aria-invalid": err(key) ? true : undefined, "aria-describedby": err(key) ? `${key}-err` : undefined });
+
+  function update(key: keyof CreatorProfile, value: string) { setProfile(current => ({ ...current, [key]: value })); if (state === "failed") setState("editing"); }
   function generate() {
-    if (brief.trim().length < 20) { setError("Add a short brief about the content you make (at least 20 characters)."); return; }
+    if (brief.trim().length < 20) { setDraftNote("Write at least 20 characters about what you make first."); return; }
     setProfile(current => ({ ...current, ...generateProfile({ ...current, brief }) }));
     track("profile_draft", { form: "profile" });
-    setGenerated(true); setSaved(false); setError("");
+    setDraftNote("Draft added to Headline and About you. Edit it, then save.");
+  }
+  function focus(key: Key) {
+    const target = key === "links" ? "instagram" : key;
+    formRef.current?.querySelector<HTMLElement>(`[name="${target}"]`)?.focus();
   }
   async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(""); setSaved(false);
-    const parsed = creatorProfileSchema.safeParse(profile);
-    if (!parsed.success) { setError(parsed.error.issues[0]?.message || "Complete your profile"); return; }
-    setBusy(true);
+    event.preventDefault(); setAttempted(true); setFailure("");
+    const found = problemsOf(profile, needsConsent, consent);
+    if (found.size) { requestAnimationFrame(() => document.getElementById("profile-problems")?.focus()); return; }
+    setState("saving");
     try {
-      const response = await fetch("/api/job-board/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...parsed.data, searchable }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not save profile");
-      setShareId(result.shareId); setPublicSlug(result.publicSlug); setSavedSearchable(Boolean(result.searchable)); setSaved(true);
-    } catch (error) { setError(error instanceof Error ? error.message : "Could not save profile"); }
-    finally { setBusy(false); }
+      const response = await fetch("/api/job-board/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...creatorProfileSchema.parse(profile), searchable }) });
+      const result = await response.json().catch(() => ({})) as { error?: string; shareId?: string; publicSlug?: string | null; searchable?: boolean };
+      if (!response.ok) { setFailure(result.error || ""); setState("failed"); return; }
+      setShareId(result.shareId); setPublicSlug(result.publicSlug); setSavedSearchable(Boolean(result.searchable));
+      setState("saved"); setAttempted(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch {
+      // A network failure: the browser's own wording isn't meant for people, so use ours.
+      setFailure(""); setState("failed");
+    }
   }
-  return <div className="space-y-8"><ProfileAccountHeader email={accountEmail} name={accountName} hasProfile={Boolean(shareId)} /><div className="grid lg:grid-cols-2 gap-8 items-start"><form onSubmit={save} className="min-w-0 space-y-5 rounded-[28px] border border-peach-200 bg-surface p-5 shadow-warm sm:p-8">
-    <h2 className="text-2xl">{shareId ? "Edit your creator details" : "Your creator details"}</h2>
-    <p className="text-sm text-warm-gray-600">Add your details, generate a draft, and edit it before saving. We only use the facts you provide.</p>
-    {([["name", "Name", 100], ["location", "Location (optional)", 160], ["niches", "Content niches (optional)", 300]] as const).map(([key, label, max]) => <label key={key} className="block text-sm font-semibold text-warm-gray-800">{label}<input value={profile[key]} onChange={e => update(key, e.target.value)} required={key === "name"} maxLength={max} className={input} /></label>)}
-    <label className="block text-sm font-semibold text-warm-gray-800">Tell us about your work<textarea value={brief} onChange={e => setBrief(e.target.value)} maxLength={1600} rows={4} placeholder="What do you create? Which products or styles do you work with? Add relevant experience in your own words." className={input} /></label>
-    <button type="button" onClick={generate} className="inline-flex min-h-12 w-full items-center justify-center rounded-full border-[1.5px] border-dashed border-peach-line bg-tint px-5 font-semibold text-clay hover:border-solid hover:bg-peach-100 sm:w-auto">{generated ? "Regenerate profile draft" : "Generate my profile"}</button>
-    <label className="block text-sm font-semibold text-warm-gray-800">Headline<input value={profile.headline} onChange={e => update("headline", e.target.value)} required maxLength={160} className={input} /></label>
-    <label className="block text-sm font-semibold text-warm-gray-800">About you<textarea value={profile.bio} onChange={e => update("bio", e.target.value)} required minLength={20} maxLength={2000} rows={5} className={input} /></label>
-    {([["instagram", "Instagram URL"], ["tiktok", "TikTok URL"], ["youtube", "YouTube URL"], ["portfolio", "Portfolio or work samples URL"]] as const).map(([key, label]) => <label key={key} className="block text-sm font-semibold text-warm-gray-800">{label}<input type="url" value={profile[key]} onChange={e => update(key, e.target.value)} maxLength={2000} placeholder="https://" className={input} /></label>)}
-    <p className="text-sm text-warm-gray-600">Add at least one social or portfolio link.</p>
-    <label className="block text-sm font-semibold text-warm-gray-800">Availability (optional)<input value={profile.availability} onChange={e => update("availability", e.target.value)} maxLength={300} placeholder="For example: available for two projects in November" className={input} /></label>
-    <label className="flex items-start gap-3 rounded-2xl bg-tint p-4 text-sm text-warm-gray-700"><input type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-coral-dark" />I agree to create a profile accessible to anyone with its link and share it with employers when I apply. My email stays off the profile page.</label>
-    <label className="flex items-start gap-3 rounded-2xl border-[1.5px] border-field-line p-4 text-sm text-warm-gray-700"><input type="checkbox" checked={searchable} onChange={e => { setSearchable(e.target.checked); setSaved(false); }} className="mt-0.5 size-5 shrink-0 accent-coral-dark" /><span><span className="block font-semibold text-warm-gray-900">List me in the UGC creator directory (optional)</span>Brands can find your profile on ugc.community/ugc-creators, and search engines like Google can show it in results. Your email stays private. You can turn this off at any time; search engines may take a few weeks to drop the page.</span></label>
-    {error && <p role="alert" className="rounded-2xl bg-error-soft px-4 py-3 text-sm font-medium text-error">{error}</p>}
-    {saved && <p role="status" className="rounded-2xl bg-success-soft px-4 py-3 text-sm font-medium text-success">Profile saved. You can now quick apply to email-enabled jobs.</p>}
-    <button disabled={busy} className="primary-action inline-flex min-h-13 w-full items-center justify-center rounded-full px-7 text-base font-semibold shadow-[0_10px_26px_rgba(255,107,149,0.3)] disabled:opacity-50 sm:w-auto">{busy ? "Saving…" : shareId ? "Save profile changes" : "Create my quick-apply profile"}</button>
-  </form><div className="min-w-0 space-y-4"><p className="flex items-center gap-2 text-[13px] font-semibold text-warm-gray-600"><span aria-hidden="true" className="size-2 rounded-full bg-sun" />Live preview · what brands see</p><CreatorProfileView profile={profile} />{savedSearchable && publicSlug && <a href={`/ugc-creators/${publicSlug}`} className="inline-flex min-h-11 items-center font-semibold text-clay underline underline-offset-4">View your public directory page</a>}{shareId && <a href={`/creator-profile/${shareId}`} className="inline-flex min-h-11 items-center font-semibold text-clay underline underline-offset-4">View saved profile</a>}<p className="text-sm text-warm-gray-600">Future applications use your latest saved profile. Applications already submitted keep their original details.</p><a href="/jobs" className="inline-block underline">Browse jobs</a></div></div></div>;
+
+  if (state === "saved" && shareId) {
+    const shareUrl = `${typeof window === "undefined" ? "" : window.location.origin}/creator-profile/${shareId}`;
+    return <section aria-labelledby="saved-heading" className={`${card} grid grid-cols-[repeat(auto-fit,minmax(min(100%,460px),1fr))] overflow-hidden`}>
+      <div className="p-6 sm:p-9">
+        <p role="status" className="mb-6 flex items-center gap-3 rounded-[10px] bg-[#E9F8EE] px-4 py-3 text-sm text-[#0F5C2E] dark:bg-[#12291D] dark:text-[#8FE0B5]"><Check size={18} aria-hidden="true" className="shrink-0" />Profile saved. You can now quick apply to email-enabled jobs.</p>
+        <h2 id="saved-heading" className="mb-2 text-[26px] tracking-[-0.03em]">You’re ready to apply</h2>
+        <p className="mb-5 text-[15px] text-warm-gray-600">Future applications use your latest saved profile. Applications already submitted keep their original details.</p>
+        <div className="mb-6 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-3 rounded-[10px] border border-field-line px-3.5 py-3">
+            <span className="min-w-0"><span className="block text-sm font-medium">Shareable link</span><a href={`/creator-profile/${shareId}`} className="block truncate font-mono text-[13px] text-warm-gray-600 hover:underline">{shareUrl.replace(/^https?:\/\//, "")}</a></span>
+            <button type="button" className={`${secondary} h-9 shrink-0`} onClick={() => navigator.clipboard?.writeText(shareUrl).then(() => setCopied(true), () => {})}>{copied ? <><Check size={14} aria-hidden="true" />Copied</> : <><Copy size={14} aria-hidden="true" />Copy</>}</button>
+          </div>
+          <div className={`flex items-center justify-between gap-3 rounded-[10px] border px-3.5 py-3 ${savedSearchable ? "border-[#FFC2D2] bg-[#FFF7F4] dark:border-[#5A2A3A] dark:bg-[#2A1C18]" : "border-field-line"}`}>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">{savedSearchable ? "Listed in the creator directory" : "Not listed in the creator directory"}</span>
+              {savedSearchable && publicSlug ? <a href={`/ugc-creators/${publicSlug}`} className="block truncate font-mono text-[13px] text-[#C4265F] underline underline-offset-[3px] dark:text-[#FF8FB0]">ugc.community/ugc-creators/{publicSlug}</a>
+                : <span className="block text-[13px] text-warm-gray-600">Only brands you apply to see it. Turn it on any time.</span>}
+            </span>
+            <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full ${savedSearchable ? "bg-[#E0457B]" : "bg-[#E4CFC6]"}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white ${savedSearchable ? "right-0.5" : "left-0.5"}`} /></span>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {returnTo ? <a href={returnTo} className={primary}>Back to your application</a> : <Link href="/jobs" className={primary}>Browse jobs</Link>}
+          <button type="button" className={secondary} onClick={() => setState("editing")}>Keep editing</button>
+        </div>
+      </div>
+      <div className="flex items-center justify-center border-field-line bg-[linear-gradient(160deg,#FFF3E4_0%,#FFE4DC_100%)] p-6 sm:p-9 dark:bg-none dark:bg-warm-white min-[920px]:border-l">
+        <div className="w-full max-w-[360px]"><PreviewCard profile={profile} shadow /></div>
+      </div>
+    </section>;
+  }
+
+  const listed = [...problems.keys()];
+  return <div className="flex flex-wrap items-start gap-7">
+    <form ref={formRef} onSubmit={save} noValidate className="flex min-w-0 flex-[999_1_600px] flex-col gap-4">
+      {listed.length > 0 && <section id="profile-problems" tabIndex={-1} role="alert" className="flex items-start gap-2.5 rounded-[12px] border border-[#F5C2C4] bg-[#FFF5F5] px-[18px] py-3.5 text-sm text-[#A51D26] dark:border-[#5A2A2D] dark:bg-[#2A1517] dark:text-[#FF8A8F]">
+        <AlertCircle size={18} aria-hidden="true" className="mt-px shrink-0" />
+        <span>{listed.length === 1 ? "1 thing" : `${listed.length} things`} to fix: {listed.map((key, index) => <span key={key}>{index ? index === listed.length - 1 ? " and " : ", " : ""}<button type="button" onClick={() => focus(key)} className="underline underline-offset-[3px]">{LABEL[key] || key}</button></span>)}.</span>
+      </section>}
+
+      <section aria-labelledby="about-work" className={`${card} px-6 py-[22px]`}>
+        <h2 id="about-work" className="mb-3.5 text-lg">Tell us about your work</h2>
+        <div className="mb-3.5 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
+          <label className={label}>Name<input name="name" value={profile.name} onChange={e => update("name", e.target.value)} maxLength={100} autoComplete="name" className={field} {...aria("name")} />{err("name") && <Err id="name-err">{err("name")!}</Err>}</label>
+          <label className={label}>Location <span className={optional}>(optional)</span><input name="location" value={profile.location} onChange={e => update("location", e.target.value)} maxLength={160} placeholder="Austin, TX" className={field} /></label>
+          <label className={label}>Niches <span className={optional}>(optional)</span><input name="niches" value={profile.niches} onChange={e => update("niches", e.target.value)} maxLength={300} placeholder="Skincare, lifestyle" className={field} /></label>
+        </div>
+        <label className={label}>A few lines about what you make<textarea name="brief" value={brief} onChange={e => setBrief(e.target.value)} maxLength={1600} rows={3} placeholder="What you film, your style, how fast you deliver. Only facts you’re happy for brands to read." className={field} /></label>
+        <div className="mt-3 flex flex-wrap items-center gap-2.5">
+          <button type="button" onClick={generate} className={secondary}><Sparkles size={15} aria-hidden="true" />{profile.headline || profile.bio ? "Regenerate the draft" : "Generate a draft"}</button>
+          <span role="status" className="text-[13px] text-warm-gray-600">{draftNote || "Fills the headline and About you. Nothing is saved until you save."}</span>
+        </div>
+      </section>
+
+      <section aria-label="Your profile" className={`${card} flex flex-col gap-4 px-6 py-[22px]`}>
+        <div>
+          <label className={label}>Headline<input name="headline" value={profile.headline} onChange={e => update("headline", e.target.value)} maxLength={160} className={field} {...aria("headline")} /></label>
+          {err("headline") ? <Err id="headline-err">{err("headline")!}</Err> : <p className="mt-1 text-right font-mono text-xs text-warm-gray-500">{profile.headline.length} / 160</p>}
+        </div>
+        <div>
+          <label className={label}>About you<textarea name="bio" value={profile.bio} onChange={e => update("bio", e.target.value)} maxLength={2000} rows={5} className={field} {...aria("bio")} /></label>
+          {err("bio") ? <Err id="bio-err">{err("bio")!}</Err> : <p className="mt-1 text-right font-mono text-xs text-warm-gray-500">{profile.bio.length} / 2,000</p>}
+        </div>
+        <div>
+          <span className={label}>Availability calendar <span className={optional}>(optional)</span></span>
+          {calendar === undefined ? <p className="mt-1.5 rounded-[10px] border border-dashed border-field-line px-4 py-3 text-[13px] text-warm-gray-600">Save your profile first, then paint the days you can take work.</p>
+            : <Link href="/apply-profile/availability" className="mt-1.5 flex flex-wrap items-center gap-3.5 rounded-[10px] border border-field-line bg-surface px-4 py-3.5 hover:border-field-line-strong">
+              <span aria-hidden="true" className="grid grid-cols-[repeat(7,14px)] gap-[3px]">{(calendar?.strip || Array(14).fill(null)).map((kind, index) => <span key={index} className={`h-3.5 rounded-[3px] ${STRIP[kind || "none"]}`} />)}</span>
+              <span className="min-w-0 flex-[1_1_200px]"><span className="block text-[15px] font-semibold">{calendar?.next ? `Next opening ${calendar.next}` : calendar ? "No open days yet" : "Set up your calendar"}</span><span className="block text-[13px] text-warm-gray-600">{calendar?.summary || "Show brands when you can take work, in their time zone."}</span></span>
+              <span className={`${secondary} h-9`}>{calendar ? "Edit calendar" : "Set up"}</span>
+            </Link>}
+        </div>
+        <label className={label}>Availability note <span className={optional}>(optional)</span><input name="availability" value={profile.availability} onChange={e => update("availability", e.target.value)} maxLength={300} placeholder="For example: open for two projects in January" className={field} /></label>
+        <fieldset aria-describedby={err("links") ? "links-err" : undefined}>
+          <legend className={`${label} mb-1.5`}>Work links</legend>
+          {err("links") ? <Err id="links-err">{err("links")!}</Err> : <p className="text-[13px] text-warm-gray-600">At least one social or portfolio link.</p>}
+          <div className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
+            {LINKS.map(([key, name, placeholder]) => <div key={key}>
+              <label className="block text-[13px] text-warm-gray-900">{name}<input name={key} type="url" inputMode="url" value={profile[key]} onChange={e => update(key, e.target.value)} maxLength={2000} placeholder={placeholder} className={field} {...aria(err(key) ? key : err("links") ? "links" : key)} /></label>
+              {err(key) && <Err id={`${key}-err`}>{err(key)!}</Err>}
+            </div>)}
+          </div>
+        </fieldset>
+        {needsConsent && <div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-field-line bg-warm-white p-3.5 text-sm">
+            <input name="consent" type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-px size-[18px] shrink-0 accent-[#E0457B]" {...aria("consent")} />
+            <span>I agree to create a profile anyone with its link can open, and to share it with the brands I apply to. My email stays off the profile page.</span>
+          </label>
+          {err("consent") && <Err id="consent-err">{err("consent")!}</Err>}
+        </div>}
+        <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-field-line bg-warm-white p-3.5">
+          <input type="checkbox" checked={searchable} onChange={e => setSearchable(e.target.checked)} className="mt-px size-[18px] shrink-0 accent-[#E0457B]" />
+          <span><span className="block text-sm font-medium">List me in the UGC creator directory <span className={optional}>(optional)</span></span>
+            <span className="block text-[13px] text-warm-gray-600">Brands can find your profile, and search engines like Google can show it. Your email stays private. Turning it off later can take search engines a few weeks to catch up.</span></span>
+        </label>
+      </section>
+
+      <div className={`${card} overflow-hidden`}>
+        {state === "failed" && <p role="alert" className="border-b border-[#F5C2C4] bg-[#FFF5F5] px-[18px] py-3 text-sm text-[#A51D26] dark:border-[#5A2A2D] dark:bg-[#2A1517] dark:text-[#FF8A8F]">{failure || "We couldn’t save your profile. Your edits are still here. Please try again."}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-[18px] py-3.5">
+          <span role="status" className="text-[13px] text-warm-gray-600">{state === "saving" ? "Saving…" : state === "failed" ? "Not saved" : "Future applications use your latest saved profile."}</span>
+          <button type="submit" disabled={state === "saving"} className={`${primary} ${state === "saving" ? "cursor-progress opacity-85" : ""}`}>
+            {state === "saving" ? <><LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" />Saving…</> : state === "failed" ? "Try again" : shareId ? "Save profile" : "Create my profile"}
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <aside aria-label="Live preview" className="w-full min-w-0 flex-[1_1_320px] md:max-w-[380px] lg:sticky lg:top-24">
+      <p className="mb-2.5 font-mono text-xs text-warm-gray-600">Live preview · what brands see</p>
+      <PreviewCard profile={profile} />
+      {shareId && <p className="mt-3 text-[13px]"><a href={`/creator-profile/${shareId}`} className="text-warm-gray-700 underline underline-offset-4">Open your saved profile</a>{savedSearchable && publicSlug && <> · <a href={`/ugc-creators/${publicSlug}`} className="text-warm-gray-700 underline underline-offset-4">directory page</a></>}</p>}
+    </aside>
+  </div>;
 }

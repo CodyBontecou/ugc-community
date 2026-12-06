@@ -50,7 +50,8 @@ export async function saveCreatorProfile(db: D1Database, userId: string, input: 
 }
 
 /** A profile that is public in search: opted in, with an active account. Suspended or deleted accounts never show. */
-const PUBLIC_CREATOR = `FROM board_creator_profiles p JOIN users u ON u.id=p.user_id WHERE p.searchable=1 AND p.public_slug IS NOT NULL AND u.status='active'`;
+/** Creators who opted in to the public directory, with an active account. Shared by every public listing of creators. */
+export const PUBLIC_CREATOR = `FROM board_creator_profiles p JOIN users u ON u.id=p.user_id WHERE p.searchable=1 AND p.public_slug IS NOT NULL AND u.status='active'`;
 
 export async function publicCreator(db: D1Database, slug: string) {
   if (!/^[a-z0-9-]{1,60}$/.test(slug)) return null;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BROWSER_EVENTS, SOURCES, SESSION_COOKIE, analyticsPath } from "./browser";
 import { DESIGN_EXPERIMENT } from "../experiments/design";
+import { EMAIL_SOURCES } from "../email-list/lists";
 export { CONSENT_KEY, REGION_KEY, OPT_IN_COUNTRIES, regionRule, SESSION_COOKIE, SESSION_SECONDS, RETENTION_DAYS, BROWSER_EVENTS, SERVER_EVENTS, SOURCES, analyticsPath, referralSource } from "./browser";
 export type { Source, Device, BrowserEvent, ServerEvent, RegionRule, ConsentMode } from "./browser";
 
@@ -10,7 +11,9 @@ export const propertiesSchema = z.object({
   sample: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
   jobId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
   destination: z.enum(["external", "email", "profile", "jobs", "post-job", "sign-in", "sign-up", "other"]).optional(),
-  form: z.enum(["search", "profile", "application", "job", "sign-in", "sign-up", "contact"]).optional(),
+  form: z.enum(["search", "profile", "application", "job", "sign-in", "sign-up", "contact", "email"]).optional(),
+  // Which sign-up spot an email list sign-up came from (never the address).
+  placement: z.enum(EMAIL_SOURCES).optional(),
   depth: z.union([z.literal(25), z.literal(50), z.literal(75), z.literal(100)]).optional(),
   seconds: z.number().int().min(0).max(60).optional(),
   hasQuery: z.boolean().optional(),

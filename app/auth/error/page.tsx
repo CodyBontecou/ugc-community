@@ -31,7 +31,7 @@ function AuthErrorContent() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="w-full max-w-md bg-surface rounded-[--radius-xl] p-8 shadow-lg border border-warm-gray-100 text-center"
+        className="w-full max-w-md bg-surface rounded-[12px] p-8 shadow-lg border border-warm-gray-100 text-center"
       >
         <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-6">
           <UserX className="w-8 h-8 text-red-500" />
@@ -49,7 +49,7 @@ function AuthErrorContent() {
         )}
         <Link
           href="/sign-in"
-          className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 bg-gradient-to-r from-coral-dark to-rose text-white font-medium rounded-[--radius-md] hover:opacity-90 transition-opacity"
+          className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 bg-gradient-to-r from-coral-dark to-rose text-white font-medium rounded-[8px] hover:opacity-90 transition-opacity"
         >
           Try Again
           <ArrowRight className="w-4 h-4" />

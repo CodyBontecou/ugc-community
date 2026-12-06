@@ -4,12 +4,16 @@ import { applicantSession } from "@/lib/job-board/applicant-access";
 import { boardBindings } from "@/lib/job-board/access";
 import { ApplicationError, submitApplication } from "@/lib/job-board/applications";
 import { sendApplicationEmail } from "@/lib/job-board/application-email";
+import { emailCalendar } from "@/lib/job-board/availability-links";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 export async function POST(request: Request, context: { params: Promise<{ jobId: string }> }) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
   try {
     const user = await applicantSession();
-    const application = await submitApplication((await boardBindings()).JOB_BOARD, user, (await context.params).jobId, await readBody(request, 16_000), sendApplicationEmail);
+    const db = (await boardBindings()).JOB_BOARD;
+    // Looked up only when the email goes out; a calendar that can't be read just leaves the line off.
+    const send: typeof sendApplicationEmail = async (application, profile) => sendApplicationEmail(application, profile, await emailCalendar(db, user.id));
+    const application = await submitApplication(db, user, (await context.params).jobId, await readBody(request, 16_000), send);
     if (application.status === "sent") await recordOutcome(request, "application_sent", "/jobs/:id/apply", { jobId: (await context.params).jobId }, application.id);
     return Response.json({ id: application.id, status: application.status });
   } catch (error) {

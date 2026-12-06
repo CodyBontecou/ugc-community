@@ -27,7 +27,7 @@ export const BROWSER_EVENTS = [
   "source_click", "navigation_click", "form_start", "form_submit", "form_error",
   "job_search", "profile_draft", "application_preview",
 ] as const;
-export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted"] as const;
+export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed"] as const;
 export const SOURCES = ["direct", "internal", "chatgpt", "perplexity", "claude", "copilot", "gemini", "google", "bing", "social", "other"] as const;
 export type Source = typeof SOURCES[number];
 export type Device = "mobile" | "tablet" | "desktop";

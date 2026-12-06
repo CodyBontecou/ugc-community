@@ -523,7 +523,7 @@ export function UnifiedTable() {
             <>
               <div className="fixed inset-0 z-40" onClick={() => { setActionMenuOpen(null); setActionMenuPosition(null); }} />
               <div
-                className="fixed w-48 bg-surface rounded-[--radius-lg] shadow-lg border border-warm-gray-200 py-1 z-50"
+                className="fixed w-48 bg-surface rounded-[12px] shadow-lg border border-warm-gray-200 py-1 z-50"
                 style={{ top: actionMenuPosition.top, left: actionMenuPosition.left }}
               >
                 {record.status !== "active" && (
@@ -706,7 +706,7 @@ export function UnifiedTable() {
         </button>
       </div>
 
-      <div className="bg-surface rounded-[--radius-xl] border border-warm-gray-200 overflow-hidden">
+      <div className="bg-surface rounded-[12px] border border-warm-gray-200 overflow-hidden">
         {/* Type filter tabs */}
         <div className="flex border-b border-warm-gray-200">
           {typeFilterTabs.map((tab) => (
@@ -733,13 +733,13 @@ export function UnifiedTable() {
               placeholder="Search by name, email, or handle..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-warm-gray-200 rounded-[--radius-md] text-sm focus:outline-none focus:ring-2 focus:ring-coral/20 focus:border-coral"
+              className="w-full pl-10 pr-4 py-2 border border-warm-gray-200 rounded-[8px] text-sm focus:outline-none focus:ring-2 focus:ring-coral/20 focus:border-coral"
             />
           </div>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 border border-warm-gray-200 rounded-[--radius-md] text-sm focus:outline-none focus:ring-2 focus:ring-coral/20 focus:border-coral"
+            className="px-3 py-2 border border-warm-gray-200 rounded-[8px] text-sm focus:outline-none focus:ring-2 focus:ring-coral/20 focus:border-coral"
           >
             <option value="all">All statuses</option>
             {availableStatuses.map((status) => (
@@ -751,7 +751,7 @@ export function UnifiedTable() {
           <select
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value as SortOrder)}
-            className="px-3 py-2 border border-warm-gray-200 rounded-[--radius-md] text-sm focus:outline-none focus:ring-2 focus:ring-coral/20 focus:border-coral"
+            className="px-3 py-2 border border-warm-gray-200 rounded-[8px] text-sm focus:outline-none focus:ring-2 focus:ring-coral/20 focus:border-coral"
           >
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>

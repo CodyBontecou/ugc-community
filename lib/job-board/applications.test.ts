@@ -156,6 +156,6 @@ test("dashboard history is private to its creator and keeps submitted job snapsh
   assert.equal(history.length, 1);
   assert.equal(history[0].job_title, "Skincare launch");
   assert.equal(history[0].company, "Brand");
-  assert.equal(applicationStatusLabel(history[0]), "Sent to email provider");
+  assert.equal(applicationStatusLabel(history[0]), "Sent");
   assert.deepEqual(await listCreatorApplications(db, "another-history-owner"), []);
 });

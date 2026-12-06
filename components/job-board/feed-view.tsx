@@ -1,8 +1,9 @@
 import Link from "@/components/public/link";
-import { ArrowLeft, ArrowRight, ChevronDown, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Search, X } from "lucide-react";
 import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-board/search";
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { JobTable } from "./job-table";
+import { EmailSignup } from "@/components/email/email-signup";
 
 // Rendered as static HTML by the public Worker: every control works as a plain link or form submit.
 export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: "/" | "/jobs" }) {
@@ -10,66 +11,73 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
     ...(filters.q ? [{ key: "q", label: `Search: ${filters.q}` }] : []),
     ...(filters.pay ? [{ key: "pay", label: PAY_LABELS[filters.pay] }] : []),
   ];
-  const filterUrl = (remove?: string, page?: number) => {
+  const url = (next: { q?: string; pay?: string; page?: number }) => {
     const query = new URLSearchParams();
-    for (const key of ["q", "pay"] as const) if (filters[key] && key !== remove) query.set(key, filters[key]);
-    if (page && page > 1) query.set("page", String(page));
+    if (next.q) query.set("q", next.q);
+    if (next.pay) query.set("pay", next.pay);
+    if (next.page && next.page > 1) query.set("page", String(next.page));
     return `${basePath}${query.size ? `?${query}` : ""}#jobs`;
   };
-  const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-deep";
-  const controlClass = `h-12 min-w-0 w-full rounded-2xl border-[1.5px] border-field-line bg-field px-4 text-base text-warm-gray-800 hover:border-peach-300 ${focusRing}`;
+  const filterUrl = (remove?: string, page?: number) => url({ q: remove === "q" ? undefined : filters.q, pay: remove === "pay" ? undefined : filters.pay, page });
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
+  const pill = "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px]";
+  const pageLink = "inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-field-line bg-surface px-3 text-[13px] text-warm-gray-900 hover:bg-peach-100";
 
   return (
-    <section id="jobs" aria-label="Browse UGC opportunities" className="relative z-[1] scroll-mt-28 pb-16">
-      <div className="container max-w-6xl max-sm:px-3">
-        <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1 text-sm scrollbar-hide max-sm:-mx-3 max-sm:px-4" aria-label="Popular job filters">
-          <span className="mr-1 shrink-0 text-[13px] text-warm-gray-600">Jump into</span>
-          {[
-            { label: "All jobs", count: counts?.total, show: true, query: "", active: !activeFilters.length },
-            { label: "Guaranteed cash", count: counts?.cash, show: !counts || counts.cash > 0 || filters.pay === "cash", query: "?pay=cash", active: filters.pay === "cash" && !filters.q },
-          ].filter(filter => filter.show).map(({ label, count, query, active }) => (
-            <Link prefetch={false} key={label} href={`${basePath}${query}#jobs`} aria-current={active ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium ${focusRing} ${active ? "border-ink bg-ink text-on-ink" : "border-peach-300/70 bg-surface/85 text-warm-gray-700 hover:bg-peach-100"}`}>
-              {label}{count !== undefined && <span className={`rounded-full px-2 py-px text-xs tabular-nums ${active ? "bg-on-ink/15 text-on-ink" : "bg-peach-100 text-clay"}`}>{count}</span>}
-            </Link>
-          ))}
+    <section id="jobs" aria-label="Browse UGC opportunities" className="relative z-[1] scroll-mt-20">
+      <div className="mx-auto max-w-[1200px] px-4 pb-6 pt-10 sm:px-6 sm:pt-14">
+        {basePath === "/" && <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="mb-1.5 text-[32px]">Open jobs</h2>
+            <p className="text-[15px] text-warm-gray-600">The details up front, the full brief one click away.</p>
+          </div>
+          <Link prefetch={false} href="/post-job" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-900">Post a free job <span aria-hidden="true">→</span></Link>
+        </div>}
+
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <form key={JSON.stringify([filters.q, filters.pay])} action={`${basePath}#jobs`} role="search" className="relative min-w-0 flex-[1_1_280px] sm:max-w-[360px]">
+            <label><span className="sr-only">Search jobs</span>
+              <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-warm-gray-500" />
+              <input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} autoComplete="off" placeholder="Search briefs, brands, platforms…" className="h-10 w-full rounded-[6px] border border-field-line bg-surface pl-9 pr-3 text-sm text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong max-sm:h-11 max-sm:text-base" />
+            </label>
+            {filters.pay && <input type="hidden" name="pay" value={filters.pay} />}
+            <button type="submit" className="sr-only">Search jobs</button>
+          </form>
+          <nav aria-label="Compensation" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0">
+            {[{ value: "", label: "All jobs", count: counts?.total }, ...PAY_TYPES.filter(type => type !== "unspecified").map(type => ({ value: type as string, label: PAY_LABELS[type], count: type === "cash" ? counts?.cash : undefined }))].map(({ value, label, count }) => {
+              const active = (filters.pay || "") === value;
+              return <Link prefetch={false} key={label} href={url({ q: filters.q, pay: value })} aria-current={active ? "page" : undefined} className={`${pill} ${active ? "sunset-badge border-peach-line font-semibold" : "border-field-line bg-surface text-warm-gray-900 hover:bg-peach-100"}`}>{label}{count !== undefined && <span className="font-mono text-xs opacity-70">{count}</span>}</Link>;
+            })}
+          </nav>
         </div>
 
-        <div className="overflow-hidden rounded-[28px] border border-peach-200 bg-surface shadow-warm">
-          <form key={JSON.stringify([filters.q, filters.pay])} action={`${basePath}#jobs`} role="search" className="grid gap-2.5 bg-gradient-to-b from-field to-surface p-3.5 sm:p-5 lg:grid-cols-[minmax(0,1fr)_210px_auto] lg:items-center">
-            <label className="min-w-0">
-              <span className="sr-only">Search opportunities</span>
-              <span className="relative block"><Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-[15px] text-clay" /><input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} placeholder="Search roles, brands, keywords…" className={`${controlClass} pl-11`} /></span>
-            </label>
-            <label className="relative min-w-0">
-              <span className="sr-only">Compensation</span>
-              <select name="pay" defaultValue={filters.pay} className={`${controlClass} appearance-none pr-10 forced-colors:appearance-auto`}>
-                <option value="">All pay types</option>{PAY_TYPES.map(type => <option key={type} value={type}>{PAY_LABELS[type]}</option>)}
-              </select>
-              <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-warm-gray-600 forced-colors:hidden" />
-            </label>
-            <button className={`primary-action inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-6 text-[15px] font-semibold ${focusRing}`}>Search jobs</button>
-          </form>
+        {activeFilters.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-warm-gray-600">
+          <span>{result ? <><span className="font-mono font-medium text-warm-gray-900">{result.total}</span> {result.total === 1 ? "job" : "jobs"} found</> : "Filters"}</span>
+          {activeFilters.map(filter => <Link prefetch={false} key={filter.key} href={filterUrl(filter.key)} aria-label={`Remove ${filter.label} filter`} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-field-line bg-surface px-2.5 hover:bg-peach-100"><span className="truncate">{filter.label}</span><X size={12} aria-hidden="true" className="shrink-0" /></Link>)}
+          <Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex min-h-7 items-center px-1 font-medium text-warm-gray-900 underline underline-offset-4">Clear all</Link>
+        </div>}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-peach-100 px-4 py-3 text-[13px] text-warm-gray-600 sm:px-6">
-            <p>{result ? <><span className="font-semibold tabular-nums text-warm-gray-900">{result.total}</span> {result.total === 1 ? "opportunity" : "opportunities"}{activeFilters.length > 0 ? " found" : " to explore"} · featured first, then newest</> : "UGC opportunities"}</p>
-            {activeFilters.length > 0 && <div className="flex flex-wrap items-center gap-2">{activeFilters.map(filter => <Link prefetch={false} key={filter.key} href={filterUrl(filter.key)} aria-label={`Remove ${filter.label} filter`} className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full bg-peach-100 px-3 text-[13px] font-medium text-clay hover:bg-peach-200"><span className="truncate">{filter.label}</span><X size={12} aria-hidden="true" className="shrink-0" /></Link>)}<Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex min-h-8 items-center px-1 font-semibold text-clay hover:underline">Clear all</Link></div>}
-          </div>
-
-          {!result ? <div role="alert" className="border-t border-peach-100 px-6 py-14 text-center"><h2 className="mb-3 text-3xl">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div> : !result.jobs.length ? activeFilters.length ? <div className="border-t border-peach-100 px-6 py-14 text-center">
-            <h2 className="mb-3 text-3xl">No matching opportunities</h2>
-            <p className="mx-auto mb-6 max-w-md text-sm text-warm-gray-600">Try another keyword or clear your filters.</p>
-            <Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex min-h-11 items-center rounded-full border border-warm-gray-200 px-5 text-sm font-medium hover:bg-peach-100">Clear filters</Link>
+        <div className="overflow-hidden rounded-[12px] border border-field-line bg-surface">
+          {!result ? <div role="alert" className="px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-medium tracking-normal">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div> : !result.jobs.length ? activeFilters.length ? <div className="px-5 py-12 text-center">
+            <h2 className="mb-1.5 text-[15px] font-medium tracking-normal">No jobs match these filters</h2>
+            <p className="mb-4 text-sm text-warm-gray-600">Try another pay type, or clear the search. New briefs arrive every week.</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex h-10 items-center rounded-[6px] border border-field-line bg-surface px-3.5 text-sm hover:bg-peach-100">Clear All</Link>
+              <a href="#alerts" className="inline-flex h-10 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Email Me New Jobs</a>
+            </div>
           </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} />}
 
-          {result && result.total > result.pageSize && <nav aria-label="Job pagination" className="flex items-center justify-between gap-2 border-t border-peach-100 px-3 py-3 text-sm sm:px-6">
-            {result.page > 1 ? <Link prefetch={false} href={filterUrl(undefined, result.page - 1)} className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-field-line bg-surface px-4 font-medium hover:bg-peach-100"><ArrowLeft size={15} aria-hidden="true" />Previous</Link> : <span className="inline-flex min-h-11 items-center gap-2 px-4 text-warm-gray-400"><ArrowLeft size={15} aria-hidden="true" />Previous</span>}
-            <span className="tabular-nums text-warm-gray-600">Page {result.page} of {pages}</span>
-            {result.page * result.pageSize < result.total ? <Link prefetch={false} href={filterUrl(undefined, result.page + 1)} className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-field-line bg-surface px-4 font-medium hover:bg-peach-100">Next<ArrowRight size={15} aria-hidden="true" /></Link> : <span className="inline-flex min-h-11 items-center gap-2 px-4 text-warm-gray-400">Next<ArrowRight size={15} aria-hidden="true" /></span>}
-          </nav>}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px] text-warm-gray-600 sm:px-5">
+            <span>Free to browse · Reviewed before publication · Quick apply by email where accepted</span>
+            {result && result.total > result.pageSize && <nav aria-label="Job pagination" className="flex items-center gap-2">
+              {result.page > 1 ? <Link prefetch={false} href={filterUrl(undefined, result.page - 1)} className={pageLink}><ArrowLeft size={14} aria-hidden="true" />Previous</Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400"><ArrowLeft size={14} aria-hidden="true" />Previous</span>}
+              <span className="font-mono text-xs">{result.page} / {pages}</span>
+              {result.page * result.pageSize < result.total ? <Link prefetch={false} href={filterUrl(undefined, result.page + 1)} className={pageLink}>Next<ArrowRight size={14} aria-hidden="true" /></Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400">Next<ArrowRight size={14} aria-hidden="true" /></span>}
+            </nav>}
+          </div>
         </div>
-        {basePath === "/jobs" && <p className="mt-5 text-center text-sm"><Link prefetch={false} href="/apply-profile" className="font-medium text-rose-deep underline underline-offset-4">Create your quick-apply profile</Link></p>}
-        <p className="mt-4 text-center text-xs text-warm-gray-600">Free to browse · Reviewed before publication · Quick apply by email where accepted</p>
+        <EmailSignup id="alerts" source="feed" />
+        {basePath === "/jobs" && <p className="mt-5 text-center text-sm"><Link prefetch={false} href="/apply-profile" className="font-medium text-warm-gray-900 underline underline-offset-4">Create your quick-apply profile</Link></p>}
       </div>
     </section>
   );
@@ -92,16 +100,16 @@ export const EMPTY_BOARD_GUIDES = [
 // works and points to guides instead of rendering an empty page (a soft 404).
 function EmptyBoard() {
   return (
-    <div className="border-t border-peach-100 px-6 py-12 sm:px-10">
+    <div className="px-5 py-12 sm:px-10">
       <div className="text-center">
-        <h2 className="mb-3 text-3xl">New opportunities are on the way</h2>
+        <h2 className="mb-2 text-2xl">New opportunities are on the way</h2>
         <p className="mx-auto mb-8 max-w-xl text-sm text-warm-gray-600">We’re reviewing the first briefs. Here’s how the board works and how to get ready before they go live.</p>
       </div>
       <h3 className="sr-only">How the job board works</h3>
       <ol className="mx-auto mb-8 grid max-w-4xl gap-4 text-left sm:grid-cols-3">
         {EMPTY_BOARD_STEPS.map((step, index) => (
-          <li key={step.title} className="rounded-2xl bg-peach-100/60 p-4">
-            <p className="mb-1 text-xs font-semibold tabular-nums text-warm-gray-600">Step {index + 1}</p>
+          <li key={step.title} className="rounded-[8px] border border-field-line p-4">
+            <p className="mb-1 font-mono text-xs text-warm-gray-600">STEP {index + 1}</p>
             <p className="mb-2 text-sm font-semibold text-warm-gray-900">{step.title}</p>
             <p className="text-sm text-warm-gray-600">{step.body}</p>
           </li>
@@ -110,11 +118,11 @@ function EmptyBoard() {
       <div className="mx-auto max-w-4xl text-left">
         <h3 className="mb-3 text-sm font-semibold text-warm-gray-900">Guides for creators and brands</h3>
         <ul className="mb-8 grid gap-2 text-sm sm:grid-cols-2">
-          {EMPTY_BOARD_GUIDES.map(guide => <li key={guide.href}><Link prefetch={false} href={guide.href} className="font-medium text-rose-deep underline underline-offset-4">{guide.label}</Link></li>)}
-          <li><Link prefetch={false} href="/tutorials" className="font-medium text-rose-deep underline underline-offset-4">All UGC guides and tutorials</Link></li>
+          {EMPTY_BOARD_GUIDES.map(guide => <li key={guide.href}><Link prefetch={false} href={guide.href} className="font-medium text-warm-gray-900 underline underline-offset-4">{guide.label}</Link></li>)}
+          <li><Link prefetch={false} href="/tutorials" className="font-medium text-warm-gray-900 underline underline-offset-4">All UGC guides and tutorials</Link></li>
         </ul>
       </div>
-      <p className="text-center text-sm text-warm-gray-600">Hiring a UGC creator? <Link prefetch={false} href="/post-job" className="ms-1 inline-flex min-h-11 items-center rounded-full border border-warm-gray-200 px-5 font-medium text-warm-gray-900 hover:bg-peach-100">Post a free job</Link></p>
+      <p className="text-center text-sm text-warm-gray-600">Hiring a UGC creator? <Link prefetch={false} href="/post-job" className="ms-1 inline-flex h-9 items-center rounded-[6px] border border-field-line px-3.5 font-medium text-warm-gray-900 hover:bg-peach-100">Post a free job</Link></p>
     </div>
   );
 }

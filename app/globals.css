@@ -77,24 +77,29 @@
   --color-night-bright: #F3EFEC;
 
   /* Typography */
-  --font-display: "Instrument Serif", Georgia, serif;
-  --font-body: "Outfit", system-ui, sans-serif;
+  /* Geist everywhere (redesign 2026-12); display and body are the same family. */
+  --font-display: var(--font-geist), "Geist", system-ui, sans-serif;
+  --font-body: var(--font-geist), "Geist", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Border Radius */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
-  --radius-2xl: 40px;
+  /* Precise corners: 6px controls, 8px small panels, 12px cards. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-3xl: 16px;
 
   /* Shadows */
-  --shadow-sm: 0 2px 8px rgba(26, 22, 20, 0.04);
-  --shadow-md: 0 4px 20px rgba(26, 22, 20, 0.08);
-  --shadow-lg: 0 8px 40px rgba(26, 22, 20, 0.12);
-  --shadow-xl: 0 20px 60px rgba(26, 22, 20, 0.16);
-  --shadow-glow: 0 0 60px rgba(255, 107, 149, 0.3);
-  --shadow-warm: 0 24px 60px rgba(184, 67, 46, 0.10);
-  --shadow-glow-hover: 0 20px 40px rgba(255, 107, 149, 0.3);
+  /* Two-layer shadows tinted toward the hue, never neutral grey. */
+  --shadow-sm: 0 1px 2px rgba(122, 52, 18, 0.06);
+  --shadow-md: 0 1px 2px rgba(122, 52, 18, 0.06), 0 8px 24px -8px rgba(122, 52, 18, 0.16);
+  --shadow-lg: 0 1px 2px rgba(122, 52, 18, 0.06), 0 16px 32px -12px rgba(122, 52, 18, 0.22);
+  --shadow-xl: 0 1px 2px rgba(122, 52, 18, 0.06), 0 24px 48px -16px rgba(122, 52, 18, 0.25);
+  --shadow-glow: 0 1px 2px rgba(122, 52, 18, 0.08), 0 6px 16px -4px rgba(255, 107, 149, 0.35);
+  --shadow-warm: 0 1px 2px rgba(122, 52, 18, 0.06), 0 24px 48px -12px rgba(255, 122, 104, 0.28);
+  --shadow-glow-hover: 0 1px 2px rgba(122, 52, 18, 0.08), 0 10px 24px -6px rgba(255, 107, 149, 0.4);
 }
 
 /* =====================================================
@@ -184,11 +189,11 @@
   --color-sky-600: #7DD3FC;
   --color-blue-600: #93C5FD;
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.45);
-  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.5);
-  --shadow-warm: 0 24px 60px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 32px -12px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 48px -16px rgba(0, 0, 0, 0.55);
+  --shadow-warm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.45);
 }
 
 /* The attribute selector outranks the base rule further down. */
@@ -204,16 +209,16 @@ html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
   /* Extend background into safe area on iOS */
-  background: var(--color-peach-100);
+  background: var(--color-warm-white);
   min-height: 100%;
 }
 
 body {
   font-family: var(--font-body);
   font-weight: 400;
-  line-height: 1.6;
-  color: var(--color-warm-gray-800);
-  background: var(--color-cream);
+  line-height: 1.55;
+  color: var(--color-warm-gray-900);
+  background: var(--color-warm-white);
   overflow-x: hidden;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -229,10 +234,12 @@ body {
 @layer base {
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
-    font-weight: 400;
+    font-weight: 600;
     line-height: 1.1;
+    letter-spacing: -0.035em;
     color: var(--color-warm-gray-900);
   }
+  h3, h4, h5, h6 { letter-spacing: -0.02em; }
 }
 
 /* Base layer, like the heading defaults: border, font and transition
@@ -304,6 +311,8 @@ img {
   outline: 2px solid var(--color-rose);
   outline-offset: 2px;
 }
+/* Headings and summaries focused by script (tabindex="-1") can't be tabbed to, so no ring. */
+[tabindex="-1"]:focus-visible { outline: none; }
 
 /* Screen reader only */
 .sr-only {
@@ -324,7 +333,7 @@ img {
 
 /* Gradient text */
 .gradient-text {
-  background: linear-gradient(135deg, #a83b2d, #a92e55);
+  background: linear-gradient(120deg, #E0533F, #D63A73);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -408,14 +417,16 @@ img {
   color: #7A3412;
 }
 
-/* Shared brand gradient for primary actions. */
+/* Shared sunset gradient for the one main action per view. Ink text on the
+   gradient (white on coral fails contrast); approved by the owner 2026-12-05. */
 .primary-action {
-  color: #fff;
-  background: linear-gradient(to right, var(--color-coral), var(--color-rose));
+  color: #1A1614;
+  background: linear-gradient(120deg, var(--color-sun) 0%, var(--color-coral) 50%, var(--color-rose) 100%);
+  box-shadow: var(--shadow-glow);
   transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 @media (hover: hover) {
-  .primary-action:hover { opacity: 0.9; color: #fff; }
+  .primary-action:hover { opacity: 0.9; color: #1A1614; }
 }
 .primary-action:active { transform: scale(0.98); }
 .primary-action:focus-visible { outline-color: var(--color-rose); }
@@ -592,3 +603,29 @@ html[data-analytics-preference="set"] .analytics-consent-prompt:not([data-editin
   :root[data-design="glaze"] .primary-action:hover { opacity: 0.88; color: #1A1411; }
 }
 :root[data-design="glaze"] .primary-action:focus-visible { outline-color: var(--color-rose-deep); }
+
+/* Availability calendar cells (redesign: AvailabilityEditor / AvailabilityShared). */
+.avail-day { position: relative; display: flex; height: 44px; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: space-between; border-radius: 8px; border: 1px solid var(--color-field-line); background: var(--color-surface); padding: 5px 6px; font-size: 13px; color: var(--color-warm-gray-900); text-align: left; touch-action: none; }
+@media (min-width: 640px) { .avail-day { height: 62px; padding: 6px 7px; font-size: 14px; } }
+button.avail-day { cursor: pointer; transition: transform .12s; }
+@media (hover: hover) { button.avail-day:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 4px 10px -6px rgba(122,52,18,.35); } }
+.avail-day:disabled, .avail-day.is-past { cursor: default; background: transparent; border-color: transparent; color: #C9BDB5; }
+.avail-day .h { display: none; font-family: var(--font-mono), ui-monospace, monospace; font-size: 10.5px; font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; }
+@media (min-width: 640px) { .avail-day .h { display: block; } }
+.avail-open { background: #FF9A8B; border-color: #FF9A8B; color: #1A1614; font-weight: 600; }
+.avail-limited { background: #FFF1DC; border: 1px dashed #D9A24A; color: #7A4A00; }
+.avail-booked { background: #3A302B; border-color: #3A302B; color: #FFFFFF; }
+.avail-away { background: repeating-linear-gradient(135deg, #F4EFEC 0 6px, #EAE1DB 6px 12px); border-color: var(--color-field-line); color: #857A70; }
+.avail-un { background: #F4EFEC; border-color: #F4EFEC; color: #857A70; }
+.avail-custom::before { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #1A1614; }
+.avail-booked.avail-custom::before { background: #FFFFFF; }
+.avail-today::after { content: ""; position: absolute; inset: -4px; border: 2px solid #E0457B; border-radius: 11px; pointer-events: none; }
+.avail-sel { box-shadow: 0 0 0 2px var(--color-warm-gray-900); z-index: 1; }
+.avail-sw { display: inline-block; width: 14px; height: 14px; flex-shrink: 0; border-radius: 4px; border: 1px solid var(--color-field-line); }
+[data-theme="dark"] .avail-limited { background: #3A2A12; color: #F5C46B; }
+[data-theme="dark"] .avail-away { background: repeating-linear-gradient(135deg, #2A2320 0 6px, #231D1A 6px 12px); color: #A89B92; }
+[data-theme="dark"] .avail-un { background: #2A2320; border-color: #2A2320; color: #A89B92; }
+[data-theme="dark"] .avail-booked { background: #E8DFDA; border-color: #E8DFDA; color: #1A1614; }
+[data-theme="dark"] .avail-custom::before { background: #FFFFFF; }
+[data-theme="dark"] .avail-booked.avail-custom::before { background: #1A1614; }
+[data-theme="dark"] .avail-day:disabled, [data-theme="dark"] .avail-day.is-past { color: #5E544E; }

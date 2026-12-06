@@ -13,6 +13,10 @@ import {
   Briefcase,
   Settings,
   LayoutDashboard,
+  Plus,
+  Search,
+  Users,
+  Home,
 } from "lucide-react";
 import { signOut } from "@/lib/auth/client";
 
@@ -24,21 +28,33 @@ interface DashboardNavProps {
     image?: string | null;
   };
   isAdmin?: boolean;
+  /** The dashboard the user picked; null until they pick (then both sides show). */
+  role?: "creator" | "brand" | null;
 }
 
-const navItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+const dashboardItem = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
+const creatorItems = [
   { href: "/apply-profile", label: "Creator profile", icon: User },
+  { href: "/jobs", label: "Browse jobs", icon: Search },
+];
+const brandItems = [
   { href: "/dashboard/postings", label: "Your postings", icon: Briefcase },
-  { href: "/jobs", label: "Browse jobs", icon: Briefcase },
+  { href: "/post-job", label: "Post a job", icon: Plus },
+  { href: "/ugc-creators", label: "Browse creators", icon: Users },
 ];
 
-export function DashboardNav({ user, isAdmin = false }: DashboardNavProps) {
+function navItemsFor(role: DashboardNavProps["role"]) {
+  if (role === "creator") return [dashboardItem, ...creatorItems];
+  if (role === "brand") return [dashboardItem, ...brandItems];
+  return [dashboardItem, creatorItems[0], brandItems[0], creatorItems[1]];
+}
+
+export function DashboardNav({ user, isAdmin = false, role = null }: DashboardNavProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
 
-  let allNavItems = [...navItems];
+  let allNavItems = navItemsFor(role);
   if (isAdmin) {
     allNavItems = [
       ...allNavItems,
@@ -52,123 +68,57 @@ export function DashboardNav({ user, isAdmin = false }: DashboardNavProps) {
     router.refresh();
   };
 
-  return (
-    <div className="flex items-center gap-2">
-      {/* Desktop Navigation Links */}
-      <nav className="hidden xl:flex items-center gap-1">
-        {allNavItems.map((item) => {
-          const isActive =
-            item.href === "/dashboard"
-              ? pathname === "/dashboard"
-              : pathname.startsWith(item.href);
+  const isActive = (href: string) => href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
+  const menuItem = "flex min-h-11 items-center gap-2.5 rounded-[6px] px-3 text-sm text-warm-gray-900 hover:bg-peach-100";
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-[var(--radius-md)] transition-colors relative ${
-                isActive
-                  ? "text-warm-gray-900 bg-warm-gray-50"
-                  : "text-warm-gray-500 hover:text-warm-gray-800 hover:bg-warm-gray-50"
-              }`}
-            >
-              <item.icon size={17} />
-              {item.label}
-            </Link>
-          );
-        })}
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      {/* Desktop links */}
+      <nav aria-label="Dashboard" className="hidden min-w-0 flex-1 items-center gap-0.5 md:flex">
+        {allNavItems.map(item => (
+          <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? "page" : undefined}
+            className="inline-flex min-h-11 items-center rounded-[6px] px-2.5 text-sm text-warm-gray-600 hover:bg-peach-100 hover:text-warm-gray-900 aria-[current=page]:bg-peach-100 aria-[current=page]:font-medium aria-[current=page]:text-warm-gray-900">
+            {item.label}
+          </Link>
+        ))}
       </nav>
 
-      {/* User Menu */}
-      <div className="relative">
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          aria-label="Account menu"
-          aria-expanded={isOpen}
-          aria-controls="dashboard-account-menu"
-          className="flex items-center gap-2 px-2 py-1.5 text-sm font-medium text-warm-gray-700 hover:bg-warm-gray-50 rounded-[var(--radius-md)] transition-colors"
-        >
+      {/* Account menu */}
+      <div className="relative ml-auto">
+        <button onClick={() => setIsOpen(!isOpen)} aria-label="Account menu" aria-expanded={isOpen} aria-controls="dashboard-account-menu"
+          className="flex h-9 items-center gap-2 rounded-[6px] border border-field-line bg-surface pl-1 pr-2.5 text-sm font-medium text-warm-gray-900 hover:bg-peach-100">
           {user.image ? (
-            <AvatarImage size={32}
-              src={user.image}
-              alt={user.name}
-              className="w-8 h-8 rounded-full ring-2 ring-warm-gray-100"
-            />
+            <AvatarImage size={28} src={user.image} alt="" className="size-7 rounded-full" />
           ) : (
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-coral to-rose flex items-center justify-center text-white text-sm font-medium ring-2 ring-warm-gray-100">
-              {user.name?.charAt(0) || "U"}
-            </div>
+            <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-full bg-[linear-gradient(120deg,#FFC65C,#FF9A8B,#FF6B95)] text-[13px] font-semibold text-[#1A1614]">{user.name?.charAt(0) || "U"}</span>
           )}
-          <span className="hidden sm:inline max-w-[120px] truncate">
-            {user.name}
-          </span>
-          <ChevronDown
-            size={15}
-            className={`text-warm-gray-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
-          />
+          <span className="hidden max-w-[120px] truncate sm:inline">{user.name?.split(/\s+/)[0]}</span>
+          <ChevronDown size={14} aria-hidden="true" className={`text-warm-gray-500 transition-transform ${isOpen ? "rotate-180" : ""}`} />
         </button>
 
         <AnimatePresence>
           {isOpen && (
             <>
-              <div
-                className="fixed inset-0 z-40"
-                onClick={() => setIsOpen(false)}
-              />
-              <motion.div
-                initial={{ opacity: 0, y: -8, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.97 }}
-                transition={{ duration: 0.14, ease: "easeOut" }}
-                id="dashboard-account-menu"
-                className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] bg-surface rounded-[var(--radius-lg)] shadow-lg border border-warm-gray-200 py-1.5 z-50"
-              >
-                {/* User info header */}
-                <div className="px-4 py-2.5 border-b border-warm-gray-100">
-                  <p className="text-sm font-medium text-warm-gray-900 truncate">
-                    {user.name}
-                  </p>
-                  <p className="text-xs text-warm-gray-500 truncate">
-                    {user.email}
-                  </p>
+              <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+              <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.14, ease: "easeOut" }}
+                id="dashboard-account-menu" className="absolute right-0 z-50 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[12px] border border-field-line bg-surface p-1.5 shadow-lg">
+                <div className="border-b border-field-line px-3 pb-2.5 pt-1.5">
+                  <p className="truncate text-sm font-medium text-warm-gray-900">{user.name}</p>
+                  <p className="truncate text-xs text-warm-gray-600">{user.email}</p>
                 </div>
-
-                {/* Mobile-only nav items */}
-                <div className="xl:hidden py-1 border-b border-warm-gray-100">
-                  {allNavItems.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setIsOpen(false)}
-                      className="flex items-center min-h-11 gap-2.5 px-4 py-2 text-sm text-warm-gray-700 hover:bg-warm-gray-50 transition-colors"
-                    >
-                      <item.icon size={16} className="text-warm-gray-400" />
-                      {item.label}
+                <div className="border-b border-field-line py-1 md:hidden">
+                  {allNavItems.map(item => (
+                    <Link key={item.href} href={item.href} onClick={() => setIsOpen(false)} aria-current={isActive(item.href) ? "page" : undefined} className={`${menuItem} aria-[current=page]:bg-peach-100`}>
+                      <item.icon size={16} aria-hidden="true" className="text-warm-gray-500" />{item.label}
                     </Link>
                   ))}
                 </div>
-
-                {/* Settings */}
                 <div className="py-1">
-                  <Link
-                    href="/dashboard/settings"
-                    onClick={() => setIsOpen(false)}
-                    className="flex items-center min-h-11 gap-2.5 px-4 py-2 text-sm text-warm-gray-700 hover:bg-warm-gray-50 transition-colors"
-                  >
-                    <Settings size={16} className="text-warm-gray-400" />
-                    Settings
-                  </Link>
+                  <Link href="/dashboard/settings" onClick={() => setIsOpen(false)} className={menuItem}><Settings size={16} aria-hidden="true" className="text-warm-gray-500" />Settings</Link>
+                  <Link href="/" onClick={() => setIsOpen(false)} className={menuItem}><Home size={16} aria-hidden="true" className="text-warm-gray-500" />ugc.community home</Link>
                 </div>
-
-                {/* Sign out */}
-                <div className="border-t border-warm-gray-100 pt-1">
-                  <button
-                    onClick={handleSignOut}
-                    className="w-full flex items-center min-h-11 gap-2.5 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
-                  >
-                    <LogOut size={16} />
-                    Sign Out
-                  </button>
+                <div className="border-t border-field-line pt-1">
+                  <button onClick={handleSignOut} className={`${menuItem} w-full text-[#C4262F] dark:text-[#FF8A8F]`}><LogOut size={16} aria-hidden="true" />Sign out</button>
                 </div>
               </motion.div>
             </>

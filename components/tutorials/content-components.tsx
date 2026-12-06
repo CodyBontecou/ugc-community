@@ -110,7 +110,7 @@ export const mdxComponents = {
     );
   },
   table: ({ children, ...props }: React.HTMLAttributes<HTMLTableElement>) => (
-    <div className="my-6 overflow-x-auto rounded-[--radius-md] border border-warm-gray-200">
+    <div className="my-6 overflow-x-auto rounded-[8px] border border-warm-gray-200">
       <table className="w-full text-sm" {...props}>
         {children}
       </table>

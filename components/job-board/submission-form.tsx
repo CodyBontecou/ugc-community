@@ -1,43 +1,75 @@
 "use client";
-import { Check, ChevronDown, Lock } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { AlertCircle, Check, ChevronDown, Lock } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { PAY_LABELS } from "@/lib/job-board/display";
 import {
   COMMON_COUNTRIES, CURRENCIES, PAY_UNITS, PAY_UNIT_LABELS, PLATFORMS, PLATFORM_LABELS, POSTED_FROM, POSTED_FROM_LABELS,
   SUBMIT_PAY_TYPES, USAGE_DURATIONS, USAGE_DURATION_LABELS, VIDEO_PERIODS, VIDEO_PERIOD_LABELS,
 } from "@/lib/job-board/structured-terms";
-import { FEATURED_DAYS } from "@/lib/job-board/featured-terms";
+import { PayType } from "./pay-type";
 import { FeatureButton } from "./feature-button";
-
-// The submit button sits far below where the success card renders, so bring the
-// card (and its Feature offer) into view and move focus to its heading.
-function revealSuccess(heading: HTMLHeadingElement | null) {
-  if (!heading) return;
-  heading.scrollIntoView({ block: "center" });
-  heading.focus({ preventScroll: true });
-}
+import { Spinner } from "./apply-panels";
+import { AccountOptIn } from "@/components/email/account-opt-in";
 
 const STEPS = ["The brief", "Pay & terms", "How to apply"] as const;
 const PAY_HINTS: Record<string, string> = {
   cash: "A fixed amount, guaranteed",
   mixed: "Guaranteed base plus a bonus",
-  performance_only: "Depends on views or results, or \"up to\" pay",
+  performance_only: "Depends on views or results",
   affiliate: "Commission on sales",
   gifted_or_unpaid: "Product only, no cash",
 };
-const DATE_CHIPS = [["In 1 week", 7], ["In 2 weeks", 14], ["In 30 days", 30]] as const;
+const DATE_CHIPS = [["2 weeks", 14], ["30 days", 30], ["60 days", 60]] as const;
+const DRAFT_KEY = "ugc.post-job.draft";
 
-const input = "block w-full mt-2 rounded-2xl border-[1.5px] border-field-line bg-field px-4 py-3.5 text-base font-normal text-warm-gray-900 placeholder:text-warm-gray-400 hover:border-field-line-strong focus:border-coral-dark focus:bg-surface focus:outline-none focus:ring-4 focus:ring-coral/25 aria-[invalid=true]:border-error-line aria-[invalid=true]:bg-error-soft";
-const label = "block text-sm font-semibold text-warm-gray-800";
+// Canvas controls: 40px fields, 6px corners, hairline borders, a red ring when invalid.
+const input = "mt-1.5 block w-full rounded-[6px] border border-field-line bg-surface px-3 py-2 text-base text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong focus:border-field-line-strong min-h-10 aria-[invalid=true]:border-[#E5484D] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(229,72,77,0.12)]";
+const label = "block text-sm font-medium text-warm-gray-900";
 const hint = "mt-1.5 block text-[13px] font-normal text-warm-gray-600";
-const check = "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl border-[1.5px] border-field-line bg-surface px-3.5 py-2 text-sm font-medium text-warm-gray-800 hover:border-field-line-strong has-[:checked]:border-coral-dark has-[:checked]:bg-peach-100";
-const sub = "block text-[13px] font-semibold uppercase tracking-wider text-clay";
-const chip = "inline-flex min-h-9 items-center rounded-full border-[1.5px] border-dashed border-peach-line bg-surface px-3 text-[13px] font-medium text-clay hover:border-solid hover:bg-peach-100";
+const check = "inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-field-line bg-surface px-3.5 text-sm text-warm-gray-900 hover:border-field-line-strong has-[:checked]:border-peach-line has-[:checked]:bg-peach-100 has-[[aria-invalid=true]]:border-[#E5484D]";
+const section = "space-y-4 border-t border-field-line pt-6";
+const sectionTitle = "mb-4 text-base font-semibold text-warm-gray-900";
+const secondary = "inline-flex h-11 items-center justify-center gap-2 rounded-[8px] border border-field-line bg-surface px-4 text-sm font-medium text-warm-gray-900 hover:bg-peach-100 disabled:opacity-50";
+const primary = "primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold";
+
+// The checklist under the preview: which fields belong to each required part of a listing.
+const PARTS: [string, RegExp][] = [
+  ["Compensation", /^(compensationType|pay|currency|commissionPercent)/],
+  ["Deliverables", /^(videos|minSeconds|maxSeconds|platforms|postedFrom|revisions|deliveryDays|deliverablesNotes)/],
+  ["Eligibility", /^(worldwide|countries|otherCountries|minAge|languages|eligibilityNotes)/],
+  ["Usage rights", /^(usage|exclusivityDays)/],
+  ["Closing date", /^closingDate$/],
+];
 
 const num = (form: FormData, key: string) => { const value = String(form.get(key) || "").trim(); return value ? Number(value) : null; };
 const words = (value: string) => value.split(",").map(item => item.trim()).filter(Boolean);
+const today = () => new Date().toISOString().slice(0, 10);
 // Which step holds a server-reported field, so the brand lands where the fix is.
 const STEP_OF = (field: string) => /^(applicationUrl|applicationEmail|closingAt)/.test(field) ? 2 : /^(pay|deliverables|eligibility|usage)/.test(field) ? 1 : 0;
+type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+type Problem = { name: string; message: string };
+type Submit = "idle" | "saving" | "failed" | "signed-out" | "success";
+
+// Plain names for each field, so the error summary says what to fix instead of "Please fill out this field."
+const NAMES: Record<string, string> = {
+  contactEmail: "your work email", company: "the brand or agency", title: "a job title", companyWebsite: "the brand website", description: "what the job is",
+  payAmount: "the guaranteed amount", payUpTo: "the most a creator can earn", commissionPercent: "the commission rate", payVariable: "how the pay is earned", payNotes: "the product creators receive",
+  videos: "how many videos", minSeconds: "the shortest length", maxSeconds: "the longest length", platforms: "at least one platform", postedFrom: "who posts the videos",
+  revisions: "the rounds of revisions", deliveryDays: "the delivery time", countries: "the countries creators can apply from", otherCountries: "the other countries",
+  minAge: "a minimum age", languages: "the languages", usageDuration: "how long you'll use the content", exclusivityDays: "the exclusivity period",
+  applicationUrl: "where creators apply", applicationEmail: "the application email", closingDate: "a closing date",
+};
+function messageFor(field: Field) {
+  const what = NAMES[field.name] || "this field", v = field.validity;
+  if (v.customError) return field.validationMessage;
+  if (v.valueMissing) return `${field instanceof HTMLSelectElement || field.type === "date" || field.type === "checkbox" ? "Choose" : "Add"} ${what}`;
+  if (v.typeMismatch) return field.type === "email" ? `Use a full email address for ${what}, like you@brand.com` : `Use a full web address for ${what}, starting with https://`;
+  if (v.rangeUnderflow || v.rangeOverflow) return field.type === "date" ? "Pick a closing date in the future" : `Use a number from ${field.getAttribute("min")} to ${field.getAttribute("max")} for ${what}`;
+  if (v.stepMismatch || v.badInput) return `Use a number for ${what}`;
+  if (v.tooShort) return `Say a little more about ${what} (at least ${field.getAttribute("minlength")} characters)`;
+  if (v.tooLong) return `Shorten ${what}`;
+  return field.validationMessage;
+}
 
 /** The JSON the submissions API expects, built from the form's fields. */
 function structuredBody(form: FormData) {
@@ -67,25 +99,71 @@ function structuredBody(form: FormData) {
   };
 }
 
-export function SubmissionForm() {
-  const [state, setState] = useState("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
+function ErrorIcon() { return <AlertCircle size={14} aria-hidden="true" className="shrink-0" />; }
+
+/** `initialDraft`: fields to start from instead of a saved draft, e.g. when posting a closed listing again. */
+export function SubmissionForm({ initialDraft }: { initialDraft?: [string, string][] } = {}) {
+  const [state, setState] = useState<Submit>("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
-  const [preview, setPreview] = useState({ company: "", title: "", payAmount: "", payUpTo: "", commissionPercent: "", payUnit: "per_video", currency: "USD", description: "" });
+  const [preview, setPreview] = useState({ company: "", title: "", payAmount: "", payUpTo: "", commissionPercent: "", payUnit: "per_video", currency: "USD", description: "", videos: "", minSeconds: "", maxSeconds: "" });
   const [worldwide, setWorldwide] = useState(false);
+  const [problems, setProblems] = useState<Problem[]>([]), [showSummary, setShowSummary] = useState(false);
+  const [parts, setParts] = useState<Record<string, boolean>>({});
+  const [saved, setSaved] = useState(false), [submittedAt, setSubmittedAt] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  const summaryRef = useRef<HTMLElement>(null);
   const steps = useRef<(HTMLFieldSetElement | null)[]>([]);
   const closing = useRef<HTMLInputElement>(null);
   const cashRequired = ["cash", "mixed"].includes(payType);
   const hasUnit = ["cash", "mixed", "performance_only"].includes(payType);
+  const errorFor = (name: string) => problems.find(problem => problem.name === name)?.message;
+
+  // Bring back a draft saved on this device (for example after signing in again).
+  useEffect(() => {
+    const form = formRef.current;
+    let draft: [string, string][] | null = null;
+    if (initialDraft) draft = initialDraft;
+    else try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { /* no draft */ }
+    if (!form || !Array.isArray(draft)) return;
+    const values = new Map<string, string[]>();
+    for (const [name, value] of draft) values.set(name, [...(values.get(name) || []), value]);
+    const type = values.get("compensationType")?.[0];
+    if (type) setPayType(type);
+    setWorldwide(values.get("worldwide")?.[0] === "on");
+    // Wait a frame so fields that depend on the pay type exist before filling them in.
+    requestAnimationFrame(() => {
+      for (const field of form.querySelectorAll<Field>("input[name], textarea[name], select[name]")) {
+        const saved = values.get(field.name);
+        if (!saved || field.name === "compensationType" || field.name === "worldwide") continue;
+        if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) field.checked = saved.includes(field.value);
+        else field.value = saved[0];
+      }
+      const data = new FormData(form);
+      setPreview(current => Object.fromEntries(Object.keys(current).map(key => [key, String(data.get(key) ?? (current as Record<string, string>)[key])])) as typeof current);
+      // A listing being posted again becomes this device's draft, so "Draft saved" is true and a reload keeps it.
+      if (initialDraft) saveDraft(); else setSaved(true);
+      refreshParts();
+      // Unlock every step the draft already completes, so the brand can jump straight to where they left off.
+      let done = 0;
+      while (done < STEPS.length - 1 && fieldsOf(done).every(field => field.checkValidity())) done++;
+      setReached(done);
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function saveDraft() {
+    const form = formRef.current;
+    if (!form) return;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify([...new FormData(form)].map(([name, value]) => [name, String(value)]))); setSaved(true); } catch { /* storage full or blocked */ }
+  }
 
   // Rules the browser can't express on one input: checkbox groups and fields that depend on each other.
   function crossChecks() {
     const form = formRef.current;
     if (!form) return;
     const data = new FormData(form);
-    const set = (name: string, message: string) => form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.setCustomValidity(message);
+    const set = (name: string, message: string) => form.querySelector<Field>(`[name="${name}"]`)?.setCustomValidity(message);
     set("platforms", data.getAll("platforms").length ? "" : "Choose at least one platform");
     const min = num(data, "minSeconds"), max = num(data, "maxSeconds");
     set("maxSeconds", min !== null && max !== null && max < min ? "The longest length must be at least the shortest" : "");
@@ -94,201 +172,308 @@ export function SubmissionForm() {
     set("otherCountries", words(String(data.get("otherCountries") || "")).every(code => /^[A-Za-z]{2}$/.test(code)) ? "" : "Use two-letter country codes, like SE, PL");
     const reuse = ["usageOrganic", "usagePaid", "usageWhitelisting"].some(name => data.get(name) === "on"), duration = String(data.get("usageDuration") || "");
     set("usageDuration", !duration ? "" : reuse && duration === "none" ? "Say how long you'll use the content" : !reuse && duration !== "none" ? "Choose organic or paid usage, or \"No brand usage\"" : "");
+    const date = String(data.get("closingDate") || "");
+    set("closingDate", date && date < today() ? "Pick a closing date in the future" : "");
   }
 
-  // Validate one step's visible fields; show the browser's message on the first invalid one.
-  function validStep(index: number, report = true) {
+  function fieldsOf(index: number) { return [...(steps.current[index]?.querySelectorAll<Field>("input[name], textarea[name], select[name]") || [])]; }
+
+  /** One message per invalid field name in a step, in page order. */
+  function problemsIn(index: number) {
+    const found: Problem[] = [];
+    for (const field of fieldsOf(index)) {
+      const valid = field.checkValidity();
+      field.setAttribute("aria-invalid", String(!valid));
+      if (!valid && !found.some(problem => problem.name === field.name)) found.push({ name: field.name, message: messageFor(field) });
+    }
+    return found;
+  }
+
+  function refreshParts() {
+    const form = formRef.current;
+    if (!form) return;
     crossChecks();
-    const fields = [...(steps.current[index]?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select") || [])];
-    for (const field of fields) field.setAttribute("aria-invalid", String(!field.checkValidity()));
-    const invalid = fields.find(field => !field.checkValidity());
-    if (invalid && report) invalid.reportValidity();
-    return !invalid;
+    const fields = [...form.querySelectorAll<Field>("input[name], textarea[name], select[name]")];
+    setParts(Object.fromEntries(PARTS.map(([part, pattern]) => [part, fields.filter(field => pattern.test(field.name)).every(field => field.checkValidity())])));
+  }
+
+  function validStep(index: number) {
+    crossChecks();
+    const found = problemsIn(index);
+    setProblems(found); setShowSummary(found.length > 0);
+    if (found.length) requestAnimationFrame(() => { summaryRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }); summaryRef.current?.focus({ preventScroll: true }); });
+    return !found.length;
   }
   function go(index: number) {
-    setStep(index);
+    setStep(index); setShowSummary(false);
     requestAnimationFrame(() => topRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   }
   function next() {
     if (!validStep(step)) return;
     const target = Math.min(step + 1, STEPS.length - 1);
     setReached(value => Math.max(value, target));
+    setProblems([]);
     go(target);
+  }
+  function focusField(name: string) {
+    const field = formRef.current?.querySelector<Field>(`[name="${name}"]`);
+    field?.scrollIntoView({ block: "center", behavior: "smooth" });
+    field?.focus({ preventScroll: true });
   }
   function setClosingIn(days: number) {
     if (!closing.current) return;
     closing.current.value = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    closing.current.setCustomValidity("");
     closing.current.setAttribute("aria-invalid", "false");
+    setProblems(current => current.filter(problem => problem.name !== "closingDate"));
+    saveDraft(); refreshParts();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const firstInvalid = STEPS.findIndex((_, index) => !validStep(index, false));
+    crossChecks();
+    const firstInvalid = STEPS.findIndex((_, index) => fieldsOf(index).some(field => !field.checkValidity()));
     if (firstInvalid !== -1) { setStep(firstInvalid); requestAnimationFrame(() => validStep(firstInvalid)); return; }
     setState("saving"); setError("");
     try {
       const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(structuredBody(new FormData(event.currentTarget))) });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({})) as { id?: string; error?: string; field?: string };
+      if (response.status === 401) { saveDraft(); setState("signed-out"); return; }
+      if (response.status >= 500) { setState("failed"); return; }
       if (!response.ok) {
         if (typeof result.field === "string") go(STEP_OF(result.field));
-        throw new Error(result.error || "Submission failed");
+        setState("idle"); setError(result.error || "Please check the form and try again"); return;
       }
       setJobId(typeof result.id === "string" ? result.id : "");
+      setSubmittedAt(new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
       setState("success");
-    } catch (error) { setState("idle"); setError(error instanceof Error ? error.message : "Please try again"); }
+      window.scrollTo({ top: 0 });
+    } catch { setState("failed"); }
   }
-
-  if (state === "success") return <div role="status" className="mx-auto max-w-2xl rounded-[28px] border border-peach-200 bg-surface p-7 text-center shadow-warm sm:p-10">
-    <span aria-hidden="true" className="mx-auto mb-5 flex size-[72px] items-center justify-center rounded-full bg-gradient-to-br from-sun via-coral-dark to-rose text-white shadow-[0_12px_30px_rgba(255,122,104,0.35)]"><Check size={34} strokeWidth={2.6} /></span>
-    <h2 ref={revealSuccess} tabIndex={-1} style={{ outline: "none" }} className="mb-3 text-[clamp(2rem,4vw,2.6rem)] leading-tight">Your job is in the review queue.</h2>
-    <p className="mx-auto mb-7 max-w-md text-warm-gray-600">It will appear in the feed after it passes our daily agent review. There’s no posting fee.</p>
-    {jobId && <div className="mb-7 rounded-3xl bg-gradient-to-r from-glow-sun to-glow-peach p-6 text-left"><h3 className="font-[family-name:var(--font-body)] text-lg font-semibold">Want more creators to see it?</h3><p className="mb-4 mt-1.5 text-sm text-warm-gray-700">Feature this listing to pin it above other jobs for {FEATURED_DAYS} days with a Featured badge. The {FEATURED_DAYS} days start when it’s published, and if it isn’t approved you’re refunded automatically.</p><FeatureButton jobId={jobId} /></div>}
-    <a href="/jobs" className="inline-flex min-h-11 items-center font-semibold text-clay underline-offset-4 hover:underline">Back to opportunities</a>
-  </div>;
 
   const unitText = PAY_UNIT_LABELS[preview.payUnit as keyof typeof PAY_UNIT_LABELS] || "";
   const previewPay = cashRequired ? `${preview.currency} ${preview.payAmount || "—"} ${unitText}`
     : payType === "performance_only" ? (preview.payUpTo ? `Up to ${preview.currency} ${preview.payUpTo} ${unitText}` : PAY_LABELS[payType])
     : payType === "affiliate" ? `${preview.commissionPercent || "—"}% commission` : PAY_LABELS[payType];
+  const previewDeliverables = preview.videos ? `${preview.videos} ${preview.videos === "1" ? "video" : "videos"}${preview.minSeconds && preview.maxSeconds ? `, ${preview.minSeconds}–${preview.maxSeconds}s` : ""}` : "Deliverables";
 
-  return <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
-    <div ref={topRef} className="min-w-0 scroll-mt-24">
-      <ol aria-label="Steps" className="mb-5 grid grid-cols-3 gap-2 sm:gap-3">
+  if (state === "success") return <Submitted jobId={jobId} submittedAt={submittedAt} title={preview.title} company={preview.company} deliverables={previewDeliverables} pay={previewPay} />;
+
+  const err = (name: string): ReactNode => { const message = errorFor(name); return message ? <span id={`${name}-error`} className="mt-1.5 flex items-center gap-1.5 text-[13px] font-normal text-[#C4262F] dark:text-[#FF8A8F]"><ErrorIcon />{message}</span> : null; };
+  const describe = (name: string) => errorFor(name) ? `${name}-error` : undefined;
+  const busy = state === "saving";
+
+  return <div className="flex flex-wrap items-start gap-8">
+    <div ref={topRef} className="min-w-0 flex-[999_1_560px] scroll-mt-24">
+      <ol aria-label="Steps" className="mb-6 flex flex-wrap gap-2 text-[13px]">
         {STEPS.map((name, index) => {
-          const current = index === step, done = !current && (index < step || index < reached);
+          const current = index === step, done = !current && index < reached;
           return <li key={name}>
-            <button type="button" disabled={index > reached} onClick={() => go(index)} aria-current={current ? "step" : undefined} className="flex w-full items-center gap-2.5 rounded-xl py-1.5 text-left disabled:cursor-not-allowed">
-              <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold sm:size-9 ${current ? "primary-action shadow-[0_6px_16px_rgba(255,107,149,0.3)]" : done ? "bg-butter text-amber-deep" : "border-[1.5px] border-field-line bg-surface text-warm-gray-500"}`}>{done ? <Check size={15} strokeWidth={2.8} /> : index + 1}</span>
-              <span className="min-w-0 leading-tight max-sm:sr-only"><span className="block text-xs text-warm-gray-600">Step {index + 1}</span><span className={`block truncate text-sm font-semibold ${current || done ? "text-warm-gray-900" : "text-warm-gray-500"}`}>{name}</span></span>
+            <button type="button" disabled={index > reached || busy} onClick={() => go(index)} aria-current={current ? "step" : undefined} className={`flex h-8 items-center gap-2 rounded-full pl-1.5 pr-3 disabled:cursor-not-allowed max-sm:[&:not([aria-current])]:pr-1.5 ${current ? "sunset-badge font-semibold" : "border border-field-line bg-surface text-warm-gray-600 enabled:hover:bg-peach-100"}`}>
+              <span aria-hidden="true" className={`inline-flex size-5 items-center justify-center rounded-full font-mono text-[11px] ${current ? "bg-white text-[#7A3412]" : done ? "bg-[#E9F8EE] text-[#0F6B33]" : "bg-peach-100"}`}>{done ? <Check size={12} strokeWidth={3} /> : index + 1}</span><span className={current ? "" : "max-sm:sr-only"}>{name}</span>
             </button>
-            <span aria-hidden="true" className="mt-2 block h-1 overflow-hidden rounded-full bg-peach-200/70"><span className={`block h-full rounded-full bg-gradient-to-r from-sun via-coral-dark to-rose transition-[width] duration-300 ${index < step ? "w-full" : current ? "w-1/2" : "w-0"}`} /></span>
           </li>;
         })}
       </ol>
-      <p className="mb-4 text-sm font-semibold text-warm-gray-800 sm:hidden">Step {step + 1} of 3 · {STEPS[step]}</p>
 
-      <form ref={formRef} noValidate onSubmit={submit} onKeyDown={event => { if (event.key === "Enter" && step < STEPS.length - 1 && (event.target as HTMLElement).tagName === "INPUT") { event.preventDefault(); next(); } }} onChange={event => { const target = event.target as unknown as HTMLSelectElement; if (target.tagName === "SELECT" && target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); }} onInput={event => { const target = event.target as HTMLInputElement; if (target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); if (target.getAttribute("aria-invalid") === "true" && target.checkValidity()) target.setAttribute("aria-invalid", "false"); }} className="rounded-[28px] border border-peach-200 bg-surface p-5 shadow-warm sm:p-9">
-        <fieldset ref={el => { steps.current[0] = el; }} hidden={step !== 0} className="min-w-0 space-y-6">
-          <legend className="mb-6 font-[family-name:var(--font-body)] text-xl font-semibold text-warm-gray-900">The brief</legend>
-          <label className={label}>Work email
-            <span className="relative block"><input name="contactEmail" type="email" autoComplete="email" required maxLength={254} placeholder="you@brand.com" className={`${input} pr-28`} /><span className="pointer-events-none absolute right-3 top-[calc(50%+4px)] inline-flex -translate-y-1/2 items-center gap-1 rounded-full bg-peach-100 px-2.5 py-1 text-xs font-medium text-clay"><Lock size={11} aria-hidden="true" />Private</span></span>
-            <span className={hint}>Only our review team sees this. Creators never do.</span>
-          </label>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <label className={label}>Brand / company<input name="company" required maxLength={160} placeholder="Glow Lab" className={input} /></label>
-            <label className={label}>Job title<input name="title" required maxLength={200} placeholder="3 TikToks for our new serum" className={input} /></label>
-          </div>
-          <label className={label}>Brand website<input name="companyWebsite" type="url" inputMode="url" required maxLength={2000} placeholder="https://glowlab.com" className={input} /><span className={hint}>Creators see your brand name; we use the website to check the listing.</span></label>
-          <label className={label}>What’s the job?
-            <textarea name="description" required maxLength={12000} rows={6} placeholder="The product, the vibe you’re after, and what a great video looks like." className={input} />
-            <span className="flex justify-between gap-3"><span className={hint}>Tip: link one example video you love.</span><span className={`${hint} tabular-nums`}>{preview.description.length.toLocaleString()} / 12,000</span></span>
-          </label>
-        </fieldset>
+      {showSummary && problems.length > 0 && <section ref={summaryRef} tabIndex={-1} role="alert" aria-labelledby="form-problems" className="mb-6 scroll-mt-24 rounded-[12px] border border-[#F5C2C4] bg-[#FFF5F5] px-5 py-[18px] outline-none focus-visible:outline-none dark:border-[#5A2A2D] dark:bg-[#2A1517]">
+        <h2 id="form-problems" className="mb-2.5 flex items-center gap-2 text-base font-semibold tracking-normal text-[#A51D26] dark:text-[#FF8A8F]"><AlertCircle size={18} aria-hidden="true" />{problems.length === 1 ? "1 thing to fix" : `${problems.length} things to fix`} before you {step === STEPS.length - 1 ? "submit" : "continue"}</h2>
+        <ul className="flex list-disc flex-col gap-1.5 pl-[26px] text-sm text-[#A51D26] dark:text-[#FF8A8F]">
+          {problems.map(problem => <li key={problem.name}><button type="button" onClick={() => focusField(problem.name)} className="text-left underline underline-offset-[3px]">{problem.message}</button></li>)}
+        </ul>
+      </section>}
 
-        <fieldset ref={el => { steps.current[1] = el; }} hidden={step !== 1} className="min-w-0 space-y-6">
-          <legend className="mb-6 font-[family-name:var(--font-body)] text-xl font-semibold text-warm-gray-900">Pay &amp; terms</legend>
-          <fieldset>
-            <legend className={`${label} mb-2.5`}>How will you pay?</legend>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {SUBMIT_PAY_TYPES.map(type => <label key={type} className="flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-peach-200 bg-surface p-4 hover:border-peach-300 has-[:checked]:border-coral-dark has-[:checked]:bg-gradient-to-br has-[:checked]:from-chosen-from has-[:checked]:to-chosen-to has-[:checked]:shadow-[0_6px_18px_rgba(255,122,104,0.15)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose-deep">
-                <input type="radio" name="compensationType" value={type} checked={payType === type} onChange={() => setPayType(type)} className="size-5 shrink-0 accent-coral-dark" />
-                <span className="min-w-0"><span className="block text-[15px] font-semibold text-warm-gray-900">{PAY_LABELS[type]}</span><span className="block text-[13px] text-warm-gray-600">{PAY_HINTS[type]}</span></span>
-              </label>)}
+      <form ref={formRef} noValidate onSubmit={submit}
+        onKeyDown={event => { if (event.key === "Enter" && step < STEPS.length - 1 && (event.target as HTMLElement).tagName === "INPUT") { event.preventDefault(); next(); } }}
+        onChange={event => { const target = event.target as unknown as HTMLSelectElement; if (target.tagName === "SELECT" && target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); saveDraft(); refreshParts(); recheck(target); }}
+        onInput={event => { const target = event.target as HTMLInputElement; if (target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); saveDraft(); refreshParts(); recheck(target); }}
+        className="overflow-hidden rounded-[12px] border border-field-line bg-surface">
+        <div className="p-5 sm:p-7">
+          <fieldset ref={el => { steps.current[0] = el; }} hidden={step !== 0} className="min-w-0 space-y-6">
+            <legend className="mb-6 text-lg font-semibold text-warm-gray-900">The brief</legend>
+            <label className={label}>Work email
+              <span className="relative block"><input name="contactEmail" type="email" autoComplete="email" required maxLength={254} placeholder="you@brand.com" aria-describedby={describe("contactEmail")} className={`${input} pr-24`} /><span className="pointer-events-none absolute right-2.5 top-[calc(50%+3px)] inline-flex -translate-y-1/2 items-center gap-1 rounded-full bg-peach-100 px-2 py-0.5 text-xs text-warm-gray-600"><Lock size={11} aria-hidden="true" />Private</span></span>
+              {err("contactEmail") || <span className={hint}>Only our review team sees this. Creators never do.</span>}
+            </label>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label className={label}>Brand or agency<input name="company" required maxLength={160} autoComplete="organization" placeholder="Acme Skincare…" aria-describedby={describe("company")} className={input} />{err("company")}</label>
+              <label className={label}>Job title<input name="title" required maxLength={200} autoComplete="off" placeholder="3 TikToks for our new serum" aria-describedby={describe("title")} className={input} />{err("title") || <span className={hint}>Lead with what gets made. Creators scan this line first.</span>}</label>
             </div>
-          </fieldset>
-          {hasUnit && <div className="grid gap-4 sm:grid-cols-3">
-            {cashRequired && <label className={label}>{payType === "mixed" ? "Guaranteed base" : "Guaranteed amount"}<input name="payAmount" required type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" placeholder="250" className={input} /></label>}
-            {payType === "performance_only" && <label className={label}>Up to (optional)<input name="payUpTo" type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" placeholder="500" className={input} /></label>}
-            <label className={label}>Paid<select name="payUnit" defaultValue="per_video" className={input}>{PAY_UNITS.map(unit => <option key={unit} value={unit}>{PAY_UNIT_LABELS[unit]}</option>)}</select></label>
-            <label className={label}>Currency<select name="currency" defaultValue="USD" className={input}>{CURRENCIES.map(code => <option key={code}>{code}</option>)}</select></label>
-          </div>}
-          {payType === "affiliate" && <label className={label}>Commission rate (%)<input name="commissionPercent" required type="number" inputMode="decimal" min="0.1" max="100" step="0.1" placeholder="20" className={input} /><span className={hint}>The rate creators earn on sales through their link or code.</span></label>}
-          {["mixed", "performance_only", "affiliate"].includes(payType) && <label className={label}>{payType === "mixed" ? "How the bonus is earned" : payType === "performance_only" ? "How the pay is earned" : "Anything else about the commission (optional)"}
-            <textarea name="payVariable" required={payType !== "affiliate"} minLength={payType !== "affiliate" ? 10 : undefined} maxLength={1000} rows={2} placeholder={payType === "affiliate" ? "Paid monthly through PayPal, 30-day cookie." : "$10 per 10,000 views, up to $500 per video."} className={input} /></label>}
-          <label className={label}>{payType === "gifted_or_unpaid" ? "What product do creators receive?" : "Payment details (optional)"}
-            <textarea name="payNotes" required={payType === "gifted_or_unpaid"} minLength={payType === "gifted_or_unpaid" ? 5 : undefined} maxLength={1000} rows={2} placeholder={payType === "gifted_or_unpaid" ? "Our full skincare set (retail $120)." : "When and how you pay, e.g. within 14 days of approval by PayPal."} className={input} /></label>
-
-          <fieldset className="space-y-4 border-t border-peach-100 pt-6">
-            <legend className={`${sub} mb-4`}>Deliverables</legend>
-            <div className="grid gap-4 sm:grid-cols-4">
-              <label className={label}>Videos<input name="videos" required type="number" inputMode="numeric" min="1" max="500" step="1" placeholder="3" className={input} /></label>
-              <label className={label}>How often<select name="videosPer" defaultValue="campaign" className={input}>{VIDEO_PERIODS.map(period => <option key={period} value={period}>{VIDEO_PERIOD_LABELS[period]}</option>)}</select></label>
-              <label className={label}>Shortest (sec)<input name="minSeconds" required type="number" inputMode="numeric" min="1" max="600" step="1" placeholder="15" className={input} /></label>
-              <label className={label}>Longest (sec)<input name="maxSeconds" required type="number" inputMode="numeric" min="1" max="600" step="1" placeholder="30" className={input} /></label>
-            </div>
-            <fieldset><legend className={`${label} mb-2`}>Platforms</legend><div className="flex flex-wrap gap-2">{PLATFORMS.map(platform => <label key={platform} className={check}><input type="checkbox" name="platforms" value={platform} className="size-4 accent-coral-dark" />{PLATFORM_LABELS[platform]}</label>)}</div></fieldset>
-            <label className={label}>Who posts the videos?<select name="postedFrom" required defaultValue="" className={input}><option value="" disabled>Choose one</option>{POSTED_FROM.map(option => <option key={option} value={option}>{POSTED_FROM_LABELS[option]}</option>)}</select></label>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className={label}>Rounds of revisions<input name="revisions" required type="number" inputMode="numeric" min="0" max="10" step="1" defaultValue={1} className={input} /></label>
-              <label className={label}>Deliver within (days, optional)<input name="deliveryDays" type="number" inputMode="numeric" min="1" max="365" step="1" placeholder="14" className={input} /></label>
-            </div>
-            <label className={label}>Anything else about the videos (optional)<textarea name="deliverablesNotes" maxLength={1000} rows={2} placeholder="Hook ideas, must-show features, formats." className={input} /></label>
+            <label className={label}>Brand website<input name="companyWebsite" type="url" inputMode="url" required maxLength={2000} placeholder="https://acmeskincare.com" aria-describedby={describe("companyWebsite")} className={input} />{err("companyWebsite") || <span className={hint}>Creators see your brand name; we use the website to check the listing.</span>}</label>
+            <label className={label}>What’s the job?
+              <textarea name="description" required maxLength={12000} rows={6} placeholder="The product, the vibe you’re after, and what a great video looks like." aria-describedby={describe("description")} className={`${input} resize-y`} />
+              {err("description") || <span className="flex justify-between gap-3"><span className={hint}>Tip: link one example video you love.</span><span className={`${hint} font-mono`}>{preview.description.length.toLocaleString()} / 12,000</span></span>}
+            </label>
           </fieldset>
 
-          <fieldset className="space-y-4 border-t border-peach-100 pt-6">
-            <legend className={`${sub} mb-4`}>Who can apply</legend>
-            <label className={check}><input type="checkbox" name="worldwide" checked={worldwide} onChange={event => setWorldwide(event.target.checked)} className="size-4 accent-coral-dark" />Open worldwide</label>
-            {!worldwide && <fieldset><legend className={`${label} mb-2`}>Countries</legend><div className="flex flex-wrap gap-2">{COMMON_COUNTRIES.map(code => <label key={code} className={check}><input type="checkbox" name="countries" value={code} className="size-4 accent-coral-dark" />{code}</label>)}</div>
-              <label className={`${label} mt-3`}>Other countries (optional)<input name="otherCountries" maxLength={300} placeholder="SE, PL, ZA" className={input} /><span className={hint}>Two-letter country codes, separated by commas.</span></label></fieldset>}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className={label}>Minimum age<input name="minAge" required type="number" inputMode="numeric" min="13" max="99" step="1" defaultValue={18} className={input} /></label>
-              <label className={label}>Languages<input name="languages" required maxLength={300} defaultValue="English" placeholder="English, Spanish" className={input} /></label>
-            </div>
-            <label className={label}>Other requirements (optional)<textarea name="eligibilityNotes" maxLength={1000} rows={2} placeholder="Experience, niche, or equipment you need." className={input} /></label>
+          <fieldset ref={el => { steps.current[1] = el; }} hidden={step !== 1} className="min-w-0 space-y-6">
+            <legend className="mb-6 text-lg font-semibold text-warm-gray-900">Pay &amp; terms</legend>
+            <fieldset>
+              <legend className={`${label} mb-2.5`}>Compensation type</legend>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2">
+                {SUBMIT_PAY_TYPES.map(type => <label key={type} className="flex cursor-pointer items-start gap-2.5 rounded-[6px] border border-field-line bg-surface p-3 hover:border-field-line-strong has-[:checked]:border-[#FF9A8B] has-[:checked]:bg-peach-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose-deep">
+                  <input type="radio" name="compensationType" value={type} checked={payType === type} onChange={() => setPayType(type)} className="mt-0.5 size-4 shrink-0 accent-[#E0457B]" />
+                  <span className="min-w-0"><span className="block text-sm font-medium text-warm-gray-900">{PAY_LABELS[type]}</span><span className="block text-xs text-warm-gray-600">{PAY_HINTS[type]}</span></span>
+                </label>)}
+              </div>
+            </fieldset>
+            {hasUnit && <div className="grid gap-4 sm:grid-cols-3">
+              {cashRequired && <label className={label}>{payType === "mixed" ? "Guaranteed base" : "Guaranteed amount"}<input name="payAmount" required type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" placeholder="450" aria-describedby={describe("payAmount")} className={`${input} font-mono`} />{err("payAmount")}</label>}
+              {payType === "performance_only" && <label className={label}>Up to (optional)<input name="payUpTo" type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" placeholder="500" aria-describedby={describe("payUpTo")} className={`${input} font-mono`} />{err("payUpTo")}</label>}
+              <label className={label}>Paid<select name="payUnit" defaultValue="per_video" className={input}>{PAY_UNITS.map(unit => <option key={unit} value={unit}>{PAY_UNIT_LABELS[unit]}</option>)}</select></label>
+              <label className={label}>Currency<select name="currency" defaultValue="USD" className={input}>{CURRENCIES.map(code => <option key={code}>{code}</option>)}</select></label>
+            </div>}
+            {payType === "affiliate" && <label className={label}>Commission rate (%)<input name="commissionPercent" required type="number" inputMode="decimal" min="0.1" max="100" step="0.1" placeholder="20" aria-describedby={describe("commissionPercent")} className={`${input} font-mono`} />{err("commissionPercent") || <span className={hint}>The rate creators earn on sales through their link or code.</span>}</label>}
+            {["mixed", "performance_only", "affiliate"].includes(payType) && <label className={label}>{payType === "mixed" ? "How the bonus is earned" : payType === "performance_only" ? "How the pay is earned" : "Anything else about the commission (optional)"}
+              <textarea name="payVariable" required={payType !== "affiliate"} minLength={payType !== "affiliate" ? 10 : undefined} maxLength={1000} rows={2} placeholder={payType === "affiliate" ? "Paid monthly through PayPal, 30-day cookie." : "$10 per 10,000 views, up to $500 per video."} aria-describedby={describe("payVariable")} className={input} />{err("payVariable")}</label>}
+            <label className={label}>{payType === "gifted_or_unpaid" ? "What product do creators receive?" : "Payment details (optional)"}
+              <textarea name="payNotes" required={payType === "gifted_or_unpaid"} minLength={payType === "gifted_or_unpaid" ? 5 : undefined} maxLength={1000} rows={2} placeholder={payType === "gifted_or_unpaid" ? "Our full skincare set (retail $120)." : "When and how you pay, e.g. within 14 days of approval by PayPal."} aria-describedby={describe("payNotes")} className={input} />{err("payNotes")}</label>
+
+            <fieldset className={section}>
+              <legend className={sectionTitle}>Deliverables</legend>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <label className={label}>Videos<input name="videos" required type="number" inputMode="numeric" min="1" max="500" step="1" placeholder="3" aria-describedby={describe("videos")} className={`${input} font-mono`} />{err("videos")}</label>
+                <label className={label}>How often<select name="videosPer" defaultValue="campaign" className={input}>{VIDEO_PERIODS.map(period => <option key={period} value={period}>{VIDEO_PERIOD_LABELS[period]}</option>)}</select></label>
+                <label className={label}>Shortest (sec)<input name="minSeconds" required type="number" inputMode="numeric" min="1" max="600" step="1" placeholder="15" aria-describedby={describe("minSeconds")} className={`${input} font-mono`} />{err("minSeconds")}</label>
+                <label className={label}>Longest (sec)<input name="maxSeconds" required type="number" inputMode="numeric" min="1" max="600" step="1" placeholder="45" aria-describedby={describe("maxSeconds")} className={`${input} font-mono`} />{err("maxSeconds")}</label>
+              </div>
+              <fieldset aria-describedby={describe("platforms")}><legend className={`${label} mb-2`}>Platforms</legend><div className="flex flex-wrap gap-2">{PLATFORMS.map(platform => <label key={platform} className={check}><input type="checkbox" name="platforms" value={platform} className="size-4 accent-[#E0457B]" />{PLATFORM_LABELS[platform]}</label>)}</div>{err("platforms")}</fieldset>
+              <label className={label}>Who posts the videos?<select name="postedFrom" required defaultValue="" aria-describedby={describe("postedFrom")} className={input}><option value="" disabled>Choose one</option>{POSTED_FROM.map(option => <option key={option} value={option}>{POSTED_FROM_LABELS[option]}</option>)}</select>{err("postedFrom")}</label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className={label}>Rounds of revisions<input name="revisions" required type="number" inputMode="numeric" min="0" max="10" step="1" defaultValue={1} aria-describedby={describe("revisions")} className={`${input} font-mono`} />{err("revisions")}</label>
+                <label className={label}>Deliver within (days, optional)<input name="deliveryDays" type="number" inputMode="numeric" min="1" max="365" step="1" placeholder="14" aria-describedby={describe("deliveryDays")} className={`${input} font-mono`} />{err("deliveryDays")}</label>
+              </div>
+              <label className={label}>Anything else about the videos (optional)<textarea name="deliverablesNotes" maxLength={1000} rows={2} placeholder="Hook ideas, must-show features, formats." className={input} /></label>
+            </fieldset>
+
+            <fieldset className={section}>
+              <legend className={sectionTitle}>Who can apply</legend>
+              <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-warm-gray-900"><input type="checkbox" name="worldwide" checked={worldwide} onChange={event => setWorldwide(event.target.checked)} className="size-[18px] accent-[#E0457B]" />Open worldwide</label>
+              {!worldwide && <fieldset aria-describedby={describe("countries")}><legend className={`${label} mb-2`}>Countries</legend><div className="flex flex-wrap gap-2">{COMMON_COUNTRIES.map(code => <label key={code} className={`${check} font-mono`}><input type="checkbox" name="countries" value={code} className="size-4 accent-[#E0457B]" />{code}</label>)}</div>{err("countries")}
+                <label className={`${label} mt-4`}>Other countries (optional)<input name="otherCountries" maxLength={300} placeholder="SE, PL, ZA" aria-describedby={describe("otherCountries")} className={`${input} font-mono`} />{err("otherCountries") || <span className={hint}>Two-letter country codes, separated by commas.</span>}</label></fieldset>}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className={label}>Minimum age<input name="minAge" required type="number" inputMode="numeric" min="13" max="99" step="1" defaultValue={18} aria-describedby={describe("minAge")} className={`${input} font-mono`} />{err("minAge")}</label>
+                <label className={label}>Languages<input name="languages" required maxLength={300} defaultValue="English" placeholder="English, Spanish" aria-describedby={describe("languages")} className={input} />{err("languages")}</label>
+              </div>
+              <label className={label}>Other requirements (optional)<textarea name="eligibilityNotes" maxLength={1000} rows={2} placeholder="Experience, niche, or equipment you need." className={input} /></label>
+            </fieldset>
+
+            <fieldset className={section}>
+              <legend className={sectionTitle}>How you’ll use the content</legend>
+              <div className="flex flex-wrap gap-2">{[["usageOrganic", "Organic posts on our channels"], ["usagePaid", "Paid ads"], ["usageWhitelisting", "Whitelisting / Spark Ads"], ["usageRaw", "Raw footage included"]].map(([name, text]) => <label key={name} className={check}><input type="checkbox" name={name} className="size-4 accent-[#E0457B]" />{text}</label>)}</div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className={label}>For how long<select name="usageDuration" required defaultValue="" aria-describedby={describe("usageDuration")} className={input}><option value="" disabled>Choose one</option>{USAGE_DURATIONS.map(duration => <option key={duration} value={duration}>{USAGE_DURATION_LABELS[duration]}</option>)}</select>{err("usageDuration")}</label>
+                <label className={label}>Exclusivity (days, optional)<input name="exclusivityDays" type="number" inputMode="numeric" min="1" max="3650" step="1" placeholder="None" aria-describedby={describe("exclusivityDays")} className={`${input} font-mono`} />{err("exclusivityDays")}</label>
+              </div>
+              <label className={label}>Anything else about usage (optional)<textarea name="usageNotes" maxLength={1000} rows={2} placeholder="Channels, regions, or approvals." className={input} /></label>
+            </fieldset>
           </fieldset>
 
-          <fieldset className="space-y-4 border-t border-peach-100 pt-6">
-            <legend className={`${sub} mb-4`}>How you'll use the content</legend>
-            <div className="flex flex-wrap gap-2">{[["usageOrganic", "Organic posts on our channels"], ["usagePaid", "Paid ads"], ["usageWhitelisting", "Whitelisting / Spark Ads"], ["usageRaw", "Raw footage included"]].map(([name, text]) => <label key={name} className={check}><input type="checkbox" name={name} className="size-4 accent-coral-dark" />{text}</label>)}</div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className={label}>For how long<select name="usageDuration" required defaultValue="" className={input}><option value="" disabled>Choose one</option>{USAGE_DURATIONS.map(duration => <option key={duration} value={duration}>{USAGE_DURATION_LABELS[duration]}</option>)}</select></label>
-              <label className={label}>Exclusivity (days, optional)<input name="exclusivityDays" type="number" inputMode="numeric" min="1" max="3650" step="1" placeholder="None" className={input} /></label>
+          <fieldset ref={el => { steps.current[2] = el; }} hidden={step !== 2} className="min-w-0 space-y-6">
+            <legend className="mb-6 text-lg font-semibold text-warm-gray-900">How creators apply</legend>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label className={label}>Application destination<input name="applicationUrl" type="url" inputMode="url" required maxLength={2000} placeholder="https://acmeskincare.com/apply" aria-describedby={describe("applicationUrl")} className={input} />{err("applicationUrl")}</label>
+              <div>
+                <label className={label}>Closing date (end of day, UTC)<input ref={closing} name="closingDate" type="date" required min={today()} aria-describedby={describe("closingDate")} className={`${input} font-mono`} />{err("closingDate")}</label>
+                <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Closing date shortcuts">{DATE_CHIPS.map(([text, days]) => <button key={text} type="button" onClick={() => setClosingIn(days)} className="inline-flex h-8 items-center rounded-[6px] border border-field-line bg-surface px-2.5 text-[13px] text-warm-gray-900 hover:bg-peach-100">{text}</button>)}</div>
+              </div>
             </div>
-            <label className={label}>Anything else about usage (optional)<textarea name="usageNotes" maxLength={1000} rows={2} placeholder="Channels, regions, or approvals." className={input} /></label>
+            <details className="group rounded-[8px] border border-field-line bg-warm-white px-4 py-3">
+              <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-warm-gray-900 [&::-webkit-details-marker]:hidden">
+                <span>Also accept applications by email <span className="font-normal text-warm-gray-600">(optional)</span></span><ChevronDown size={16} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <label className={`${label} mt-3`}>Application email<input name="applicationEmail" type="email" maxLength={254} placeholder="casting@brand.com" aria-describedby={describe("applicationEmail")} className={input} />{err("applicationEmail") || <span className={hint}>Only if you accept applications by email. After review, creators can quick apply with their saved profile, sent here through ugc.community.</span>}</label>
+            </details>
+            <p className="text-sm text-warm-gray-600">We review every listing before it goes live. Your contact email stays private.</p>
           </fieldset>
-        </fieldset>
+        </div>
 
-        <fieldset ref={el => { steps.current[2] = el; }} hidden={step !== 2} className="min-w-0 space-y-6">
-          <legend className="mb-6 font-[family-name:var(--font-body)] text-xl font-semibold text-warm-gray-900">How creators apply</legend>
-          <label className={label}>Application destination<input name="applicationUrl" type="url" inputMode="url" required maxLength={2000} placeholder="https://yourbrand.com/apply" className={input} /></label>
-          <div>
-            <label className={label}>Closing date (end of day, UTC)<input ref={closing} name="closingDate" type="date" required className={input} /></label>
-            <div className="mt-2.5 flex flex-wrap gap-2" aria-label="Closing date shortcuts">{DATE_CHIPS.map(([text, days]) => <button key={text} type="button" onClick={() => setClosingIn(days)} className={chip}>{text}</button>)}</div>
-          </div>
-          <details className="group rounded-2xl bg-tint px-5 py-4">
-            <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-warm-gray-900 [&::-webkit-details-marker]:hidden">
-              <span>Also accept applications by email <span className="font-normal text-warm-gray-600">(optional)</span></span><ChevronDown size={16} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
-            </summary>
-            <label className={`${label} mt-4`}>Application email<input name="applicationEmail" type="email" maxLength={254} placeholder="casting@brand.com" className={input} /><span className={hint}>Provide this only if you accept creator applications by email. After review, applicants can send their profile and message here through ugc.community.</span></label>
-          </details>
-          <p className="text-sm text-warm-gray-600">We’ll review the listing before publication. Your contact email stays private. Email-enabled listings support quick apply; otherwise applications go to your original destination.</p>
-        </fieldset>
+        {error && <div role="alert" className="flex items-start gap-3 border-t border-[#F5C2C4] bg-[#FFF5F5] px-5 py-3.5 text-sm text-[#A51D26] dark:border-[#5A2A2D] dark:bg-[#2A1517] dark:text-[#FF8A8F] sm:px-7"><AlertCircle size={18} aria-hidden="true" className="mt-px shrink-0" />{error}</div>}
+        {state === "failed" && <div role="alert" className="flex items-start gap-3 border-t border-[#F5C2C4] bg-[#FFF5F5] px-5 py-3.5 dark:border-[#5A2A2D] dark:bg-[#2A1517] sm:px-7"><AlertCircle size={18} aria-hidden="true" className="mt-px shrink-0 text-[#C4262F]" /><span><span className="block text-sm font-semibold text-[#A51D26] dark:text-[#FF8A8F]">Submission failed</span><span className="block text-sm text-warm-gray-600">Please try again. Your answers are still here.</span></span></div>}
+        {state === "signed-out" && <div role="alert" className="flex items-start gap-3 border-t border-[#F6DDA8] bg-[#FFF8EC] px-5 py-3.5 dark:border-[#4A3A14] dark:bg-[#2A2210] sm:px-7"><Lock size={18} aria-hidden="true" className="mt-px shrink-0 text-[#8A5300] dark:text-[#FCD34D]" /><span><span className="block text-sm font-semibold text-[#7A4A00] dark:text-[#FCD34D]">Sign in to submit</span><span className="block text-sm text-warm-gray-600">Your session ended. Sign in and you’ll come back to this form with your answers.</span></span></div>}
 
-        {error && <p role="alert" className="mt-6 rounded-2xl bg-error-soft px-4 py-3 text-sm font-medium text-error">{error}</p>}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-peach-100 pt-6">
-          <button type="button" onClick={() => go(step - 1)} className={`inline-flex min-h-12 items-center rounded-full border-[1.5px] border-field-line bg-surface px-5 font-medium text-warm-gray-700 hover:bg-peach-100 ${step === 0 ? "invisible" : ""}`}>← Back</button>
-          <span className="text-[13px] text-warm-gray-600 max-sm:hidden">All fields required unless marked optional</span>
-          {step < STEPS.length - 1
-            ? <button type="button" onClick={next} className="primary-action inline-flex min-h-13 items-center rounded-full px-8 text-base font-semibold shadow-[0_10px_26px_rgba(255,107,149,0.3)]">Continue →</button>
-            : <button disabled={state === "saving"} className="primary-action inline-flex min-h-13 items-center rounded-full px-8 text-base font-semibold shadow-[0_10px_26px_rgba(255,107,149,0.3)] disabled:opacity-50">{state === "saving" ? "Submitting…" : "Submit job for free"}</button>}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-field-line bg-warm-white px-5 py-4 sm:px-7">
+          <span role="status" className="text-sm text-warm-gray-600">{busy ? "Submitting your job…" : state === "failed" ? "Nothing was posted" : state === "signed-out" ? "Draft kept on this device" : saved ? "Draft saved on this device" : "All fields required unless marked optional"}</span>
+          <span className="flex gap-2">
+            {step > 0 && state !== "signed-out" && <button type="button" disabled={busy} onClick={() => go(step - 1)} className={secondary}>Back</button>}
+            {state === "signed-out"
+              ? <a href="/sign-in?callbackUrl=/post-job" className={primary}>Sign in</a>
+              : step < STEPS.length - 1
+                ? <button type="button" onClick={next} className={primary}>Continue to {STEPS[step + 1]}</button>
+                : <button aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }} className={`${primary} aria-disabled:cursor-progress aria-disabled:opacity-85`}>{busy ? <><Spinner />Submitting…</> : state === "failed" ? "Try again" : "Submit for review"}</button>}
+          </span>
         </div>
       </form>
     </div>
 
-    <aside aria-label="Listing preview" className="space-y-4 lg:sticky lg:top-28">
-      <p className="flex items-center gap-2 text-[13px] font-semibold text-warm-gray-600"><span aria-hidden="true" className="size-2 rounded-full bg-sun" />Live preview · how creators see it</p>
-      <div className="rounded-3xl border border-peach-200 bg-surface p-5 shadow-[0_14px_40px_rgba(255,122,104,0.12)]">
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-butter text-base font-bold text-amber-deep">{(preview.company.trim() || "B").charAt(0).toUpperCase()}</span>
-          <div className="min-w-0"><p className="truncate text-[13px] text-warm-gray-600">{preview.company || "Your brand"}</p><p className="break-words font-semibold leading-snug text-warm-gray-900">{preview.title || "Your job title shows here"}</p></div>
-        </div>
-        <p className="mt-4 font-[family-name:var(--font-display)] text-[28px] leading-none text-warm-gray-900">{previewPay}</p>
-        <p className="mt-1 text-xs text-warm-gray-600">{PAY_LABELS[payType]}</p>
-        <div className="mt-4 border-t border-dashed border-peach-300/70 pt-3.5"><span className="text-xs text-warm-gray-600">Goes live after review</span></div>
+    <aside aria-label="Listing preview" className="w-full min-w-0 max-w-[380px] flex-[1_1_340px] space-y-4 lg:sticky lg:top-24">
+      <p className="font-mono text-xs text-warm-gray-600">PREVIEW · HOW IT APPEARS IN THE FEED</p>
+      <div className="rounded-[12px] border border-field-line bg-surface px-[18px] py-4">
+        <p className="mb-1 break-words text-[15px] font-medium text-warm-gray-900">{preview.title || "Your job title"}</p>
+        <p className="mb-3 break-words text-[13px] text-warm-gray-500">{preview.company || "Brand name"} · {previewDeliverables}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-sm font-medium">{previewPay}</span><PayType type={payType} /></div>
       </div>
-      <ul className="space-y-2.5 rounded-3xl bg-peach-100/80 p-5 text-sm text-warm-gray-700 max-lg:hidden">
-        {["Free to post", "Reviewed before it goes live", "Your contact email stays private"].map(item => <li key={item} className="flex items-center gap-2.5"><Check size={15} aria-hidden="true" className="shrink-0 text-clay" />{item}</li>)}
-      </ul>
+      <div className="rounded-[12px] border border-field-line bg-surface px-[18px] py-4">
+        <p className="mb-2.5 text-sm font-medium">Every listing must state</p>
+        <ul className="flex flex-col gap-2 text-sm">
+          {PARTS.map(([part, pattern]) => {
+            const flagged = problems.some(problem => pattern.test(problem.name)), done = !flagged && parts[part];
+            return <li key={part} className={`flex items-center gap-2 ${flagged ? "text-[#C4262F] dark:text-[#FF8A8F]" : done ? "text-warm-gray-900" : "text-warm-gray-600"}`}>
+              <span aria-hidden="true" className={`w-3.5 text-center ${done ? "text-[#0F6B33] dark:text-[#8FE0B5]" : ""}`}>{flagged ? "!" : done ? "✓" : "○"}</span>{part}<span className="sr-only">{flagged ? ": needs a fix" : done ? ": done" : ": not filled in yet"}</span>
+            </li>;
+          })}
+        </ul>
+      </div>
     </aside>
   </div>;
+
+  // Clear a field's error as soon as it becomes valid, so the summary shrinks while the brand fixes things.
+  function recheck(target: Element) {
+    const name = target.getAttribute("name");
+    if (!name || !problems.some(problem => problem.name === name)) return;
+    const fields = formRef.current?.querySelectorAll<Field>(`[name="${name}"]`);
+    if (fields && [...fields].every(field => field.checkValidity())) {
+      fields.forEach(field => field.setAttribute("aria-invalid", "false"));
+      setProblems(current => current.filter(problem => problem.name !== name));
+    }
+  }
+}
+
+function Submitted({ jobId, submittedAt, title, company, deliverables, pay }: { jobId: string; submittedAt: string; title: string; company: string; deliverables: string; pay: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  const timeline: [string, string, string][] = [
+    ["Submitted", submittedAt, "bg-[#0F6B33]"],
+    ["Review", "We check pay, deliverables and usage rights", "border-2 border-[#FF9A8B]"],
+    ["Live in the job feed", "", "border-2 border-field-line-strong"],
+    ["Applications arrive", "By email or on your site", "border-2 border-field-line-strong"],
+  ];
+  return <section role="status" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,460px),1fr))] overflow-hidden rounded-[12px] border border-field-line bg-surface">
+    <div className="p-6 sm:p-9">
+      <span aria-hidden="true" className="primary-action mb-5 flex size-12 items-center justify-center rounded-full"><Check size={24} strokeWidth={2.4} /></span>
+      <h2 ref={heading} tabIndex={-1} className="mb-2 text-[28px] tracking-[-0.03em] outline-none">Your job is in the review queue</h2>
+      <p className="mb-6 text-[15px] text-warm-gray-600">It will appear in the feed after it passes our daily review. There’s no posting fee.</p>
+      <ol className="mb-7">
+        {timeline.map(([name, note, dot], index) => <li key={name} className={`flex gap-3 ${index < timeline.length - 1 ? "pb-4" : ""}`}>
+          <span aria-hidden="true" className={`mt-1 size-3 shrink-0 rounded-full ${dot}`} />
+          <span><span className={`block text-sm font-semibold ${index > 1 ? "text-warm-gray-600" : "text-warm-gray-900"}`}>{name}</span>{note && <span className={`block text-[13px] text-warm-gray-600 ${index === 0 ? "font-mono" : ""}`}>{note}</span>}</span>
+        </li>)}
+      </ol>
+      <div className="flex flex-wrap gap-2"><a href="/dashboard/postings" className={secondary}>Go to your postings</a><a href="/post-job" className={secondary}>Post another job</a></div>
+    </div>
+    <div className="flex flex-col gap-4 border-field-line bg-[linear-gradient(130deg,#FFE7A3_0%,#FFCEC4_55%,#FFB8CC_100%)] p-6 sm:p-9 dark:bg-none dark:bg-warm-white">
+      <div className="rounded-[12px] border border-field-line bg-surface px-[18px] py-4 shadow-[0_12px_30px_-18px_rgba(122,52,18,0.4)]">
+        <div className="flex items-start justify-between gap-3"><span className="break-words text-[15px] font-semibold text-warm-gray-900">{title || "Your job"}</span><span className="inline-flex h-6 shrink-0 items-center rounded-full bg-[#FFF4E0] px-2 text-xs font-medium text-[#8A4B00]">Awaiting review</span></div>
+        <span className="mt-0.5 block text-[13px] text-warm-gray-500">{company} · {deliverables}</span>
+        <span className="mt-3 block font-mono text-sm font-medium text-warm-gray-900">{pay}</span>
+      </div>
+      {jobId && <div className="rounded-[12px] border border-field-line bg-surface px-[22px] py-5">
+        <h3 className="mb-1 text-[17px] font-semibold">Want more creators to see it?</h3>
+        <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval and lead the Monday jobs email. Not approved? You’re refunded automatically.</p>
+        <FeatureButton jobId={jobId} />
+      </div>}
+      <AccountOptIn list="creators" source="posted" framed />
+    </div>
+  </section>;
 }
