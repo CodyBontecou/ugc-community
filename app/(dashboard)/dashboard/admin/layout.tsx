@@ -24,15 +24,13 @@ export default async function AdminLayout({
         </p>
       </div>
 
-      <a href="/dashboard/admin/opportunities" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Job review →</a>
-
-      <a href="/dashboard/admin/spaces" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Custom spaces →</a>
-
-      <a href="/dashboard/admin/email" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Monday emails →</a>
-
-      <a href="/dashboard/admin/analytics" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Product analytics →</a>
-
-      <a href="/dashboard/admin/experiments" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Design experiment →</a>
+      <nav aria-label="Admin sections" className="flex flex-wrap gap-x-6 gap-y-2">
+        <a href="/dashboard/admin/opportunities" className="text-sm text-warm-gray-700 underline underline-offset-4">Job review →</a>
+        <a href="/dashboard/admin/spaces" className="text-sm text-warm-gray-700 underline underline-offset-4">Custom spaces →</a>
+        <a href="/dashboard/admin/email" className="text-sm text-warm-gray-700 underline underline-offset-4">Monday emails →</a>
+        <a href="/dashboard/admin/analytics" className="text-sm text-warm-gray-700 underline underline-offset-4">Product analytics →</a>
+        <a href="/dashboard/admin/experiments" className="text-sm text-warm-gray-700 underline underline-offset-4">Design experiment →</a>
+      </nav>
 
       {children}
     </div>
