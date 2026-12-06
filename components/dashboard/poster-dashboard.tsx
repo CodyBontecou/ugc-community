@@ -78,7 +78,7 @@ export function PosterDashboard({ firstName, summary, stats = null }: { firstNam
           <aside className="flex w-full min-w-0 flex-[1_1_300px] flex-col gap-4 md:max-w-[380px]">
             <section className={`${dashCard} px-[22px] py-5`}>
               <h2 className="mb-1.5 text-[17px]">Get more applicants</h2>
-              <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the job feed for 14 days.</p>
+              <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the job feed for 14 days and lead the Monday jobs email.</p>
               <Link href="/dashboard/postings" className={dashSecondary}>Feature a listing</Link>
             </section>
             <BrowseCreators />

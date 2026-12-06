@@ -1,7 +1,7 @@
 import { PAY_LABELS } from "@/lib/job-board/display";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { formatShortDate } from "@/lib/job-board/dates";
-import type { EmailList } from "./store";
+import type { EmailList } from "./lists";
 
 /** The sender for list email; must be in the EMAIL binding's allowed_sender_addresses (wrangler.jsonc). */
 export const LIST_SENDER = { email: "jobs@ugc.community", name: "ugc.community" };
@@ -58,14 +58,46 @@ const PILL: Record<string, [string, string]> = {
   affiliate: ["#F4ECFF", "#6B2FC2"], gifted_or_unpaid: ["#FFF5F3", "#453D37"], unspecified: ["#FFF5F3", "#453D37"],
 };
 
-/** "4 new UGC jobs, up to $600" when a cash amount is known, else "4 new UGC jobs this week". */
+/** "4 UGC jobs this week, up to $600" when a cash amount is known. Not "new": a featured listing can appear two weeks running. */
 export function digestSubject(jobs: (DigestJob & { cash_amount?: number | null })[]) {
   const top = Math.max(0, ...jobs.map(job => Number(job.cash_amount) || 0));
-  return `${jobs.length} new UGC ${jobs.length === 1 ? "job" : "jobs"}${top > 0 ? `, up to $${top.toLocaleString("en-US")}` : " this week"}`;
+  return `${jobs.length} UGC ${jobs.length === 1 ? "job" : "jobs"} this week${top > 0 ? `, up to $${top.toLocaleString("en-US")}` : ""}`;
 }
 
-export function digestEmail({ jobs, edition, now, unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress, origin = "https://ugc.community" }: { jobs: (DigestJob & { cash_amount?: number | null })[]; edition: string; now: Date; unsubscribeUrl: string; preferencesUrl: string; signedUpAt: string; postalAddress: string; origin?: string }) {
-  const date = new Date(`${edition}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+export interface DigestSpotlight { name: string; niches: string; headline: string; slug: string; blurb: string; image: string | null }
+export interface DigestCreator { name: string; headline: string; niches: string; location: string; slug: string; openDays: string[] }
+interface FooterOptions { unsubscribeUrl: string; preferencesUrl: string; signedUpAt: string; postalAddress: string }
+const editionDate = (edition: string) => new Date(`${edition}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+function listFooter({ unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress }: FooterOptions): { html: string; text: string } {
+  const signed = new Date(signedUpAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return {
+    html: `You get this because you signed up at ugc.community on ${signed}.<br><a href="${escape(unsubscribeUrl)}" style="color:#625850">Unsubscribe</a> · <a href="${escape(preferencesUrl)}" style="color:#625850">Email preferences</a><br>ugc.community · ${escape(postalAddress)}`,
+    text: `You get this because you signed up at ugc.community on ${signed}.\nUnsubscribe: ${unsubscribeUrl}\nEmail preferences: ${preferencesUrl}\nugc.community · ${postalAddress}`,
+  };
+}
+const header = (date: string) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td>${brand.replace("margin:0 0 28px", "margin:0")}</td><td align="right" style="${MONO};font-size:12px;color:#625850">${date}</td></tr></table>`;
+const buttonStyle = "display:inline-block;padding:12px 18px;border-radius:6px;background:#1A1614;color:#FFFFFF;font-weight:500;font-size:14px;text-decoration:none";
+
+function spotlightBlock(spotlight: DigestSpotlight, origin: string) {
+  const url = `${origin}/ugc-creators/${encodeURIComponent(spotlight.slug)}?utm_source=email&utm_medium=email&utm_campaign=monday-jobs-spotlight`;
+  const initial = escape(spotlight.name.trim().charAt(0).toUpperCase() || "U");
+  const avatar = spotlight.image
+    ? `<img src="${escape(spotlight.image)}" alt="" width="44" height="44" style="display:block;width:44px;height:44px;border-radius:999px;border:0;object-fit:cover">`
+    : `<span style="display:block;width:44px;height:44px;border-radius:999px;${SUNSET};color:#1A1614;font-size:18px;font-weight:600;line-height:44px;text-align:center">${initial}</span>`;
+  const html = `<tr><td style="padding:0 36px 28px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#FFF5F3;border-radius:12px"><tr><td style="padding:20px 22px">
+<p style="margin:0 0 12px;${MONO};font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#7A3412">Creator spotlight</p>
+<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td valign="top" style="padding-right:14px">${avatar}</td><td valign="top">
+<span style="display:block;font-size:16px;font-weight:600;line-height:1.3;color:#1A1614">${escape(spotlight.name)}</span>
+<span style="display:block;margin-top:2px;font-size:13px;color:#625850">${escape(spotlight.niches || spotlight.headline)}</span></td></tr></table>
+<p style="margin:12px 0 14px;font-size:14px;line-height:1.6;color:#453D37">${escape(spotlight.blurb)}</p>
+<a href="${escape(url)}" style="font-size:14px;font-weight:600;color:#C4265F;text-decoration:underline">See ${escape(spotlight.name.trim().split(/\s+/)[0])}’s profile</a>
+</td></tr></table></td></tr>`;
+  const text = `CREATOR SPOTLIGHT: ${spotlight.name}${spotlight.niches ? ` (${spotlight.niches})` : ""}\n${spotlight.blurb}\n${url}`;
+  return { html, text };
+}
+
+export function digestEmail({ jobs, spotlight = null, edition, now, unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress, origin = "https://ugc.community" }: { jobs: (DigestJob & { cash_amount?: number | null })[]; spotlight?: DigestSpotlight | null; edition: string; now: Date; origin?: string } & FooterOptions) {
+  const date = editionDate(edition);
   const url = (id: string) => `${origin}/jobs/${encodeURIComponent(id)}?utm_source=email&utm_medium=email&utm_campaign=monday-jobs`;
   const row = (job: DigestJob, featured: boolean) => {
     const pay = compensationSummary(job.compensation_text || "", job.compensation_type);
@@ -81,15 +113,44 @@ ${featured ? `<span style="display:inline-block;margin-bottom:8px;padding:3px 8p
   };
   const featured = jobs.filter(job => job.featured_until && Date.parse(job.featured_until) > now.getTime());
   const rest = jobs.filter(job => !featured.includes(job));
-  const signed = new Date(signedUpAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const footer = listFooter({ unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress });
+  const spot = spotlight ? spotlightBlock(spotlight, origin) : null;
   const html = shell(`<tr><td style="padding:32px 36px 8px">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td>${brand.replace("margin:0 0 28px", "margin:0")}</td><td align="right" style="${MONO};font-size:12px;color:#625850">${date}</td></tr></table>
+${header(date)}
 <h1 style="margin:28px 0 8px;font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-0.035em">This week’s jobs</h1>
 <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#453D37">Every brief below was reviewed before it went live. Tap one for the full brief and quick apply.</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${featured.map(job => row(job, true)).join("")}${rest.map(job => row(job, false)).join("")}</table>
-<p style="margin:0;padding:20px 0 28px;border-top:1px solid #F4EAE5"><a href="${origin}/jobs?utm_source=email&amp;utm_medium=email&amp;utm_campaign=monday-jobs" style="display:inline-block;padding:12px 18px;border-radius:6px;background:#1A1614;color:#FFFFFF;font-weight:500;font-size:14px;text-decoration:none">See All Open Jobs</a></p>
-</td></tr>`, `You get this because you signed up at ugc.community on ${signed}.<br><a href="${escape(unsubscribeUrl)}" style="color:#625850">Unsubscribe</a> · <a href="${escape(preferencesUrl)}" style="color:#625850">Email preferences</a><br>ugc.community · ${escape(postalAddress)}`);
+<p style="margin:0;padding:20px 0 28px;border-top:1px solid #F4EAE5"><a href="${origin}/jobs?utm_source=email&amp;utm_medium=email&amp;utm_campaign=monday-jobs" style="${buttonStyle}">See All Open Jobs</a></p>
+</td></tr>${spot ? spot.html : ""}`, footer.html);
   const lines = [...featured, ...rest].map(job => `${featured.includes(job) ? "[Featured] " : ""}${job.title}\n${job.company} · ${compensationSummary(job.compensation_text || "", job.compensation_type)}${job.closing_at ? ` · closes ${formatShortDate(job.closing_at, now)}` : ""}\n${url(job.id)}`);
-  const text = `This week’s jobs (${date})\n\nEvery brief below was reviewed before it went live.\n\n${lines.join("\n\n")}\n\nSee all open jobs: ${origin}/jobs\n\nYou get this because you signed up at ugc.community on ${signed}.\nUnsubscribe: ${unsubscribeUrl}\nEmail preferences: ${preferencesUrl}\nugc.community · ${postalAddress}`;
+  const text = `This week’s jobs (${date})\n\nEvery brief below was reviewed before it went live.\n\n${lines.join("\n\n")}\n\nSee all open jobs: ${origin}/jobs${spot ? `\n\n${spot.text}` : ""}\n\n${footer.text}`;
   return { subject: digestSubject(jobs), html, text };
+}
+
+/** "5 UGC creators open to work this week". */
+export function creatorsSubject(creators: DigestCreator[]) {
+  return `${creators.length} UGC ${creators.length === 1 ? "creator" : "creators"} open to work this week`;
+}
+
+/** The brands' Monday email: creators in the public directory with open days in the coming week. */
+export function creatorsEmail({ creators, edition, unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress, origin = "https://ugc.community" }: { creators: DigestCreator[]; edition: string; now?: Date; origin?: string } & FooterOptions) {
+  const date = editionDate(edition);
+  const url = (slug: string) => `${origin}/ugc-creators/${encodeURIComponent(slug)}?utm_source=email&utm_medium=email&utm_campaign=monday-creators`;
+  const days = (creator: DigestCreator) => `Open ${creator.openDays.slice(0, 3).map(editionDate).join(", ")}${creator.openDays.length > 3 ? ` +${creator.openDays.length - 3} more` : ""}`;
+  const row = (creator: DigestCreator) => `<tr><td style="padding:0"><a href="${escape(url(creator.slug))}" style="display:block;border-top:1px solid #F4EAE5;padding:16px 0;color:#1A1614;text-decoration:none">
+<span style="display:block;font-size:15px;font-weight:600;line-height:1.35">${escape(creator.name)}</span>
+<span style="display:block;margin:2px 0 8px;font-size:13px;color:#625850">${escape(creator.headline)}${creator.location ? ` · ${escape(creator.location)}` : ""}</span>
+<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#E9F8EE;color:#0F6B33;font-size:12px">${escape(days(creator))}</span>${creator.niches ? `&nbsp;&nbsp;<span style="font-size:12px;color:#625850">${escape(creator.niches.slice(0, 80))}</span>` : ""}
+</a></td></tr>`;
+  const footer = listFooter({ unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress });
+  const html = shell(`<tr><td style="padding:32px 36px 8px">
+${header(date)}
+<h1 style="margin:28px 0 8px;font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-0.035em">Creators open to work</h1>
+<p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#453D37">These creators marked days open in the week ahead on their own calendars. Dates are in each creator’s time zone. Tap one for their profile, work and full calendar.</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${creators.map(row).join("")}</table>
+<p style="margin:0;padding:20px 0 28px;border-top:1px solid #F4EAE5"><a href="${origin}/ugc-creators?utm_source=email&amp;utm_medium=email&amp;utm_campaign=monday-creators" style="${buttonStyle}">Browse All Creators</a></p>
+</td></tr>`, footer.html);
+  const lines = creators.map(creator => `${creator.name}\n${creator.headline}${creator.location ? ` · ${creator.location}` : ""}\n${days(creator)}\n${url(creator.slug)}`);
+  const text = `Creators open to work (${date})\n\nThese creators marked days open in the week ahead. Dates are in each creator’s time zone.\n\n${lines.join("\n\n")}\n\nBrowse all creators: ${origin}/ugc-creators\n\n${footer.text}`;
+  return { subject: creatorsSubject(creators), html, text };
 }

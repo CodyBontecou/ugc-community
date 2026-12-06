@@ -27,7 +27,7 @@ const COPY: Record<EmailList, { title: string; body: (email: string) => ReactNod
   },
   creators: {
     title: "Creators open to work, every Monday",
-    body: () => "A short list of creators who marked themselves available that week, with links to their profiles. Sent to the email on your account. We’re starting it soon: turn it on to get the first one.",
+    body: () => "A short list of creators who marked themselves available that week, with links to their profiles. Sent to the email on your account.",
     button: "Send Me the List",
     done: "You’re on the list for the first one.",
   },

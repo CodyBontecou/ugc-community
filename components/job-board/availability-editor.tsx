@@ -260,7 +260,7 @@ export function AvailabilityEditor({ initial, savedAt, shareUrl, previewHref }: 
             </span>
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-field-line pt-3.5">
-            <span><span className="block text-sm font-medium">Share my calendar</span><span className="block text-[13px] text-warm-gray-600">On your profile and at its own link</span></span>
+            <span><span className="block text-sm font-medium">Share my calendar</span><span className="block text-[13px] text-warm-gray-600">On your profile, at its own link, and in our weekly email to brands when you’re in the directory</span></span>
             <button type="button" role="switch" aria-checked={value.shared} aria-label="Share my calendar" onClick={() => edit(current => ({ ...current, shared: !current.shared }))} className={`relative h-6 w-10 shrink-0 rounded-full ${value.shared ? "bg-[#E0457B]" : "bg-[#D9CFC9] dark:bg-[#4A403A]"}`}><span className={`absolute top-[3px] size-[18px] rounded-full bg-white transition-[left] ${value.shared ? "left-[19px]" : "left-[3px]"}`} /></button>
           </div>
           {value.shared && <>

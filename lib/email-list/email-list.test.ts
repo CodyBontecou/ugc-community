@@ -4,14 +4,15 @@ import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
 import { applyJobBoardMigrations } from "../job-board/test-migrations";
 import { accountLists, confirm, normalizeEmail, recordUnsubscribeReason, releaseConfirmation, resubscribe, setAccountList, subscribe, subscriberByToken, unsubscribe } from "./store";
-import { currentEdition, sendDigestBatch, type DigestSend } from "./digest";
-import { confirmationEmail, digestEmail, digestSubject, unsubscribeHeaders } from "./emails";
+import { currentEdition, digestCreators, sendDigestBatch, upcomingEdition, type DigestSend } from "./digest";
+import { isMonday, saveSpotlight, upcomingSpotlights } from "./spotlights";
+import { confirmationEmail, creatorsSubject, digestEmail, digestSubject, unsubscribeHeaders } from "./emails";
 import { propertiesSchema, SERVER_EVENTS } from "../analytics/model";
 
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
 const db = (await mf.getBindings<{ JOB_BOARD: D1Database }>()).JOB_BOARD;
 before(async () => { await applyJobBoardMigrations(db); });
-beforeEach(async () => { await db.batch([db.prepare("DELETE FROM email_sends"), db.prepare("DELETE FROM email_subscribers"), db.prepare("DELETE FROM board_jobs")]); });
+beforeEach(async () => { await db.batch(["email_sends", "email_subscribers", "email_spotlights", "board_jobs", "board_creator_availability", "board_creator_profiles", "users"].map(table => db.prepare(`DELETE FROM ${table}`))); });
 after(async () => { await mf.dispose(); });
 
 // Monday Dec 7 2026, 15:00 UTC: inside the send window, which opens at 14:00.
@@ -133,7 +134,7 @@ test("the Monday email skips a thin week and needs a postal address", async () =
   const send: DigestSend = async message => { sent.push(message.to); return "msg"; };
   await addJob("a", "2026-12-03T10:00:00Z");
   await addJob("b", "2026-12-04T10:00:00Z");
-  assert.deepEqual(await sendDigestBatch(db, send, { postalAddress: "1 Main St", now: MONDAY }), { status: "skipped", jobs: 2 });
+  assert.deepEqual(await sendDigestBatch(db, send, { postalAddress: "1 Main St", now: MONDAY }), { status: "skipped", list: "jobs", items: 2 });
   await addJob("c", "2026-12-05T10:00:00Z");
   assert.deepEqual(await sendDigestBatch(db, send, { postalAddress: "", now: MONDAY }), { status: "no-postal-address" });
   assert.deepEqual(await sendDigestBatch(db, send, { postalAddress: "1 Main St", now: at("2026-12-09T15:00:00Z") }), { status: "outside-window" });
@@ -159,11 +160,11 @@ test("the Monday email goes once per edition to confirmed subscribers, with new 
   const messages: Parameters<DigestSend>[0][] = [];
   const send: DigestSend = async message => { messages.push(message); return `id-${messages.length}`; };
   const result = await sendDigestBatch(db, send, { postalAddress: "1 Main St, Austin TX", now: MONDAY });
-  assert.deepEqual(result, { status: "sent", edition: "2026-12-07", jobs: 3, sent: 2, failed: 0, remaining: false });
+  assert.deepEqual(result, { status: "sent", list: "jobs", edition: "2026-12-07", items: 3, sent: 2, failed: 0, remaining: false });
   assert.deepEqual(messages.map(m => m.to).sort(), ["one@example.com", "two@example.com"], "not pending, unsubscribed, confirmed after the window opened, or the brand list");
   const [first] = messages;
   assert.equal(first.from.email, "jobs@ugc.community");
-  assert.equal(first.subject, "3 new UGC jobs, up to $600");
+  assert.equal(first.subject, "3 UGC jobs this week, up to $600");
   assert.match(first.headers["List-Unsubscribe"], /^<https:\/\/ugc\.community\/api\/email\/unsubscribe\?token=[\w-]+>$/);
   assert.equal(first.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
   assert.ok(first.html.indexOf("Job n3") < first.html.indexOf("Job n1"), "featured first");
@@ -184,10 +185,109 @@ test("a throttled send is released for the next run; any other failure is never 
   assert.equal(throttled.status, "throttled");
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM email_sends").first<{ n: number }>())?.n, 0);
   const rejected = await sendDigestBatch(db, fail("E_RECIPIENT_SUPPRESSED"), { postalAddress: "1 Main St", now: MONDAY });
-  assert.deepEqual(rejected, { status: "sent", edition: "2026-12-07", jobs: 3, sent: 0, failed: 2, remaining: false });
+  assert.deepEqual(rejected, { status: "sent", list: "jobs", edition: "2026-12-07", items: 3, sent: 0, failed: 2, remaining: false });
   const sent: string[] = [];
   await sendDigestBatch(db, async message => { sent.push(message.to); return "x"; }, { postalAddress: "1 Main St", now: MONDAY });
   assert.deepEqual(sent, []);
+});
+
+test("a Featured listing goes in every Monday email sent while it's featured, even after its first week", async () => {
+  await confirmedSubscriber("reader@example.com");
+  await addJob("pinned", "2026-11-25T10:00:00Z", { featured_until: "2026-12-09T10:00:00.000Z" });
+  await addJob("lapsed", "2026-11-20T10:00:00Z", { featured_until: "2026-12-04T10:00:00.000Z" });
+  await addJob("ends-mid-window", "2026-11-23T10:00:00Z", { featured_until: "2026-12-07T14:30:00.000Z" });
+  await addJob("n1", "2026-12-02T10:00:00Z");
+  await addJob("n2", "2026-12-03T10:00:00Z");
+  const messages: Parameters<DigestSend>[0][] = [];
+  const result = await sendDigestBatch(db, async message => { messages.push(message); return "x"; }, { postalAddress: "1 Main St", now: MONDAY });
+  assert.equal(result.status, "sent");
+  const { html } = messages[0];
+  assert.ok(html.includes("Job pinned") && html.indexOf("Job pinned") < html.indexOf("Job n1"), "an older featured job leads the email");
+  assert.ok(!html.includes("Job lapsed"), "a listing whose featured period ended before the edition is left out");
+  assert.ok(html.includes("Job ends-mid-window"), "featured is judged when the edition opens, so every recipient gets the same jobs");
+  assert.equal((html.match(/>Featured</g) || []).length, 2, "and both carry the badge, in every batch");
+  assert.equal(messages[0].subject, "4 UGC jobs this week, up to $300");
+});
+
+async function creator(id: string, options: { searchable?: boolean; status?: string; shared?: boolean; days?: Record<string, string>; timezone?: string; image?: string } = {}) {
+  await db.prepare("INSERT INTO users (id, name, email, email_verified, created_at, updated_at, status, image) VALUES (?, ?, ?, 1, 0, 0, ?, ?)").bind(id, id, `${id}@example.com`, options.status ?? "active", options.image ?? null).run();
+  const profile = { name: `Creator ${id}`, headline: `Skincare UGC creator ${id}`, bio: "I make short, honest product videos for skincare brands.", location: "Austin, TX", niches: "Skincare, beauty", availability: "", instagram: "https://instagram.com/x", tiktok: "", youtube: "", portfolio: "" };
+  await db.prepare("INSERT INTO board_creator_profiles (user_id, share_id, profile_json, updated_at, searchable, public_slug) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(id, `share-${id}`, JSON.stringify(profile), "2026-12-01T00:00:00Z", options.searchable === false ? 0 : 1, `creator-${id}`).run();
+  if (options.days) await db.prepare("INSERT INTO board_creator_availability (user_id, timezone, weekly_json, days_json, shared, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(id, options.timezone ?? "America/Chicago", JSON.stringify(Array(7).fill(null)), JSON.stringify(options.days), options.shared === false ? 0 : 1, "2026-12-01T00:00:00Z").run();
+}
+
+test("creator spotlight: needs consent, a Monday and a listed creator; shown at the end of that Monday's jobs email", async () => {
+  await creator("maya", { image: "https://cdn.example.com/maya.jpg" });
+  await creator("hidden", { searchable: false });
+  const now = at("2026-12-05T10:00:00Z"), input = { edition: "2026-12-07", slug: "creator-maya", blurb: "Maya films calm, well-lit skincare routines that brands reuse as ads.", consented: true };
+  await assert.rejects(saveSpotlight(db, { ...input, consented: false }, "admin@example.com", now), /agreed to be featured/);
+  await assert.rejects(saveSpotlight(db, { ...input, edition: "2026-12-08" }, "admin@example.com", now), /Monday/);
+  await assert.rejects(saveSpotlight(db, { ...input, edition: "2026-11-30" }, "admin@example.com", now), /passed/);
+  await assert.rejects(saveSpotlight(db, { ...input, slug: "creator-hidden" }, "admin@example.com", now), /directory/);
+  assert.equal(await saveSpotlight(db, input, "admin@example.com", now), "2026-12-07");
+  assert.deepEqual((await upcomingSpotlights(db, "2026-12-07")).map(item => [item.name, item.listed]), [["Creator maya", true]]);
+  assert.ok(isMonday("2026-12-07") && !isMonday("2026-12-08") && !isMonday("2026-02-30"));
+
+  await confirmedSubscriber("reader@example.com");
+  for (const id of ["j1", "j2", "j3"]) await addJob(id, "2026-12-04T10:00:00Z");
+  const messages: Parameters<DigestSend>[0][] = [];
+  const send: DigestSend = async message => { messages.push(message); return "x"; };
+  await sendDigestBatch(db, send, { postalAddress: "1 Main St", now: MONDAY });
+  const [{ html, text }] = messages;
+  assert.ok(html.includes("Creator spotlight") && html.includes("Creator maya") && html.includes("/ugc-creators/creator-maya?") && html.includes("https://cdn.example.com/maya.jpg"));
+  assert.ok(html.indexOf("See All Open Jobs") < html.indexOf("Creator spotlight"), "after the jobs");
+  assert.ok(text.includes("CREATOR SPOTLIGHT: Creator maya"));
+  assert.ok(!html.includes("maya@example.com"), "never the creator's email");
+
+  // Leaving the directory takes them out of the email.
+  await db.prepare("DELETE FROM email_sends").run();
+  await db.prepare("UPDATE board_creator_profiles SET searchable=0 WHERE user_id='maya'").run();
+  await sendDigestBatch(db, send, { postalAddress: "1 Main St", now: MONDAY });
+  assert.ok(!messages[1].html.includes("Creator spotlight"));
+});
+
+test("brands' email: listed creators sharing a calendar with open days in the week ahead, soonest first", async () => {
+  await creator("soon", { days: { "2026-12-07": "open", "2026-12-08": "limited" } });
+  await creator("later", { days: { "2026-12-11": "open", "2026-12-12": "booked" } });
+  await creator("busy", { days: { "2026-12-08": "booked", "2026-12-09": "away" } });
+  await creator("next-week", { days: { "2026-12-14": "open" } });
+  await creator("private", { shared: false, days: { "2026-12-08": "open" } });
+  await creator("unlisted", { searchable: false, days: { "2026-12-08": "open" } });
+  await creator("suspended", { status: "suspended", days: { "2026-12-08": "open" } });
+  await creator("tokyo", { timezone: "Asia/Tokyo", days: { "2026-12-08": "open", "2026-12-14": "open" } });
+  const found = await digestCreators(db, at("2026-12-07T14:00:00Z"));
+  assert.deepEqual(found.map(item => [item.slug, item.openDays]), [
+    ["creator-soon", ["2026-12-07", "2026-12-08"]],
+    ["creator-tokyo", ["2026-12-08"]],
+    ["creator-later", ["2026-12-11"]],
+  ], "booked/away-only, next week, private calendars, unlisted and suspended creators are left out; days are in the creator's zone (Tokyo starts on the 8th)");
+
+  const brand = await subscribe(db, { email: "brand@example.com", list: "creators", source: "posted", account: { id: "b", email: "brand@example.com", emailVerified: true } }, at("2026-12-01T10:00:00Z"));
+  assert.equal(brand.kind, "subscribed");
+  await confirmedSubscriber("creator-reader@example.com");
+  const messages: Parameters<DigestSend>[0][] = [];
+  const result = await sendDigestBatch(db, async message => { messages.push(message); return "x"; }, { list: "creators", postalAddress: "1 Main St", now: MONDAY });
+  assert.deepEqual(result, { status: "sent", list: "creators", edition: "2026-12-07", items: 3, sent: 1, failed: 0, remaining: false });
+  assert.deepEqual(messages.map(m => m.to), ["brand@example.com"], "only the brand list");
+  const [message] = messages;
+  assert.equal(message.subject, "3 UGC creators open to work this week");
+  assert.ok(message.html.includes("Creator soon") && message.html.includes("Open Mon, Dec 7, Tue, Dec 8") && message.html.includes("/ugc-creators/creator-soon?utm_source=email"));
+  assert.ok(!message.html.includes("booked") && !message.html.includes("@example.com"), "no booked days or creator emails");
+  assert.ok(message.headers["List-Unsubscribe"].includes("/api/email/unsubscribe?token="));
+
+  await db.prepare("DELETE FROM board_creator_availability WHERE user_id IN ('later','tokyo')").run();
+  await db.prepare("DELETE FROM email_sends").run();
+  assert.deepEqual(await sendDigestBatch(db, async () => "x", { list: "creators", postalAddress: "1 Main St", now: MONDAY }), { status: "skipped", list: "creators", items: 1 });
+  assert.equal(creatorsSubject([{} as never]), "1 UGC creator open to work this week");
+});
+
+test("the admin preview plans the next edition: this Monday until its window closes, then the following one", () => {
+  assert.equal(upcomingEdition(at("2026-12-05T10:00:00Z")).edition, "2026-12-07");
+  assert.equal(upcomingEdition(at("2026-12-07T10:00:00Z")).edition, "2026-12-07");
+  assert.equal(upcomingEdition(MONDAY).edition, "2026-12-07");
+  assert.equal(upcomingEdition(at("2026-12-08T14:00:00Z")).edition, "2026-12-14");
 });
 
 test("email content: confirmation copy, subject and unsubscribe headers", () => {
@@ -195,7 +295,7 @@ test("email content: confirmation copy, subject and unsubscribe headers", () => 
   assert.equal(confirmation.subject, "Confirm your Monday jobs email");
   assert.ok(confirmation.text.includes("https://ugc.community/api/email/confirm?token=abc"));
   assert.equal(confirmationEmail("creators", "https://x").subject, "Confirm your weekly list of available creators");
-  assert.equal(digestSubject([{ cash_amount: null } as never, { cash_amount: 0 } as never]), "2 new UGC jobs this week");
+  assert.equal(digestSubject([{ cash_amount: null } as never, { cash_amount: 0 } as never]), "2 UGC jobs this week");
   assert.deepEqual(unsubscribeHeaders("https://ugc.community/u"), { "List-Unsubscribe": "<https://ugc.community/u>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
   const html = digestEmail({ jobs: [], edition: "2026-12-07", now: MONDAY, unsubscribeUrl: "https://u/?a=1&b=2", preferencesUrl: "https://p", signedUpAt: "2026-12-01T10:00:00Z", postalAddress: "1 <Main> St" }).html;
   assert.ok(html.includes("https://u/?a=1&amp;b=2") && html.includes("1 &lt;Main&gt; St") && html.includes("Mon, Dec 7"));

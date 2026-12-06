@@ -470,7 +470,7 @@ function Submitted({ jobId, submittedAt, title, company, deliverables, pay }: { 
       </div>
       {jobId && <div className="rounded-[12px] border border-field-line bg-surface px-[22px] py-5">
         <h3 className="mb-1 text-[17px] font-semibold">Want more creators to see it?</h3>
-        <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval. Not approved? You’re refunded automatically.</p>
+        <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval and lead the Monday jobs email. Not approved? You’re refunded automatically.</p>
         <FeatureButton jobId={jobId} />
       </div>}
       <AccountOptIn list="creators" source="posted" framed />

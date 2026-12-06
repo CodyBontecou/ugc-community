@@ -42,7 +42,7 @@ export function FeatureButton({ jobId, title, className = "" }: { jobId: string;
   return <div className={className}>
     {title && <>
       <h3 className="mb-1.5 text-lg font-semibold [overflow-wrap:anywhere]">Feature “{title}”</h3>
-      <p className="mb-4 text-sm text-warm-gray-600">Top of the job feed for {FEATURED_DAYS} days, marked Featured.</p>
+      <p className="mb-4 text-sm text-warm-gray-600">Top of the job feed for {FEATURED_DAYS} days, marked Featured, and listed first in the Monday jobs email.</p>
     </>}
     {cents !== null && <Ladder cents={cents} />}
     <button type="button" onClick={start} aria-disabled={state === "loading"} disabled={state === "loading"}

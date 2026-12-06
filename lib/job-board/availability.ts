@@ -146,8 +146,9 @@ export function openChip(next: PublicAvailability["next"], timezone: string, now
 }
 
 // ---- storage ----
+export type AvailabilityRow = Row;
 type Row = { timezone: string; weekly_json: string; days_json: string; overrides_json: string; capacity: number; convert_times: number; shared: number; updated_at: string };
-function fromRow(row: Row): Availability {
+export function fromRow(row: Row): Availability {
   return availabilitySchema.parse({ timezone: row.timezone, weekly: JSON.parse(row.weekly_json), days: JSON.parse(row.days_json), overrides: JSON.parse(row.overrides_json), capacity: row.capacity, convert: row.convert_times === 1, shared: row.shared === 1 });
 }
 export async function getAvailability(db: D1Database, userId: string) {

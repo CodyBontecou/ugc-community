@@ -57,9 +57,11 @@ const worker = {
       const { currentEdition } = await import("./lib/email-list/digest");
       if (currentEdition() && env.EMAIL) {
         const [{ sendDigestBatch }, { deliverEmail }] = await Promise.all([import("./lib/email-list/digest"), import("./lib/email/delivery")]);
-        await sendDigestBatch(env.JOB_BOARD, message => deliverEmail(env.EMAIL, message), { postalAddress: env.EMAIL_POSTAL_ADDRESS })
-          .then(result => { if (result.status !== "outside-window") console.log("Monday jobs email", result); })
-          .catch(error => console.error("Monday jobs email failed", error));
+        for (const list of ["jobs", "creators"] as const) {
+          await sendDigestBatch(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { list, postalAddress: env.EMAIL_POSTAL_ADDRESS })
+            .then(result => { if (result.status !== "outside-window") console.log("Monday email", list, result); })
+            .catch(error => console.error("Monday email failed", list, error));
+        }
       }
       return;
     }
