@@ -9,8 +9,8 @@ const TONES: Record<string, string> = {
   affiliate: "bg-[#F4ECFF] text-[#6B2FC2] dark:bg-[#24163A] dark:text-[#C4A5FF]",
 };
 
-export function PayType({ type, className = "" }: { type: string; className?: string }) {
-  return <span className={`inline-flex h-6 items-center whitespace-nowrap rounded-full px-2 text-xs font-medium ${TONES[type] || "bg-peach-100 text-warm-gray-700"} ${className}`}>{PAY_LABELS[type] || PAY_LABELS.unspecified}</span>;
+export function PayType({ type, className = "", size = "md" }: { type: string; className?: string; size?: "sm" | "md" }) {
+  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 font-medium ${size === "sm" ? "h-5 text-[11px]" : "h-6 text-xs"} ${TONES[type] || "bg-peach-100 text-warm-gray-700"} ${className}`}>{PAY_LABELS[type] || PAY_LABELS.unspecified}</span>;
 }
 
 export function shortDate(iso: string | null | undefined) {
