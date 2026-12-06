@@ -3,24 +3,20 @@ import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { ApplicationError } from "./applications";
 import { IMAGE_TYPES, detectImage, getImage, stripImageMetadata, videoDetails } from "./space-media";
 import { parseVideoUrl } from "./space-video";
-import { StreamError, createDirectUpload, deleteStreamVideo, getStreamVideo, type StreamConfig } from "./stream";
 import {
-  PLATFORM_LABELS, PORTFOLIO_FORMATS, PORTFOLIO_LIMITS, UPLOAD_TYPES, streamThumbnailUrl,
-  type PortfolioFormat, type PortfolioItem, type PublicPortfolioItem, type StreamStatus,
+  PLATFORM_LABELS, PORTFOLIO_FORMATS, PORTFOLIO_LIMITS, type PortfolioFormat, type PortfolioItem, type PublicPortfolioItem,
 } from "./portfolio-shared";
 
 /**
- * Creator portfolios (docs/specs/phase-1-portfolio-and-verified-work.md, A1 and A1b): up to 24 items, each a video
- * link or a video uploaded to Cloudflare Stream (up to 12). Link thumbnails are stored in CREATOR_MEDIA under
- * portfolio-media/. Public pages show only items that aren't hidden by moderation and, for uploads, are ready and
- * approved by an admin (lib/job-board/upload-review.ts).
+ * Creator portfolios (docs/specs/phase-1-portfolio-and-verified-work.md, A1): up to 24 video links (TikTok, Instagram,
+ * YouTube, Vimeo). The platform's thumbnail is stored in CREATOR_MEDIA under portfolio-media/. Public pages show only
+ * items that aren't hidden by moderation. Uploads (A1b) are paused: the table's kind/stream columns are unused.
  */
 
 interface Row {
-  id: string; user_id: string; kind: "link" | "upload"; url: string | null; platform: string | null;
-  stream_id: string | null; stream_status: StreamStatus | null; duration_s: number | null; media_file: string | null;
+  id: string; user_id: string; url: string; platform: string; media_file: string | null;
   title: string; formats_json: string; made_for: string | null; featured: number; position: number;
-  hidden_at: number | null; hidden_note: string | null; created_at: number; updated_at: number; approved_at?: number | null;
+  hidden_at: number | null; hidden_note: string | null; created_at: number; updated_at: number;
   verified_company?: string | null;
 }
 
@@ -38,15 +34,6 @@ export const linkInputSchema = z.object({
   formats: formatsSchema.default([]),
   madeFor: madeForSchema.default(""),
 });
-export const uploadInputSchema = z.object({
-  title: titleSchema.min(1, "Give the video a title"),
-  formats: formatsSchema.default([]),
-  madeFor: madeForSchema.default(""),
-  name: z.string().trim().max(200).default("video"),
-  size: z.number().int().positive(),
-  type: z.string(),
-  durationSeconds: z.number().nonnegative().nullable().default(null),
-});
 export const itemUpdateSchema = z.object({
   title: titleSchema.min(1, "Give the video a title").optional(),
   formats: formatsSchema.optional(),
@@ -57,22 +44,16 @@ export const itemUpdateSchema = z.object({
 const parseFormats = (json: string): PortfolioFormat[] => {
   try { return (JSON.parse(json) as string[]).filter((format): format is PortfolioFormat => (PORTFOLIO_FORMATS as readonly string[]).includes(format)); } catch { return []; }
 };
-const thumbnailOf = (row: Row) => row.kind === "upload"
-  ? (row.stream_id && row.stream_status === "ready" ? streamThumbnailUrl(row.stream_id) : null)
-  : (row.media_file ? `/portfolio-media/${row.media_file}` : null);
+const thumbnailOf = (row: Row) => row.media_file ? `/portfolio-media/${row.media_file}` : null;
 
 const toItem = (row: Row): PortfolioItem => ({
-  id: row.id, kind: row.kind, url: row.url, platform: row.platform, streamId: row.stream_id, streamStatus: row.stream_status,
-  durationSeconds: row.duration_s, thumbnail: thumbnailOf(row), title: row.title, formats: parseFormats(row.formats_json),
+  id: row.id, url: row.url, platform: row.platform, thumbnail: thumbnailOf(row), title: row.title, formats: parseFormats(row.formats_json),
   madeFor: row.made_for, featured: Boolean(row.featured), position: row.position, hidden: row.hidden_at !== null, hiddenNote: row.hidden_note,
-  review: row.kind !== "upload" || row.stream_status !== "ready" ? null : row.approved_at ? "approved" : row.hidden_at === null ? "waiting" : "rejected",
   verifiedCompany: row.verified_company ?? null,
 });
 
 const toPublic = (row: Row): PublicPortfolioItem => ({
-  id: row.id, kind: row.kind, url: row.kind === "link" ? row.url : null,
-  platformLabel: row.kind === "upload" ? "Plays here" : PLATFORM_LABELS[row.platform ?? ""] ?? "Video",
-  streamId: row.kind === "upload" ? row.stream_id : null, durationSeconds: row.duration_s, thumbnail: thumbnailOf(row),
+  id: row.id, url: row.url, platformLabel: PLATFORM_LABELS[row.platform] ?? "Video", thumbnail: thumbnailOf(row),
   title: row.title, formats: parseFormats(row.formats_json), madeFor: row.made_for, featured: Boolean(row.featured),
   verifiedCompany: row.verified_company ?? null,
 });
@@ -83,12 +64,12 @@ const SELECT = `SELECT i.*, (SELECT CASE WHEN c.show_company=1 THEN c.company EL
   FROM creator_portfolio_items i`;
 
 export async function listPortfolio(db: D1Database, userId: string) {
-  const rows = (await db.prepare(`${SELECT} WHERE i.user_id=? ORDER BY i.position, i.created_at`).bind(userId).all<Row>()).results;
+  const rows = (await db.prepare(`${SELECT} WHERE i.user_id=? AND i.kind='link' ORDER BY i.position, i.created_at`).bind(userId).all<Row>()).results;
   return rows.map(toItem);
 }
 
-/** Items shown on public pages: not hidden by moderation, and uploads only once Stream says they're ready and an admin approved them. */
-export const PUBLIC_ITEM = "i.hidden_at IS NULL AND (i.kind='link' OR (i.stream_status='ready' AND i.approved_at IS NOT NULL))";
+/** Items shown on public pages: links not hidden by moderation. */
+export const PUBLIC_ITEM = "i.hidden_at IS NULL AND i.kind='link'";
 
 export async function publicPortfolio(db: D1Database, userId: string): Promise<PublicPortfolioItem[]> {
   const rows = (await db.prepare(`${SELECT} WHERE i.user_id=? AND ${PUBLIC_ITEM} ORDER BY i.position, i.created_at`).bind(userId).all<Row>()).results;
@@ -116,9 +97,8 @@ export async function portfolioSummaries(db: D1Database, userIds: string[]) {
 }
 
 async function counts(db: D1Database, userId: string) {
-  return (await db.prepare(`SELECT COUNT(*) AS total, SUM(CASE WHEN kind='upload' THEN 1 ELSE 0 END) AS uploads,
-    SUM(featured) AS featured, COALESCE(MAX(position), -1) AS last FROM creator_portfolio_items WHERE user_id=?`).bind(userId)
-    .first<{ total: number; uploads: number | null; featured: number | null; last: number }>()) ?? { total: 0, uploads: 0, featured: 0, last: -1 };
+  return (await db.prepare(`SELECT COUNT(*) AS total, SUM(featured) AS featured, COALESCE(MAX(position), -1) AS last FROM creator_portfolio_items WHERE user_id=?`).bind(userId)
+    .first<{ total: number; featured: number | null; last: number }>()) ?? { total: 0, featured: 0, last: -1 };
 }
 
 async function storeThumbnail(bucket: R2Bucket, bytes: Uint8Array) {
@@ -148,7 +128,7 @@ export async function addLinkItem(db: D1Database, bucket: R2Bucket, userId: stri
   if (!link) {
     const host = (() => { try { return new URL(input.url).hostname; } catch { return ""; } })();
     throw new ApplicationError(/drive\.google|dropbox|icloud/i.test(host)
-      ? "File-sharing links can’t be shown on profiles. Download the file and upload it as a video instead."
+      ? "File-sharing links can’t be shown on profiles. Post the video on TikTok, Instagram, YouTube or Vimeo and add that link."
       : "Use a TikTok, Instagram, YouTube or Vimeo video link.", 400);
   }
   const now = options.now ?? Date.now();
@@ -203,81 +183,14 @@ export async function reorderItems(db: D1Database, userId: string, raw: unknown)
   return listPortfolio(db, userId);
 }
 
-/** Deletes an item, its stored thumbnail and its Stream video. A confirmed job that pointed at it keeps its record. */
-export async function deleteItem(db: D1Database, bucket: R2Bucket, stream: StreamConfig | null, userId: string, id: string) {
+/** Deletes an item and its stored thumbnail. A confirmed job that pointed at it keeps its record. */
+export async function deleteItem(db: D1Database, bucket: R2Bucket, userId: string, id: string) {
   const row = await getRow(db, userId, id);
   if (row.media_file && MEDIA_FILE.test(row.media_file)) await bucket.delete(`portfolio-media/${row.media_file}`);
-  if (row.stream_id && stream) await deleteStreamVideo(stream, row.stream_id).catch(error => console.error("Stream delete failed", row.stream_id, error));
   await db.batch([
     db.prepare("DELETE FROM creator_portfolio_items WHERE id=? AND user_id=?").bind(id, userId),
     db.prepare("UPDATE board_collabs SET portfolio_item_id=NULL WHERE portfolio_item_id=? AND user_id=?").bind(id, userId),
   ]);
-}
-
-/** Starts an upload: checks the limits and the file, then asks Stream for a one-time upload URL. */
-export async function startUpload(db: D1Database, stream: StreamConfig | null, userId: string, raw: unknown, now = Date.now()) {
-  if (!stream) throw new ApplicationError("Video uploads aren’t switched on yet. Add a link for now.", 503);
-  const input = uploadInputSchema.parse(raw);
-  if (!(UPLOAD_TYPES as readonly string[]).includes(input.type)) throw new ApplicationError("Use an MP4, MOV or WebM video.", 415);
-  if (input.size > PORTFOLIO_LIMITS.maxUploadBytes) throw new ApplicationError(`Videos can be up to ${PORTFOLIO_LIMITS.maxUploadBytes / 1024 / 1024} MB.`, 413);
-  if (input.durationSeconds !== null && input.durationSeconds > PORTFOLIO_LIMITS.maxDurationSeconds + 0.5) {
-    throw new ApplicationError(`This video is ${Math.floor(input.durationSeconds / 60)}:${String(Math.round(input.durationSeconds % 60)).padStart(2, "0")} long. Uploads can be up to ${PORTFOLIO_LIMITS.maxDurationSeconds} seconds: trim it and try again.`, 400);
-  }
-  const current = await counts(db, userId);
-  if (current.total >= PORTFOLIO_LIMITS.maxItems) throw new ApplicationError(`You have ${PORTFOLIO_LIMITS.maxItems} of ${PORTFOLIO_LIMITS.maxItems} videos. Remove one to add another.`, 409);
-  if ((current.uploads ?? 0) >= PORTFOLIO_LIMITS.maxUploads) throw new ApplicationError(`You’ve used all ${PORTFOLIO_LIMITS.maxUploads} uploads. You can still add links.`, 409);
-  let upload: Awaited<ReturnType<typeof createDirectUpload>>;
-  try { upload = await createDirectUpload(stream, { maxDurationSeconds: PORTFOLIO_LIMITS.maxDurationSeconds, creator: userId, name: input.name }); }
-  catch (error) {
-    if (error instanceof StreamError && error.outOfStorage) {
-      console.error("Stream storage is full or not set up: uploads are refused until minutes are added", error.message);
-      throw new ApplicationError("Uploads are paused for now. Add a link instead, or try again in a day or two.", 503);
-    }
-    throw error;
-  }
-  const id = crypto.randomUUID();
-  await db.prepare(`INSERT INTO creator_portfolio_items (id, user_id, kind, stream_id, stream_status, duration_s, title, formats_json, made_for, featured, position, created_at, updated_at)
-    VALUES (?, ?, 'upload', ?, 'uploading', ?, ?, ?, ?, 0, ?, ?, ?)`)
-    .bind(id, userId, upload.uid, input.durationSeconds, input.title, JSON.stringify(input.formats), input.madeFor, current.last + 1, now, now).run();
-  return { item: await itemById(db, userId, id), uploadURL: upload.uploadURL };
-}
-
-/** The browser finished sending the file: Stream is processing it now. */
-export async function finishUpload(db: D1Database, stream: StreamConfig | null, userId: string, id: string, now = Date.now()) {
-  const row = await getRow(db, userId, id);
-  if (row.kind !== "upload") throw new ApplicationError("That isn’t an upload", 400);
-  if (row.stream_status === "uploading") {
-    await db.prepare("UPDATE creator_portfolio_items SET stream_status='processing', updated_at=? WHERE id=?").bind(now, id).run();
-  }
-  if (stream) await refreshUploads(db, stream, userId, now);
-  return itemById(db, userId, id);
-}
-
-/**
- * Asks Stream about this creator's unfinished uploads and records what it says. Uploads that never arrived are
- * dropped after a day; videos Stream couldn't process are marked failed.
- */
-export async function refreshUploads(db: D1Database, stream: StreamConfig, userId: string, now = Date.now()) {
-  const rows = (await db.prepare("SELECT * FROM creator_portfolio_items WHERE user_id=? AND kind='upload' AND stream_status IN ('uploading', 'processing')").bind(userId).all<Row>()).results;
-  for (const row of rows) {
-    try {
-      const video = await getStreamVideo(stream, row.stream_id!);
-      if (video.readyToStream || video.state === "ready") {
-        if (video.duration !== null && video.duration > PORTFOLIO_LIMITS.maxDurationSeconds + 1) {
-          await db.prepare("UPDATE creator_portfolio_items SET stream_status='failed', duration_s=?, updated_at=? WHERE id=?").bind(video.duration, now, row.id).run();
-        } else {
-          await db.prepare("UPDATE creator_portfolio_items SET stream_status='ready', duration_s=COALESCE(?, duration_s), updated_at=? WHERE id=?").bind(video.duration, now, row.id).run();
-        }
-      } else if (video.state === "error") {
-        await db.prepare("UPDATE creator_portfolio_items SET stream_status='failed', updated_at=? WHERE id=?").bind(now, row.id).run();
-      } else if (row.stream_status === "uploading" && video.state !== "pendingupload") {
-        await db.prepare("UPDATE creator_portfolio_items SET stream_status='processing', updated_at=? WHERE id=?").bind(now, row.id).run();
-      } else if (row.stream_status === "uploading" && now - row.created_at > 86_400_000) {
-        await deleteStreamVideo(stream, row.stream_id!).catch(() => undefined);
-        await db.prepare("DELETE FROM creator_portfolio_items WHERE id=?").bind(row.id).run();
-      }
-    } catch (error) { console.error("Stream status check failed", row.stream_id, error); }
-  }
 }
 
 /** Moderation: hide an item everywhere (its owner sees the note) or show it again. */

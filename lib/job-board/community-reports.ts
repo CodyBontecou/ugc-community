@@ -5,7 +5,6 @@ import { moderationEmail, type CollabMailer } from "./collab-email";
 import { collabForToken, collabOwner, removeTestimonial, revokeCollab } from "./collabs";
 import { COMMUNITY_REPORT_REASONS, reasonLabel, type CommunitySubject } from "./community-reports-shared";
 import { setItemHidden } from "./portfolio";
-import { streamPlayerUrl } from "./portfolio-shared";
 
 /**
  * Reports on portfolio videos, testimonials and confirmation requests, and the admin queue that resolves them
@@ -77,11 +76,11 @@ export async function communityQueue(db: D1Database, limit = 100): Promise<Queue
   }
   for (const entry of entries.values()) {
     if (entry.subjectType === "portfolio_item") {
-      const item = await db.prepare("SELECT kind, url, platform, stream_id, title, hidden_at FROM creator_portfolio_items WHERE id=?").bind(entry.subjectId)
-        .first<{ kind: string; url: string | null; platform: string | null; stream_id: string | null; title: string; hidden_at: number | null }>();
+      const item = await db.prepare("SELECT url, platform, title, hidden_at FROM creator_portfolio_items WHERE id=?").bind(entry.subjectId)
+        .first<{ url: string; platform: string; title: string; hidden_at: number | null }>();
       entry.title = item?.title ?? "(deleted video)";
-      entry.detail = item ? `${item.kind === "upload" ? "Uploaded video" : `Linked video · ${item.platform}`}${item.hidden_at ? " · hidden" : ""}` : "Deleted by the creator";
-      entry.link = item ? (item.kind === "upload" && item.stream_id ? streamPlayerUrl(item.stream_id) : item.url) : null;
+      entry.detail = item ? `Linked video · ${item.platform}${item.hidden_at ? " · hidden" : ""}` : "Deleted by the creator";
+      entry.link = item?.url ?? null;
     } else {
       const collab = await db.prepare("SELECT company, job_title, recipient, status, testimonial FROM board_collabs WHERE id=?").bind(entry.subjectId)
         .first<{ company: string; job_title: string; recipient: string; status: string; testimonial: string | null }>();

@@ -27,8 +27,8 @@ applications they can trust.
 A creator adds up to **24 portfolio items**. Each one is one of:
 
 - a **video link** (the four platforms we already parse),
-- an **uploaded video** (A1b), for work that lives on brand accounts, in Drive, or nowhere public,
-- an **image upload** (re-uses space-media).
+- an **uploaded video** (A1b), for work that lives on brand accounts, in Drive, or nowhere public (**paused**, see A1b),
+- an **image upload** (re-uses space-media) (left out, see below).
 
 Fields per item:
 
@@ -45,12 +45,20 @@ Fields per item:
 
 Rules
 - Profile pages never embed a third-party player (same as the spaces rule). Link cards open the video on its platform.
-  Uploaded videos play in our own player on the profile.
+  Uploaded videos (paused, see A1b) would play in our own player on the profile.
 - Items are part of the creator's current profile, not the application snapshot: like the space, hiding one removes it
   everywhere. The application snapshot keeps its links.
 - Items can be reported. A hidden item (`hidden_at`) disappears from public pages and shows "Hidden by moderation" to its owner.
 
 ### A1b. Video uploads
+
+**Paused 2026-12-06, before launch.** Phase 1 ships with links only. Uploads needed paid Stream storage plus an
+approval queue (an admin, helped by an AI review of sampled frames) to keep unreviewed media off the site, which was
+more than phase 1 needs. The built version is in git history on `feature/community-phase-1` (commits f51d4a5, 9c153aa,
+2c7a75d). `creator_portfolio_items` keeps the `kind`/`stream_*`/`duration_s` columns, unused, so uploads can return
+without a table rebuild. Custom space image uploads were paused at the same time (docs/job-board.md).
+
+The original plan, kept for when uploads return:
 
 Decided 2026-12-06: uploads ship in phase 1, next to links.
 
@@ -59,13 +67,10 @@ Decided 2026-12-06: uploads ship in phase 1, next to links.
   Stream makes the thumbnail and the adaptive versions; profiles play them with Stream's player.
 - Limits: **12 uploaded videos** per creator (inside the 24 total), **up to 90 seconds** and **200 MB** each,
   MP4 / MOV / WebM.
-- States: `uploading` → `processing` → `ready` | `failed`, then waiting for approval. Only `ready` videos an admin
-  approved show publicly. The editor shows progress, "Waiting for review" and "Not approved", and a clear error for
-  too long, too large, wrong type, and failed processing.
-- Moderation (changed before launch, migration 0023): uploads wait for an admin to approve them. Jev reviews sampled
-  frames first and the admin sees its verdict next to the player; it approves or rejects nothing. Approved uploads get
-  the report button like spaces, and reports go to the same admin queue. Hiding sets `hidden_at`; deleting an item
-  deletes the Stream video. Details in docs/job-board.md, "Uploaded video approval".
+- States: `uploading` → `processing` → `ready` | `failed`. Only `ready` videos show publicly. The editor shows progress
+  and a clear error for too long, too large, wrong type, and failed processing.
+- Moderation: uploads appear when ready, with the report button like spaces. Reported uploads go to the admin queue
+  and the decision-shadow scorer (shadow only). Hiding sets `hidden_at`; deleting an item deletes the Stream video.
 - Suspension hides the videos (our pages already check the account). Account deletion also deletes the creator's
   Stream videos.
 - Setup: a Stream subscription and an API token secret (`STREAM_API_TOKEN`, `STREAM_ACCOUNT_ID`) in production and
@@ -193,7 +198,7 @@ Migrations are additive (see CLAUDE.md: deploy applies them before code).
 
 Built as one migration, `migrations/job-board/0022_community_portfolio.sql`, with three tables:
 
-- `creator_portfolio_items`: video links and Stream uploads. `kind` is `link` or `upload`; link thumbnails are stored
+- `creator_portfolio_items`: video links (`kind` = `link`; the `upload` kind and Stream columns are unused while uploads are paused); link thumbnails are stored
   in CREATOR_MEDIA under `portfolio-media/` (not `space-media/`, whose cleanup deletes every file of a user).
   `hidden_at` and `hidden_note` are set by moderation.
 - `board_collabs`: verified work. `token_hash` (first email) and `reminder_token_hash` (day-7 reminder) are SHA-256
@@ -222,13 +227,13 @@ Rates live in `profile_json` (schema change in `lib/job-board/profiles.ts`, all 
 ## Build order
 
 1. Portfolio items + editor + profile layout (A1, A3), behind a flag; seed from existing space videos on opt-in.
-2. Video uploads (A1b): Stream setup, upload flow, player, report + delete.
+2. ~~Video uploads (A1b)~~: paused before launch.
 3. Rates + directory filters (A2, A5).
 4. Verified work (B): migration, request, emails, brand page, profile section, admin revoke.
 5. Media kit (A4).
 
 ## Decisions (2026-12-06)
 
-1. Uploads and links both ship in phase 1 (A1b, Cloudflare Stream).
+1. ~~Uploads and links both ship in phase 1~~. Changed the same day: links only; uploads paused (A1b).
 2. Each creator chooses rate visibility: hidden, public, or applications only (default for new rates: applications only).
 3. Brands have 14 days to answer a verification request, with one reminder on day 7.

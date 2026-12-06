@@ -1,14 +1,10 @@
 import { readBody } from "@/lib/job-board/http";
-import { creatorRoute, portfolioBucket, stream } from "@/lib/job-board/community-http";
-import { addLinkItem, listPortfolio, refreshUploads } from "@/lib/job-board/portfolio";
+import { creatorRoute, portfolioBucket } from "@/lib/job-board/community-http";
+import { addLinkItem, listPortfolio } from "@/lib/job-board/portfolio";
 
-/** GET: the creator's portfolio (checks Stream for unfinished uploads first). POST: add a video link. */
+/** GET: the creator's portfolio. POST: add a video link. */
 export async function GET(request: Request) {
-  return creatorRoute(request, "Could not load your portfolio", async ({ db, userId }) => {
-    const config = stream();
-    if (config) await refreshUploads(db, config, userId);
-    return { items: await listPortfolio(db, userId), uploadsEnabled: Boolean(config) };
-  });
+  return creatorRoute(request, "Could not load your portfolio", async ({ db, userId }) => ({ items: await listPortfolio(db, userId) }));
 }
 
 export async function POST(request: Request) {

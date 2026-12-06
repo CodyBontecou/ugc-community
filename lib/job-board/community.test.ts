@@ -5,13 +5,10 @@ import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { applyJobBoardMigrations } from "./test-migrations";
 import { saveCreatorProfile, saveCreatorRates, getCreatorProfile, visibleRates } from "./profiles";
 import { parseRateInput, rateLines, startingRate } from "./rates";
-import { addLinkItem, deleteItem, listPortfolio, publicPortfolio, reorderItems, startUpload, finishUpload, refreshUploads, updateItem, portfolioSummaries } from "./portfolio";
+import { addLinkItem, deleteItem, listPortfolio, publicPortfolio, reorderItems, updateItem, portfolioSummaries } from "./portfolio";
 import { collabForToken, decide, listCreatorCollabs, publicCollabs, requestConfirmation, sweepCollabs, updateCreatorCollab, verifiedCounts, withdrawRequest } from "./collabs";
 import { actOnCommunityReport, communityQueue, reportCommunityContent } from "./community-reports";
 import type { CollabMail } from "./collab-email";
-import type { StreamConfig } from "./stream";
-import type { Question } from "@/lib/decisions/jev";
-import { approvalQueue, decideUpload, frameTimes, reviewUpload, sweepUploadReviews } from "./upload-review";
 
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"], r2Buckets: ["CREATOR_MEDIA"] });
 const db = await mf.getD1Database("JOB_BOARD") as unknown as D1Database;
@@ -82,98 +79,21 @@ test("portfolio: links, featuring, ordering, limits and deletion", async () => {
   const summary = (await portfolioSummaries(db, ["folio"])).get("folio")!;
   assert.equal(summary.count, 4);
   assert.deepEqual(summary.formats.sort(), ["Demo / how-to", "Hook"]);
-  await deleteItem(db, bucket, null, "folio", first.id);
+  await deleteItem(db, bucket, "folio", first.id);
   assert.equal((await listPortfolio(db, "folio")).length, 3);
   assert.equal(await bucket.get(`portfolio-media/${first.thumbnail!.split("/").pop()}`), null);
 });
 
-test("portfolio uploads go through Stream and show publicly only when ready and approved", async () => {
-  await user("uploader");
-  await assert.rejects(startUpload(db, null, "uploader", { title: "x", size: 10, type: "video/mp4" }), /aren’t switched on/);
-  const calls: string[] = [];
-  let state = "pendingupload";
-  const stream: StreamConfig = { accountId: "acct", apiToken: "token", fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input); calls.push(`${init?.method ?? "GET"} ${url}`);
-    if (url.endsWith("/direct_upload")) return Response.json({ success: true, result: { uid: "vid123", uploadURL: "https://upload.example/vid123" } });
-    return Response.json({ success: true, result: { uid: "vid123", readyToStream: state === "ready", duration: 42, status: { state } } });
-  }) as typeof fetch };
-  await assert.rejects(startUpload(db, stream, "uploader", { title: "Long", size: 10, type: "video/mp4", durationSeconds: 134 }), /2:14 long/);
-  await assert.rejects(startUpload(db, stream, "uploader", { title: "Big", size: 300 * 1024 * 1024, type: "video/mp4" }), /200 MB/);
-  await assert.rejects(startUpload(db, stream, "uploader", { title: "Gif", size: 10, type: "image/gif" }), /MP4, MOV or WebM/);
-  // No Stream storage (no plan, or full): a clear message instead of "try again".
-  const full: StreamConfig = { accountId: "acct", apiToken: "token", fetcher: (async () => Response.json({ success: false, errors: [{ message: "Storage capacity exceeded: You have exceeded your allocated storage quota." }] }, { status: 413 })) as typeof fetch };
-  await assert.rejects(startUpload(db, full, "uploader", { title: "Full", size: 10, type: "video/mp4" }), /Uploads are paused for now/);
-  const { item, uploadURL } = await startUpload(db, stream, "uploader", { title: "Unboxing", size: 1000, type: "video/mp4", durationSeconds: 42 });
-  assert.equal(uploadURL, "https://upload.example/vid123");
-  assert.equal(item.streamStatus, "uploading");
-  state = "inprogress";
-  assert.equal((await finishUpload(db, stream, "uploader", item.id)).streamStatus, "processing");
-  assert.equal((await publicPortfolio(db, "uploader")).length, 0);
-  state = "ready";
-  await refreshUploads(db, stream, "uploader");
-  // Ready, but waiting for an admin: only the owner sees it.
-  assert.equal((await publicPortfolio(db, "uploader")).length, 0);
-  assert.equal((await listPortfolio(db, "uploader"))[0].review, "waiting");
-  assert.deepEqual((await approvalQueue(db)).map(entry => entry.id), [item.id]);
-  await decideUpload(db, { id: item.id, action: "approve" }, "admin@example.com", { send });
-  assert.match(mailbox.at(-1)!.subject, /on your portfolio/);
-  const shown = await publicPortfolio(db, "uploader");
-  assert.equal(shown.length, 1);
-  assert.equal(shown[0].streamId, "vid123");
-  assert.equal((await listPortfolio(db, "uploader"))[0].review, "approved");
-  await assert.rejects(decideUpload(db, { id: item.id, action: "reject" }, "admin@example.com", { send }), /already decided/);
-  assert.ok(calls.some(call => call.startsWith("POST") && call.endsWith("/direct_upload")));
-});
-
-test("upload review: AI verdict on sampled frames, one admin email, reject hides it", async () => {
-  await user("reviewed");
+test("portfolio: links only; uploads are paused and never show publicly", async () => {
+  await user("linker");
+  await assert.rejects(addLinkItem(db, bucket, "linker", { url: "https://drive.google.com/file/d/abc/view" }, { fetcher }), /Post the video on TikTok, Instagram, YouTube or Vimeo/);
+  // An upload row (the table still has the columns for when uploads return) is never public.
   const now = Date.now();
-  const insert = (id: string, streamId: string) => db.prepare(`INSERT INTO creator_portfolio_items (id, user_id, kind, stream_id, stream_status, duration_s, title, formats_json, featured, position, created_at, updated_at)
-    VALUES (?, 'reviewed', 'upload', ?, 'ready', 40, 'Serum demo', '["Demo / how-to"]', 0, 0, ?, ?)`).bind(id, streamId, now, now).run();
-  await insert("up-a", "stream-a"); await insert("up-b", "stream-b");
-  assert.deepEqual(frameTimes(40), [4, 12, 20, 28, 36]);
-  assert.deepEqual(frameTimes(null), [1]);
-  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-  const frameUrls: string[] = [];
-  const frames = (async (input: RequestInfo | URL) => { frameUrls.push(String(input)); return new Response(JPEG, { headers: { "Content-Type": "image/jpeg" } }); }) as typeof fetch;
-  const seen: unknown[] = [];
-  const decider = async (state: unknown, questions: Record<string, Question>) => {
-    seen.push(state);
-    assert.ok("recommendation" in questions && "sexual" in questions);
-    return { model: "typesafe/jev-1.13-test", answers: { sexual: { type: "noul" as const, noul: 0.03 }, not_creator_work: { type: "noul" as const, noul: 0.62 }, recommendation: { type: "choice" as const, choice: "look", probabilities: { look: 0.7 } } }, cost: 0.0001, inputTokens: 900, latencyMs: 12 };
-  };
-  assert.deepEqual(await reviewUpload(db, "up-a", decider, { fetcher: frames, now }), { ok: true });
-  assert.equal(frameUrls.length, 5);
-  assert.ok(frameUrls.every(url => url.startsWith("https://videodelivery.net/stream-a/thumbnails/thumbnail.jpg?time=") && url.endsWith("&height=720")));
-  // The model gets frames and what the video says about itself, never who uploaded it.
-  const state = seen[0] as { frames: { type: string; image_url: { url: string } }[]; title: string };
-  assert.equal(state.frames.length, 5);
-  assert.ok(state.frames[0].image_url.url.startsWith("data:image/jpeg;base64,"));
-  assert.equal(state.title, "Serum demo");
-  assert.doesNotMatch(JSON.stringify(state), /reviewed@example\.com|"reviewed"|Jamie/);
-  const entry = (await approvalQueue(db)).find(row => row.id === "up-a")!;
-  assert.equal(entry.aiReview?.recommendation, "look");
-  assert.deepEqual(entry.aiReview?.flags.map(flag => flag.label), ["Not creator work / spam"]);
-
-  // Cron: reviews the other upload, then emails admins once about both.
-  const adminMail: CollabMail[] = [];
-  const sweep = () => sweepUploadReviews(db, { stream: null, decider, admins: ["admin@example.com"], send: async mail => { adminMail.push(mail); }, origin: "https://ugc.test", fetcher: frames, now });
-  const first = await sweep();
-  assert.equal(first.reviewed, 1);
-  assert.ok(first.notified >= 2);
-  assert.equal(adminMail.length, 1);
-  assert.match(adminMail[0].text, /“Serum demo” by Jamie Rivera: AI: look closer · Not creator work \/ spam 62%/);
-  assert.match(adminMail[0].text, /https:\/\/ugc\.test\/dashboard\/admin\/community/);
-  await sweep();
-  assert.equal(adminMail.length, 1);
-
-  await decideUpload(db, { id: "up-b", action: "reject", note: "Please upload your own content work." }, "admin@example.com", { send });
-  assert.match(mailbox.at(-1)!.subject, /wasn’t approved/);
-  const rejected = (await listPortfolio(db, "reviewed")).find(row => row.id === "up-b")!;
-  assert.equal(rejected.review, "rejected");
-  assert.equal(rejected.hiddenNote, "Please upload your own content work.");
-  assert.equal((await publicPortfolio(db, "reviewed")).length, 0);
-  assert.equal((await approvalQueue(db)).some(row => row.id === "up-b"), false);
+  await db.prepare(`INSERT INTO creator_portfolio_items (id, user_id, kind, stream_id, stream_status, title, formats_json, featured, position, created_at, updated_at)
+    VALUES ('stray-upload', 'linker', 'upload', 'vid-stray', 'ready', 'Stray', '[]', 0, 0, ?, ?)`).bind(now, now).run();
+  assert.equal((await publicPortfolio(db, "linker")).length, 0);
+  assert.equal((await portfolioSummaries(db, ["linker"])).get("linker"), undefined);
+  await db.prepare("DELETE FROM creator_portfolio_items WHERE id='stray-upload'").run();
 });
 
 test("verified work: request, brand confirms once, testimonial shows on the profile", async () => {

@@ -1,9 +1,8 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, BadgeCheck, Link2, Play, Star, Trash2, Upload } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { ArrowDown, ArrowUp, BadgeCheck, Play, Star, Trash2 } from "lucide-react";
 import {
-  PLATFORM_LABELS, PORTFOLIO_FORMATS, PORTFOLIO_LIMITS, UPLOAD_TYPES, formatDuration,
-  type PortfolioFormat, type PortfolioItem,
+  PLATFORM_LABELS, PORTFOLIO_FORMATS, PORTFOLIO_LIMITS, type PortfolioFormat, type PortfolioItem,
 } from "@/lib/job-board/portfolio-shared";
 import { RATE_FIELDS, parseRateInput, type RateVisibility, type Rates } from "@/lib/job-board/rates";
 
@@ -21,27 +20,15 @@ async function call<T>(url: string, method: string, body?: unknown): Promise<T> 
   return result as T;
 }
 
-/** Portfolio editor (design "Portfolio editor" and the mobile editor/upload screens). */
-export function PortfolioEditor({ initialItems, uploadsEnabled, publicHref, initialRates, initialVisibility, hasProfile }: {
-  initialItems: PortfolioItem[]; uploadsEnabled: boolean; publicHref: string | null;
+/** Portfolio editor (design "Portfolio editor"): video links, featuring, order, and rates. */
+export function PortfolioEditor({ initialItems, publicHref, initialRates, initialVisibility, hasProfile }: {
+  initialItems: PortfolioItem[]; publicHref: string | null;
   initialRates: Rates | null; initialVisibility: RateVisibility; hasProfile: boolean;
 }) {
   const [items, setItems] = useState(initialItems);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const uploads = items.filter(item => item.kind === "upload").length;
   const featured = items.filter(item => item.featured).length;
-  const pending = items.some(item => item.streamStatus === "uploading" || item.streamStatus === "processing");
-
-  const refresh = useCallback(async () => {
-    try { setItems((await call<{ items: PortfolioItem[] }>("/api/job-board/portfolio", "GET")).items); } catch { /* try again on the next tick */ }
-  }, []);
-  // Stream processing usually takes under a minute: check every 5 seconds while something is processing.
-  useEffect(() => {
-    if (!pending) return;
-    const timer = setInterval(refresh, 5000);
-    return () => clearInterval(timer);
-  }, [pending, refresh]);
 
   async function act(id: string, run: () => Promise<void>) {
     setBusy(id); setError("");
@@ -65,16 +52,16 @@ export function PortfolioEditor({ initialItems, uploadsEnabled, publicHref, init
       <section aria-labelledby="videos-heading" className={card}>
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-field-line px-5 py-3.5">
           <h2 id="videos-heading" className="text-[17px]">Your videos <span className="font-mono text-sm font-normal text-warm-gray-500">{items.length} of {PORTFOLIO_LIMITS.maxItems}</span></h2>
-          <p className="text-[13px] text-warm-gray-600"><span className="font-mono">{uploads} of {PORTFOLIO_LIMITS.maxUploads}</span> uploads · <span className="font-mono">{featured}/{PORTFOLIO_LIMITS.maxFeatured}</span> featured</p>
+          <p className="text-[13px] text-warm-gray-600"><span className="font-mono">{featured}/{PORTFOLIO_LIMITS.maxFeatured}</span> featured</p>
         </div>
         {items.length === 0
-          ? <p className="px-5 py-8 text-center text-sm text-warm-gray-600">No videos yet. Add a link or upload a video to start your portfolio. Brands see it on your profile and with every application.</p>
+          ? <p className="px-5 py-8 text-center text-sm text-warm-gray-600">No videos yet. Add a link to a TikTok, Instagram, YouTube or Vimeo video to start your portfolio. Brands see it on your profile and with every application.</p>
           : <ol>{items.map((item, index) => <li key={item.id} className="flex gap-3 border-b border-field-line px-4 py-3.5 last:border-b-0 sm:gap-4 sm:px-5">
             <Thumb item={item} />
             <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               <ItemDetails item={item} onSaved={replace} />
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={() => toggleFeatured(item)} disabled={busy === item.id || item.hidden || item.streamStatus === "failed"} aria-pressed={item.featured}
+                <button type="button" onClick={() => toggleFeatured(item)} disabled={busy === item.id || item.hidden} aria-pressed={item.featured}
                   className={`${item.featured ? featuredButton : ghostButton} min-h-9 px-2.5`}>
                   <Star size={14} aria-hidden="true" fill={item.featured ? "currentColor" : "none"} />{item.featured ? "Featured" : "Feature"}</button>
                 <button type="button" onClick={() => move(index, -1)} disabled={index === 0 || busy !== null} className={`${ghostButton} min-h-9 px-2.5`} aria-label={`Move ${item.title} up`}><ArrowUp size={14} /></button>
@@ -83,13 +70,12 @@ export function PortfolioEditor({ initialItems, uploadsEnabled, publicHref, init
               </div>
             </div>
           </li>)}</ol>}
-        <p className="border-t border-field-line bg-warm-white px-5 py-3 text-[13px] text-warm-gray-600">Linked videos open on their platform; uploaded ones play on your profile once we’ve reviewed them. Removing a video takes it off every page, including applications you already sent.</p>
+        <p className="border-t border-field-line bg-warm-white px-5 py-3 text-[13px] text-warm-gray-600">Videos open on their platform. Removing a video takes it off every page, including applications you already sent.</p>
       </section>
       {error && <p role="alert" className="rounded-[8px] border border-[#F5C2C4] bg-[#FFF5F5] px-4 py-3 text-sm text-[#A51D26] dark:border-[#5A2A2D] dark:bg-[#2A1517] dark:text-[#FF8A8F]">{error}</p>}
     </div>
     <div className="space-y-4 lg:sticky lg:top-24">
-      <AddVideo full={items.length >= PORTFOLIO_LIMITS.maxItems} uploadsFull={uploads >= PORTFOLIO_LIMITS.maxUploads} uploadsEnabled={uploadsEnabled}
-        onAdded={item => setItems(current => [...current, item])} onUpdated={replace} />
+      <AddVideo full={items.length >= PORTFOLIO_LIMITS.maxItems} onAdded={item => setItems(current => [...current, item])} />
       {publicHref && <a href={publicHref} className={`${ghostButton} w-full`}>View public profile</a>}
     </div>
     <div className="min-w-0 lg:col-span-2"><RatesForm initialRates={initialRates} initialVisibility={initialVisibility} hasProfile={hasProfile} /></div>
@@ -98,25 +84,19 @@ export function PortfolioEditor({ initialItems, uploadsEnabled, publicHref, init
 
 function Thumb({ item }: { item: PortfolioItem }) {
   return <div className="relative aspect-[9/13] w-16 shrink-0 self-start overflow-hidden rounded-[8px] bg-peach-100 sm:w-20">
-    {/* eslint-disable-next-line @next/next/no-img-element -- Thumbnails from R2 or Stream; the Worker has no image optimizer. */}
+    {/* eslint-disable-next-line @next/next/no-img-element -- Thumbnails from R2; the Worker has no image optimizer. */}
     {item.thumbnail ? <img src={item.thumbnail} alt="" className="absolute inset-0 size-full !h-full object-cover" /> : <span aria-hidden="true" className="flex size-full items-center justify-center text-warm-gray-500"><Play size={20} /></span>}
-    {item.durationSeconds ? <span className="absolute bottom-1 right-1 rounded bg-black/65 px-1 font-mono text-[10px] text-white">{formatDuration(item.durationSeconds)}</span> : null}
   </div>;
 }
 
 function statusLine(item: PortfolioItem) {
-  if (item.review === "rejected") return { tone: "error", text: `Not approved, so it doesn’t show on any page.${item.hiddenNote ? ` Note from ugc.community: “${item.hiddenNote.trim()}”` : ""} You can delete it.` };
   if (item.hidden) return { tone: "error", text: `Hidden by moderation. It doesn’t show on any page.${item.hiddenNote ? ` Note from ugc.community: “${item.hiddenNote.trim()}”` : ""}` };
-  if (item.streamStatus === "uploading") return { tone: "wait", text: "Waiting for the upload to finish…" };
-  if (item.streamStatus === "processing") return { tone: "wait", text: "Processing. Usually under a minute. Then we review it before it shows on your profile." };
-  if (item.review === "waiting") return { tone: "wait", text: "Waiting for review. Only you can see it until we approve it, usually within a day. We’ll email you." };
-  if (item.streamStatus === "failed") return { tone: "error", text: "We couldn’t process this video. Try exporting it again as MP4 (up to 90 seconds) and upload it again." };
   return null;
 }
 
 function ItemDetails({ item, onSaved }: { item: PortfolioItem; onSaved: (item: PortfolioItem) => void }) {
   const [editing, setEditing] = useState(false);
-  const source = item.kind === "upload" ? "Uploaded" : PLATFORM_LABELS[item.platform ?? ""] ?? "Link";
+  const source = PLATFORM_LABELS[item.platform] ?? "Link";
   const status = statusLine(item);
   if (editing) return <ItemForm item={item} onDone={saved => { if (saved) onSaved(saved); setEditing(false); }} />;
   return <>
@@ -164,25 +144,14 @@ function ConfirmRemove({ item, disabled, onRemove }: { item: PortfolioItem; disa
     <button type="button" onClick={() => setAsking(false)} className={`${ghostButton} min-h-9`}>Keep</button></span>;
 }
 
-function AddVideo({ full, uploadsFull, uploadsEnabled, onAdded, onUpdated }: { full: boolean; uploadsFull: boolean; uploadsEnabled: boolean; onAdded: (item: PortfolioItem) => void; onUpdated: (item: PortfolioItem) => void }) {
-  const [tab, setTab] = useState<"link" | "upload">("link");
+function AddVideo({ full, onAdded }: { full: boolean; onAdded: (item: PortfolioItem) => void }) {
   return <section aria-labelledby="add-heading" className={`${card} p-5`}>
     <h2 id="add-heading" className="mb-3 text-[17px]">Add a video</h2>
-    {full ? <p className="text-sm text-warm-gray-700">You have {PORTFOLIO_LIMITS.maxItems} of {PORTFOLIO_LIMITS.maxItems} videos. Remove one to add another.</p> : <>
-      <div role="tablist" aria-label="How to add" className="mb-4 grid grid-cols-2 gap-1 rounded-[8px] bg-peach-100 p-1">
-        {(["link", "upload"] as const).map(value => <button key={value} role="tab" type="button" aria-selected={tab === value} onClick={() => setTab(value)}
-          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[6px] text-sm font-medium ${tab === value ? "bg-surface text-warm-gray-900 shadow-sm" : "text-warm-gray-600"}`}>
-          {value === "link" ? <><Link2 size={15} aria-hidden="true" />Paste a link</> : <><Upload size={15} aria-hidden="true" />Upload a video</>}</button>)}
-      </div>
-      {tab === "link" ? <AddLink onAdded={onAdded} onUpload={() => setTab("upload")} />
-        : !uploadsEnabled ? <p className="text-sm text-warm-gray-700">Video uploads aren’t switched on yet. Add a link for now.</p>
-        : uploadsFull ? <p className="text-sm text-warm-gray-700">You’ve used all {PORTFOLIO_LIMITS.maxUploads} uploads. You can still add links.</p>
-        : <AddUpload onAdded={onAdded} onUpdated={onUpdated} />}
-    </>}
+    {full ? <p className="text-sm text-warm-gray-700">You have {PORTFOLIO_LIMITS.maxItems} of {PORTFOLIO_LIMITS.maxItems} videos. Remove one to add another.</p> : <AddLink onAdded={onAdded} />}
   </section>;
 }
 
-function AddLink({ onAdded, onUpload }: { onAdded: (item: PortfolioItem) => void; onUpload: () => void }) {
+function AddLink({ onAdded }: { onAdded: (item: PortfolioItem) => void }) {
   const [url, setUrl] = useState(""), [title, setTitle] = useState(""), [formats, setFormats] = useState<PortfolioFormat[]>([]), [madeFor, setMadeFor] = useState("");
   const [preview, setPreview] = useState<{ platform: string; title: string } | null>(null);
   const [saving, setSaving] = useState(false), [error, setError] = useState("");
@@ -205,7 +174,7 @@ function AddLink({ onAdded, onUpload }: { onAdded: (item: PortfolioItem) => void
   return <form onSubmit={add}>
     <label className="block text-sm font-medium text-warm-gray-800">Link
       <input type="url" inputMode="url" value={url} onChange={event => { setUrl(event.target.value); setPreview(null); }} onBlur={lookUp} required placeholder="https://www.tiktok.com/@you/video/…" className={input} /></label>
-    <p className="mt-1 text-xs text-warm-gray-600">TikTok, Instagram, YouTube or Vimeo. Video not posted anywhere? Use <button type="button" onClick={onUpload} className="underline underline-offset-4">Upload a video</button>.</p>
+    <p className="mt-1 text-xs text-warm-gray-600">TikTok, Instagram, YouTube or Vimeo. Post the video publicly first; the link opens it there.</p>
     {preview && <p className="mt-2 rounded-[8px] bg-warm-white px-3 py-2 text-[13px] text-warm-gray-700">{preview.platform} · {preview.title ? "title and thumbnail found" : "found"}</p>}
     <label className="mt-3 block text-sm font-medium text-warm-gray-800">Title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={PORTFOLIO_LIMITS.maxTitle} placeholder="Filled in from the video when we can" className={input} /></label>
     <FormatPicker value={formats} onChange={setFormats} />
@@ -214,82 +183,6 @@ function AddLink({ onAdded, onUpload }: { onAdded: (item: PortfolioItem) => void
     <p className="mt-1 text-xs text-warm-gray-600">Shown as “Made for …”. Only jobs a brand confirmed get the verified mark.</p>
     {error && <p role="alert" className="mt-3 text-sm text-[#A51D26] dark:text-[#FF8A8F]">{error}</p>}
     <button type="submit" disabled={saving} className={`${primaryButton} mt-4 w-full`}>{saving ? "Adding…" : "Add to portfolio"}</button>
-  </form>;
-}
-
-/** Reads a video file's length in the browser, so a long video is refused before it uploads. */
-function videoLength(file: File) {
-  return new Promise<number | null>(resolve => {
-    const video = document.createElement("video");
-    const url = URL.createObjectURL(file);
-    const done = (value: number | null) => { URL.revokeObjectURL(url); resolve(value); };
-    video.preload = "metadata";
-    video.onloadedmetadata = () => done(Number.isFinite(video.duration) ? video.duration : null);
-    video.onerror = () => done(null);
-    setTimeout(() => done(null), 5000);
-    video.src = url;
-  });
-}
-
-function AddUpload({ onAdded, onUpdated }: { onAdded: (item: PortfolioItem) => void; onUpdated: (item: PortfolioItem) => void }) {
-  const [file, setFile] = useState<File | null>(null), [duration, setDuration] = useState<number | null>(null);
-  const [title, setTitle] = useState(""), [formats, setFormats] = useState<PortfolioFormat[]>([]), [madeFor, setMadeFor] = useState("");
-  const [progress, setProgress] = useState<number | null>(null), [error, setError] = useState(""), [dragging, setDragging] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  async function choose(next: File | undefined) {
-    setError("");
-    if (!next) return;
-    if (!(UPLOAD_TYPES as readonly string[]).includes(next.type)) { setError("Use an MP4, MOV or WebM video."); return; }
-    if (next.size > PORTFOLIO_LIMITS.maxUploadBytes) { setError(`Videos can be up to ${PORTFOLIO_LIMITS.maxUploadBytes / 1024 / 1024} MB.`); return; }
-    const length = await videoLength(next);
-    if (length !== null && length > PORTFOLIO_LIMITS.maxDurationSeconds + 0.5) { setError(`This video is ${formatDuration(length)} long. Uploads can be up to ${PORTFOLIO_LIMITS.maxDurationSeconds} seconds: trim it and try again.`); return; }
-    setFile(next); setDuration(length);
-    if (!title) setTitle(next.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, PORTFOLIO_LIMITS.maxTitle));
-  }
-
-  async function upload(event: FormEvent) {
-    event.preventDefault();
-    if (!file) { setError("Choose a video first"); return; }
-    setError(""); setProgress(0);
-    try {
-      const started = await call<{ item: PortfolioItem; uploadURL: string }>("/api/job-board/portfolio/uploads", "POST",
-        { title, formats, madeFor, name: file.name, size: file.size, type: file.type, durationSeconds: duration });
-      onAdded(started.item);
-      await new Promise<void>((resolve, reject) => {
-        const request = new XMLHttpRequest();
-        const body = new FormData(); body.append("file", file);
-        request.upload.onprogress = progressEvent => { if (progressEvent.lengthComputable) setProgress(Math.round(progressEvent.loaded / progressEvent.total * 100)); };
-        request.onload = () => request.status < 300 ? resolve() : reject(new Error("The upload didn’t go through. Please try again."));
-        request.onerror = () => reject(new Error("The upload was interrupted. Check your connection and try again."));
-        request.open("POST", started.uploadURL); request.send(body);
-      });
-      onUpdated((await call<{ item: PortfolioItem }>("/api/job-board/portfolio/uploads", "PUT", { id: started.item.id })).item);
-      setFile(null); setTitle(""); setFormats([]); setMadeFor(""); setProgress(null);
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not upload the video"); setProgress(null); }
-  }
-
-  const uploading = progress !== null;
-  return <form onSubmit={upload}>
-    <div onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
-      onDrop={event => { event.preventDefault(); setDragging(false); void choose(event.dataTransfer.files[0]); }}
-      className={`rounded-[10px] border-2 border-dashed p-5 text-center ${dragging ? "border-warm-gray-900 bg-peach-100" : "border-field-line bg-warm-white"}`}>
-      <Upload size={22} aria-hidden="true" className="mx-auto mb-2 text-warm-gray-500" />
-      {file ? <p className="text-sm font-medium text-warm-gray-900 [overflow-wrap:anywhere]">{file.name}{duration ? <span className="font-mono font-normal text-warm-gray-600"> · {formatDuration(duration)}</span> : null}</p>
-        : <p className="text-sm font-medium text-warm-gray-900">Drop a video or <button type="button" onClick={() => fileInput.current?.click()} className="underline underline-offset-4">choose a file</button></p>}
-      <p className="mt-1 text-xs text-warm-gray-600">MP4, MOV or WebM · up to {PORTFOLIO_LIMITS.maxDurationSeconds} seconds · {PORTFOLIO_LIMITS.maxUploadBytes / 1024 / 1024} MB · reviewed before it shows</p>
-      {file && !uploading && <button type="button" onClick={() => fileInput.current?.click()} className="mt-2 text-xs underline underline-offset-4">Choose another</button>}
-      <input ref={fileInput} type="file" accept={UPLOAD_TYPES.join(",")} className="sr-only" tabIndex={-1} onChange={event => void choose(event.target.files?.[0])} />
-    </div>
-    {uploading && <div className="mt-3"><div role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Upload progress" className="h-2 overflow-hidden rounded-full bg-peach-100">
-      <div className="h-full bg-warm-gray-900 transition-[width] dark:bg-[#EDEDED]" style={{ width: `${progress}%` }} /></div>
-      <p className="mt-1 flex justify-between text-xs text-warm-gray-600"><span>Keep this tab open until the upload finishes.</span><span className="font-mono">{progress}%</span></p></div>}
-    <label className="mt-3 block text-sm font-medium text-warm-gray-800">Title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={PORTFOLIO_LIMITS.maxTitle} required className={input} /></label>
-    <FormatPicker value={formats} onChange={setFormats} />
-    <label className="mt-3 block text-sm font-medium text-warm-gray-800">Made for <span className="font-normal text-warm-gray-500">(optional)</span>
-      <input value={madeFor} onChange={event => setMadeFor(event.target.value)} maxLength={PORTFOLIO_LIMITS.maxMadeFor} className={input} /></label>
-    {error && <p role="alert" className="mt-3 text-sm text-[#A51D26] dark:text-[#FF8A8F]">{error}</p>}
-    <button type="submit" disabled={!file || uploading} className={`${primaryButton} mt-4 w-full`}>{uploading ? "Uploading…" : "Upload"}</button>
   </form>;
 }
 

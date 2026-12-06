@@ -1,5 +1,5 @@
 import { readBody } from "@/lib/job-board/http";
-import { creatorRoute, portfolioBucket, stream } from "@/lib/job-board/community-http";
+import { creatorRoute, portfolioBucket } from "@/lib/job-board/community-http";
 import { deleteItem, updateItem } from "@/lib/job-board/portfolio";
 
 type Context = { params: Promise<{ itemId: string }> };
@@ -12,7 +12,7 @@ export async function PATCH(request: Request, { params }: Context) {
 
 export async function DELETE(request: Request, { params }: Context) {
   return creatorRoute(request, "Could not remove that video", async ({ db, userId }) => {
-    await deleteItem(db, await portfolioBucket(), stream(), userId, (await params).itemId);
+    await deleteItem(db, await portfolioBucket(), userId, (await params).itemId);
     return { ok: true };
   });
 }

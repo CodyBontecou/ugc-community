@@ -7,9 +7,6 @@ import { appHandler } from "./.open-next/lazy/next-loader.js";
 interface ScheduledEnv extends CloudflareEnv {
   STRIPE_SECRET_KEY?: string;
   OPENROUTER_API_KEY?: string;
-  STREAM_ACCOUNT_ID?: string;
-  STREAM_API_TOKEN?: string;
-  ADMIN_EMAILS?: string;
   /** The postal address CAN-SPAM requires in list email. The Monday email doesn't send until it is set. */
   EMAIL_POSTAL_ADDRESS?: string;
   BETTER_AUTH_SECRET?: string;
@@ -87,19 +84,6 @@ const worker = {
         await sweepCollabs(env.JOB_BOARD, { send: mail => deliverEmail(env.EMAIL!, { ...mail, from: { email: "noreply@ugc.community", name: "ugc.community" } }), origin: env.BETTER_AUTH_URL || "https://ugc.community" })
           .then(result => { if (result.expired || result.reminded) console.log("Verified work sweep", result); })
           .catch(error => console.error("Verified work sweep failed", error));
-      }
-      // Uploaded portfolio videos: finish processing, AI review of sampled frames, then one email to admins per upload.
-      if (env.EMAIL) {
-        const [{ sweepUploadReviews }, { streamConfig }, { jevDecider }, { deliverEmail }] = await Promise.all([
-          import("./lib/job-board/upload-review"), import("./lib/job-board/stream"), import("./lib/job-board/decision-shadow"), import("./lib/email/delivery")]);
-        await sweepUploadReviews(env.JOB_BOARD, {
-          stream: streamConfig(env as unknown as Record<string, string | undefined>),
-          decider: env.OPENROUTER_API_KEY ? jevDecider(env.OPENROUTER_API_KEY) : null,
-          admins: (env.ADMIN_EMAILS ?? "").split(",").map(email => email.trim()).filter(Boolean),
-          send: mail => deliverEmail(env.EMAIL!, { ...mail, from: { email: "noreply@ugc.community", name: "ugc.community" } }),
-          origin: env.BETTER_AUTH_URL || "https://ugc.community",
-        }).then(result => { if (result.reviewed || result.notified) console.log("Upload review sweep", result); })
-          .catch(error => console.error("Upload review sweep failed", error));
       }
       // New listings to the social channels that are configured.
       const { postNewListings } = await import("./lib/job-board/social");

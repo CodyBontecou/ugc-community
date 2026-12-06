@@ -5,14 +5,12 @@ import { ApplicationError } from "./applications";
 import { applicantSession } from "./applicant-access";
 import { boardBindings, spaceMediaBucket } from "./bindings";
 import { sameOrigin } from "./http";
-import { streamConfig } from "./stream";
 import type { CollabMail } from "./collab-email";
 
 /** Shared plumbing for the portfolio, rates, verified-work and report routes. */
 
 export const siteOrigin = () => (process.env.BETTER_AUTH_URL || "https://ugc.community").replace(/\/$/, "");
 export const collabMailer = (mail: CollabMail) => sendEmail(mail);
-export const stream = () => streamConfig();
 
 export function errorResponse(error: unknown, fallback: string) {
   if (error instanceof ApplicationError) return Response.json({ error: error.message }, { status: error.status });

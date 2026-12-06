@@ -47,7 +47,7 @@ export default async function MediaKitPage({ params }: { params: Promise<{ slug:
         <div className="space-y-6">
           {profile.bio && <section><h2 className={label}>About</h2><p className="whitespace-pre-line text-[15px] leading-relaxed text-warm-gray-800">{profile.bio}</p></section>}
           {featured.length > 0 && <section><h2 className={label}>Featured work</h2><ul className="space-y-1.5 text-[15px]">{featured.map(item => <li key={item.id}>
-            {item.url ? <a href={item.url} className="underline underline-offset-4">{item.title}</a> : <span>{item.title}</span>} <span className="text-warm-gray-600">· {item.kind === "upload" ? "on ugc.community" : item.platformLabel}{item.verifiedCompany ? ` · hired by ${item.verifiedCompany}` : ""}</span></li>)}</ul>
+            <a href={item.url} className="underline underline-offset-4">{item.title}</a> <span className="text-warm-gray-600">· {item.platformLabel}{item.verifiedCompany ? ` · hired by ${item.verifiedCompany}` : ""}</span></li>)}</ul>
             <p className="mt-1.5 text-sm text-warm-gray-600">{community.portfolio.length} videos in the full portfolio.</p></section>}
           {community.collabs.length > 0 && <section><h2 className={label}>Verified work</h2><ul className="space-y-2.5 text-[15px]">{community.collabs.slice(0, 4).map(collab => <li key={collab.id}>
             <span className="font-medium">{collab.company}</span> · {collab.jobTitle}{collab.testimonial && <span className="block text-sm italic text-warm-gray-700">“{collab.testimonial}”{collab.byline ? ` — ${collab.byline}` : ""}</span>}</li>)}</ul></section>}
