@@ -52,7 +52,7 @@ function GetReady() {
     <section aria-labelledby="get-ready" className={`${dashCard} p-6 sm:p-7`}>
       <h2 id="get-ready" className="mb-1 text-[22px] tracking-[-0.02em]">Get ready to apply</h2>
       <p className="mb-5 text-sm text-warm-gray-600"><span className="font-mono">1 of 3</span> done</p>
-      <div aria-hidden="true" className="mb-6 h-1.5 rounded-full bg-peach-100"><div className="h-1.5 w-1/3 rounded-full bg-[linear-gradient(120deg,#FFC65C,#FF6B95)]" /></div>
+      <div aria-hidden="true" className="mb-6 h-1.5 rounded-full bg-peach-100"><div className="h-1.5 w-1/3 rounded-full sunset-fill" /></div>
       <ol className="flex flex-col gap-2.5">
         {steps.map(([title, body, href], index) => {
           const done = index === 0, next = index === 1;
@@ -97,7 +97,7 @@ function ProfileCard({ profile, initial }: { profile: DashboardProfile | null | 
   const niches = details.niches.split(",").map(niche => niche.trim()).filter(Boolean).slice(0, 3);
   return (
     <section aria-labelledby="profile-heading" className={`${dashCard} w-full min-w-0 flex-[1_1_320px] overflow-hidden md:max-w-[380px]`}>
-      <div aria-hidden="true" className="h-[72px] bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)]" />
+      <div aria-hidden="true" className="h-[72px] sunset-fill" />
       <div className="px-[22px] pb-[22px]">
         <span aria-hidden="true" className="-mt-7 flex size-14 items-center justify-center rounded-full border-4 border-surface bg-[#FFF5F3] text-lg font-semibold text-warm-gray-900">{(details.name.charAt(0) || initial).toUpperCase()}</span>
         <h2 id="profile-heading" className="mb-0.5 mt-2.5 text-[19px]">Your profile is ready</h2>

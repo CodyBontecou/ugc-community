@@ -92,7 +92,7 @@ export function DashboardNav({ user, isAdmin = false, role = null }: DashboardNa
           {user.image ? (
             <AvatarImage size={28} src={user.image} alt="" className="size-7 rounded-full" />
           ) : (
-            <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-full bg-[linear-gradient(120deg,#FFC65C,#FF9A8B,#FF6B95)] text-[13px] font-semibold text-[#1A1614]">{user.name?.charAt(0) || "U"}</span>
+            <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-full sunset-fill text-[13px] font-semibold text-[#1A1614]">{user.name?.charAt(0) || "U"}</span>
           )}
           <span className="hidden max-w-[120px] truncate sm:inline">{user.name?.split(/\s+/)[0]}</span>
           <ChevronDown size={14} aria-hidden="true" className={`text-warm-gray-500 transition-transform ${isOpen ? "rotate-180" : ""}`} />

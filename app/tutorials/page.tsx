@@ -108,7 +108,7 @@ export default function TutorialsPage() {
   return (
     <div className="relative min-h-screen overflow-hidden bg-warm-white">
       <Navbar />
-      <div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
+      <div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
       <main>
 
       {/* Hero section */}

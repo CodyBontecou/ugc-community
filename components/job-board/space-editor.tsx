@@ -174,7 +174,7 @@ export function SpaceEditor({ initial, initialUploads, name }: { initial: Creato
       {notice && <p role="status" className="rounded-2xl bg-[#EFFAF4] px-4 py-3 text-sm font-medium text-[#1F5A3D]">{notice}</p>}
 
       <div className="flex flex-wrap gap-3">
-        <button type="button" onClick={() => request("PUT")} disabled={busy || tooBig || !html.trim() || !dirty} className="primary-action inline-flex min-h-12 items-center rounded-full px-7 font-semibold shadow-[0_10px_26px_rgba(255,107,149,0.3)] disabled:opacity-50">{busy ? "Saving…" : saved ? "Save space" : "Add to my profile"}</button>
+        <button type="button" onClick={() => request("PUT")} disabled={busy || tooBig || !html.trim() || !dirty} className="primary-action inline-flex min-h-12 items-center rounded-full px-7 font-semibold shadow-[0_10px_26px_rgba(255,107,149,0.3)] dark:shadow-none disabled:opacity-50">{busy ? "Saving…" : saved ? "Save space" : "Add to my profile"}</button>
         {saved && <button type="button" onClick={() => request("DELETE")} disabled={busy} className="inline-flex min-h-12 items-center rounded-full border-[1.5px] border-field-line px-6 font-semibold text-warm-gray-800 disabled:opacity-50">Remove space</button>}
       </div>
 

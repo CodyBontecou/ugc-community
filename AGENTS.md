@@ -7,6 +7,7 @@
 - Performance, Lighthouse, and accessibility updates must preserve this gradient. Report any contrast findings as follow-up work rather than replacing or darkening the gradient to improve audit scores.
 - Before deploying performance changes, verify that Browse jobs, Search jobs, and Apply still render the sunset gradient on the job board; verify the same buttons on the live site after deployment.
 - Exception (approved by the owner on 2026-12-04): the glaze arm of the design experiment (`docs/experiments.md`) shows glaze-gradient buttons, scoped to `:root[data-design="glaze"]`. Control visitors, and everyone outside the experiment, must still see the sunset gradient. Check with `?design=control` and with no preview.
+- Dark mode (approved by the owner on 2026-12-06): no gradients or glows. Primary buttons are white (`#EDEDED`, ink text `#0A0A0A`), the sunset accents are flat coral `#FF9A8B`, and the grounds are neutral Geist black (`#0A0A0A` page, `#111111` surfaces). The overrides live in `:root[data-theme="dark"]` in `app/globals.css`; light mode keeps the sunset gradient. Shadow values live in `--ugc-shadow-*` because Tailwind bakes literal `@theme` shadows into its utilities.
 
 ## Landing the Plane (Session Completion)
 

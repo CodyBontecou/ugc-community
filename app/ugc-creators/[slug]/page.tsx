@@ -36,7 +36,7 @@ export default async function CreatorPage({ params }: { params: Promise<{ slug: 
   const db = (await boardBindings()).JOB_BOARD;
   const [space, calendar] = await Promise.all([visibleCreatorSpace(db, creator.userId), profileCalendar(db, creator.userId)]);
   const first = firstName(creator.profile.name);
-  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" /><main className="mx-auto max-w-[1200px] px-4 pb-24 pt-6 sm:px-6">
+  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" /><main className="mx-auto max-w-[1200px] px-4 pb-24 pt-6 sm:px-6">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(creatorProfileData(creator.profile, creator.slug, creator.updatedAt)) }} />
     <a href="/ugc-creators" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />All UGC creators</a>
     <CreatorProfilePage calendar={calendar} profile={creator.profile} space={space} reportTarget={{ source: "public", id: creator.slug }} contact={<>

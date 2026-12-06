@@ -29,7 +29,7 @@ export function CreatorProfilePage({ profile, space, reportTarget, contact, eyeb
   const links = creatorLinks(profile);
   const niches = nicheList(profile.niches);
   return <>
-    <div aria-hidden="true" className="h-28 rounded-[12px] bg-[linear-gradient(120deg,#FFE7A3_0%,#FFB48A_45%,#FF8FAE_100%)] dark:bg-[linear-gradient(120deg,#6B4614_0%,#7A3420_45%,#7A1F45_100%)] sm:h-40" />
+    <div aria-hidden="true" className="h-28 rounded-[12px] bg-[linear-gradient(120deg,#FFE7A3_0%,#FFB48A_45%,#FF8FAE_100%)] dark:bg-none dark:bg-warm-gray-100 sm:h-40" />
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
       <div className="min-w-0 [overflow-wrap:anywhere] sm:pl-6">
         <div aria-hidden="true" className="-mt-11 flex size-[88px] items-center justify-center rounded-full border-[5px] border-warm-white bg-[#FFE7A3] text-[28px] font-semibold text-[#7A3412] sm:-mt-14 sm:size-28 sm:text-4xl">{creatorInitials(profile.name)}</div>

@@ -53,7 +53,7 @@ export function EmailPreferences() {
       return <label key={row.list} className="flex cursor-pointer items-center justify-between gap-4 border-b border-field-line px-5 py-4 sm:px-6">
         <span><span className="block text-sm font-medium text-warm-gray-900">{row.name}</span><span className="block text-[13px] text-warm-gray-600">{lists[row.list] === "pending" ? "Waiting for you to confirm by email" : row.note}</span></span>
         <input type="checkbox" role="switch" checked={on} disabled={busy !== null} aria-busy={busy === row.list} onChange={event => void toggle(row.list, event.target.checked)}
-          className="relative h-[26px] w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-field-line-strong transition-colors after:absolute after:left-[3px] after:top-[3px] after:size-5 after:rounded-full after:bg-white after:shadow after:transition-[left] checked:bg-[linear-gradient(120deg,#FFC65C,#FF6B95)] checked:after:left-[21px] disabled:opacity-60 motion-reduce:transition-none motion-reduce:after:transition-none" />
+          className="relative h-[26px] w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-field-line-strong transition-colors after:absolute after:left-[3px] after:top-[3px] after:size-5 after:rounded-full after:bg-white after:shadow after:transition-[left] checked:sunset-fill checked:after:left-[21px] disabled:opacity-60 motion-reduce:transition-none motion-reduce:after:transition-none" />
       </label>;
     })}
     {alerts.length > 0 && <div className="border-b border-field-line px-5 py-4 sm:px-6">

@@ -22,7 +22,7 @@ export function ApplyNotice({ title, children, actions, tone = "plain", role }: 
 }
 
 const icons = {
-  sent: <span aria-hidden="true" className="mb-4 flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-sun to-rose text-warm-gray-900 dark:text-[#1A1614]"><Check size={22} strokeWidth={2.4} /></span>,
+  sent: <span aria-hidden="true" className="mb-4 flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-sun to-rose text-warm-gray-900 dark:text-[#0A0A0A]"><Check size={22} strokeWidth={2.4} /></span>,
   retry: <span aria-hidden="true" className="mb-4 flex size-11 items-center justify-center rounded-full bg-error-soft text-error"><MailX size={22} /></span>,
   uncertain: <span aria-hidden="true" className="mb-4 flex size-11 items-center justify-center rounded-full bg-butter-soft text-amber-deep"><Clock size={22} /></span>,
 };

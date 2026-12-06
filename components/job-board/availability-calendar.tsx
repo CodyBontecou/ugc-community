@@ -65,7 +65,7 @@ export function AvailabilityCalendar({ name, headline, availability, profileHref
 
     <section aria-label="Availability calendar" className={`${card} min-w-0 flex-[999_1_600px] px-4 py-5 sm:px-[22px]`}>
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-        {viewerZone ? <div role="radiogroup" aria-label="Show times in" className="inline-flex gap-0.5 rounded-[10px] bg-[#F4EFEC] p-[3px] dark:bg-[#2A2320]">
+        {viewerZone ? <div role="radiogroup" aria-label="Show times in" className="inline-flex gap-0.5 rounded-[10px] bg-[#F4EFEC] p-[3px] dark:bg-[#262626]">
           {([["mine", `Your time (${zoneAbbr(viewerZone)})`], ["theirs", `${first}’s time (${zoneAbbr(theirZone)})`]] as const).map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={view === id} onClick={() => setView(id)} className={`h-9 rounded-[8px] px-3.5 text-sm ${view === id ? "bg-surface font-semibold text-warm-gray-900 shadow-[0_1px_3px_rgba(26,22,20,.15)]" : "text-warm-gray-600"}`}>{label}</button>)}
         </div> : <span className="font-mono text-xs text-warm-gray-600">All times {zoneAbbr(theirZone)} · {zoneCity(theirZone)}</span>}
         {viewerZone && <span className="text-[13px] text-warm-gray-600">{view === "mine" ? `Shown in ${zoneCity(viewerZone)} time${gap ? `, ${gap} ${first}` : ""}.` : `Shown in ${first}’s time, ${zoneCity(theirZone)}.`}</span>}

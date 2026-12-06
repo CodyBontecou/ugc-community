@@ -25,7 +25,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
   const company = await load((await params).slug);
   if (!company) notFound();
   const website = company.website ? safeLink(company.website) : null;
-  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
+  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
     <main className="mx-auto max-w-[1200px] px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
       <a href="/jobs" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 underline-offset-4 hover:underline">All UGC jobs</a>
       <h1 className="mb-2 mt-2 break-words text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] tracking-[-0.045em]">{company.name}</h1>

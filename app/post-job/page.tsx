@@ -18,7 +18,7 @@ export default async function PostJobPage({ searchParams }: { searchParams: Prom
     catch (error) { console.error("Loading listing to post again failed", error); }
   }
   const title = draft?.find(([name]) => name === "title")?.[1];
-  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
+  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
     <main className="mx-auto max-w-[1200px] px-4 pb-[88px] pt-10 sm:px-6">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>

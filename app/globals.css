@@ -92,14 +92,16 @@
   --radius-3xl: 16px;
 
   /* Shadows */
-  /* Two-layer shadows tinted toward the hue, never neutral grey. */
-  --shadow-sm: 0 1px 2px rgba(122, 52, 18, 0.06);
-  --shadow-md: 0 1px 2px rgba(122, 52, 18, 0.06), 0 8px 24px -8px rgba(122, 52, 18, 0.16);
-  --shadow-lg: 0 1px 2px rgba(122, 52, 18, 0.06), 0 16px 32px -12px rgba(122, 52, 18, 0.22);
-  --shadow-xl: 0 1px 2px rgba(122, 52, 18, 0.06), 0 24px 48px -16px rgba(122, 52, 18, 0.25);
-  --shadow-glow: 0 1px 2px rgba(122, 52, 18, 0.08), 0 6px 16px -4px rgba(255, 107, 149, 0.35);
-  --shadow-warm: 0 1px 2px rgba(122, 52, 18, 0.06), 0 24px 48px -12px rgba(255, 122, 104, 0.28);
-  --shadow-glow-hover: 0 1px 2px rgba(122, 52, 18, 0.08), 0 10px 24px -6px rgba(255, 107, 149, 0.4);
+  /* Two-layer shadows tinted toward the hue, never neutral grey. The values live
+     in --ugc-shadow-* (:root below) because Tailwind bakes literal @theme
+     shadows into each utility, which would ignore the dark-mode override. */
+  --shadow-sm: var(--ugc-shadow-sm);
+  --shadow-md: var(--ugc-shadow-md);
+  --shadow-lg: var(--ugc-shadow-lg);
+  --shadow-xl: var(--ugc-shadow-xl);
+  --shadow-glow: var(--ugc-shadow-glow);
+  --shadow-warm: var(--ugc-shadow-warm);
+  --shadow-glow-hover: var(--ugc-shadow-glow-hover);
 }
 
 /* =====================================================
@@ -110,55 +112,69 @@
 
 :root {
   color-scheme: light;
+  --ugc-shadow-sm: 0 1px 2px rgba(122, 52, 18, 0.06);
+  --ugc-shadow-md: 0 1px 2px rgba(122, 52, 18, 0.06), 0 8px 24px -8px rgba(122, 52, 18, 0.16);
+  --ugc-shadow-lg: 0 1px 2px rgba(122, 52, 18, 0.06), 0 16px 32px -12px rgba(122, 52, 18, 0.22);
+  --ugc-shadow-xl: 0 1px 2px rgba(122, 52, 18, 0.06), 0 24px 48px -16px rgba(122, 52, 18, 0.25);
+  --ugc-shadow-glow: 0 1px 2px rgba(122, 52, 18, 0.08), 0 6px 16px -4px rgba(255, 107, 149, 0.35);
+  --ugc-shadow-warm: 0 1px 2px rgba(122, 52, 18, 0.06), 0 24px 48px -12px rgba(255, 122, 104, 0.28);
+  --ugc-shadow-glow-hover: 0 1px 2px rgba(122, 52, 18, 0.08), 0 10px 24px -6px rgba(255, 107, 149, 0.4);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-cream: #14110F;
-  --color-warm-white: #171310;
-  --color-peach-100: #1C1714;
-  --color-peach-200: #3A2A24;
-  --color-peach-300: #5A3E33;
-  --color-rose-soft: #3D1C2A;
-  --color-butter: #4A3812;
-  --color-butter-soft: #3A2C12;
+  /* Neutral Geist black (2026-12-06): the grounds and greys carry no hue, so
+     the sunset accents are the only warm colour on the page. The accent tints
+     (peach, butter, blush, glow) keep their hue at low lightness. */
+  --color-cream: #0A0A0A;
+  --color-warm-white: #0A0A0A;
+  --color-peach-100: #1A1A1A;
+  --color-peach-200: #2E1C18;
+  --color-peach-300: #4D2F28;
+  --color-rose-soft: #331824;
+  --color-butter: #3D2F10;
+  --color-butter-soft: #2B220E;
   --color-clay: #FF8E78;
   --color-rose-deep: #FF85AA;
   --color-amber-deep: #FFD27A;
 
-  --color-warm-gray-50: #1D1815;
-  --color-warm-gray-100: #2A231F;
-  --color-warm-gray-200: #3A312C;
-  --color-warm-gray-300: #4E443D;
-  --color-warm-gray-400: #8F8277;
-  --color-warm-gray-500: #A3968B;
-  --color-warm-gray-600: #BBAEA3;
-  --color-warm-gray-700: #DCCFC6;
-  --color-warm-gray-800: #F2E8E1;
-  --color-warm-gray-900: #FBF4EF;
+  --color-warm-gray-50: #111111;
+  --color-warm-gray-100: #1A1A1A;
+  --color-warm-gray-200: #262626;
+  --color-warm-gray-300: #3D3D3D;
+  --color-warm-gray-400: #8F8F8F;
+  --color-warm-gray-500: #A1A1A1;
+  --color-warm-gray-600: #B4B4B4;
+  --color-warm-gray-700: #D4D4D4;
+  --color-warm-gray-800: #E5E5E5;
+  --color-warm-gray-900: #EDEDED;
 
-  --color-surface: #1F1A17;
-  --color-field: #1A1613;
-  --color-field-line: #3D332D;
-  --color-field-line-strong: #4E433C;
-  --color-tint: #262019;
-  --color-peach-line: #5A3E33;
+  --color-surface: #111111;
+  --color-field: #0A0A0A;
+  --color-field-line: #262626;
+  --color-field-line-strong: #3D3D3D;
+  --color-tint: #161616;
+  --color-peach-line: #4D2F28;
   --color-blush: #4A1F31;
   --color-ember-deep: #FFC39A;
-  --color-glow-sun: #3A2C12;
-  --color-glow-peach: #3A2420;
-  --color-chosen-from: #33270F;
-  --color-chosen-to: #3A221D;
+  --color-glow-sun: #2B220E;
+  --color-glow-peach: #2B220E;
+  --color-chosen-from: #2B220E;
+  --color-chosen-to: #2B220E;
   --color-error: #FF8A9B;
-  --color-error-soft: #33171F;
+  --color-error-soft: #2A1218;
   --color-error-line: #FF7A93;
   --color-success: #8FE0B5;
-  --color-success-soft: #12291D;
+  --color-success-soft: #0F2419;
 
-  --color-ink: #FBF3EE;
-  --color-ink-hover: #E8DCD3;
-  --color-on-ink: #1A1614;
-  --color-night: #0D0B0A;
+  --color-ink: #EDEDED;
+  --color-ink-hover: #CCCCCC;
+  --color-on-ink: #0A0A0A;
+  --color-night: #000000;
+  --color-night-fg: #A1A1A1;
+  --color-night-muted: #8F8F8F;
+  --color-night-line: #1F1F1F;
+  --color-night-bright: #EDEDED;
 
   /* Tailwind palette colors used for status text and badges. */
   --color-red-50: #2E1517;
@@ -189,16 +205,44 @@
   --color-sky-600: #7DD3FC;
   --color-blue-600: #93C5FD;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -8px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 32px -12px rgba(0, 0, 0, 0.5);
-  --shadow-xl: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 48px -16px rgba(0, 0, 0, 0.55);
-  --shadow-warm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.45);
+  --ugc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ugc-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+  --ugc-shadow-lg: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 32px -12px rgba(0, 0, 0, 0.5);
+  --ugc-shadow-xl: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 48px -16px rgba(0, 0, 0, 0.55);
+  --ugc-shadow-warm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.45);
+  --ugc-shadow-glow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ugc-shadow-glow-hover: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
-/* The attribute selector outranks the base rule further down. */
+/* Dark mode drops the sunset gradients and glows (owner, 2026-12-06: they read
+   as "AI" on black). Accents become one flat coral; the attribute selector
+   outranks the base rules further down. */
 :root[data-theme="dark"] .gradient-text {
-  background-image: linear-gradient(135deg, #FF9A7A, #FF7FA5);
+  background: none;
+  color: #FF9A8B;
+  -webkit-text-fill-color: #FF9A8B;
+}
+:root[data-theme="dark"] .primary-action {
+  /* White main action, like the header's Post a Job; coral stays for links
+     and the headline accent. */
+  color: #0A0A0A;
+  background: #EDEDED;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  :root[data-theme="dark"] .primary-action:hover { opacity: 1; color: #0A0A0A; background: #CCCCCC; }
+}
+:root[data-theme="dark"] .primary-action:focus-visible { outline-color: #EDEDED; }
+:root[data-theme="dark"] .sunset-ring {
+  background: var(--color-surface);
+  border-color: rgba(255, 154, 139, 0.45);
+}
+:root[data-theme="dark"] .sunset-badge {
+  background: #2E1C18;
+  color: #FFB4A3;
+}
+:root[data-theme="dark"] .sunset-wash {
+  background: var(--color-peach-200);
 }
 
 /* =====================================================
@@ -403,6 +447,16 @@ img {
   }
 }
 
+/* The sunset gradient as a fill (hairlines, dots, progress, checked toggles).
+   A utility so variants like checked: work; flat coral in dark mode. */
+@utility sunset-fill {
+  background-image: linear-gradient(120deg, #FFC65C 0%, #FF9A8B 50%, #FF6B95 100%);
+  @variant dark {
+    background-image: none;
+    background-color: #FF9A8B;
+  }
+}
+
 /* Decorative sunset gradients (never behind body text that needs contrast). */
 .sunset-wash {
   background: linear-gradient(130deg, var(--color-butter) 0%, var(--color-peach-300) 55%, var(--color-blush) 100%);
@@ -422,7 +476,7 @@ img {
 .primary-action {
   color: #1A1614;
   background: linear-gradient(120deg, var(--color-sun) 0%, var(--color-coral) 50%, var(--color-rose) 100%);
-  box-shadow: var(--shadow-glow);
+  box-shadow: var(--ugc-shadow-glow);
   transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 @media (hover: hover) {
@@ -489,13 +543,13 @@ html[data-analytics-preference="set"] .analytics-consent-prompt:not([data-editin
   --color-ink-hover: #3A302A;
   --color-on-ink: #FBF7F4;
   --color-night: #1A1411;
-  --shadow-sm: 0 1px 2px rgba(26, 20, 17, 0.04);
-  --shadow-md: 0 2px 10px rgba(26, 20, 17, 0.05);
-  --shadow-lg: 0 6px 24px rgba(26, 20, 17, 0.07);
-  --shadow-xl: 0 12px 40px rgba(26, 20, 17, 0.09);
-  --shadow-warm: 0 12px 40px rgba(26, 20, 17, 0.06);
-  --shadow-glow: 0 0 40px rgba(235, 196, 190, 0.35);
-  --shadow-glow-hover: 0 12px 30px rgba(235, 196, 190, 0.35);
+  --ugc-shadow-sm: 0 1px 2px rgba(26, 20, 17, 0.04);
+  --ugc-shadow-md: 0 2px 10px rgba(26, 20, 17, 0.05);
+  --ugc-shadow-lg: 0 6px 24px rgba(26, 20, 17, 0.07);
+  --ugc-shadow-xl: 0 12px 40px rgba(26, 20, 17, 0.09);
+  --ugc-shadow-warm: 0 12px 40px rgba(26, 20, 17, 0.06);
+  --ugc-shadow-glow: 0 0 40px rgba(235, 196, 190, 0.35);
+  --ugc-shadow-glow-hover: 0 12px 30px rgba(235, 196, 190, 0.35);
 }
 
 /* Dark glaze ("espresso"). */
@@ -623,12 +677,12 @@ button.avail-day { cursor: pointer; transition: transform .12s; }
 .avail-sel { box-shadow: 0 0 0 2px var(--color-warm-gray-900); z-index: 1; }
 .avail-sw { display: inline-block; width: 14px; height: 14px; flex-shrink: 0; border-radius: 4px; border: 1px solid var(--color-field-line); }
 [data-theme="dark"] .avail-limited { background: #3A2A12; color: #F5C46B; }
-[data-theme="dark"] .avail-away { background: repeating-linear-gradient(135deg, #2A2320 0 6px, #231D1A 6px 12px); color: #A89B92; }
-[data-theme="dark"] .avail-un { background: #2A2320; border-color: #2A2320; color: #A89B92; }
-[data-theme="dark"] .avail-booked { background: #E8DFDA; border-color: #E8DFDA; color: #1A1614; }
+[data-theme="dark"] .avail-away { background: repeating-linear-gradient(135deg, #1F1F1F 0 6px, #171717 6px 12px); color: #A1A1A1; }
+[data-theme="dark"] .avail-un { background: #1F1F1F; border-color: #1F1F1F; color: #A1A1A1; }
+[data-theme="dark"] .avail-booked { background: #E5E5E5; border-color: #E5E5E5; color: #0A0A0A; }
 [data-theme="dark"] .avail-custom::before { background: #FFFFFF; }
-[data-theme="dark"] .avail-booked.avail-custom::before { background: #1A1614; }
-[data-theme="dark"] .avail-day:disabled, [data-theme="dark"] .avail-day.is-past { color: #5E544E; }
+[data-theme="dark"] .avail-booked.avail-custom::before { background: #0A0A0A; }
+[data-theme="dark"] .avail-day:disabled, [data-theme="dark"] .avail-day.is-past { color: #5C5C5C; }
 
 /* The job feed while a filter, sort or page swaps in (lib/public-site/feed-enhance.ts). */
 #jobs[aria-busy="true"] ul[aria-label^="UGC opportunities"] {
