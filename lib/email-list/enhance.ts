@@ -54,9 +54,10 @@ async function submit(form: HTMLFormElement) {
     const done = root.querySelector<HTMLElement>("[data-email-done]");
     if (!done) return;
     const title = done.querySelector<HTMLElement>("[data-email-done-title]")!, text = done.querySelector<HTMLElement>("[data-email-done-body]")!;
+    const alert = form.dataset.emailKind === "alert";
     if (body.state === "subscribed" || body.state === "already") {
-      title.textContent = body.state === "already" ? "You’re already getting Monday jobs" : "You’re on the list";
-      text.textContent = body.state === "already" ? "The next one arrives Monday morning." : "Your first email arrives Monday morning.";
+      title.textContent = alert ? "Your alert is on" : body.state === "already" ? "You’re already getting Monday jobs" : "You’re on the list";
+      text.textContent = alert ? "New jobs that match this search arrive by email. Change it under Settings, Email preferences." : body.state === "already" ? "The next one arrives Monday morning." : "Your first email arrives Monday morning.";
       done.querySelector<HTMLElement>("[data-email-reset]")!.hidden = true;
     } else {
       title.textContent = "Check your inbox";

@@ -36,7 +36,7 @@ export async function handlePublicApi(request: Request, env: PublicApiBindings):
       if (["/api", "/api/", "/api/v1", "/api/v1/"].includes(url.pathname)) return Response.json(catalog, { headers: publicHeaders });
       if (url.pathname === "/api/v1/jobs") {
         const raw = Object.fromEntries(url.searchParams);
-        const parsed = searchSchema.safeParse({ ...raw, ...(raw.page !== undefined ? { page: Number(raw.page) } : {}) });
+        const parsed = searchSchema.safeParse({ ...raw, ...(raw.page !== undefined ? { page: Number(raw.page) } : {}), ...(raw.minPay !== undefined ? { minPay: Number(raw.minPay) } : {}) });
         if (!parsed.success) return problem(400, "invalid_parameters", parsed.error.issues.map(issue => `${issue.path.join(".") || "query"}: ${issue.message}`).join("; "), "Use the parameters and enum values in /openapi.json.");
         return Response.json(await searchPublicJobs(env.JOB_BOARD, parsed.data), { headers: publicHeaders });
       }

@@ -5,7 +5,7 @@ import type { EmailList } from "./lists";
 
 /** The sender for list email; must be in the EMAIL binding's allowed_sender_addresses (wrangler.jsonc). */
 export const LIST_SENDER = { email: "jobs@ugc.community", name: "ugc.community" };
-const escape = (text: string) => text.replace(/[&<>"']/g, value => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[value]!);
+export const escape = (text: string) => text.replace(/[&<>"']/g, value => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[value]!);
 const FONT = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const MONO = "font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const SUNSET = "background:#FF9A8B;background-image:linear-gradient(120deg,#FFC65C 0%,#FF9A8B 50%,#FF6B95 100%)";
@@ -28,7 +28,7 @@ const LIST_COPY: Record<EmailList, { subject: string; heading: string; body: str
   },
 };
 
-function shell(inner: string, footer: string) {
+export function shell(inner: string, footer: string) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
 <body style="margin:0;padding:0;background:#F4EEEA;${FONT};color:#1A1614">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F4EEEA"><tr><td align="center" style="padding:32px 12px">
@@ -52,7 +52,7 @@ export function confirmationEmail(list: EmailList, confirmUrl: string) {
   return { subject: copy.subject, html, text };
 }
 
-export interface DigestJob { id: string; title: string; company: string; deliverables: string; compensation_type: string; compensation_text: string; closing_at: string | null; featured_until: string | null }
+export interface DigestJob { id: string; title: string; company: string; deliverables: string; compensation_type: string; compensation_text: string; closing_at: string | null; featured_until?: string | null }
 const PILL: Record<string, [string, string]> = {
   cash: ["#E9F8EE", "#0F6B33"], mixed: ["#EAF2FF", "#0A54C2"], performance_only: ["#FFF4E0", "#8A4B00"],
   affiliate: ["#F4ECFF", "#6B2FC2"], gifted_or_unpaid: ["#FFF5F3", "#453D37"], unspecified: ["#FFF5F3", "#453D37"],
@@ -62,6 +62,24 @@ const PILL: Record<string, [string, string]> = {
 export function digestSubject(jobs: (DigestJob & { cash_amount?: number | null })[]) {
   const top = Math.max(0, ...jobs.map(job => Number(job.cash_amount) || 0));
   return `${jobs.length} UGC ${jobs.length === 1 ? "job" : "jobs"} this week${top > 0 ? `, up to $${top.toLocaleString("en-US")}` : ""}`;
+}
+
+/** One job in a list email: title, company and deliverables, pay, pay type and closing date. Featured rows are boxed. */
+export function jobRowHtml(job: DigestJob, featured: boolean, now: Date, href: string) {
+  const pay = compensationSummary(job.compensation_text || "", job.compensation_type);
+  const [bg, fg] = PILL[job.compensation_type] || PILL.unspecified;
+  const closes = job.closing_at ? `closes ${formatShortDate(job.closing_at, now)}` : "";
+  const box = featured ? "border:2px solid #FF9A8B;border-radius:12px;padding:18px 20px" : "border-top:1px solid #F4EAE5;padding:16px 0";
+  return `<tr><td style="padding:${featured ? "0 0 8px" : "0"}"><a href="${escape(href)}" style="display:block;${box};color:#1A1614;text-decoration:none">
+${featured ? `<span style="display:inline-block;margin-bottom:8px;padding:3px 8px;border-radius:999px;background:#FFE7A3;color:#7A3412;font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase">Featured</span><br>` : ""}
+<span style="display:block;font-size:${featured ? 17 : 15}px;font-weight:600;line-height:1.35">${escape(job.title)}</span>
+<span style="display:block;margin:2px 0 8px;font-size:13px;color:#625850">${escape(job.company)}${job.deliverables ? ` · ${escape(job.deliverables.split("\n")[0].slice(0, 90))}` : ""}</span>
+<span style="${MONO};font-size:14px;font-weight:500">${escape(pay)}</span>&nbsp;&nbsp;<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:${bg};color:${fg};font-size:12px">${escape(PAY_LABELS[job.compensation_type] || "Pay not specified")}</span>${closes ? `&nbsp;&nbsp;<span style="${MONO};font-size:12px;color:#625850">${closes}</span>` : ""}
+</a></td></tr>`;
+}
+/** The plain-text version of a job row. */
+export function jobRowText(job: DigestJob, featured: boolean, now: Date, href: string) {
+  return `${featured ? "[Featured] " : ""}${job.title}\n${job.company} · ${compensationSummary(job.compensation_text || "", job.compensation_type)}${job.closing_at ? ` · closes ${formatShortDate(job.closing_at, now)}` : ""}\n${href}`;
 }
 
 export interface DigestSpotlight { name: string; niches: string; headline: string; slug: string; blurb: string; image: string | null }
@@ -75,8 +93,8 @@ function listFooter({ unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress 
     text: `You get this because you signed up at ugc.community on ${signed}.\nUnsubscribe: ${unsubscribeUrl}\nEmail preferences: ${preferencesUrl}\nugc.community · ${postalAddress}`,
   };
 }
-const header = (date: string) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td>${brand.replace("margin:0 0 28px", "margin:0")}</td><td align="right" style="${MONO};font-size:12px;color:#625850">${date}</td></tr></table>`;
-const buttonStyle = "display:inline-block;padding:12px 18px;border-radius:6px;background:#1A1614;color:#FFFFFF;font-weight:500;font-size:14px;text-decoration:none";
+export const header = (date: string) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td>${brand.replace("margin:0 0 28px", "margin:0")}</td><td align="right" style="${MONO};font-size:12px;color:#625850">${date}</td></tr></table>`;
+export const buttonStyle = "display:inline-block;padding:12px 18px;border-radius:6px;background:#1A1614;color:#FFFFFF;font-weight:500;font-size:14px;text-decoration:none";
 
 function spotlightBlock(spotlight: DigestSpotlight, origin: string) {
   const url = `${origin}/ugc-creators/${encodeURIComponent(spotlight.slug)}?utm_source=email&utm_medium=email&utm_campaign=monday-jobs-spotlight`;
@@ -99,18 +117,7 @@ function spotlightBlock(spotlight: DigestSpotlight, origin: string) {
 export function digestEmail({ jobs, spotlight = null, edition, now, unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress, origin = "https://ugc.community" }: { jobs: (DigestJob & { cash_amount?: number | null })[]; spotlight?: DigestSpotlight | null; edition: string; now: Date; origin?: string } & FooterOptions) {
   const date = editionDate(edition);
   const url = (id: string) => `${origin}/jobs/${encodeURIComponent(id)}?utm_source=email&utm_medium=email&utm_campaign=monday-jobs`;
-  const row = (job: DigestJob, featured: boolean) => {
-    const pay = compensationSummary(job.compensation_text || "", job.compensation_type);
-    const [bg, fg] = PILL[job.compensation_type] || PILL.unspecified;
-    const closes = job.closing_at ? `closes ${formatShortDate(job.closing_at, now)}` : "";
-    const box = featured ? "border:2px solid #FF9A8B;border-radius:12px;padding:18px 20px" : "border-top:1px solid #F4EAE5;padding:16px 0";
-    return `<tr><td style="padding:${featured ? "0 0 8px" : "0"}"><a href="${escape(url(job.id))}" style="display:block;${box};color:#1A1614;text-decoration:none">
-${featured ? `<span style="display:inline-block;margin-bottom:8px;padding:3px 8px;border-radius:999px;background:#FFE7A3;color:#7A3412;font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase">Featured</span><br>` : ""}
-<span style="display:block;font-size:${featured ? 17 : 15}px;font-weight:600;line-height:1.35">${escape(job.title)}</span>
-<span style="display:block;margin:2px 0 8px;font-size:13px;color:#625850">${escape(job.company)}${job.deliverables ? ` · ${escape(job.deliverables.split("\n")[0].slice(0, 90))}` : ""}</span>
-<span style="${MONO};font-size:14px;font-weight:500">${escape(pay)}</span>&nbsp;&nbsp;<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:${bg};color:${fg};font-size:12px">${escape(PAY_LABELS[job.compensation_type] || "Pay not specified")}</span>${closes ? `&nbsp;&nbsp;<span style="${MONO};font-size:12px;color:#625850">${closes}</span>` : ""}
-</a></td></tr>`;
-  };
+  const row = (job: DigestJob, featured: boolean) => jobRowHtml(job, featured, now, url(job.id));
   const featured = jobs.filter(job => job.featured_until && Date.parse(job.featured_until) > now.getTime());
   const rest = jobs.filter(job => !featured.includes(job));
   const footer = listFooter({ unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress });
@@ -122,7 +129,7 @@ ${header(date)}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${featured.map(job => row(job, true)).join("")}${rest.map(job => row(job, false)).join("")}</table>
 <p style="margin:0;padding:20px 0 28px;border-top:1px solid #F4EAE5"><a href="${origin}/jobs?utm_source=email&amp;utm_medium=email&amp;utm_campaign=monday-jobs" style="${buttonStyle}">See All Open Jobs</a></p>
 </td></tr>${spot ? spot.html : ""}`, footer.html);
-  const lines = [...featured, ...rest].map(job => `${featured.includes(job) ? "[Featured] " : ""}${job.title}\n${job.company} · ${compensationSummary(job.compensation_text || "", job.compensation_type)}${job.closing_at ? ` · closes ${formatShortDate(job.closing_at, now)}` : ""}\n${url(job.id)}`);
+  const lines = [...featured, ...rest].map(job => jobRowText(job, featured.includes(job), now, url(job.id)));
   const text = `This week’s jobs (${date})\n\nEvery brief below was reviewed before it went live.\n\n${lines.join("\n\n")}\n\nSee all open jobs: ${origin}/jobs${spot ? `\n\n${spot.text}` : ""}\n\n${footer.text}`;
   return { subject: digestSubject(jobs), html, text };
 }

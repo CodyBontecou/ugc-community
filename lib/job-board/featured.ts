@@ -42,8 +42,9 @@ export async function featurableJob(db: D1Database, jobId: string, userId: strin
   return job;
 }
 
-type StripeFetch = typeof fetch;
-async function stripe<T>(secretKey: string, path: string, params: URLSearchParams, options: { idempotencyKey?: string; fetcher?: StripeFetch } = {}) {
+export type StripeFetch = typeof fetch;
+/** A form-encoded POST to the Stripe API. Shared with lib/job-board/upgrades.ts. */
+export async function stripe<T>(secretKey: string, path: string, params: URLSearchParams, options: { idempotencyKey?: string; fetcher?: StripeFetch } = {}) {
   const response = await (options.fetcher || fetch)(`https://api.stripe.com/v1/${path}`, {
     method: "POST",
     headers: {
@@ -139,12 +140,16 @@ export async function markFeaturedRefunded(db: D1Database, jobId: string, now = 
     .bind(now, jobId).run();
 }
 
-/** Refunds every paid listing that was rejected and not refunded yet. Safe to rerun: refunds are idempotent per payment. */
-export async function refundRejectedFeatured(db: D1Database, secretKey: string, fetcher?: StripeFetch, jobId?: string) {
+/**
+ * Refunds every paid listing not refunded yet that was rejected, or that closed or expired before it was ever
+ * published (so its feature window never started). Safe to rerun: refunds are idempotent per payment.
+ */
+export async function refundRejectedFeatured(db: D1Database, secretKey: string, fetcher?: StripeFetch, jobId?: string, now = new Date().toISOString()) {
   const rows = await db.prepare(`SELECT id, featured_payment_intent FROM board_jobs
-    WHERE status='rejected' AND featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL AND featured_payment_intent IS NOT NULL
-      AND (? IS NULL OR id=?) LIMIT 20`)
-    .bind(jobId ?? null, jobId ?? null).all<{ id: string; featured_payment_intent: string }>();
+    WHERE featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL AND featured_payment_intent IS NOT NULL AND (?1 IS NULL OR id=?1)
+      AND (status='rejected' OR (published_at IS NULL AND (status NOT IN ('pending_review', 'published') OR (closing_at IS NOT NULL AND closing_at<=?2))))
+    LIMIT 20`)
+    .bind(jobId ?? null, now).all<{ id: string; featured_payment_intent: string }>();
   const refunded: string[] = [];
   for (const row of rows.results) {
     await refundFeatured(secretKey, row.featured_payment_intent, row.id, fetcher);

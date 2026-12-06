@@ -1,6 +1,6 @@
 import type { D1Database } from "@/cloudflare-env";
 import type { BoardJob } from "./model";
-import { PUBLIC_FIELDS, VISIBLE, visibleBindings } from "./search";
+import { PUBLIC_FIELDS, STATS_FIELDS, VISIBLE, visibleBindings } from "./search";
 
 /** A published job as its public page shows it, with the extras its JobPosting markup needs. */
 export interface PublicJob extends BoardJob {
@@ -14,7 +14,7 @@ export interface PublicJob extends BoardJob {
 /** One open, published job, or null once it is closed, expired, or was never published (the page then 404s). */
 export async function publicJob(db: D1Database, id: string, now = new Date().toISOString()) {
   if (!/^[a-zA-Z0-9-]{1,100}$/.test(id)) return null;
-  return db.prepare(`SELECT ${PUBLIC_FIELDS}, company_website, applicant_countries,
+  return db.prepare(`SELECT ${PUBLIC_FIELDS}, ${STATS_FIELDS}, company_website, applicant_countries,
       json_extract(submission_terms, '$.pay.unit') AS pay_unit, json_extract(submission_terms, '$.pay.currency') AS pay_currency
     FROM board_jobs WHERE id=? AND ${VISIBLE}`).bind(id, ...visibleBindings(now)).first<PublicJob>();
 }

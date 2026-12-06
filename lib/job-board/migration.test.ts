@@ -36,7 +36,7 @@ test("0009 keeps brand listings and their applications, and drops external rows 
     const tables = (await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all<{ name: string }>()).results.map(row => row.name);
     for (const table of ["board_sources", "board_observations", "board_imports", "board_import_errors", "board_sync_state", "board_validation_window", "board_qualifications", "board_jobs_stash"]) assert.ok(!tables.includes(table), table);
     const indexes = (await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='board_jobs' AND name NOT LIKE 'sqlite_%'").all<{ name: string }>()).results.map(row => row.name).sort();
-    assert.deepEqual(indexes, ["board_jobs_featured", "board_jobs_owner_created", "board_jobs_public"]);
+    assert.deepEqual(indexes, ["board_jobs_company_slug", "board_jobs_featured", "board_jobs_owner_created", "board_jobs_public"]);
     // The application's foreign key still points at the rebuilt table.
     await assert.rejects(() => db.prepare(`INSERT INTO board_applications (id, job_id, user_id, recipient, reply_email, job_title, company, profile_json, message, status, created_at)
       VALUES ('app-2', 'missing-job', 'creator-2', 'a@example.com', 'b@example.com', 'Role', 'Brand', '{}', 'Hi', 'sent', ?)`).bind(at).run(), /FOREIGN KEY/);

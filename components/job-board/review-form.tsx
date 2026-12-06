@@ -3,8 +3,10 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { applicantCountries, type BoardJob } from "@/lib/job-board/model";
+import { TAGS, TAG_INFO, parseTags } from "@/lib/job-board/tags";
 
 export function ReviewForm({ job }: { job: BoardJob }) {
+  const tags = parseTags(job.tags);
   const [error, setError] = useState(""), [pending, setPending] = useState(false);
   const router = useRouter();
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -21,6 +23,7 @@ export function ReviewForm({ job }: { job: BoardJob }) {
         compensationType: value("compensationType"), compensationText: value("compensationText"), cashAmount: value("cashAmount") ? Number(value("cashAmount")) : null,
         deliverables: value("deliverables"), eligibility: value("eligibility"), usageRights: value("usageRights"), applicationUrl: value("applicationUrl"), applicationEmail: value("applicationEmail"),
         closingAt: value("closingDate") ? `${value("closingDate")}T23:59:59.000Z` : null, applicantCountries: countries, campaignKey: value("campaignKey"), notes: value("notes"), verified: form.get("verified") === "on",
+        tags: form.getAll("tags").map(String),
       }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Review failed");
@@ -36,6 +39,8 @@ export function ReviewForm({ job }: { job: BoardJob }) {
     <label>Compensation details<textarea name="compensationText" defaultValue={job.compensation_text} maxLength={2000} rows={2} className={input} /></label>
     {[["deliverables", "Deliverables", job.deliverables], ["eligibility", "Eligibility", job.eligibility], ["usageRights", "Usage rights", job.usage_rights]].map(([name, label, value]) => <label key={name}>{label}<textarea name={name} defaultValue={value} maxLength={3000} rows={2} className={input} /></label>)}
     <label>Remote job: countries applicants can be in<input name="applicantCountries" defaultValue={applicantCountries(job.applicant_countries).join(", ")} maxLength={240} placeholder="US, CA, GB" className={input} /><span className="text-xs text-warm-gray-600">Two-letter codes. Only for jobs done 100% remotely. Leave blank when open worldwide: the job page then shows no Google jobs markup.</span></label>
+    <fieldset><legend>Tags (platforms, niches, worldwide): they place the listing on its category pages, alerts and feeds</legend>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{TAGS.map(tag => <label key={tag} className="inline-flex items-center gap-1.5 font-normal"><input type="checkbox" name="tags" value={tag} defaultChecked={tags.includes(tag)} className="accent-rose" />{TAG_INFO[tag].label}</label>)}</div></fieldset>
     <label>Application email (only when email applications are explicitly accepted)<input name="applicationEmail" type="email" defaultValue={job.application_email || ""} maxLength={254} className={input} /><span className="text-xs text-warm-gray-600">Leave blank when applications go to the brand’s link.</span></label>
     <label>Application link<input name="applicationUrl" defaultValue={job.application_url} maxLength={2000} className={input} /></label>
     <div className="grid sm:grid-cols-2 gap-4"><label>Closing date (UTC, if stated)<input name="closingDate" type="date" defaultValue={job.closing_at?.slice(0, 10) || ""} className={input} /></label><label>Unique campaign identifier<input name="campaignKey" defaultValue={job.campaign_key || ""} maxLength={200} placeholder="brand-role-brief-2026-10" className={input} /></label></div>

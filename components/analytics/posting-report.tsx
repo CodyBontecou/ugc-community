@@ -5,6 +5,8 @@ import type { PostingMetrics, PostingReport, PostingRow } from "@/lib/analytics/
 import { closesLabel, featurePhase, featuredFrom, listingPhase, type ListingFacts } from "@/lib/job-board/listing-state";
 import { ListingPills } from "@/components/job-board/listing-status";
 import { ListingActions } from "@/components/job-board/listing-actions";
+import { UpgradeButton } from "@/components/job-board/upgrade-button";
+import { UPGRADES, UPGRADE_KINDS } from "@/lib/job-board/upgrade-terms";
 
 const card = "rounded-[12px] border border-field-line bg-surface";
 const secondary = "inline-flex h-10 items-center justify-center gap-2 rounded-[8px] border border-field-line bg-surface px-3.5 text-sm font-medium text-warm-gray-900 hover:bg-peach-100";
@@ -118,7 +120,7 @@ function Quiet({ report, featureHref }: { report: PostingReport; featureHref?: s
 
 const FOOTNOTE = "Metrics show consented activity for your own postings. Sessions are anonymous browser sessions, not people. Impressions count once per listing and session; brief opens and clicks can repeat. An external apply click shows intent; completion on another website is unknown. Email sends mean the provider accepted the email, not a hire. Activity is kept for 90 days.";
 
-export function PostingReportView({ report, featured }: { report: PostingReport; featured?: string }) {
+export function PostingReportView({ report, featured, upgrade }: { report: PostingReport; featured?: string; upgrade?: string }) {
   const url = (days = report.days, page = 1, job: string | null = report.jobId) => {
     const params = new URLSearchParams({ days: String(days) });
     if (page > 1) params.set("page", String(page));
@@ -127,7 +129,8 @@ export function PostingReportView({ report, featured }: { report: PostingReport;
   };
   const notes = <>
     {featured === "success" && <Note tone="paid">Payment received. Your listing will be featured for its first 14 days after it’s published, and refunded automatically if it isn’t approved. It can take a minute to show here.</Note>}
-    {featured === "cancelled" && <Note tone="cancelled">Checkout cancelled. You weren’t charged, and your listing is unchanged.</Note>}
+    {upgrade === "success" && <Note tone="paid">Payment received. Your add-on starts when the listing is published (right away if it already is), and is refunded automatically if it isn’t approved. It can take a minute to show here.</Note>}
+    {(featured === "cancelled" || upgrade === "cancelled") && <Note tone="cancelled">Checkout cancelled. You weren’t charged, and your listing is unchanged.</Note>}
   </>;
   const selected = report.jobId ? report.jobs[0] : null;
   if (selected) return <div className="min-w-0">{notes}<ListingView report={report} job={selected} url={url} /></div>;
@@ -264,7 +267,7 @@ function ListingView({ report, job, url }: { report: PostingReport; job: Posting
       </div>
       {measured && <Period report={report} href={days => url(days)} />}
     </div>
-    <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title }} now={now} /></div>
+    <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title }} now={now} /><Upgrades job={job} now={now} open={["review", "live", "closing"].includes(phase)} /></div>
 
     {phase === "review" ? <section className={`${card} p-7`}>
       <h2 className="mb-1.5 text-xl">No views yet: it isn’t live</h2>
@@ -321,4 +324,16 @@ export function PostingReportUnavailable() {
     <p className="mb-3.5 text-sm text-warm-gray-600">Please try again shortly. Your submissions are still saved.</p>
     <a href="/dashboard/postings" className={secondary}>Try again</a>
   </section>;
+}
+
+/** Highlight and auto-bump for one listing: running, waiting for approval, or a button to buy. */
+function Upgrades({ job, now, open }: { job: PostingRow; now: string; open: boolean }) {
+  const pending = (job.pendingUpgrades || "").split(","), until = { highlight: job.highlightUntil, bump: job.bumpUntil };
+  const states = UPGRADE_KINDS.map(kind => {
+    const name = UPGRADES[kind].name;
+    if (until[kind] && until[kind]! > now) return <span key={kind} className="inline-flex h-7 items-center rounded-full bg-[#FFF4E0] px-2.5 text-xs font-medium text-[#8A4B00] dark:bg-[#2E2410] dark:text-[#FCD34D]">{name} until <span className="ms-1 font-mono">{day(until[kind]!)}</span></span>;
+    if (pending.includes(kind)) return <span key={kind} className="inline-flex h-7 items-center rounded-full bg-[#FFF4E0] px-2.5 text-xs font-medium text-[#8A4B00] dark:bg-[#2E2410] dark:text-[#FCD34D]">{name} once approved</span>;
+    return open ? <UpgradeButton key={kind} jobId={job.id} kind={kind} /> : null;
+  }).filter(Boolean);
+  return states.length ? <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-field-line pt-4"><span className="w-full text-[13px] font-medium text-warm-gray-600">Add-ons</span>{states}</div> : null;
 }

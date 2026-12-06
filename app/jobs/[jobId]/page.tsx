@@ -11,6 +11,11 @@ import { safeLink } from "@/lib/job-board/display";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { jobPostingData, jsonLd, remoteStatement } from "@/lib/seo/job-posting";
 import { EmailSignup } from "@/components/email/email-signup";
+import { getServerSession } from "@/lib/auth/session";
+import { companyPath } from "@/lib/job-board/company-path";
+import { isSaved } from "@/lib/job-board/saved";
+import { JobStats, JobTags, SaveJobButton } from "@/components/job-board/job-meta";
+import { ReportJob } from "@/components/job-board/report-job";
 
 // Public and indexable: anyone, signed in or not, reads the full brief here. Closed or expired jobs 404,
 // which is how Google expects a job posting to be taken down.
@@ -38,6 +43,8 @@ export async function generateMetadata({ params }: { params: Promise<{ jobId: st
 export default async function JobPage({ params }: { params: Promise<{ jobId: string }> }) {
   const job = await loadJob((await params).jobId);
   if (!job) notFound();
+  const session = await getServerSession().catch(() => null);
+  const saved = session ? await isSaved((await boardBindings()).JOB_BOARD, session.user.id, job.id).catch(() => false) : false;
   const countries = applicantCountries(job.applicant_countries);
   const structured = jobPostingData(job);
   const applicationUrl = safeLink(job.application_url);
@@ -64,7 +71,9 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           {reviewed && <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-field-line bg-surface px-2 text-xs font-medium text-warm-gray-700"><Check size={12} strokeWidth={2.5} aria-hidden="true" />Reviewed {reviewed}</span>}
         </div>
         <h1 className="mb-2 break-words text-[clamp(2rem,4.5vw,2.5rem)] leading-[1.1] tracking-[-0.04em]">{job.title}</h1>
-        <p className="mb-8 text-base text-warm-gray-600">{job.company}{countries.length > 0 && <> · Remote, {remoteStatement(countries).replace(/\.$/, "")}</>}</p>
+        <p className="mb-4 text-base text-warm-gray-600">{job.company_slug ? <a href={companyPath(job.company_slug)} className="underline-offset-4 hover:text-warm-gray-900 hover:underline">{job.company}</a> : job.company}{countries.length > 0 && <> · Remote, {remoteStatement(countries).replace(/\.$/, "")}</>}</p>
+
+        <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2"><JobTags job={job} /><JobStats job={job} className="text-[13px] text-warm-gray-600" /></div>
 
         <dl className="mb-10 grid grid-cols-1 overflow-hidden rounded-[12px] border border-field-line bg-surface sm:grid-cols-3">
           {facts.map(([term, value], index) => <div key={term} className={`min-w-0 px-[18px] py-4 ${index ? "border-field-line max-sm:border-t sm:border-l" : ""}`}><dt className="mb-1 text-xs text-warm-gray-600">{term}</dt><dd className="line-clamp-2 break-words font-mono text-lg font-medium">{value}</dd></div>)}
@@ -78,20 +87,22 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           <div><h2 className="mb-2 text-base">Usage rights</h2><p className={prose}>{job.usage_rights || "Not stated"}</p></div>
         </section>
         {job.compensation_text && <section className="mb-8 max-w-[680px]"><h2 className="mb-2 text-base">Compensation details</h2><p className={prose}>{job.compensation_text}</p></section>}
-        <p className="max-w-[680px] border-t border-field-line pt-6 text-xs text-warm-gray-600">Terms provided by the brand. The employer is not independently verified.</p>
+        <p className="max-w-[680px] border-t border-field-line pt-6 text-xs text-warm-gray-600">Terms provided by the brand. The employer is not independently verified. Never pay to apply for a job.</p>
+        <div className="mt-2 max-w-[680px]"><ReportJob jobId={job.id} /></div>
       </article>
 
       <div className="flex w-full min-w-0 max-w-[380px] flex-[1_1_340px] flex-col gap-4 lg:sticky lg:top-24">
-      <aside aria-label="Apply" className="sunset-ring rounded-[14px] shadow-warm">
+      <aside aria-label="Apply" data-analytics-job-id={job.id} className="sunset-ring rounded-[14px] shadow-warm">
         <div className="border-b border-field-line p-5">
           <h2 className="mb-1 text-base tracking-[-0.01em]">{job.email_apply_enabled ? "Quick apply" : "Apply"}</h2>
           <p className="text-sm leading-[1.5] text-warm-gray-600">{job.email_apply_enabled ? "Sends your saved profile and a short note to the brand by email. You’ll sign in first." : applicationUrl ? `${job.company} takes applications on its own site.` : "This listing has no application link."}</p>
         </div>
         <div className="p-5">
-          {applyAction ?? <p className="text-sm text-warm-gray-700">Report it to cody@isolated.tech and we’ll fix or close it.</p>}
+          {applyAction ?? <p className="text-sm text-warm-gray-700">Report it below and we’ll fix or close it.</p>}
+          <SaveJobButton jobId={job.id} saved={saved} className="mt-3" />
         </div>
         <div className="flex justify-between rounded-b-[12px] border-t border-field-line bg-warm-white px-5 py-3.5 text-[13px] text-warm-gray-600">
-          <a href={`mailto:cody@isolated.tech?subject=${encodeURIComponent(`Report listing ${job.id}`)}`} className="inline-flex min-h-8 items-center hover:text-warm-gray-900">Report this listing</a>
+          {job.company_slug ? <a href={companyPath(job.company_slug)} className="inline-flex min-h-8 items-center hover:text-warm-gray-900">More from {job.company}</a> : <span />}
           <a href="/jobs" className="inline-flex min-h-8 items-center hover:text-warm-gray-900">More jobs</a>
         </div>
       </aside>

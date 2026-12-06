@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
   const requested = (await searchParams).callbackUrl;
-  const creatorDestination = requested === "/apply-profile" || /^\/jobs\/[a-zA-Z0-9-]+\/apply$/.test(requested || "");
+  const creatorDestination = requested === "/apply-profile" || requested === "/dashboard/saved" || /^\/jobs\/[a-zA-Z0-9-]+(\/apply)?$/.test(requested || "");
   const callbackURL = creatorDestination ? requested! : requested === "/post-job" ? "/post-job" : requested === "/database" ? "/jobs" : "/dashboard";
   return (
     <>

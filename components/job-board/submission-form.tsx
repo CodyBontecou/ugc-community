@@ -8,6 +8,8 @@ import {
 } from "@/lib/job-board/structured-terms";
 import { PayType } from "./pay-type";
 import { FeatureButton } from "./feature-button";
+import { UpgradeButton } from "./upgrade-button";
+import { MAX_NICHES, NICHES, TAG_INFO } from "@/lib/job-board/tags";
 import { Spinner } from "./apply-panels";
 import { AccountOptIn } from "@/components/email/account-opt-in";
 
@@ -80,6 +82,7 @@ function structuredBody(form: FormData) {
   const countries = [...new Set([...all("countries"), ...words(value("otherCountries")).map(code => code.toUpperCase())])];
   return {
     contactEmail: value("contactEmail"), company: value("company"), companyWebsite: value("companyWebsite"), title: value("title"), description: value("description"),
+    niches: all("niches"),
     pay: {
       type, amount: guaranteed ? num(form, "payAmount") : null, upTo: type === "performance_only" ? num(form, "payUpTo") : null,
       unit: value("payUnit") || "per_video", currency: value("currency") || "USD",
@@ -165,6 +168,8 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
     const data = new FormData(form);
     const set = (name: string, message: string) => form.querySelector<Field>(`[name="${name}"]`)?.setCustomValidity(message);
     set("platforms", data.getAll("platforms").length ? "" : "Choose at least one platform");
+    const niches = data.getAll("niches").length;
+    set("niches", !niches ? "Choose your brand's niche" : niches > MAX_NICHES ? `Choose up to ${MAX_NICHES} niches` : "");
     const min = num(data, "minSeconds"), max = num(data, "maxSeconds");
     set("maxSeconds", min !== null && max !== null && max < min ? "The longest length must be at least the shortest" : "");
     const countries = data.getAll("countries").length + words(String(data.get("otherCountries") || "")).length;
@@ -301,6 +306,10 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
               <label className={label}>Job title<input name="title" required maxLength={200} autoComplete="off" placeholder="3 TikToks for our new serum" aria-describedby={describe("title")} className={input} />{err("title") || <span className={hint}>Lead with what gets made. Creators scan this line first.</span>}</label>
             </div>
             <label className={label}>Brand website<input name="companyWebsite" type="url" inputMode="url" required maxLength={2000} placeholder="https://acmeskincare.com" aria-describedby={describe("companyWebsite")} className={input} />{err("companyWebsite") || <span className={hint}>Creators see your brand name; we use the website to check the listing.</span>}</label>
+            <fieldset aria-describedby={describe("niches")}><legend className={`${label} mb-2`}>Your niche <span className="font-normal text-warm-gray-600">(up to {MAX_NICHES})</span></legend>
+              <div className="flex flex-wrap gap-2">{NICHES.map(niche => <label key={niche} className={check}><input type="checkbox" name="niches" value={niche} className="size-4 accent-[#E0457B]" />{TAG_INFO[niche].label}</label>)}</div>
+              {err("niches") || <span className={hint}>Creators browse jobs by niche, and get alerts for theirs.</span>}
+            </fieldset>
             <label className={label}>What’s the job?
               <textarea name="description" required maxLength={12000} rows={6} placeholder="The product, the vibe you’re after, and what a great video looks like." aria-describedby={describe("description")} className={`${input} resize-y`} />
               {err("description") || <span className="flex justify-between gap-3"><span className={hint}>Tip: link one example video you love.</span><span className={`${hint} font-mono`}>{preview.description.length.toLocaleString()} / 12,000</span></span>}
@@ -472,6 +481,8 @@ function Submitted({ jobId, submittedAt, title, company, deliverables, pay }: { 
         <h3 className="mb-1 text-[17px] font-semibold">Want more creators to see it?</h3>
         <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval and lead the Monday jobs email. Not approved? You’re refunded automatically.</p>
         <FeatureButton jobId={jobId} />
+        <div className="mt-4 flex flex-col gap-3 border-t border-field-line pt-4"><UpgradeButton jobId={jobId} kind="highlight" /><UpgradeButton jobId={jobId} kind="bump" /></div>
+        <p className="mt-3 text-xs text-warm-gray-600">Add-ons also start when the listing is published and are refunded if it isn’t approved.</p>
       </div>}
       <AccountOptIn list="creators" source="posted" framed />
     </div>
