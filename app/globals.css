@@ -629,3 +629,9 @@ button.avail-day { cursor: pointer; transition: transform .12s; }
 [data-theme="dark"] .avail-custom::before { background: #FFFFFF; }
 [data-theme="dark"] .avail-booked.avail-custom::before { background: #1A1614; }
 [data-theme="dark"] .avail-day:disabled, [data-theme="dark"] .avail-day.is-past { color: #5E544E; }
+
+/* The job feed while a filter, sort or page swaps in (lib/public-site/feed-enhance.ts). */
+#jobs[aria-busy="true"] ul[aria-label^="UGC opportunities"] {
+  opacity: 0.55;
+  transition: opacity 120ms ease 80ms;
+}
