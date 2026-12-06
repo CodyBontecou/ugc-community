@@ -1,4 +1,4 @@
-import { publicDocumentRequest } from "./lib/public-site/request";
+import { canonicalHostRedirect, publicDocumentRequest } from "./lib/public-site/request";
 import { publicPageResponse, type PublicPageCache } from "./lib/performance/public-page-cache";
 import { agentResponse } from "./lib/agent-content/negotiation";
 import { publicDocument } from "./lib/public-site/response";
@@ -11,6 +11,8 @@ interface PublicEnv {
 }
 const worker = {
   async fetch(request: Request, env: PublicEnv, ctx: { waitUntil(promise: Promise<unknown>): void }) {
+    const redirect = canonicalHostRedirect(request);
+    if (redirect) return redirect;
     if (!publicDocumentRequest(request)) return env.APP.fetch(request);
     const cache = typeof caches !== "undefined" && "default" in caches ? caches.default as PublicPageCache : undefined;
     const response = await publicPageResponse(request, env, ctx, requestEnv => publicDocument(request, requestEnv, assets), cache);
