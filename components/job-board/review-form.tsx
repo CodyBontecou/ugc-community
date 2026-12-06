@@ -4,9 +4,12 @@ import { useRouter } from "next/navigation";
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { applicantCountries, type BoardJob } from "@/lib/job-board/model";
 import { TAGS, TAG_INFO, parseTags } from "@/lib/job-board/tags";
+import { storedPayTerms } from "@/lib/job-board/pay";
 
 export function ReviewForm({ job }: { job: BoardJob }) {
   const tags = parseTags(job.tags);
+  // Structured submissions work out the comparable pay themselves; older listings need it set here.
+  const structuredPay = Boolean(storedPayTerms(job.submission_terms));
   const [error, setError] = useState(""), [pending, setPending] = useState(false);
   const router = useRouter();
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -24,6 +27,7 @@ export function ReviewForm({ job }: { job: BoardJob }) {
         deliverables: value("deliverables"), eligibility: value("eligibility"), usageRights: value("usageRights"), applicationUrl: value("applicationUrl"), applicationEmail: value("applicationEmail"),
         closingAt: value("closingDate") ? `${value("closingDate")}T23:59:59.000Z` : null, applicantCountries: countries, campaignKey: value("campaignKey"), notes: value("notes"), verified: form.get("verified") === "on",
         tags: form.getAll("tags").map(String),
+        ...(structuredPay ? {} : { payPerVideoUsd: value("payPerVideoUsd") ? Number(value("payPerVideoUsd")) : null }),
       }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Review failed");
@@ -36,6 +40,9 @@ export function ReviewForm({ job }: { job: BoardJob }) {
     <div className="grid sm:grid-cols-2 gap-4"><label>Company<input name="company" defaultValue={job.company} maxLength={160} className={input} /></label><label>Title<input name="title" defaultValue={job.title} maxLength={200} className={input} /></label></div>
     <label>Description<textarea name="description" defaultValue={job.description} maxLength={12000} rows={3} className={input} /></label>
     <div className="grid sm:grid-cols-2 gap-4"><label>Pay type<select name="compensationType" defaultValue={job.compensation_type} className={input}>{PAY_TYPES.map(type => <option key={type} value={type}>{PAY_LABELS[type]}</option>)}</select></label><label>Guaranteed cash amount<input name="cashAmount" type="number" min="0.01" step="0.01" defaultValue={job.cash_amount || ""} className={input} /></label></div>
+    {structuredPay
+      ? <p className="text-sm text-warm-gray-600">Comparable pay per video: {job.pay_per_video_usd ? `about $${job.pay_per_video_usd} USD` : "none (no guaranteed pay per video)"}. Worked out from the submitted terms; it follows pay corrections here.</p>
+      : <label>Comparable guaranteed pay per video (USD)<input name="payPerVideoUsd" type="number" min="0.01" step="0.01" defaultValue={job.pay_per_video_usd ?? ""} className={input} /><span className="text-xs text-warm-gray-600">Older listing without structured terms. Used only for the minimum-pay filter, the “highest pay” sort and alerts, never shown as a price. Leave blank when pay isn’t guaranteed per video.</span></label>}
     <label>Compensation details<textarea name="compensationText" defaultValue={job.compensation_text} maxLength={2000} rows={2} className={input} /></label>
     {[["deliverables", "Deliverables", job.deliverables], ["eligibility", "Eligibility", job.eligibility], ["usageRights", "Usage rights", job.usage_rights]].map(([name, label, value]) => <label key={name}>{label}<textarea name={name} defaultValue={value} maxLength={3000} rows={2} className={input} /></label>)}
     <label>Remote job: countries applicants can be in<input name="applicantCountries" defaultValue={applicantCountries(job.applicant_countries).join(", ")} maxLength={240} placeholder="US, CA, GB" className={input} /><span className="text-xs text-warm-gray-600">Two-letter codes. Only for jobs done 100% remotely. Leave blank when open worldwide: the job page then shows no Google jobs markup.</span></label>

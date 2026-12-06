@@ -379,3 +379,29 @@ test("alerts: unconfirmed ones don't fill an address's quota, and confirming pas
   assert.equal((await createAlert(db, { ...base, tag: "" }, owner)).status, "limited", "the owner's own quota still applies");
   assert.equal(await manageAlerts(db, SECRET, await alertToken(SECRET, strangers[0].id), "confirm"), "limit", "confirming past the quota is refused");
 });
+
+test("older listings without structured terms get their comparable pay from review, and keep it", async () => {
+  const id = await submit("p1");
+  await db.prepare("UPDATE board_jobs SET submission_terms=NULL, pay_per_video_usd=NULL WHERE id=?").bind(id).run();
+  const review = async (extra: Record<string, unknown>) => {
+    const job = (await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(id).first<BoardJob>())!;
+    await reviewJob(db, { id, expectedUpdatedAt: job.updated_at, action: "publish", company: job.company, title: job.title, description: job.description,
+      compensationType: "cash", compensationText: "USD 300 for 2 videos", cashAmount: 300, deliverables: job.deliverables, eligibility: job.eligibility,
+      usageRights: job.usage_rights, applicationUrl: job.application_url, closingAt: job.closing_at, campaignKey: `campaign-${id}`, notes: "", verified: true, ...extra });
+    return (await db.prepare("SELECT pay_per_video_usd FROM board_jobs WHERE id=?").bind(id).first<{ pay_per_video_usd: number | null }>())?.pay_per_video_usd;
+  };
+  assert.equal(await review({ payPerVideoUsd: 150 }), 150, "set by the reviewer");
+  assert.equal(await review({}), 150, "a later review that doesn't send it keeps it");
+  assert.deepEqual((await listBoardJobs(db, { ...filters, minPay: 100 })).jobs.some(job => job.id === id), true, "the min-pay filter now finds it");
+  assert.equal(await review({ payPerVideoUsd: null }), null, "cleared");
+  assert.equal(await review({ payPerVideoUsd: 120, compensationType: "affiliate", cashAmount: null }), null, "only guaranteed pay counts");
+
+  // A structured listing works it out from its terms and ignores a sent figure.
+  const structured = await submit("p2");
+  const before = (await db.prepare("SELECT pay_per_video_usd FROM board_jobs WHERE id=?").bind(structured).first<{ pay_per_video_usd: number }>())?.pay_per_video_usd;
+  const job = (await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(structured).first<BoardJob>())!;
+  await reviewJob(db, { id: structured, expectedUpdatedAt: job.updated_at, action: "publish", company: job.company, title: job.title, description: job.description,
+    compensationType: job.compensation_type, compensationText: job.compensation_text, cashAmount: job.cash_amount, deliverables: job.deliverables, eligibility: job.eligibility,
+    usageRights: job.usage_rights, applicationUrl: job.application_url, closingAt: job.closing_at, campaignKey: `campaign-${structured}`, notes: "", verified: true, payPerVideoUsd: 9999 });
+  assert.equal((await db.prepare("SELECT pay_per_video_usd FROM board_jobs WHERE id=?").bind(structured).first<{ pay_per_video_usd: number }>())?.pay_per_video_usd, before);
+});
