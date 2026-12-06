@@ -156,3 +156,16 @@ test("performance p75 uses the latest value per metric sample and selected time 
   assert.deepEqual(report.performance, [{ metric: "CLS", samples: 1, p75: 0.02 }, { metric: "LCP", samples: 4, p75: 3000 }]);
   assert.match(reportCsv(report), /performance p75/);
 });
+test("engaged sessions need reading time or an action, not just a departure ping", async () => {
+  // A crawler or audit: one page view and a 3-second departure ping.
+  await writeEvents(db, batch([{ name: "page_view" }, { name: "page_engagement", properties: { seconds: 3 } }]), now);
+  // A reader: two short pings that add up to 12 seconds.
+  await writeEvents(db, batch([{ name: "page_view" }, { name: "page_engagement", properties: { seconds: 6 } }, { name: "page_engagement", properties: { seconds: 6 } }], crypto.randomUUID()), now);
+  // Someone who opened a brief right away.
+  await writeEvents(db, batch([{ name: "page_view" }, { name: "job_brief_open", properties: { jobId: "job-1" } }], crypto.randomUUID()), now);
+  const report = await analyticsReport(db, 7, new Date(now.getTime() + 1));
+  assert.equal(report.current.sessions, 3);
+  assert.equal(report.current.engaged, 2);
+  assert.deepEqual(report.sources.map(row => [row.label, row.sessions, row.engaged]), [["chatgpt", 3, 2]]);
+  assert.match(reportCsv(report), /"sources","chatgpt","3","3","2"/);
+});
