@@ -99,7 +99,7 @@ function ProfileCard({ profile, initial }: { profile: DashboardProfile | null | 
     <section aria-labelledby="profile-heading" className={`${dashCard} w-full min-w-0 flex-[1_1_320px] overflow-hidden md:max-w-[380px]`}>
       <div aria-hidden="true" className="h-[72px] sunset-fill dark:bg-warm-gray-100!" />
       <div className="px-[22px] pb-[22px]">
-        <span aria-hidden="true" className="-mt-7 flex size-14 items-center justify-center rounded-full border-4 border-surface bg-[#FFF5F3] text-lg font-semibold text-warm-gray-900">{(details.name.charAt(0) || initial).toUpperCase()}</span>
+        <span aria-hidden="true" className="-mt-7 flex size-14 items-center justify-center rounded-full border-4 border-surface bg-[#FFE7A3] text-lg font-semibold text-[#7A3412]">{(details.name.charAt(0) || initial).toUpperCase()}</span>
         <h2 id="profile-heading" className="mb-0.5 mt-2.5 text-[19px]">Your profile is ready</h2>
         <p className="mb-3.5 text-sm text-warm-gray-600">{[...niches, `${links} work ${links === 1 ? "link" : "links"}`].join(" · ")}</p>
         <div className="mb-4 flex items-center justify-between gap-3 rounded-[8px] border border-field-line bg-warm-white px-3.5 py-3">
