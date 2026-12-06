@@ -1,3 +1,4 @@
+import { formatShortDate } from "@/lib/job-board/dates";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Check, Clock, MailX } from "lucide-react";
 
@@ -7,7 +8,7 @@ export const primaryButton = "primary-action inline-flex min-h-11 items-center j
 export const secondaryButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-[8px] border border-field-line bg-surface px-4 text-sm font-medium text-warm-gray-900 hover:border-field-line-strong hover:bg-tint";
 
 export function shortDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return formatShortDate(iso);
 }
 
 /** A card shown in place of the form: one heading, one sentence, the one step that unblocks it. */

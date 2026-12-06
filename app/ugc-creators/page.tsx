@@ -48,7 +48,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
     <section className="mx-auto flex max-w-[1200px] flex-wrap items-end justify-between gap-6 px-4 pb-8 pt-10 sm:px-6 sm:pt-14">
       <div className="max-w-[640px]">
         <h1 className="mb-2 text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] tracking-[-0.045em]">Your creator search <span className="gradient-text">starts here.</span></h1>
-        <p className="text-base text-warm-gray-600">Creators who make short-form video for brands and chose to list their profile. Search by niche or location, then post your brief so they can apply.</p>
+        <p className="text-base text-warm-gray-600">{all.length ? "Creators who make short-form video for brands and chose to list their profile. Search by niche or location, then post your brief so they can apply." : "Creators who make short-form video for brands list their profiles here. Post your brief now and creators can apply to it."}</p>
       </div>
       <div className="w-full max-w-[320px] rounded-[12px] border border-field-line bg-surface px-5 py-4">
         <p className="mb-0.5 text-[15px] font-semibold text-warm-gray-900">Are you a creator?</p>
@@ -74,7 +74,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
 
     <section id="creators" aria-label="Creators" className={`mx-auto max-w-[1200px] scroll-mt-24 px-4 sm:px-6 ${all.length ? "" : "pt-8"}`}>
       {all.length === 0
-        ? <div className={box}><p className="font-medium text-warm-gray-900">No creators are listed yet.</p><p className="mt-2 text-sm text-warm-gray-600">Creators can add themselves from their <a href="/apply-profile" className="font-medium text-warm-gray-900 underline underline-offset-4">quick-apply profile</a>.</p></div>
+        ? <div className={box}><p className="font-medium text-warm-gray-900">No creators are listed yet.</p><p className="mt-2 text-sm text-warm-gray-600">Creators can add themselves from their <a href="/apply-profile" className="font-medium text-warm-gray-900 underline underline-offset-4">quick-apply profile</a>. Hiring? <a href="/post-job" className="font-medium text-warm-gray-900 underline underline-offset-4">Post a free brief</a> and creators can apply to it.</p></div>
         : <>
           {filtered && <p role="status" className="mb-4 text-sm text-warm-gray-600">{creators.length === 1 ? "1 creator matches" : `${creators.length} creators match`}. <a href="/ugc-creators#creators" className="font-medium text-warm-gray-900 underline underline-offset-4">Clear search</a></p>}
           {creators.length === 0

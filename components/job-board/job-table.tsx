@@ -24,9 +24,9 @@ export function JobTable({ jobs }: { jobs: BoardJob[] }) {
                   </span>
                   <span className="line-clamp-2 text-[13px] text-warm-gray-600 [overflow-wrap:anywhere]">{job.company}{job.deliverables ? ` · ${job.deliverables}` : ""}</span>
                 </span>
-                <span className="w-full font-mono text-sm font-medium md:w-[190px] max-md:order-3 max-md:w-auto max-md:flex-1">{compensationSummary(job.compensation_text, job.compensation_type)}</span>
+                <span className="w-full text-sm font-medium tabular-nums md:w-[190px] md:font-mono max-md:order-3 max-md:line-clamp-2 max-md:w-auto max-md:flex-1">{compensationSummary(job.compensation_text, job.compensation_type)}</span>
                 <span className="md:w-[170px] max-md:order-4"><PayType type={job.compensation_type} /></span>
-                <span className="font-mono text-[13px] text-warm-gray-600 md:w-24 md:text-right max-md:order-2 max-md:w-full">{closes ? <><span className="md:sr-only">Closes </span><time dateTime={job.closing_at!}>{closes}</time></> : <span className="max-md:hidden">Open</span>}</span>
+                <span className="font-mono text-[13px] text-warm-gray-600 md:w-24 md:text-right max-md:order-2 max-md:w-full">{closes ? <><span className="md:sr-only">Closes </span>{closes}</> : <span className="max-md:hidden">Open</span>}</span>
               </a>
             </li>
           );

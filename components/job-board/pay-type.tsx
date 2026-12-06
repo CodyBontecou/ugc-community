@@ -1,3 +1,4 @@
+import { formatShortDate } from "@/lib/job-board/dates";
 import { PAY_LABELS } from "@/lib/job-board/display";
 
 // One tint per pay type, so a scan down the feed reads the money first (Foundations board).
@@ -14,5 +15,5 @@ export function PayType({ type, className = "" }: { type: string; className?: st
 
 export function shortDate(iso: string | null | undefined) {
   if (!iso || Number.isNaN(Date.parse(iso))) return null;
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return formatShortDate(iso);
 }

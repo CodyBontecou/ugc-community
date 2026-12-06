@@ -46,6 +46,11 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     ["Closes", shortDate(job.closing_at) || "Not stated"],
     ["Posted", shortDate(job.published_at) || "Not stated"],
   ];
+  const applyAction = job.email_apply_enabled
+    ? <a href={`/jobs/${job.id}/apply`} className="primary-action flex h-11 w-full items-center justify-center rounded-[6px] text-[15px] font-semibold">Apply to This Job</a>
+    : applicationUrl
+      ? <a href={applicationUrl} target="_blank" rel="noopener noreferrer nofollow" className="primary-action flex h-11 w-full items-center justify-center gap-2 rounded-[6px] text-[15px] font-semibold">Apply on Their Site<ExternalLink size={15} aria-hidden="true" /></a>
+      : null;
   const prose = "whitespace-pre-line break-words text-[15px] leading-[1.6] text-warm-gray-700";
   return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
   <main className="mx-auto max-w-[1200px] px-4 pb-[88px] pt-8 sm:px-6">
@@ -63,6 +68,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
         <dl className="mb-10 grid grid-cols-1 overflow-hidden rounded-[12px] border border-field-line bg-surface sm:grid-cols-3">
           {facts.map(([term, value], index) => <div key={term} className={`min-w-0 px-[18px] py-4 ${index ? "border-field-line max-sm:border-t sm:border-l" : ""}`}><dt className="mb-1 text-xs text-warm-gray-600">{term}</dt><dd className="line-clamp-2 break-words font-mono text-lg font-medium">{value}</dd></div>)}
         </dl>
+        {applyAction && <div className="-mt-6 mb-10 min-[980px]:hidden">{applyAction}</div>}
 
         <section className="mb-8 max-w-[680px]"><h2 className="mb-3 text-xl tracking-[-0.02em]">The brief</h2><p className={`${prose} text-base`}>{job.description}</p></section>
         <section className="mb-8 max-w-[680px]"><h2 className="mb-3 text-xl tracking-[-0.02em]">Deliverables</h2><p className={`${prose} border-y border-field-line py-3`}>{job.deliverables || "Not stated"}</p></section>
@@ -80,11 +86,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           <p className="text-sm leading-[1.5] text-warm-gray-600">{job.email_apply_enabled ? "Sends your saved profile and a short note to the brand by email. You’ll sign in first." : applicationUrl ? `${job.company} takes applications on its own site.` : "This listing has no application link."}</p>
         </div>
         <div className="p-5">
-          {job.email_apply_enabled
-            ? <a href={`/jobs/${job.id}/apply`} className="primary-action flex h-11 w-full items-center justify-center rounded-[6px] text-[15px] font-semibold">Apply to This Job</a>
-            : applicationUrl
-              ? <a href={applicationUrl} target="_blank" rel="noopener noreferrer nofollow" className="primary-action flex h-11 w-full items-center justify-center gap-2 rounded-[6px] text-[15px] font-semibold">Apply on Their Site<ExternalLink size={15} aria-hidden="true" /></a>
-              : <p className="text-sm text-warm-gray-700">Report it to cody@isolated.tech and we’ll fix or close it.</p>}
+          {applyAction ?? <p className="text-sm text-warm-gray-700">Report it to cody@isolated.tech and we’ll fix or close it.</p>}
         </div>
         <div className="flex justify-between rounded-b-[12px] border-t border-field-line bg-warm-white px-5 py-3.5 text-[13px] text-warm-gray-600">
           <a href={`mailto:cody@isolated.tech?subject=${encodeURIComponent(`Report listing ${job.id}`)}`} className="inline-flex min-h-8 items-center hover:text-warm-gray-900">Report this listing</a>

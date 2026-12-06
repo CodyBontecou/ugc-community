@@ -42,7 +42,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
             {filters.pay && <input type="hidden" name="pay" value={filters.pay} />}
             <button type="submit" className="sr-only">Search jobs</button>
           </form>
-          <nav aria-label="Compensation" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide sm:mx-0 sm:flex-wrap sm:px-0">
+          <nav aria-label="Compensation" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0">
             {[{ value: "", label: "All jobs", count: counts?.total }, ...PAY_TYPES.filter(type => type !== "unspecified").map(type => ({ value: type as string, label: PAY_LABELS[type], count: type === "cash" ? counts?.cash : undefined }))].map(({ value, label, count }) => {
               const active = (filters.pay || "") === value;
               return <Link prefetch={false} key={label} href={url({ q: filters.q, pay: value })} aria-current={active ? "page" : undefined} className={`${pill} ${active ? "sunset-badge border-peach-line font-semibold" : "border-field-line bg-surface text-warm-gray-900 hover:bg-peach-100"}`}>{label}{count !== undefined && <span className="font-mono text-xs opacity-70">{count}</span>}</Link>;
