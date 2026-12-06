@@ -1,6 +1,6 @@
 import { structuredData } from "@/lib/public-site/metadata";
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Inter, Inter_Tight } from "next/font/google";
+import localFont from "next/font/local";
 import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
 import { EmailSignupScript } from "@/components/email/email-signup-script";
 import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "@/lib/analytics/cloudflare";
@@ -9,34 +9,38 @@ import { EXPERIMENT_SCRIPT } from "@/lib/experiments/design";
 import { I18nProvider } from "@/lib/i18n/provider";
 import "./globals.css";
 
+// Fonts are served from this site (app/fonts, latin subsets as Google Fonts served them, SIL OFL), not fetched
+// from Google at build time: that fetch failed CI and production deploys on 2026-12-06.
 // Geist for all text, Geist Mono for pay, dates and other figures (redesign, 2026-12).
-const geist = Geist({
+const geist = localFont({
+  src: "./fonts/geist-latin.woff2",
+  weight: "100 900",
   variable: "--font-geist",
-  subsets: ["latin"],
   display: "swap",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "./fonts/geist-mono-latin.woff2",
+  weight: "400 500",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
-  weight: ["400", "500"],
   display: "swap",
   preload: false,
 });
 
 // Glaze design experiment fonts (lib/experiments/design.ts). Not preloaded:
 // browsers fetch them only when the glaze skin uses them.
-const glazeDisplay = Inter_Tight({
+const glazeDisplay = localFont({
+  src: "./fonts/inter-tight-latin.woff2",
+  weight: "100 900",
   variable: "--font-glaze-display",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
   display: "swap",
   preload: false,
 });
 
-const glazeBody = Inter({
+const glazeBody = localFont({
+  src: "./fonts/inter-latin.woff2",
+  weight: "100 900",
   variable: "--font-glaze-body",
-  subsets: ["latin"],
   display: "swap",
   preload: false,
 });
