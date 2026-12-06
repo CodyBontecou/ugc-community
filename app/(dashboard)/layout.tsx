@@ -20,7 +20,7 @@ export default async function DashboardLayout({
 
   // Check user status to block suspended/banned users
   const user = await db
-    .select({ status: users.status })
+    .select({ status: users.status, role: users.role, roleChosenAt: users.roleChosenAt })
     .from(users)
     .where(eq(users.id, session.user.id))
     .limit(1);
@@ -32,6 +32,8 @@ export default async function DashboardLayout({
   }
 
   const userIsAdmin = isAdmin(session.user.email);
+  // Nav follows the dashboard the user picked; until they pick, it shows both sides.
+  const navRole = user[0]?.roleChosenAt && (user[0].role === "creator" || user[0].role === "brand") ? user[0].role : null;
 
   return (
     <div className="min-h-dvh bg-warm-gray-50">
@@ -41,7 +43,7 @@ export default async function DashboardLayout({
           <div className="flex justify-between items-center gap-3 h-14">
             <BrandLink className="hover:text-coral transition-colors" />
 
-            <DashboardNav user={session.user} isAdmin={userIsAdmin} />
+            <DashboardNav user={session.user} isAdmin={userIsAdmin} role={navRole} />
           </div>
         </div>
       </header>
