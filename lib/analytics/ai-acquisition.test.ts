@@ -34,6 +34,18 @@ test("recognized AI campaign sources survive missing referrers without storing q
   assert.equal(referralSource("https://perplexity.ai/search/private", "https://ugc.community", "https://ugc.community/jobs?utm_source=chatgpt.com"), "perplexity");
 });
 
+test("our own email and social links are labeled by campaign, even when webmail sends a referrer", () => {
+  const origin = "https://ugc.community";
+  assert.equal(referralSource("", origin, `${origin}/jobs/abc?utm_source=email&utm_medium=email&utm_campaign=job-alert`), "email");
+  assert.equal(referralSource("https://mail.google.com/", origin, `${origin}/jobs/abc?utm_source=email&utm_medium=email`), "email");
+  assert.equal(referralSource("https://mail.google.com/", origin, `${origin}/jobs`), "email");
+  assert.equal(referralSource("https://www.google.com/", origin, `${origin}/jobs`), "google");
+  for (const channel of ["discord", "telegram", "bluesky", "x"]) assert.equal(referralSource("", origin, `${origin}/jobs/abc?utm_source=${channel}&utm_medium=social`), "social", channel);
+  for (const host of ["https://discord.com/channels/1/2", "https://t.me/ugcjobs", "https://bsky.app/profile/ugc", "https://t.co/abc"]) assert.equal(referralSource(host, origin, `${origin}/jobs`), "social", host);
+  assert.equal(referralSource("", origin, "https://evil.example/?utm_source=email"), "direct");
+  assert.ok(batchSchema.safeParse({ consent: "default", sessionId: crypto.randomUUID(), source: "email", device: "mobile", events: [{ id: crypto.randomUUID(), occurredAt: new Date().toISOString(), name: "page_view", path: "/jobs", properties: {} }] }).success);
+});
+
 test("AI acquisition deduplicates sessions, preserves entry pages, and separates partial days", async () => {
   const { Miniflare } = await import("miniflare");
   const { readFile } = await import("node:fs/promises");

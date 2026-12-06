@@ -28,7 +28,7 @@ export const BROWSER_EVENTS = [
   "job_search", "profile_draft", "application_preview",
 ] as const;
 export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed"] as const;
-export const SOURCES = ["direct", "internal", "chatgpt", "perplexity", "claude", "copilot", "gemini", "google", "bing", "social", "other"] as const;
+export const SOURCES = ["direct", "internal", "chatgpt", "perplexity", "claude", "copilot", "gemini", "google", "bing", "social", "email", "other"] as const;
 export type Source = typeof SOURCES[number];
 export type Device = "mobile" | "tablet" | "desktop";
 export type BrowserEvent = typeof BROWSER_EVENTS[number];
@@ -48,18 +48,29 @@ export function analyticsPath(value: string): string | null {
   if (/^\/(guide|docs)\/[a-z0-9-]+$/.test(path)) return `/${path.split("/")[1]}/:slug`;
   return null;
 }
+// utm_source values our own links use: emails and job alerts (lib/email-list, lib/job-board/alerts.ts) and the
+// social channels (lib/job-board/social.ts). Email apps rarely send a referrer, and webmail sends its own host.
+const OWN_CAMPAIGNS: Record<string, Source> = { email: "email", newsletter: "email", discord: "social", telegram: "social", bluesky: "social", x: "social", twitter: "social", reddit: "social", instagram: "social", tiktok: "social", linkedin: "social", facebook: "social", social: "social" };
+const AI_CAMPAIGNS: Record<string, Source> = { "chatgpt.com": "chatgpt", chatgpt: "chatgpt", "perplexity.ai": "perplexity", perplexity: "perplexity", "claude.ai": "claude", claude: "claude", "copilot.microsoft.com": "copilot", copilot: "copilot", "gemini.google.com": "gemini", gemini: "gemini" };
+const SOCIAL_HOSTS = ["instagram.com", "tiktok.com", "youtube.com", "reddit.com", "facebook.com", "linkedin.com", "twitter.com", "x.com", "t.co", "threads.net", "pinterest.com", "discord.com", "discord.gg", "discordapp.com", "t.me", "telegram.org", "bsky.app"];
+const WEBMAIL_HOSTS = ["mail.google.com", "outlook.live.com", "outlook.office.com", "outlook.office365.com", "mail.yahoo.com", "mail.proton.me", "mail.aol.com", "icloud.com"];
+
+/** A coarse label for where a session came from; never the referrer or query itself. */
 export function referralSource(referrer: string, origin: string, landingUrl?: string): Source {
+  let campaign: string | undefined, medium: string | undefined;
+  try {
+    const landing = new URL(landingUrl || origin);
+    if (landing.origin === origin) {
+      campaign = landing.searchParams.get("utm_source")?.toLowerCase();
+      medium = landing.searchParams.get("utm_medium")?.toLowerCase();
+    }
+  } catch { /* No usable attribution. */ }
+  // Our own email and social links are labeled even when a referrer exists (webmail would otherwise read as Google).
+  if (campaign && Object.hasOwn(OWN_CAMPAIGNS, campaign)) return OWN_CAMPAIGNS[campaign];
+  if (medium === "email") return "email";
   if (!referrer) {
-    // Store a coarse label only. UTM tags are reported attribution, not proof of an AI visit.
-    try {
-      const landing = new URL(landingUrl || origin);
-      if (landing.origin === origin) {
-        const source = landing.searchParams.get("utm_source")?.toLowerCase();
-        const campaigns: Record<string, Source> = { "chatgpt.com": "chatgpt", chatgpt: "chatgpt", "perplexity.ai": "perplexity", perplexity: "perplexity", "claude.ai": "claude", claude: "claude", "copilot.microsoft.com": "copilot", copilot: "copilot", "gemini.google.com": "gemini", gemini: "gemini" };
-        if (source && Object.hasOwn(campaigns, source)) return campaigns[source];
-      }
-    } catch { /* No usable attribution. */ }
-    return "direct";
+    // UTM tags are reported attribution, not proof of an AI visit.
+    return campaign && Object.hasOwn(AI_CAMPAIGNS, campaign) ? AI_CAMPAIGNS[campaign] : medium === "social" ? "social" : "direct";
   }
   try {
     const url = new URL(referrer);
@@ -71,9 +82,10 @@ export function referralSource(referrer: string, origin: string, landingUrl?: st
     if (matches(["claude.ai"])) return "claude";
     if (matches(["copilot.microsoft.com"])) return "copilot";
     if (matches(["gemini.google.com"])) return "gemini";
+    if (matches(WEBMAIL_HOSTS)) return "email";
     if (matches(["google.com"])) return "google";
     if (matches(["bing.com"])) return "bing";
-    if (matches(["instagram.com", "tiktok.com", "youtube.com", "reddit.com", "facebook.com", "linkedin.com", "twitter.com", "x.com"])) return "social";
+    if (matches(SOCIAL_HOSTS)) return "social";
     return "other";
   } catch { return "other"; }
 }
