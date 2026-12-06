@@ -70,6 +70,14 @@ This is shadow mode, started December 2026. Scores go to `decision_scores` (migr
 - Setup: `wrangler secret put OPENROUTER_API_KEY` (preferably a key with a monthly credit limit). Without it nothing is scored. Cost is about $0.042 per million input tokens, a few hundredths of a cent per listing.
 - The endpoint is alpha, so its shape may change; keep provider details inside `lib/decisions/jev.ts`. The model is pinned so scores stay comparable; the stored `model` is the dated snapshot that answered.
 
+## Uploaded video approval
+
+Uploaded portfolio videos (Cloudflare Stream) show nowhere but in their owner's editor until an admin approves them in `/dashboard/admin/community` (migration 0023, `lib/job-board/upload-review.ts`). Linked videos aren't queued: they play on their own platform. Reject hides the upload with a note; both decisions email the creator.
+
+- The 10-minute cron (`sweepUploadReviews`) checks uploads still processing, so a creator closing the tab doesn't strand one, then reviews new ones and emails `ADMIN_EMAILS` once per upload.
+- AI review: Jev looks at five JPEG frames sampled across the video (Stream thumbnails, 720 px high) plus the title, "made for" and formats, and answers fixed questions (sexual content, minor safety, violence, hate, not creator work, and approve/look/reject). Unlike the listing shadow scores, admins see this verdict next to the video, because it is there to help them; it still approves or rejects nothing. It never sees the audio track, or the creator's name, id or email. Failures are retried up to 3 times; admins are emailed after 30 minutes either way.
+- Needs `STREAM_ACCOUNT_ID`, `STREAM_API_TOKEN` and, for the AI review, `OPENROUTER_API_KEY`. Without the key, uploads still queue and admins review them unaided.
+
 ## Creator profiles and email applications
 
 - `/apply-profile` requires an active account. Email magic links now permit new creator registrations and verify email before applying. Google remains available for existing accounts.

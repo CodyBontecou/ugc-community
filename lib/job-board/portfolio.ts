@@ -12,14 +12,15 @@ import {
 /**
  * Creator portfolios (docs/specs/phase-1-portfolio-and-verified-work.md, A1 and A1b): up to 24 items, each a video
  * link or a video uploaded to Cloudflare Stream (up to 12). Link thumbnails are stored in CREATOR_MEDIA under
- * portfolio-media/. Public pages show only items that aren't hidden by moderation and, for uploads, are ready.
+ * portfolio-media/. Public pages show only items that aren't hidden by moderation and, for uploads, are ready and
+ * approved by an admin (lib/job-board/upload-review.ts).
  */
 
 interface Row {
   id: string; user_id: string; kind: "link" | "upload"; url: string | null; platform: string | null;
   stream_id: string | null; stream_status: StreamStatus | null; duration_s: number | null; media_file: string | null;
   title: string; formats_json: string; made_for: string | null; featured: number; position: number;
-  hidden_at: number | null; hidden_note: string | null; created_at: number; updated_at: number;
+  hidden_at: number | null; hidden_note: string | null; created_at: number; updated_at: number; approved_at?: number | null;
   verified_company?: string | null;
 }
 
@@ -64,6 +65,7 @@ const toItem = (row: Row): PortfolioItem => ({
   id: row.id, kind: row.kind, url: row.url, platform: row.platform, streamId: row.stream_id, streamStatus: row.stream_status,
   durationSeconds: row.duration_s, thumbnail: thumbnailOf(row), title: row.title, formats: parseFormats(row.formats_json),
   madeFor: row.made_for, featured: Boolean(row.featured), position: row.position, hidden: row.hidden_at !== null, hiddenNote: row.hidden_note,
+  review: row.kind !== "upload" || row.stream_status !== "ready" ? null : row.approved_at ? "approved" : row.hidden_at === null ? "waiting" : "rejected",
   verifiedCompany: row.verified_company ?? null,
 });
 
@@ -85,8 +87,8 @@ export async function listPortfolio(db: D1Database, userId: string) {
   return rows.map(toItem);
 }
 
-/** Items shown on public pages: not hidden by moderation, and uploads only once Stream says they're ready. */
-export const PUBLIC_ITEM = "i.hidden_at IS NULL AND (i.kind='link' OR i.stream_status='ready')";
+/** Items shown on public pages: not hidden by moderation, and uploads only once Stream says they're ready and an admin approved them. */
+export const PUBLIC_ITEM = "i.hidden_at IS NULL AND (i.kind='link' OR (i.stream_status='ready' AND i.approved_at IS NOT NULL))";
 
 export async function publicPortfolio(db: D1Database, userId: string): Promise<PublicPortfolioItem[]> {
   const rows = (await db.prepare(`${SELECT} WHERE i.user_id=? AND ${PUBLIC_ITEM} ORDER BY i.position, i.created_at`).bind(userId).all<Row>()).results;

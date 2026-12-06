@@ -35,6 +35,8 @@ export interface PortfolioItem {
   position: number;
   hidden: boolean;
   hiddenNote: string | null;
+  /** Uploads Stream finished: waiting for an admin, approved, or not approved (then also hidden). Null for links. */
+  review: "waiting" | "approved" | "rejected" | null;
   /** Set when a confirmed job links to this item. */
   verifiedCompany: string | null;
 }

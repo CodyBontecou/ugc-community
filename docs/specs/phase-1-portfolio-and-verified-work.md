@@ -59,10 +59,13 @@ Decided 2026-12-06: uploads ship in phase 1, next to links.
   Stream makes the thumbnail and the adaptive versions; profiles play them with Stream's player.
 - Limits: **12 uploaded videos** per creator (inside the 24 total), **up to 90 seconds** and **200 MB** each,
   MP4 / MOV / WebM.
-- States: `uploading` → `processing` → `ready` | `failed`. Only `ready` videos show publicly. The editor shows progress
-  and a clear error for too long, too large, wrong type, and failed processing.
-- Moderation: uploads appear when ready, with the report button like spaces. Reported uploads go to the admin queue
-  and the decision-shadow scorer (shadow only). Hiding sets `hidden_at`; deleting an item deletes the Stream video.
+- States: `uploading` → `processing` → `ready` | `failed`, then waiting for approval. Only `ready` videos an admin
+  approved show publicly. The editor shows progress, "Waiting for review" and "Not approved", and a clear error for
+  too long, too large, wrong type, and failed processing.
+- Moderation (changed before launch, migration 0023): uploads wait for an admin to approve them. Jev reviews sampled
+  frames first and the admin sees its verdict next to the player; it approves or rejects nothing. Approved uploads get
+  the report button like spaces, and reports go to the same admin queue. Hiding sets `hidden_at`; deleting an item
+  deletes the Stream video. Details in docs/job-board.md, "Uploaded video approval".
 - Suspension hides the videos (our pages already check the account). Account deletion also deletes the creator's
   Stream videos.
 - Setup: a Stream subscription and an API token secret (`STREAM_API_TOKEN`, `STREAM_ACCOUNT_ID`) in production and

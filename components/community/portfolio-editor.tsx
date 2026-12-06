@@ -83,7 +83,7 @@ export function PortfolioEditor({ initialItems, uploadsEnabled, publicHref, init
               </div>
             </div>
           </li>)}</ol>}
-        <p className="border-t border-field-line bg-warm-white px-5 py-3 text-[13px] text-warm-gray-600">Linked videos open on their platform; uploaded ones play on your profile. Removing a video takes it off every page, including applications you already sent.</p>
+        <p className="border-t border-field-line bg-warm-white px-5 py-3 text-[13px] text-warm-gray-600">Linked videos open on their platform; uploaded ones play on your profile once we’ve reviewed them. Removing a video takes it off every page, including applications you already sent.</p>
       </section>
       {error && <p role="alert" className="rounded-[8px] border border-[#F5C2C4] bg-[#FFF5F5] px-4 py-3 text-sm text-[#A51D26] dark:border-[#5A2A2D] dark:bg-[#2A1517] dark:text-[#FF8A8F]">{error}</p>}
     </div>
@@ -105,9 +105,11 @@ function Thumb({ item }: { item: PortfolioItem }) {
 }
 
 function statusLine(item: PortfolioItem) {
+  if (item.review === "rejected") return { tone: "error", text: `Not approved, so it doesn’t show on any page.${item.hiddenNote ? ` Note from ugc.community: “${item.hiddenNote.trim()}”` : ""} You can delete it.` };
   if (item.hidden) return { tone: "error", text: `Hidden by moderation. It doesn’t show on any page.${item.hiddenNote ? ` Note from ugc.community: “${item.hiddenNote.trim()}”` : ""}` };
   if (item.streamStatus === "uploading") return { tone: "wait", text: "Waiting for the upload to finish…" };
-  if (item.streamStatus === "processing") return { tone: "wait", text: "Processing. Usually under a minute. It shows on your profile once it’s ready." };
+  if (item.streamStatus === "processing") return { tone: "wait", text: "Processing. Usually under a minute. Then we review it before it shows on your profile." };
+  if (item.review === "waiting") return { tone: "wait", text: "Waiting for review. Only you can see it until we approve it, usually within a day. We’ll email you." };
   if (item.streamStatus === "failed") return { tone: "error", text: "We couldn’t process this video. Try exporting it again as MP4 (up to 90 seconds) and upload it again." };
   return null;
 }
@@ -275,7 +277,7 @@ function AddUpload({ onAdded, onUpdated }: { onAdded: (item: PortfolioItem) => v
       <Upload size={22} aria-hidden="true" className="mx-auto mb-2 text-warm-gray-500" />
       {file ? <p className="text-sm font-medium text-warm-gray-900 [overflow-wrap:anywhere]">{file.name}{duration ? <span className="font-mono font-normal text-warm-gray-600"> · {formatDuration(duration)}</span> : null}</p>
         : <p className="text-sm font-medium text-warm-gray-900">Drop a video or <button type="button" onClick={() => fileInput.current?.click()} className="underline underline-offset-4">choose a file</button></p>}
-      <p className="mt-1 text-xs text-warm-gray-600">MP4, MOV or WebM · up to {PORTFOLIO_LIMITS.maxDurationSeconds} seconds · {PORTFOLIO_LIMITS.maxUploadBytes / 1024 / 1024} MB</p>
+      <p className="mt-1 text-xs text-warm-gray-600">MP4, MOV or WebM · up to {PORTFOLIO_LIMITS.maxDurationSeconds} seconds · {PORTFOLIO_LIMITS.maxUploadBytes / 1024 / 1024} MB · reviewed before it shows</p>
       {file && !uploading && <button type="button" onClick={() => fileInput.current?.click()} className="mt-2 text-xs underline underline-offset-4">Choose another</button>}
       <input ref={fileInput} type="file" accept={UPLOAD_TYPES.join(",")} className="sr-only" tabIndex={-1} onChange={event => void choose(event.target.files?.[0])} />
     </div>
