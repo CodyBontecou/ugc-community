@@ -1,5 +1,5 @@
 "use client";
-import { CONSENT_KEY, SESSION_COOKIE, SESSION_SECONDS, referralSource, analyticsPath, type BrowserEvent, type EventProperties, type EventBatch } from "./browser";
+import { CONSENT_KEY, REGION_KEY, SESSION_COOKIE, SESSION_SECONDS, referralSource, analyticsPath, type BrowserEvent, type EventProperties, type EventBatch, type RegionRule, type ConsentMode } from "./browser";
 
 type QueuedEvent = EventBatch["events"][number];
 let queue: QueuedEvent[] = [];
@@ -7,10 +7,45 @@ let inFlight = false;
 let retryAfter = 0;
 const SESSION_KEY = "ugc.analytics.session";
 
+export function privacySignalSet() {
+  return navigator.doNotTrack === "1" || Boolean((navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl);
+}
+/** The stored choice: "granted", "denied", or null when the visitor has not chosen. */
+export function consentChoice(): string | null {
+  try { return localStorage.getItem(CONSENT_KEY); } catch { return "denied"; }
+}
+/** This tab's region rule, or null until /api/analytics/region has answered. */
+export function regionRule(): RegionRule | null {
+  try { const value = sessionStorage.getItem(REGION_KEY); return value === "opt-in" || value === "opt-out" ? value : null; } catch { return "opt-in"; }
+}
+let regionRequest: Promise<void> | undefined;
+/** Looks up once per tab whether this visitor needs to opt in, then re-evaluates consent listeners. */
+export function resolveRegion(): Promise<void> {
+  if (typeof window === "undefined" || regionRule() || consentChoice() !== null || privacySignalSet()) return Promise.resolve();
+  regionRequest ??= fetch("/api/analytics/region", { credentials: "same-origin", cache: "no-store" })
+    .then(response => response.ok ? response.json() as Promise<{ rule?: unknown }> : null)
+    .catch(() => null)
+    .then(body => {
+      // Anything but a clear "opt-out" answer keeps the opt-in prompt.
+      try { sessionStorage.setItem(REGION_KEY, body?.rule === "opt-out" ? "opt-out" : "opt-in"); } catch { /* Stays opt-in. */ }
+      window.dispatchEvent(new Event("analytics-consent"));
+    })
+    .finally(() => { regionRequest = undefined; });
+  return regionRequest;
+}
+/** Explicit opt-in, or on by default outside opt-in regions. Privacy signals and "No thanks" always win. */
 export function trackingAllowed() {
-  if (typeof window === "undefined") return false;
-  if (navigator.doNotTrack === "1" || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return false;
-  try { return localStorage.getItem(CONSENT_KEY) === "granted"; } catch { return false; }
+  if (typeof window === "undefined" || privacySignalSet()) return false;
+  const choice = consentChoice();
+  if (choice !== null) return choice === "granted";
+  return regionRule() === "opt-out";
+}
+function consentMode(): ConsentMode {
+  return consentChoice() === "granted" ? "explicit" : "default";
+}
+/** Show the opt-in prompt: only in opt-in regions, before a choice, without a privacy signal. */
+export function promptNeeded() {
+  return typeof window !== "undefined" && !privacySignalSet() && consentChoice() === null && regionRule() === "opt-in";
 }
 export function setTrackingConsent(granted: boolean) {
   try { localStorage.setItem(CONSENT_KEY, granted ? "granted" : "denied"); } catch { /* Storage disabled: remain off. */ }
@@ -48,7 +83,9 @@ export async function flush(beacon = false) {
   if (!trackingAllowed()) { clearTracking(); return; }
   if (!queue.length || (!beacon && (inFlight || Date.now() < retryAfter))) return;
   const events = queue.splice(0, 20);
-  const body = JSON.stringify({ consent: true, ...context(), events });
+  // The design experiment arm this page was shown with, set by EXPERIMENT_SCRIPT (lib/experiments/design.ts).
+  const arm = document.documentElement?.getAttribute("data-exp-arm") || undefined;
+  const body = JSON.stringify({ consent: consentMode(), ...context(), arm, events });
   if (beacon && navigator.sendBeacon?.("/api/analytics/events", new Blob([body], { type: "application/json" }))) return;
   inFlight = true;
   try {

@@ -26,12 +26,12 @@ function AuthErrorContent() {
     ERROR_MESSAGES.Default;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-warm-gray-50 to-white flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-b from-warm-gray-50 to-surface flex items-center justify-center p-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="w-full max-w-md bg-white rounded-[--radius-xl] p-8 shadow-lg border border-warm-gray-100 text-center"
+        className="w-full max-w-md bg-surface rounded-[--radius-xl] p-8 shadow-lg border border-warm-gray-100 text-center"
       >
         <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-6">
           <UserX className="w-8 h-8 text-red-500" />
@@ -63,7 +63,7 @@ export default function AuthErrorPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-gradient-to-b from-warm-gray-50 to-white flex items-center justify-center">
+        <div className="min-h-screen bg-gradient-to-b from-warm-gray-50 to-surface flex items-center justify-center">
           <div className="animate-pulse text-warm-gray-400">Loading...</div>
         </div>
       }

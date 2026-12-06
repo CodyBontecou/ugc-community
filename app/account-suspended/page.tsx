@@ -33,7 +33,7 @@ export default async function AccountSuspendedPage({
             : "Your account has been temporarily suspended. This may be due to a violation of our terms of service or suspicious activity."}
         </p>
 
-        <div className="bg-white rounded-[--radius-xl] border border-warm-gray-200 p-6 mb-6">
+        <div className="bg-surface rounded-[--radius-xl] border border-warm-gray-200 p-6 mb-6">
           <h2 className="text-sm font-medium text-warm-gray-900 mb-2">
             What can I do?
           </h2>

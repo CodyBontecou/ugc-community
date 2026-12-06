@@ -32,7 +32,6 @@ type UnifiedRecord = {
   status: string;
   createdAt: string;
   image?: string | null;
-  subdomain?: string | null;
   displayName?: string | null;
   socials?: Record<string, string | string[] | null> | null;
   userType?: string;
@@ -419,7 +418,7 @@ export function UnifiedTable() {
               href={`https://tiktok.com/@${tiktok}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-warm-gray-400 hover:text-black transition-colors"
+              className="text-warm-gray-400 hover:text-warm-gray-900 transition-colors"
               title={`@${tiktok}`}
             >
               <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
@@ -458,7 +457,7 @@ export function UnifiedTable() {
               href={`https://twitter.com/${twitter}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-warm-gray-400 hover:text-black transition-colors"
+              className="text-warm-gray-400 hover:text-warm-gray-900 transition-colors"
               title={`@${twitter}`}
             >
               <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
@@ -524,7 +523,7 @@ export function UnifiedTable() {
             <>
               <div className="fixed inset-0 z-40" onClick={() => { setActionMenuOpen(null); setActionMenuPosition(null); }} />
               <div
-                className="fixed w-48 bg-white rounded-[--radius-lg] shadow-lg border border-warm-gray-200 py-1 z-50"
+                className="fixed w-48 bg-surface rounded-[--radius-lg] shadow-lg border border-warm-gray-200 py-1 z-50"
                 style={{ top: actionMenuPosition.top, left: actionMenuPosition.left }}
               >
                 {record.status !== "active" && (
@@ -707,7 +706,7 @@ export function UnifiedTable() {
         </button>
       </div>
 
-      <div className="bg-white rounded-[--radius-xl] border border-warm-gray-200 overflow-hidden">
+      <div className="bg-surface rounded-[--radius-xl] border border-warm-gray-200 overflow-hidden">
         {/* Type filter tabs */}
         <div className="flex border-b border-warm-gray-200">
           {typeFilterTabs.map((tab) => (

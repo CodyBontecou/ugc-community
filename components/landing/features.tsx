@@ -12,11 +12,11 @@ import {
 import type { ReactNode } from "react";
 
 const features = [
-  { icon: <Target size={24} />, title: "One searchable feed", description: "Search collected opportunities and brand-posted roles together by brand, title, or keyword." },
-  { icon: <Repeat size={24} />, title: "Know the source", description: "Every listing is labeled External opportunity or Posted directly, so you know where the brief came from." },
-  { icon: <Globe size={24} />, title: "Apply at the original destination", description: "Follow the listing’s application link directly to the brand or original hiring process." },
-  { icon: <Palette size={24} />, title: "See the actual terms", description: "Review compensation, deliverables, eligibility, and usage rights. Missing external terms are shown as not stated." },
-  { icon: <BarChart3 size={24} />, title: "Freshness matters", description: "Closing dates are enforced, and external opportunities need another review after seven days to stay visible." },
+  { icon: <Target size={24} />, title: "One searchable feed", description: "Search every open role by brand, title, or keyword." },
+  { icon: <Repeat size={24} />, title: "Posted by brands", description: "Every listing is submitted by the brand or agency that is hiring, and reviewed before it goes live." },
+  { icon: <Globe size={24} />, title: "Apply where the brand hires", description: "Follow the listing’s link straight to the brand, or quick apply by email when the brand accepts it." },
+  { icon: <Palette size={24} />, title: "See the actual terms", description: "Review compensation, deliverables, eligibility, and usage rights before you apply." },
+  { icon: <BarChart3 size={24} />, title: "Freshness matters", description: "Closing dates are enforced, so expired roles leave the feed on time." },
   { icon: <Zap size={24} />, title: "Free to get started", description: "Creators can browse for free. Brands can submit a complete brief for manual review without a posting fee during launch." },
 ];
 
@@ -33,7 +33,7 @@ function FeatureCard({
 }) {
   return (
     <motion.div
-      className="bg-white rounded-[var(--radius-xl)] p-5 sm:p-8 border border-warm-gray-100 transition-all duration-300 hover:shadow-lg hover:border-warm-gray-200"
+      className="bg-surface rounded-[var(--radius-xl)] p-5 sm:p-8 border border-warm-gray-100 transition-all duration-300 hover:shadow-lg hover:border-warm-gray-200"
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}

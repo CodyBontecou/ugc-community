@@ -92,7 +92,7 @@ export function ChecklistItem({
   return (
     <label
       role="listitem"
-      className="group flex items-start gap-3 p-3 rounded-[--radius-md] border cursor-pointer transition-all select-none bg-white border-warm-gray-200 hover:border-warm-gray-300 has-checked:bg-emerald-50/40 has-checked:border-emerald-200/60"
+      className="group flex items-start gap-3 p-3 rounded-[--radius-md] border cursor-pointer transition-all select-none bg-surface border-warm-gray-200 hover:border-warm-gray-300 has-checked:bg-emerald-50/40 has-checked:border-emerald-200/60"
     >
       <input type="checkbox" className="peer sr-only" />
       <div className="w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-all border-warm-gray-300 peer-checked:bg-emerald-500 peer-checked:border-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-300">

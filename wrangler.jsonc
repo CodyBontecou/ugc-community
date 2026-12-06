@@ -37,6 +37,10 @@
     {
       "binding": "SUBSCRAPE_EXPORTS",
       "bucket_name": "subscrape-exports"
+    },
+    {
+      "binding": "CREATOR_MEDIA",
+      "bucket_name": "ugc-creator-media"
     }
   ],
   "images": {
@@ -48,7 +52,6 @@
   "routes": [],
   "triggers": {
     "crons": [
-      "0 3 * * *",
       "*/10 * * * *"
     ]
   },

@@ -4,6 +4,21 @@ const publicTutorialPaths = new Set(tutorialPaths);
 
 // Browser-safe analytics contracts; validation stays on the server.
 export const CONSENT_KEY = "ugc.analytics.consent";
+// Whether this visitor's country requires opt-in, as answered by /api/analytics/region for this tab.
+export const REGION_KEY = "ugc.analytics.region";
+export type RegionRule = "opt-in" | "opt-out";
+export type ConsentMode = "explicit" | "default";
+// EEA, United Kingdom and Switzerland keep the opt-in prompt. Everywhere else analytics is on unless
+// the visitor declines or sends Do Not Track / Global Privacy Control.
+export const OPT_IN_COUNTRIES = new Set([
+  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+  "IS", "LI", "NO", "GB", "CH", "GG", "JE", "IM", "GI", "AX", "GF", "GP", "MQ", "YT", "RE", "MF",
+]);
+/** Unknown, missing, Tor ("T1") and unassigned ("XX") countries fall back to opt-in. */
+export function regionRule(country: string | null | undefined): RegionRule {
+  const code = country?.trim().toUpperCase();
+  return !code || !/^[A-Z]{2}$/.test(code) || code === "XX" || OPT_IN_COUNTRIES.has(code) ? "opt-in" : "opt-out";
+}
 export const SESSION_COOKIE = "ugc_analytics_session";
 export const SESSION_SECONDS = 30 * 60;
 export const RETENTION_DAYS = 90;

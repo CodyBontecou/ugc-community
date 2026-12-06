@@ -98,6 +98,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: "/",
       },
     ],
-    sitemap: "https://ugc.community/sitemap.xml",
+    sitemap: ["https://ugc.community/sitemap.xml", "https://ugc.community/jobs/sitemap.xml", "https://ugc.community/ugc-creators/sitemap.xml"],
   };
 }

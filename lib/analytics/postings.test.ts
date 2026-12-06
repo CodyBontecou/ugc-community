@@ -1,37 +1,33 @@
 import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
 import { postingReport, postingPage, PostingNotFound } from "./postings";
 import { writeEvents, writeServerEvent } from "./store";
 import type { EventBatch } from "./model";
+import { applyJobBoardMigrations } from "../job-board/test-migrations";
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
 const db = await mf.getD1Database("JOB_BOARD") as unknown as D1Database;
 const now = new Date("2026-10-25T16:00:00Z"), recent = new Date(now.getTime() - 1000);
 before(async () => {
-  for (const name of ["0001_job_board", "0002_applications", "0004_behavior_analytics", "0005_posting_analytics_indexes"]) {
-    const sql = await readFile(new URL(`../../migrations/job-board/${name}.sql`, import.meta.url), "utf8");
-    for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
-  }
+  await applyJobBoardMigrations(db);
 });
 after(async () => { await mf.dispose(); });
-async function job(id: string, owner: string | null, status = "published", kind = "direct") {
-  await db.prepare(`INSERT INTO board_jobs(id,source_kind,status,company,title,description,submitter_user_id,submitter_email,review_notes,created_at,updated_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?)`).bind(id, kind, status, "Test company", `Listing ${id}`, "Private description", owner, "same-contact@example.com", "Private review notes", recent.toISOString(), recent.toISOString()).run();
+async function job(id: string, owner: string | null, status = "published") {
+  await db.prepare(`INSERT INTO board_jobs(id,status,company,title,description,submitter_user_id,submitter_email,review_notes,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(id, status, "Test company", `Listing ${id}`, "Private description", owner, "same-contact@example.com", "Private review notes", recent.toISOString(), recent.toISOString()).run();
 }
 beforeEach(async () => {
   await db.prepare("DELETE FROM analytics_events").run(); await db.prepare("DELETE FROM board_jobs").run();
   await job("alice-job", "alice"); await job("alice-pending", "alice", "pending_review");
-  await job("bob-job", "bob"); await job("unclaimed", null); await job("external", "alice", "published", "external");
+  await job("bob-job", "bob"); await job("unclaimed", null);
 });
 async function activity(jobId: string, names: EventBatch["events"][number]["name"][], at = recent) {
   await writeEvents(db, { consent: true, sessionId: crypto.randomUUID(), source: jobId === "bob-job" ? "social" : "chatgpt", device: "mobile", events: names.map(name => ({ id: crypto.randomUUID(), occurredAt: at.toISOString(), name, path: "/jobs", properties: { jobId } })) }, at);
 }
-test("owners see only their direct postings, including listings with zero activity", async () => {
+test("owners see only their own postings, including listings with zero activity", async () => {
   await activity("alice-job", ["job_brief_open", "apply_click"]);
   await activity("bob-job", ["job_brief_open", "apply_click", "apply_click"]);
-  await activity("external", ["apply_click"]);
   const report = await postingReport(db, "alice", { days: 7 }, now);
   assert.equal(report.totalJobs, 2); assert.equal(report.current.briefs, 1); assert.equal(report.current.clicks, 1); assert.equal(report.current.sessions, 1);
   assert.deepEqual(report.jobs.map(job => job.id).sort(), ["alice-job", "alice-pending"]);
@@ -40,7 +36,7 @@ test("owners see only their direct postings, including listings with zero activi
   assert.doesNotMatch(JSON.stringify(report), /same-contact|Private review|Private description|bob-job|unclaimed/);
 });
 test("selected job ownership cannot be bypassed by guessing IDs or sharing a contact email", async () => {
-  for (const jobId of ["bob-job", "unclaimed", "external", "missing", "alice-job' OR 1=1 --"]) await assert.rejects(() => postingReport(db, "alice", { jobId }, now), PostingNotFound);
+  for (const jobId of ["bob-job", "unclaimed", "missing", "alice-job' OR 1=1 --"]) await assert.rejects(() => postingReport(db, "alice", { jobId }, now), PostingNotFound);
   await assert.rejects(() => postingReport(db, "", {}, now), /Account is required/);
 });
 test("individual reports exclude other owned jobs and still compare previous periods", async () => {

@@ -4,7 +4,7 @@ import { applicationStatusLabel, type ApplicationHistoryEntry } from "@/lib/job-
 
 export function ApplicationHistory({ applications }: { applications: ApplicationHistoryEntry[] | null }) {
   return (
-    <section id="applications" aria-labelledby="applications-heading" className="scroll-mt-24 rounded-[28px] border border-warm-gray-200 bg-white p-5 sm:p-8">
+    <section id="applications" aria-labelledby="applications-heading" className="scroll-mt-24 rounded-[28px] border border-warm-gray-200 bg-surface p-5 sm:p-8">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 id="applications-heading" className="text-2xl sm:text-3xl">Your applications</h2>
         <Link href="/jobs" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-rose">Browse jobs<ArrowUpRight size={16} aria-hidden="true" /></Link>

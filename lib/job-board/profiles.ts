@@ -20,13 +20,48 @@ export function generateProfile(input: { name: string; brief: string; niches: st
   };
 }
 export async function getCreatorProfile(db: D1Database, userId: string) {
-  const row = await db.prepare("SELECT profile_json, share_id FROM board_creator_profiles WHERE user_id=?").bind(userId).first<{ profile_json: string; share_id: string }>();
-  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), shareId: row.share_id } : null;
+  const row = await db.prepare("SELECT profile_json, share_id, searchable, public_slug FROM board_creator_profiles WHERE user_id=?").bind(userId)
+    .first<{ profile_json: string; share_id: string; searchable: number; public_slug: string | null }>();
+  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), shareId: row.share_id, searchable: row.searchable === 1, publicSlug: row.public_slug } : null;
 }
+
+/** A readable, unique public URL part: the creator's name plus a short random suffix, e.g. "maya-lopez-4k9x2a". */
+export function publicSlug(name: string, random = () => crypto.randomUUID().replace(/-/g, "").slice(0, 6)) {
+  const base = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+  return `${base || "creator"}-${random()}`;
+}
+
+const searchableInput = z.object({ searchable: z.boolean().optional() });
+
+/** Saves the profile. "searchable" is the opt-in to the public directory and search engines; omitted, it stays as it was. */
 export async function saveCreatorProfile(db: D1Database, userId: string, input: unknown) {
   const profile = creatorProfileSchema.parse(input);
+  const { searchable } = searchableInput.parse(input);
+  const now = new Date().toISOString();
   await db.prepare(`INSERT INTO board_creator_profiles (user_id, share_id, profile_json, updated_at) VALUES (?, ?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET profile_json=excluded.profile_json, updated_at=excluded.updated_at`)
-    .bind(userId, crypto.randomUUID(), JSON.stringify(profile), new Date().toISOString()).run();
+    .bind(userId, crypto.randomUUID(), JSON.stringify(profile), now).run();
+  if (searchable !== undefined) {
+    await db.prepare(`UPDATE board_creator_profiles SET public_slug=COALESCE(public_slug, ?),
+      searchable_changed_at=CASE WHEN searchable=? THEN searchable_changed_at ELSE ? END, searchable=? WHERE user_id=?`)
+      .bind(publicSlug(profile.name), searchable ? 1 : 0, now, searchable ? 1 : 0, userId).run();
+  }
   return (await getCreatorProfile(db, userId))!;
+}
+
+/** A profile that is public in search: opted in, with an active account. Suspended or deleted accounts never show. */
+const PUBLIC_CREATOR = `FROM board_creator_profiles p JOIN users u ON u.id=p.user_id WHERE p.searchable=1 AND p.public_slug IS NOT NULL AND u.status='active'`;
+
+export async function publicCreator(db: D1Database, slug: string) {
+  if (!/^[a-z0-9-]{1,60}$/.test(slug)) return null;
+  const row = await db.prepare(`SELECT p.user_id, p.profile_json, p.public_slug, p.updated_at ${PUBLIC_CREATOR} AND p.public_slug=?`).bind(slug)
+    .first<{ user_id: string; profile_json: string; public_slug: string; updated_at: string }>();
+  // userId is for server-side lookups (the creator's space); pages must not render it.
+  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), slug: row.public_slug, updatedAt: row.updated_at, userId: row.user_id } : null;
+}
+
+export async function listPublicCreators(db: D1Database, limit = 500) {
+  const rows = await db.prepare(`SELECT p.profile_json, p.public_slug, p.updated_at ${PUBLIC_CREATOR} ORDER BY p.updated_at DESC LIMIT ?`).bind(limit)
+    .all<{ profile_json: string; public_slug: string; updated_at: string }>();
+  return rows.results.map(row => ({ profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), slug: row.public_slug, updatedAt: row.updated_at }));
 }

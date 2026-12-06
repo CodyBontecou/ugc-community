@@ -58,10 +58,10 @@ export function DeleteUserDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div
-        className="absolute inset-0 bg-warm-gray-900/50"
+        className="absolute inset-0 bg-night/60"
         onClick={handleClose}
       />
-      <div className="relative bg-white rounded-[--radius-xl] shadow-xl w-full max-w-md mx-4">
+      <div className="relative bg-surface rounded-[--radius-xl] shadow-xl w-full max-w-md mx-4">
         <div className="flex items-center justify-between p-4 border-b border-warm-gray-200">
           <h2 className="text-lg font-semibold text-warm-gray-900">
             Delete User
@@ -112,7 +112,7 @@ export function DeleteUserDialog({
               type="button"
               onClick={handleDelete}
               disabled={loading}
-              className="flex-1 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-[--radius-md] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              className="flex-1 py-2 text-sm font-medium text-white bg-[#C62828] hover:bg-[#A61E1E] rounded-[--radius-md] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>

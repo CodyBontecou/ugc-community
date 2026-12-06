@@ -20,13 +20,17 @@ export default async function AdminLayout({
           Admin Panel
         </h1>
         <p className="mt-1 text-warm-gray-500">
-          Review opportunities, validate job supply, and manage the community
+          Review job listings and manage the community
         </p>
       </div>
 
-      <a href="/dashboard/admin/opportunities" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Job review & supply validation →</a>
+      <a href="/dashboard/admin/opportunities" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Job review →</a>
+
+      <a href="/dashboard/admin/spaces" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Custom spaces →</a>
 
       <a href="/dashboard/admin/analytics" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Product analytics →</a>
+
+      <a href="/dashboard/admin/experiments" className="inline-block text-sm text-warm-gray-700 underline underline-offset-4">Design experiment →</a>
 
       {children}
     </div>

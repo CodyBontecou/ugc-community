@@ -1,12 +1,12 @@
 import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { Miniflare } from "miniflare";
-import { analyticsPath, batchSchema, referralSource, reportDays, SESSION_COOKIE, type EventBatch } from "./model";
+import { analyticsPath, batchSchema, referralSource, regionRule, reportDays, SESSION_COOKIE, type EventBatch } from "./model";
 import { writeEvents, writeServerEvent, pruneEvents } from "./store";
 import { analyticsReport, reportCsv } from "./report";
 import { collectEvents } from "./ingest";
 import type { D1Database } from "@/cloudflare-env";
+import { applyJobBoardMigrations } from "../job-board/test-migrations";
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
 const db = await mf.getD1Database("JOB_BOARD") as unknown as D1Database;
 const now = new Date("2026-10-25T16:00:00.000Z");
@@ -15,10 +15,7 @@ function batch(events: { name: EventBatch["events"][number]["name"]; path?: stri
   return { consent: true, sessionId: id, source: "chatgpt", device: "mobile", events: events.map(event => ({ id: crypto.randomUUID(), name: event.name, path: event.path || "/", properties: event.properties || {}, occurredAt: new Date(now.getTime() - 60_000 + (event.at || 0) * 1000).toISOString() })) };
 }
 before(async () => {
-  for (const name of ["0001_job_board", "0004_behavior_analytics"]) {
-    const sql = await readFile(new URL(`../../migrations/job-board/${name}.sql`, import.meta.url), "utf8");
-    for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
-  }
+  await applyJobBoardMigrations(db);
 });
 after(async () => { await mf.dispose(); });
 beforeEach(async () => { await db.prepare("DELETE FROM analytics_events").run(); });
@@ -109,6 +106,18 @@ test("collector enforces origin, consent cookie, privacy signals, and payload si
   for (const headers of ([{ dnt: "1" }, { "sec-gpc": "1" }, { "user-agent": "Googlebot" }] as Record<string, string>[])) assert.equal((await collectEvents(request(payload, headers), noBinding)).status, 204);
   assert.equal(calls, 0);
   assert.equal((await collectEvents(request({ padding: "x".repeat(25000) }), bindings)).status, 400);
+});
+test("default-on batches are stored only outside opt-in regions", async () => {
+  const count = async () => (await db.prepare("SELECT COUNT(*) AS n FROM analytics_events").first<{ n: number }>())?.n;
+  const payload = { ...batch([{ name: "page_view" }]), consent: "default" as const };
+  for (const country of ["DE", "GB", "CH", "NO", null, "XX", "T1"]) assert.equal((await collectEvents(request(payload), bindings, true, country)).status, 204);
+  assert.equal(await count(), 0, "EEA/UK/CH and unknown countries drop default-on events");
+  assert.equal((await collectEvents(request(payload), bindings, true, "US")).status, 204);
+  assert.equal(await count(), 1);
+  const explicit = { ...batch([{ name: "page_view" }]), consent: "explicit" as const };
+  assert.equal((await collectEvents(request(explicit), bindings, true, "DE")).status, 204);
+  assert.equal(await count(), 2, "explicit opt-in is stored everywhere");
+  assert.equal(regionRule("us"), "opt-out"); assert.equal(regionRule("FR"), "opt-in"); assert.equal(regionRule(""), "opt-in");
 });
 test("collector rate limits and fails closed without production protections", async () => {
   const payload = batch([{ name: "page_view" }]);

@@ -2,31 +2,28 @@ import { listCreatorApplications, applicationStatusLabel } from "./application-h
 import { EmailDeliveryError } from "../email/delivery";
 import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
 import { creatorProfileSchema, generateProfile, getCreatorProfile, saveCreatorProfile } from "./profiles";
 import { submitApplication, type Application } from "./applications";
 import { applicationEmailContent } from "./application-email";
 import { listBoardJobs } from "./search";
-import { reviewJob, submitDirectJob, storeSource } from "./store";
-import { normalizeSource, submissionSchema, type BoardJob } from "./model";
+import { reviewJob, submitDirectJob } from "./store";
+import { submissionSchema } from "./model";
+import { applyJobBoardMigrations } from "./test-migrations";
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
 const db = await mf.getD1Database("JOB_BOARD") as unknown as D1Database;
 const profile = { name: "Jamie", headline: "Skincare UGC creator", bio: "I make skincare product demonstrations and reviews.", location: "US", niches: "Skincare", availability: "November", instagram: "https://instagram.com/jamie", tiktok: "", youtube: "", portfolio: "" };
 const input = { message: "I create skincare demos and would love to make your launch video.", consent: true };
 const user = (id: string) => ({ id, email: `${id}@example.com`, emailVerified: true });
 before(async () => {
-  for (const file of ["0001_job_board.sql", "0002_applications.sql", "0003_email_retry_safety.sql"]) {
-    const sql = await readFile(new URL(`../../migrations/job-board/${file}`, import.meta.url), "utf8");
-    for (const statement of sql.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(statement).run();
-  }
+  await applyJobBoardMigrations(db);
 });
 after(async () => { await mf.dispose(); });
 async function job(id: string, email: string | null = "apply@example.com") {
   const now = new Date().toISOString();
-  await db.prepare(`INSERT INTO board_jobs (id, source_kind, status, company, title, description, application_email, application_url, created_at, updated_at, published_at)
-    VALUES (?, 'direct', 'published', 'Brand', 'Skincare launch', 'Make a launch video', ?, 'https://example.com/form', ?, ?, ?)`)
+  await db.prepare(`INSERT INTO board_jobs (id, status, company, title, description, application_email, application_url, created_at, updated_at, published_at)
+    VALUES (?, 'published', 'Brand', 'Skincare launch', 'Make a launch video', ?, 'https://example.com/form', ?, ?, ?)`)
     .bind(id, email, now, now, now).run();
 }
 
@@ -48,7 +45,7 @@ test("saving updates one reusable profile while preserving its share link", asyn
 
 test("only explicitly email-enabled jobs offer quick apply and public feed hides recipient", async () => {
   await job("email"); await job("form", null);
-  const feed = await listBoardJobs(db, { q: "", source: "", pay: "", page: 1 });
+  const feed = await listBoardJobs(db, { q: "", pay: "", page: 1 });
   assert.equal(feed.jobs.find(row => row.id === "email")?.email_apply_enabled, 1);
   assert.equal(feed.jobs.find(row => row.id === "form")?.email_apply_enabled, 0);
   assert.equal("application_email" in feed.jobs[0], false);
@@ -133,19 +130,6 @@ test("employer email escapes user HTML and contains a useful profile CTA", () =>
   assert.equal(content.html.includes("<img src=x>"), false);
   assert.match(content.html, /View creator profile on ugc.community/);
   assert.match(content.text, /https:\/\/ugc.community\/applications\/opaque-id\/profile/);
-});
-
-
-test("external email applications require a mailbox present in the source brief", async () => {
-  const now = new Date().toISOString();
-  const source = (await normalizeSource({ type: "source", source: "https://www.reddit.com/r/UGCcreators/comments/emailproof/brief/", subreddit: "UGCcreators", title: "Hiring skincare creators", fullText: "Brand is hiring UGC creators for $100. Email applications and your portfolio to hiring@example.com.", publishedAt: now, capturedAt: now, classification: "paid_ugc_job" }))!;
-  await storeSource(db, source);
-  const row = await db.prepare("SELECT * FROM board_jobs WHERE source_key=?").bind(source.key).first<BoardJob>();
-  assert.ok(row);
-  const review = { id: row.id, expectedUpdatedAt: row.updated_at, action: "publish" as const, company: "Brand", title: "Skincare role", description: "Create skincare content for the upcoming brand campaign.", compensationType: "cash", compensationText: "$100 per video", cashAmount: 100, deliverables: "One video", eligibility: "US", usageRights: "Organic", applicationUrl: source.source, closingAt: null, campaignKey: "email-proof", notes: "Source explicitly accepts email applications.", verified: true };
-  await assert.rejects(() => reviewJob(db, { ...review, applicationEmail: "unrelated@example.com" }), /must be explicitly stated/);
-  await reviewJob(db, { ...review, applicationEmail: "hiring@example.com" });
-  assert.equal((await listBoardJobs(db, { q: "Skincare role", source: "external", pay: "", page: 1 })).jobs[0]?.email_apply_enabled, 1);
 });
 
 

@@ -13,7 +13,7 @@ test("CLI preserves filters, JSON output, and pagination from the public API", a
   assert.equal(code, 0); assert.equal(JSON.parse(lines[0]).page, 2);
 });
 test("CLI rejects writes, private paths and invalid arguments before making a request", async () => {
-  for (const args of [["apply", "id"], ["job", "../admin"], ["jobs", "--page", "0"], ["jobs", "--source", "private"], ["jobs", "--q"], ["jobs", "--pay", "unknown"]]) {
+  for (const args of [["apply", "id"], ["job", "../admin"], ["jobs", "--page", "0"], ["jobs", "--source", "direct"], ["jobs", "--q"], ["jobs", "--pay", "unknown"]]) {
     assert.equal(await run(args, { err: () => {}, fetcher: async () => { throw new Error("must not request"); } }), 1);
   }
 });
@@ -34,6 +34,6 @@ test("npm bin symlinks invoke the CLI rather than silently exiting", async () =>
     const link = join(directory, "ugc-jobs");
     await symlink(fileURLToPath(new URL("../bin/ugc-jobs.mjs", import.meta.url)), link);
     const result = spawnSync(process.execPath, [link, "--version"], { encoding: "utf8" });
-    assert.equal(result.status, 0); assert.equal(result.stdout.trim(), "1.0.1");
+    assert.equal(result.status, 0); assert.equal(result.stdout.trim(), "1.0.2");
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

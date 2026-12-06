@@ -5,8 +5,8 @@ import { agentResponse } from "./lib/agent-content/negotiation";
 import { appHandler } from "./.open-next/lazy/next-loader.js";
 
 interface ScheduledEnv extends CloudflareEnv {
-  CRON_SECRET: string;
-  NEXT_PUBLIC_APP_URL?: string;
+  STRIPE_SECRET_KEY?: string;
+  OPENROUTER_API_KEY?: string;
 }
 
 interface ScheduledEventLike {
@@ -18,13 +18,9 @@ interface ExecutionContextLike {
   passThroughOnException(): void;
 }
 
-const CRON_ROUTES: Record<string, string> = {
-  "0 3 * * *": "/api/cron/cleanup-views",
-};
-
 const worker = {
   async fetch(request: Request, env: ScheduledEnv, ctx: ExecutionContextLike): Promise<Response> {
-    // Portfolio hosts and private routes retain their original response policy.
+    // Other hosts (retired portfolio subdomains, which the middleware redirects) skip the public page cache.
     const hostname = new URL(request.url).hostname;
     if (!["ugc.community", "www.ugc.community", "localhost", "127.0.0.1"].includes(hostname) && !hostname.endsWith(".workers.dev")) return (await appHandler()).fetch(request, env, ctx);
     const cache = typeof caches !== "undefined" && "default" in caches ? caches.default as PublicPageCache : undefined;
@@ -42,38 +38,22 @@ const worker = {
   async scheduled(
     event: ScheduledEventLike,
     env: ScheduledEnv,
-    ctx: ExecutionContextLike
+    _ctx: ExecutionContextLike
   ): Promise<void> {
     if (event.cron === "*/10 * * * *") {
-      const { syncJobBoard } = await import("./lib/job-board/sync");
-      await syncJobBoard(env);
+      // Rejected listings that paid for a feature are refunded here, whoever rejected them.
+      if (env.STRIPE_SECRET_KEY) {
+        const { refundRejectedFeatured } = await import("./lib/job-board/featured");
+        await refundRejectedFeatured(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Featured refund sweep failed", error));
+      }
+      // Shadow decision-model scores for listings the submit request didn't score (failed or before the key was set).
+      if (env.OPENROUTER_API_KEY) {
+        const { jevDecider, sweepListingScores } = await import("./lib/job-board/decision-shadow");
+        await sweepListingScores(env.JOB_BOARD, jevDecider(env.OPENROUTER_API_KEY)).catch(error => console.error("Decision shadow sweep failed", error));
+      }
       return;
     }
-
-    const path = CRON_ROUTES[event.cron];
-    if (!path) {
-      console.warn(`No route configured for cron expression: ${event.cron}`);
-      return;
-    }
-
-    if (!env.CRON_SECRET) {
-      throw new Error("CRON_SECRET is required for scheduled jobs");
-    }
-
-    const baseUrl = env.NEXT_PUBLIC_APP_URL || "https://ugc.community";
-    const response = await (await appHandler()).fetch(
-      new Request(new URL(path, baseUrl), {
-        headers: { Authorization: `Bearer ${env.CRON_SECRET}` },
-      }),
-      env,
-      ctx
-    );
-
-    if (!response.ok) {
-      throw new Error(`${path} failed with ${response.status}`);
-    }
-
-    console.log(`${path} completed with ${response.status}`);
+    console.warn(`No handler configured for cron expression: ${event.cron}`);
   },
 };
 

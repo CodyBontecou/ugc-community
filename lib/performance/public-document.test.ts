@@ -4,7 +4,7 @@ import { publicDocument } from "../public-site/response";
 import { publicDocumentRequest } from "../public-site/request";
 
 test("standalone public renderer preserves safe HTML, filters, private isolation, and native controls", async () => {
-  const job = { id: "safe-id", source_kind: "direct", title: "<script>unsafe</script>", company: "Fixture", description: "A public brief", compensation_type: "cash", compensation_text: "$500", published_at: "2026-10-25T00:00:00Z", application_url: "https://example.com/apply" };
+  const job = { id: "safe-id", title: "<script>unsafe</script>", company: "Fixture", description: "A public brief", compensation_type: "cash", compensation_text: "$500", published_at: "2026-10-25T00:00:00Z", application_url: "https://example.com/apply" };
   const statement = { bind: () => statement, first: async () => ({ total: 1, cash: 1, direct: 1, nextClosing: null, oldestExternal: null }), all: async () => ({ results: [job] }) };
   const state = { ready: false, validUntil: 0 };
   const env = { JOB_BOARD: { prepare: () => statement }, __ugcPublicRender: state } as unknown as CloudflareEnv;

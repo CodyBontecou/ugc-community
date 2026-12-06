@@ -1,20 +1,29 @@
 @import "tailwindcss";
 
+/* dark: utilities follow the chosen theme (data-theme on <html>, set by lib/theme.ts). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* =====================================================
    UGC.COMMUNITY - Design Tokens & Global Styles
    ===================================================== */
 
 @theme {
-  /* Primary Palette - Warm Coral to Soft Purple */
+  /* Primary Palette - Sunset: sun yellow, peach, coral and rose */
   --color-peach-100: #FFF5F3;
   --color-peach-200: #FFE8E3;
   --color-peach-300: #FFCEC4;
   --color-coral: #FF9A8B;
   --color-coral-dark: #FF7A68;
   --color-rose: #FF6B95;
-  --color-lavender: #A855F7;
-  --color-lavender-soft: #C4B5FD;
-  --color-purple-dark: #7C3AED;
+  --color-rose-soft: #FFE4EC;
+  --color-sun: #FFC65C;
+  --color-butter: #FFE7A3;
+  --color-butter-soft: #FFF1D1;
+  --color-apricot: #FFB48A;
+  /* Accessible text accents on white/cream (>= 4.5:1). */
+  --color-clay: #A83B2D;
+  --color-rose-deep: #B42A57;
+  --color-amber-deep: #7A4B0A;
 
   /* Neutrals - Warm tinted */
   --color-cream: #FFFBF9;
@@ -34,6 +43,39 @@
   --color-mint: #6EE7B7;
   --color-sky: #7DD3FC;
 
+  /* Semantic surfaces. Each one has a dark value in the dark-mode block below,
+     so components use these instead of raw hex values. */
+  --color-surface: #FFFFFF;
+  --color-field: #FFFCFB;
+  --color-field-line: #EFE2DB;
+  --color-field-line-strong: #E4CFC6;
+  --color-tint: #FFF8F5;
+  --color-peach-line: #F0C9BC;
+  --color-blush: #FFB8CC;
+  --color-ember-deep: #7A3412;
+  --color-glow-sun: #FFF1C9;
+  --color-glow-peach: #FFE1D6;
+  --color-chosen-from: #FFF8E6;
+  --color-chosen-to: #FFF0EC;
+  --color-error: #B0213F;
+  --color-error-soft: #FFF6F8;
+  --color-error-line: #D63A5E;
+  --color-success: #1F5A3D;
+  --color-success-soft: #EFFAF4;
+
+  /* Ink: high-emphasis controls (selected chips, secondary CTAs, badges).
+     Dark on light pages, cream on dark pages. */
+  --color-ink: #1A1614;
+  --color-ink-hover: #453D37;
+  --color-on-ink: #FFFFFF;
+
+  /* Night: panels that stay dark in both modes (footer, phone tab bar, code). */
+  --color-night: #1A1614;
+  --color-night-fg: #D4CBC4;
+  --color-night-muted: #A69B91;
+  --color-night-line: #2D2723;
+  --color-night-bright: #F3EFEC;
+
   /* Typography */
   --font-display: "Instrument Serif", Georgia, serif;
   --font-body: "Outfit", system-ui, sans-serif;
@@ -51,7 +93,107 @@
   --shadow-lg: 0 8px 40px rgba(26, 22, 20, 0.12);
   --shadow-xl: 0 20px 60px rgba(26, 22, 20, 0.16);
   --shadow-glow: 0 0 60px rgba(255, 107, 149, 0.3);
+  --shadow-warm: 0 24px 60px rgba(184, 67, 46, 0.10);
   --shadow-glow-hover: 0 20px 40px rgba(255, 107, 149, 0.3);
+}
+
+/* =====================================================
+   Dark mode. lib/theme.ts sets data-theme="light|dark" on <html> from the
+   user's choice (light, dark, or system). Overriding the tokens flips every
+   utility that uses them; the brand accents (sun, coral, rose) stay the same.
+   ===================================================== */
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-cream: #14110F;
+  --color-warm-white: #171310;
+  --color-peach-100: #1C1714;
+  --color-peach-200: #3A2A24;
+  --color-peach-300: #5A3E33;
+  --color-rose-soft: #3D1C2A;
+  --color-butter: #4A3812;
+  --color-butter-soft: #3A2C12;
+  --color-clay: #FF8E78;
+  --color-rose-deep: #FF85AA;
+  --color-amber-deep: #FFD27A;
+
+  --color-warm-gray-50: #1D1815;
+  --color-warm-gray-100: #2A231F;
+  --color-warm-gray-200: #3A312C;
+  --color-warm-gray-300: #4E443D;
+  --color-warm-gray-400: #8F8277;
+  --color-warm-gray-500: #A3968B;
+  --color-warm-gray-600: #BBAEA3;
+  --color-warm-gray-700: #DCCFC6;
+  --color-warm-gray-800: #F2E8E1;
+  --color-warm-gray-900: #FBF4EF;
+
+  --color-surface: #1F1A17;
+  --color-field: #1A1613;
+  --color-field-line: #3D332D;
+  --color-field-line-strong: #4E433C;
+  --color-tint: #262019;
+  --color-peach-line: #5A3E33;
+  --color-blush: #4A1F31;
+  --color-ember-deep: #FFC39A;
+  --color-glow-sun: #3A2C12;
+  --color-glow-peach: #3A2420;
+  --color-chosen-from: #33270F;
+  --color-chosen-to: #3A221D;
+  --color-error: #FF8A9B;
+  --color-error-soft: #33171F;
+  --color-error-line: #FF7A93;
+  --color-success: #8FE0B5;
+  --color-success-soft: #12291D;
+
+  --color-ink: #FBF3EE;
+  --color-ink-hover: #E8DCD3;
+  --color-on-ink: #1A1614;
+  --color-night: #0D0B0A;
+
+  /* Tailwind palette colors used for status text and badges. */
+  --color-red-50: #2E1517;
+  --color-red-100: #3D1B1F;
+  --color-red-200: #5A2A2F;
+  --color-red-500: #F87171;
+  --color-red-600: #FF8A8A;
+  --color-red-700: #FFA3A3;
+  --color-green-50: #102A1C;
+  --color-green-100: #15392A;
+  --color-green-500: #4ADE80;
+  --color-green-600: #6FD3A0;
+  --color-green-700: #8FE0B5;
+  --color-emerald-50: #0F2A20;
+  --color-emerald-100: #133827;
+  --color-emerald-200: #1E4D38;
+  --color-emerald-300: #2F6B50;
+  --color-emerald-600: #5FD6A8;
+  --color-emerald-950: #D1FAE5;
+  --color-amber-50: #2E2410;
+  --color-amber-100: #3A2C12;
+  --color-amber-200: #5A4418;
+  --color-amber-600: #FBBF24;
+  --color-amber-700: #FCD34D;
+  --color-amber-900: #FDE68A;
+  --color-sky-50: #0E2430;
+  --color-sky-200: #1D4A5E;
+  --color-sky-600: #7DD3FC;
+  --color-blue-600: #93C5FD;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.45);
+  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.5);
+  --shadow-warm: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+/* The attribute selector outranks the base rule further down. */
+:root[data-theme="dark"] .gradient-text {
+  background-image: linear-gradient(135deg, #FF9A7A, #FF7FA5);
 }
 
 /* =====================================================
@@ -82,22 +224,30 @@ body {
   min-height: 100dvh;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-display);
-  font-weight: 400;
-  line-height: 1.1;
-  color: var(--color-warm-gray-900);
+/* In the base layer so utility classes on a heading (font, weight, leading,
+   colour) win over these defaults. */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.1;
+    color: var(--color-warm-gray-900);
+  }
 }
 
-a {
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
+/* Base layer, like the heading defaults: border, font and transition
+   classes on a button or link must win over these. */
+@layer base {
+  a {
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
 
-button {
-  font-family: var(--font-body);
-  cursor: pointer;
-  border: none;
+  button {
+    font-family: var(--font-body);
+    cursor: pointer;
+    border: none;
+  }
 }
 
 /* Keep taps immediate while preserving pinch zoom and selectable page content. */
@@ -244,6 +394,20 @@ img {
   }
 }
 
+/* Decorative sunset gradients (never behind body text that needs contrast). */
+.sunset-wash {
+  background: linear-gradient(130deg, var(--color-butter) 0%, var(--color-peach-300) 55%, var(--color-blush) 100%);
+}
+.sunset-ring {
+  background: linear-gradient(var(--color-surface), var(--color-surface)) padding-box, linear-gradient(130deg, var(--color-sun), var(--color-coral-dark), var(--color-rose)) border-box;
+  border: 2px solid transparent;
+}
+.sunset-badge {
+  /* Fixed pastel in both modes so the badge stands out on dark pages too. */
+  background: linear-gradient(110deg, #FFE7A3, #FFD0B8);
+  color: #7A3412;
+}
+
 /* Shared brand gradient for primary actions. */
 .primary-action {
   color: #fff;
@@ -261,3 +425,170 @@ img {
 html[data-analytics-preference="set"] .analytics-consent-prompt:not([data-editing="true"]) {
   display: none;
 }
+
+/* =====================================================
+   Glaze design (experiment, lib/experiments/design.ts and docs/experiments.md).
+   EXPERIMENT_SCRIPT sets data-design="glaze" on <html> for the glaze arm. Like
+   dark mode, the skin overrides tokens, so every page follows. Espresso and
+   milk neutrals, a dusty pink accent, lowercase Inter Tight headings, tighter
+   radii and a pale glaze gradient on primary actions. Control is untouched.
+   ===================================================== */
+
+/* Light glaze ("milk"). :not() keeps it from outranking the dark glaze block. */
+:root[data-design="glaze"]:not([data-theme="dark"]) {
+  --color-cream: #FBF7F4;
+  --color-warm-white: #F8F2EE;
+  --color-peach-100: #F6EFEA;
+  --color-peach-200: #EFE3DC;
+  --color-peach-300: #E3CFC5;
+  --color-coral: #D9A79F;
+  --color-coral-dark: #C98E8A;
+  --color-rose: #C98E8A;
+  --color-rose-soft: #F5E3E0;
+  --color-sun: #D8B89A;
+  --color-butter: #EFE3D6;
+  --color-butter-soft: #F5EDE4;
+  --color-apricot: #D6B09A;
+  --color-clay: #8A4E3F;
+  --color-rose-deep: #94505A;
+  --color-amber-deep: #6E5233;
+  --color-warm-gray-50: #F7F2EE;
+  --color-warm-gray-100: #EFE8E3;
+  --color-warm-gray-200: #E3DAD3;
+  --color-warm-gray-300: #CEC2B8;
+  --color-warm-gray-400: #A3968B;
+  --color-warm-gray-500: #776B62;
+  --color-warm-gray-600: #5E544C;
+  --color-warm-gray-700: #433B35;
+  --color-warm-gray-800: #2B2420;
+  --color-warm-gray-900: #1A1411;
+  --color-surface: #FFFDFB;
+  --color-field: #FFFDFB;
+  --color-field-line: #E8DED7;
+  --color-field-line-strong: #D9CBC2;
+  --color-tint: #F8F1EC;
+  --color-peach-line: #E3CFC5;
+  --color-blush: #EBC4BE;
+  --color-ember-deep: #6E3B2C;
+  --color-glow-sun: #F7E6DC;
+  --color-glow-peach: #EBC4BE;
+  --color-chosen-from: #F7EEE7;
+  --color-chosen-to: #F3E4DF;
+  --color-ink: #1A1411;
+  --color-ink-hover: #3A302A;
+  --color-on-ink: #FBF7F4;
+  --color-night: #1A1411;
+  --shadow-sm: 0 1px 2px rgba(26, 20, 17, 0.04);
+  --shadow-md: 0 2px 10px rgba(26, 20, 17, 0.05);
+  --shadow-lg: 0 6px 24px rgba(26, 20, 17, 0.07);
+  --shadow-xl: 0 12px 40px rgba(26, 20, 17, 0.09);
+  --shadow-warm: 0 12px 40px rgba(26, 20, 17, 0.06);
+  --shadow-glow: 0 0 40px rgba(235, 196, 190, 0.35);
+  --shadow-glow-hover: 0 12px 30px rgba(235, 196, 190, 0.35);
+}
+
+/* Dark glaze ("espresso"). */
+:root[data-design="glaze"][data-theme="dark"] {
+  --color-cream: #161210;
+  --color-warm-white: #191412;
+  --color-peach-100: #161210;
+  --color-peach-200: #2A221E;
+  --color-peach-300: #3D322C;
+  --color-coral: #E8B4B0;
+  --color-coral-dark: #DDA39E;
+  --color-rose: #E8B4B0;
+  --color-rose-soft: #33262A;
+  --color-sun: #CFA88F;
+  --color-butter: #3A3029;
+  --color-butter-soft: #2C2420;
+  --color-apricot: #CFA88F;
+  --color-clay: #E8B4B0;
+  --color-rose-deep: #E8B4B0;
+  --color-amber-deep: #E3C4A8;
+  --color-warm-gray-50: #1D1815;
+  --color-warm-gray-100: #262019;
+  --color-warm-gray-200: #332A25;
+  --color-warm-gray-300: #463C35;
+  --color-warm-gray-400: #8C7F74;
+  --color-warm-gray-500: #A1948A;
+  --color-warm-gray-600: #B4A79B;
+  --color-warm-gray-700: #D9CCC1;
+  --color-warm-gray-800: #EADFD6;
+  --color-warm-gray-900: #F3EAE2;
+  --color-surface: #1F1A17;
+  --color-field: #1D1815;
+  --color-field-line: #3A302A;
+  --color-field-line-strong: #4A3F38;
+  --color-tint: #221C19;
+  --color-peach-line: #3D322C;
+  --color-blush: #4A3230;
+  --color-ember-deep: #F0CDB8;
+  --color-glow-sun: #2E2420;
+  --color-glow-peach: #3A2A27;
+  --color-chosen-from: #2E2420;
+  --color-chosen-to: #36282A;
+  --color-ink: #F3EAE2;
+  --color-ink-hover: #D9CCC1;
+  --color-on-ink: #1A1411;
+  --color-night: #0F0C0B;
+}
+
+:root[data-design="glaze"] {
+  --font-display: var(--font-glaze-display), "Inter Tight", system-ui, sans-serif;
+  --font-body: var(--font-glaze-body), "Inter", system-ui, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+  --glaze: linear-gradient(120deg, #F7E6DC 0%, #EBC4BE 48%, #CFA88F 100%);
+}
+
+@layer base {
+  :root[data-design="glaze"] :is(h1, h2, h3) {
+    font-weight: 500;
+    letter-spacing: -0.045em;
+    text-transform: lowercase;
+  }
+}
+:root[data-design="glaze"] body {
+  line-height: 1.55;
+}
+
+/* Minimal pages: the sunset blobs fade to a faint warmth. */
+:root[data-design="glaze"] [data-background-blobs] > * {
+  opacity: 0.12;
+}
+
+:root[data-design="glaze"] .gradient-text {
+  background-image: linear-gradient(120deg, #94505A, #8A4E3F);
+}
+:root[data-design="glaze"][data-theme="dark"] .gradient-text {
+  background-image: var(--glaze);
+}
+:root[data-design="glaze"] .sunset-wash,
+:root[data-design="glaze"] .sunset-badge {
+  background: var(--glaze);
+  color: #1A1411;
+}
+/* On espresso pages the wash sits behind light text, so it stays dark. */
+:root[data-design="glaze"][data-theme="dark"] .sunset-wash {
+  background: linear-gradient(130deg, #2E2420 0%, #3A2A27 55%, #4A3230 100%);
+  color: inherit;
+}
+:root[data-design="glaze"] .sunset-ring {
+  background: linear-gradient(var(--color-surface), var(--color-surface)) padding-box, var(--glaze) border-box;
+}
+
+/* Glaze primary action. Only the experiment arm sees it: AGENTS.md keeps the
+   pink gradient for everyone else (approved by the owner on 2026-12-04). */
+:root[data-design="glaze"] .primary-action {
+  color: #1A1411;
+  background: var(--glaze);
+  /* Replaces the pink glow utilities some buttons carry. */
+  box-shadow: 0 6px 18px rgba(207, 168, 143, 0.22);
+}
+@media (hover: hover) {
+  :root[data-design="glaze"] .primary-action:hover { opacity: 0.88; color: #1A1411; }
+}
+:root[data-design="glaze"] .primary-action:focus-visible { outline-color: var(--color-rose-deep); }

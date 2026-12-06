@@ -1,14 +1,15 @@
 import Link from "@/components/public/link";
 import { BrandLink } from "@/components/brand-link";
+import { ThemeSwitch } from "@/components/theme-switch";
 
 export function Footer() {
   return (
-    <footer className="relative z-[1] bg-warm-gray-900 py-16 text-warm-gray-300">
+    <footer className="relative z-[1] bg-night pt-16 pb-32 text-night-fg md:pb-16">
       <div className="container">
         <div className="mb-12">
           <BrandLink light iconSize={36} className="mb-6" />
           <p className="text-sm leading-relaxed max-w-[280px] mb-6">
-            Find your next UGC opportunity. Collected jobs and brand-posted briefs in one place.
+            Find your next UGC opportunity. Reviewed briefs posted by brands, in one place.
           </p>
           <nav aria-label="Site information" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
             <Link prefetch={false} href="/jobs" className="hover:text-white">Browse jobs</Link>
@@ -25,8 +26,9 @@ export function Footer() {
           </nav>
         </div>
 
-        <div className="pt-8 border-t border-warm-gray-800 text-center">
-          <p className="text-sm text-warm-gray-400">
+        <div className="flex flex-col items-center gap-5 pt-8 border-t border-night-line text-center sm:flex-row sm:justify-between sm:text-left">
+          <ThemeSwitch />
+          <p className="text-sm text-night-muted">
             &copy; {new Date().getFullYear()} ugc.community. Made with love for
             creators.
           </p>

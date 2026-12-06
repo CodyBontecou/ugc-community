@@ -13,7 +13,7 @@ The public interfaces now support the recommended agent workflows without exposi
 | MCP | https://ugc.community/mcp | Official MCP SDK, stateless Streamable HTTP, read-only search_jobs and get_job tools, typed structured outputs |
 | MCP discovery | /.well-known/mcp/server-card.json and /.well-known/mcp.json | Remote endpoint and server identity |
 | API catalog | /.well-known/api-catalog | Machine-readable API discovery |
-| CLI | https://ugc.community/downloads/ugc-community-cli-1.0.1.tgz | Install with npm; ugc-jobs searches or reads public jobs; Node.js 20+ |
+| CLI | https://ugc.community/downloads/ugc-community-cli-1.0.2.tgz | Install with npm; ugc-jobs searches or reads public jobs; Node.js 20+ |
 
 ## Privacy and request handling
 

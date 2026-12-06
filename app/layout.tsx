@@ -1,7 +1,11 @@
 import { structuredData } from "@/lib/public-site/metadata";
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Outfit } from "next/font/google";
+import { Instrument_Serif, Outfit, Inter, Inter_Tight } from "next/font/google";
 import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
+import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "@/lib/analytics/cloudflare";
+import { THEME_SCRIPT } from "@/lib/theme";
+import { EXPERIMENT_SCRIPT } from "@/lib/experiments/design";
+import { I18nProvider } from "@/lib/i18n/provider";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
@@ -17,18 +21,35 @@ const outfit = Outfit({
   display: "swap",
 });
 
+// Glaze design experiment fonts (lib/experiments/design.ts). Not preloaded:
+// browsers fetch them only when the glaze skin uses them.
+const glazeDisplay = Inter_Tight({
+  variable: "--font-glaze-display",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  preload: false,
+});
+
+const glazeBody = Inter({
+  variable: "--font-glaze-body",
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
+});
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FFF5F3",
+  // theme-color is set by THEME_SCRIPT (lib/theme.ts) to match the chosen theme.
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://ugc.community"),
   title: "ugc.community — UGC Job Board & Creator Opportunities",
   description:
-    "Find UGC jobs and brand opportunities in one searchable feed. Browse reviewed external opportunities and directly posted jobs. Free for creators.",
+    "Find UGC jobs and brand opportunities in one searchable feed. Browse reviewed jobs posted by brands. Free for creators.",
   other: { "is-agentic-site-type": "app" },
   keywords: [
     "UGC",
@@ -40,7 +61,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "ugc.community — UGC Job Board & Creator Opportunities",
     description:
-      "Find reviewed UGC jobs, clear compensation terms, and original application links. Free for creators.",
+      "Find reviewed UGC jobs posted by brands, with pay, deliverables and usage rights up front. Free for creators.",
     images: [{ url: "/social-preview.png?v=brand-icon", width: 1200, height: 630, alt: "ugc.community — UGC jobs and creator opportunities" }],
     type: "website",
     locale: "en_US",
@@ -51,7 +72,7 @@ export const metadata: Metadata = {
     images: ["/social-preview.png?v=brand-icon"],
     title: "ugc.community — UGC Job Board & Creator Opportunities",
     description:
-      "Find reviewed UGC jobs, clear compensation terms, and original application links. Free for creators.",
+      "Find reviewed UGC jobs posted by brands, with pay, deliverables and usage rights up front. Free for creators.",
   },
   alternates: { canonical: "/" },
 };
@@ -63,8 +84,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${instrumentSerif.variable} ${outfit.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${instrumentSerif.variable} ${outfit.variable} ${glazeDisplay.variable} ${glazeBody.variable}`}>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: EXPERIMENT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{if(localStorage.getItem("ugc.analytics.consent")!==null||navigator.doNotTrack==="1"||navigator.globalPrivacyControl)document.documentElement.dataset.analyticsPreference="set"}catch(e){document.documentElement.dataset.analyticsPreference="set"}})()` }} />
         <script
           type="application/ld+json"
@@ -72,8 +95,9 @@ export default function RootLayout({
         />
       </head>
       <body>
-        {children}
+        <I18nProvider>{children}</I18nProvider>
         <AIReferralTracker />
+        <script type="module" src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG} />
       </body>
     </html>
   );

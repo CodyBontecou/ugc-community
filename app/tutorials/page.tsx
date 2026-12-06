@@ -30,8 +30,8 @@ const categoryMeta: Record<
   },
   "Content Creation": {
     icon: Palette,
-    color: "text-purple-dark",
-    gradient: "from-lavender/10 to-purple-dark/10",
+    color: "text-rose-deep",
+    gradient: "from-butter/40 to-rose/10",
   },
   "Growth & Strategy": {
     icon: TrendingUp,
@@ -57,7 +57,7 @@ function TutorialCard({ tutorial }: { tutorial: TutorialMeta }) {
   return (
     <Link
       href={`/tutorials/${tutorial.slug}`}
-      className="group relative bg-white rounded-[--radius-xl] border border-warm-gray-200 p-6 transition-all hover:shadow-md hover:border-warm-gray-300 hover:-translate-y-0.5"
+      className="group relative bg-surface rounded-[--radius-xl] border border-warm-gray-200 p-6 transition-all hover:shadow-md hover:border-warm-gray-300 hover:-translate-y-0.5"
     >
       <div className="flex items-start gap-4">
         <div className="w-11 h-11 rounded-[--radius-md] bg-warm-gray-50 flex items-center justify-center text-xl flex-shrink-0 group-hover:scale-110 transition-transform">
@@ -183,7 +183,7 @@ export default function TutorialsPage() {
 
             {/* Empty state */}
             {tutorials.length === 0 && (
-              <div className="bg-white rounded-[--radius-xl] border border-warm-gray-200 p-12 text-center">
+              <div className="bg-surface rounded-[--radius-xl] border border-warm-gray-200 p-12 text-center">
                 <div className="w-16 h-16 bg-warm-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <BookOpen size={28} className="text-warm-gray-400" />
                 </div>
