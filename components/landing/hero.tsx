@@ -27,6 +27,7 @@ export function Hero() {
             </a>
             <Link prefetch={false} href="/apply-profile" className={secondary}>Make a Quick-Apply Profile</Link>
           </div>
+          <p className="mt-5 text-sm text-warm-gray-600">Not ready to apply? <a href="#alerts" className="font-medium text-warm-gray-900 underline decoration-peach-line underline-offset-[3px]">Get new jobs by email every Monday</a></p>
         </div>
 
         {/* Decorative collage; the copy above carries the message. */}

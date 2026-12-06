@@ -3,6 +3,7 @@ import { observeListingImpressions } from "./impressions";
 import { track, flush } from "./client";
 function formType(path: string, form: HTMLFormElement): EventProperties["form"] {
   if (form.getAttribute("role") === "search") return "search";
+  if (form.hasAttribute("data-email-signup")) return "email";
   if (path === "/apply-profile") return "profile";
   if (path === "/post-job") return "job";
   if (/^\/jobs\/[^/]+\/apply$/.test(path)) return "application";

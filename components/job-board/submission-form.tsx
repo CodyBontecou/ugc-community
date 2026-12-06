@@ -9,6 +9,7 @@ import {
 import { PayType } from "./pay-type";
 import { FeatureButton } from "./feature-button";
 import { Spinner } from "./apply-panels";
+import { AccountOptIn } from "@/components/email/account-opt-in";
 
 const STEPS = ["The brief", "Pay & terms", "How to apply"] as const;
 const PAY_HINTS: Record<string, string> = {
@@ -472,6 +473,7 @@ function Submitted({ jobId, submittedAt, title, company, deliverables, pay }: { 
         <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval. Not approved? You’re refunded automatically.</p>
         <FeatureButton jobId={jobId} />
       </div>}
+      <AccountOptIn list="creators" source="posted" framed />
     </div>
   </section>;
 }

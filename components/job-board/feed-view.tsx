@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Search, X } from "lucide-react";
 import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-board/search";
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { JobTable } from "./job-table";
+import { EmailSignup } from "@/components/email/email-signup";
 
 // Rendered as static HTML by the public Worker: every control works as a plain link or form submit.
 export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: "/" | "/jobs" }) {
@@ -59,8 +60,11 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
         <div className="overflow-hidden rounded-[12px] border border-field-line bg-surface">
           {!result ? <div role="alert" className="px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-medium tracking-normal">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div> : !result.jobs.length ? activeFilters.length ? <div className="px-5 py-12 text-center">
             <h2 className="mb-1.5 text-[15px] font-medium tracking-normal">No jobs match these filters</h2>
-            <p className="mb-4 text-sm text-warm-gray-600">Try another pay type, or clear the search.</p>
-            <Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex h-9 items-center rounded-[6px] border border-field-line bg-surface px-3.5 text-sm hover:bg-peach-100">Clear All</Link>
+            <p className="mb-4 text-sm text-warm-gray-600">Try another pay type, or clear the search. New briefs arrive every week.</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex h-10 items-center rounded-[6px] border border-field-line bg-surface px-3.5 text-sm hover:bg-peach-100">Clear All</Link>
+              <a href="#alerts" className="inline-flex h-10 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Email Me New Jobs</a>
+            </div>
           </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} />}
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px] text-warm-gray-600 sm:px-5">
@@ -72,6 +76,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs" }: { f
             </nav>}
           </div>
         </div>
+        <EmailSignup id="alerts" source="feed" />
         {basePath === "/jobs" && <p className="mt-5 text-center text-sm"><Link prefetch={false} href="/apply-profile" className="font-medium text-warm-gray-900 underline underline-offset-4">Create your quick-apply profile</Link></p>}
       </div>
     </section>

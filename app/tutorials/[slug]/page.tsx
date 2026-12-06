@@ -11,6 +11,9 @@ import { Navbar, Footer } from "@/components/landing";
 import { TableOfContents } from "@/components/tutorials/table-of-contents";
 import { CodeCopyButtons } from "@/components/tutorials/code-copy-buttons";
 import type { Metadata } from "next";
+import { EmailSignup } from "@/components/email/email-signup";
+
+const BRAND_GUIDES = new Set(["ugc-job-brief-template"]);
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -123,6 +126,9 @@ export default async function TutorialPage({ params }: PageProps) {
                   <div dangerouslySetInnerHTML={{ __html: tutorial.html }} />
                   <CodeCopyButtons />
                 </div>
+
+                {/* Creator guides end on the Monday jobs sign-up; the brief template is for brands. */}
+                {!BRAND_GUIDES.has(slug) && <EmailSignup source="guide" variant="guide" />}
 
                 {/* Prev / Next navigation */}
                 <nav className="mt-12 pt-8 border-t border-warm-gray-200 grid grid-cols-2 gap-4">

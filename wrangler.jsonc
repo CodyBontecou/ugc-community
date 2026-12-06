@@ -83,7 +83,8 @@
     {
       "name": "EMAIL",
       "allowed_sender_addresses": [
-        "noreply@ugc.community"
+        "noreply@ugc.community",
+        "jobs@ugc.community"
       ]
     }
   ],
@@ -150,7 +151,8 @@
         {
           "name": "EMAIL",
           "allowed_sender_addresses": [
-            "noreply@ugc.community"
+            "noreply@ugc.community",
+            "jobs@ugc.community"
           ]
         }
       ],

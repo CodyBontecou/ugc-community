@@ -8,6 +8,7 @@ import { RoleSwitch } from "@/components/dashboard/role-choice";
 import { boardBindings } from "@/lib/job-board/access";
 import { dashboardRole } from "@/lib/job-board/dashboard-role";
 import type { Metadata } from "next";
+import { EmailPreferences } from "@/components/email/email-preferences";
 
 export const metadata: Metadata = {
   title: "Settings - ugc.community",
@@ -75,6 +76,8 @@ async function SettingsContent() {
           </Link>
         </div>
       </div>
+
+      <EmailPreferences />
 
       {/* Dashboard view (chosen during onboarding on /dashboard) */}
       {role?.role && (

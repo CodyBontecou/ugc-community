@@ -21,6 +21,8 @@ function start() {
   window.addEventListener("storage", () => void update());
   void update();
   void resolveRegion(); // Answers once per tab, then fires analytics-consent, which calls update().
+  // The Monday jobs sign-up posts as a plain form until this loads, then stays on the page.
+  if (document.querySelector("form[data-email-signup]")) void import("../email-list/enhance").then(({ installEmailSignups }) => installEmailSignups());
   if (document.cookie.split(";").some(c => /^(?:__Secure-)?better-auth\.session_token=/.test(c.trim()))) {
     void fetch("/api/auth/get-session", { credentials: "same-origin", cache: "no-store" }).then(r => r.ok ? r.json() : null).then(session => {
       const link = document.querySelector<HTMLAnchorElement>("#public-account");

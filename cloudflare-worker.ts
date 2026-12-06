@@ -7,6 +7,8 @@ import { appHandler } from "./.open-next/lazy/next-loader.js";
 interface ScheduledEnv extends CloudflareEnv {
   STRIPE_SECRET_KEY?: string;
   OPENROUTER_API_KEY?: string;
+  /** The postal address CAN-SPAM requires in list email. The Monday email doesn't send until it is set. */
+  EMAIL_POSTAL_ADDRESS?: string;
 }
 
 interface ScheduledEventLike {
@@ -50,6 +52,14 @@ const worker = {
       if (env.OPENROUTER_API_KEY) {
         const { jevDecider, sweepListingScores } = await import("./lib/job-board/decision-shadow");
         await sweepListingScores(env.JOB_BOARD, jevDecider(env.OPENROUTER_API_KEY)).catch(error => console.error("Decision shadow sweep failed", error));
+      }
+      // Monday jobs email: a batch per run during the Monday window, until every confirmed subscriber has this week's.
+      const { currentEdition } = await import("./lib/email-list/digest");
+      if (currentEdition() && env.EMAIL) {
+        const [{ sendDigestBatch }, { deliverEmail }] = await Promise.all([import("./lib/email-list/digest"), import("./lib/email/delivery")]);
+        await sendDigestBatch(env.JOB_BOARD, message => deliverEmail(env.EMAIL, message), { postalAddress: env.EMAIL_POSTAL_ADDRESS })
+          .then(result => { if (result.status !== "outside-window") console.log("Monday jobs email", result); })
+          .catch(error => console.error("Monday jobs email failed", error));
       }
       return;
     }

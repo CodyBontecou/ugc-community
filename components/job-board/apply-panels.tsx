@@ -1,6 +1,7 @@
 import { formatShortDate } from "@/lib/job-board/dates";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Check, Clock, MailX } from "lucide-react";
+import { AccountOptIn } from "@/components/email/account-opt-in";
 
 /** Shared look for the quick-apply page (redesign canvas: QuickApply, ApplyOutcomes, ApplyBlocked). */
 export const applyCard = "rounded-[12px] border border-field-line bg-surface";
@@ -35,6 +36,7 @@ export function ApplyOutcome({ kind, company, email, sentAt, onRetry, busy, erro
       <h2 role="status" className="mb-2 font-[family-name:var(--font-body)] text-[22px] font-semibold tracking-[-0.02em]">{sentAt ? <>You applied on <span className="tabular-nums">{shortDate(sentAt)}</span></> : "Your application was sent"}</h2>
       <p className="mb-5 text-sm leading-relaxed text-warm-gray-600">The email provider accepted it. {company} will reply to <span className="[overflow-wrap:anywhere] tabular-nums">{email}</span> if they want to work with you.</p>
       <div className="flex flex-col gap-2 sm:max-w-sm"><a href="/dashboard#applications" className={secondaryButton}>View application history</a><a href="/jobs" className={primaryButton}>Find another job</a></div>
+      <AccountOptIn list="jobs" source="applied" />
     </>}
     {kind === "retry" && <>
       <h2 role="alert" className="mb-2 font-[family-name:var(--font-body)] text-[22px] font-semibold tracking-[-0.02em]">Email was not accepted</h2>

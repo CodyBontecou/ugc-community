@@ -10,6 +10,7 @@ import { applicantCountries } from "@/lib/job-board/model";
 import { safeLink } from "@/lib/job-board/display";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { jobPostingData, jsonLd, remoteStatement } from "@/lib/seo/job-posting";
+import { EmailSignup } from "@/components/email/email-signup";
 
 // Public and indexable: anyone, signed in or not, reads the full brief here. Closed or expired jobs 404,
 // which is how Google expects a job posting to be taken down.
@@ -80,7 +81,8 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
         <p className="max-w-[680px] border-t border-field-line pt-6 text-xs text-warm-gray-600">Terms provided by the brand. The employer is not independently verified.</p>
       </article>
 
-      <aside aria-label="Apply" className="sunset-ring w-full min-w-0 flex-[1_1_340px] rounded-[14px] shadow-warm max-w-[380px] lg:sticky lg:top-24">
+      <div className="flex w-full min-w-0 max-w-[380px] flex-[1_1_340px] flex-col gap-4 lg:sticky lg:top-24">
+      <aside aria-label="Apply" className="sunset-ring rounded-[14px] shadow-warm">
         <div className="border-b border-field-line p-5">
           <h2 className="mb-1 text-base tracking-[-0.01em]">{job.email_apply_enabled ? "Quick apply" : "Apply"}</h2>
           <p className="text-sm leading-[1.5] text-warm-gray-600">{job.email_apply_enabled ? "Sends your saved profile and a short note to the brand by email. You’ll sign in first." : applicationUrl ? `${job.company} takes applications on its own site.` : "This listing has no application link."}</p>
@@ -93,6 +95,8 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           <a href="/jobs" className="inline-flex min-h-8 items-center hover:text-warm-gray-900">More jobs</a>
         </div>
       </aside>
+      <EmailSignup source="job" variant="card" />
+      </div>
     </div>
   </main><Footer /></div>;
 }
