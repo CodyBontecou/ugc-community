@@ -4,6 +4,7 @@ import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-boa
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { JobTable } from "./job-table";
 import { EmailSignup } from "@/components/email/email-signup";
+import { describeAlert } from "@/lib/job-board/alert-terms";
 import { MIN_PAY_OPTIONS, minPayLabel } from "@/lib/job-board/pay";
 import { NICHES, PLATFORM_TAGS, TAG_INFO, isTag, tagPath } from "@/lib/job-board/tags";
 
@@ -34,6 +35,9 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
   // Tag chips link to the tag pages. Only tags with live jobs are shown, platforms first.
   const tagChips = [...PLATFORM_TAGS, ...NICHES].filter(item => (counts?.tags?.[item] || 0) > 0 || item === tag)
     .sort((a, b) => (PLATFORM_TAGS.includes(a as never) ? 0 : 1) - (PLATFORM_TAGS.includes(b as never) ? 0 : 1) || (counts?.tags?.[b] || 0) - (counts?.tags?.[a] || 0)).slice(0, 10);
+  // With a search or filter on, the sign-up band offers an alert for exactly that search.
+  const searched = Boolean(filters.q || filters.pay || tag || filters.minPay);
+  const alert = searched ? { q: filters.q, pay: filters.pay, tag, minPay: filters.minPay ?? null, label: describeAlert({ q: filters.q, pay: filters.pay, tag, minPay: filters.minPay }) } : undefined;
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
   const pill = "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px]";
   const pageLink = "inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-field-line bg-surface px-3 text-[13px] text-warm-gray-900 hover:bg-peach-100";
@@ -117,7 +121,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
             </nav>}
           </div>
         </div>
-        <EmailSignup id="alerts" source="feed" />
+        <EmailSignup id="alerts" source="feed" alert={fixedTag && !searched ? { q: "", pay: "", tag: fixedTag, minPay: null, label: describeAlert({ q: "", pay: "", tag: fixedTag }) } : alert} />
         {basePath === "/jobs" && <p className="mt-5 text-center text-sm"><Link prefetch={false} href="/apply-profile" className="font-medium text-warm-gray-900 underline underline-offset-4">Create your quick-apply profile</Link></p>}
       </div>
     </section>

@@ -22,6 +22,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
     <a href="/dashboard/settings#email" className={secondary}>Email preferences</a>
   </section></EmailPage>;
   const name = NAMES[subscriber.list];
+  const alerts = (await (await boardBindings()).JOB_BOARD.prepare("SELECT COUNT(*) AS n FROM board_alerts WHERE email=? AND unsubscribed_at IS NULL").bind(subscriber.email).first<{ n: number }>().catch(() => null))?.n ?? 0;
   const hidden = <input type="hidden" name="token" value={params.token} />;
   if (params.error) return <EmailPage><section className={card} role="alert">
     <h1 className="mb-2 text-[28px] tracking-[-0.03em]">That didn’t save</h1>
@@ -37,6 +38,11 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
         <legend className="mb-2 text-sm font-medium">Mind telling us why? <span className="font-normal text-warm-gray-500">(optional)</span></legend>
         <div className="flex flex-wrap gap-2">{REASONS.map(([value, label]) => <button key={value} type="submit" name="reason" value={value} className={secondary}>{label}</button>)}</div>
       </fieldset>
+    </form>}
+    {params.alerts === "0" && <p role="status" className="mb-6 text-sm text-warm-gray-700">Your job alerts are off too.</p>}
+    {alerts > 0 && <form method="post" action="/api/email/unsubscribe" className="mb-6 rounded-[8px] border border-field-line px-4 py-3.5">{hidden}<input type="hidden" name="action" value="alerts" />
+      <p className="mb-2.5 text-sm text-warm-gray-700">This address also has {alerts === 1 ? "a job alert" : `${alerts} job alerts`} for saved searches.</p>
+      <button type="submit" className={secondary}>Stop {alerts === 1 ? "It" : "Them"} Too</button>
     </form>}
     {subscriber.confirmed_at && <form method="post" action="/api/email/unsubscribe">{hidden}<input type="hidden" name="action" value="resubscribe" /><button type="submit" className={secondary}>Resubscribe</button></form>}
   </section></EmailPage>;

@@ -33,6 +33,15 @@ Sign-up spots: homepage/`/jobs` band and empty state (static Worker HTML, plain 
 
 **Creators open to work (brands).** Creators listed in the directory who share their calendar and have an open or limited day in the 7 days from the edition (in their own time zone), soonest first, up to 12. Only what their public profile and shared calendar already show; never booked/away days or email addresses. Skipped under 3 (`MIN_DIGEST_CREATORS`). The calendar's share switch and the Privacy page say so.
 
+## Job alerts
+
+Saved searches from PR #62 (`lib/job-board/alerts.ts`, table `board_alerts`, migration `0020_job_board_growth.sql`), on the same plumbing as the Monday emails:
+
+- **Sign-up.** The feed's sign-up band (`components/email/email-signup.tsx`) turns into an alert form when a search, pay type, category or minimum pay is on (and on `/ugc-jobs/<tag>` pages), posting to `/api/job-board/alerts` with a daily/weekly choice. With no filters it stays the Monday sign-up; an alert request with no filters is put on the Monday list instead.
+- **Confirmation.** Double opt-in with signed links (HMAC of the alert id, `BETTER_AUTH_SECRET`), managed at `/alerts?token=…`. A signed-in account's own address needs no confirmation.
+- **Sending.** From the 10-minute cron, a batch of due alerts per run, only when a new job matches. Same sender, layout, footer and one-click `List-Unsubscribe` header (`/api/job-board/alerts/manage?token=…&action=unsubscribe`) as the Monday emails, and **held back until `EMAIL_POSTAL_ADDRESS` is set**. A rate-limited send stops the batch for the next run; any other failure marks the alert run, so a bad address isn't retried every 10 minutes.
+- **Managing.** Settings › Email preferences lists a member's alerts (switch daily/weekly, stop). "Stop All Email From Us" on `/alerts` stops the address's alerts and lists; the list unsubscribe page offers to stop alerts too. Analytics: `email_subscribed` with `placement: "alert"`.
+
 Check who's subscribed:
 
 ```sh

@@ -67,11 +67,12 @@ const worker = {
       // Company pages for listings saved before company slugs existed.
       const { fillCompanySlugs } = await import("./lib/job-board/companies");
       await fillCompanySlugs(env.JOB_BOARD).catch(error => console.error("Company slug backfill failed", error));
-      // Daily and weekly job alert emails.
-      if (env.EMAIL && env.BETTER_AUTH_SECRET) {
+      // Daily and weekly job alert emails. Like the Monday email, they don't send until EMAIL_POSTAL_ADDRESS is set.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
         const [{ sendDueAlerts }, { deliverEmail }] = await Promise.all([import("./lib/job-board/alerts"), import("./lib/email/delivery")]);
-        const mailer = { send: (message: { to: string; subject: string; html: string; text: string }) => deliverEmail(env.EMAIL, { ...message, from: { email: "noreply@ugc.community", name: "ugc.community" } }) };
-        await sendDueAlerts(env.JOB_BOARD, mailer, env.BETTER_AUTH_SECRET).catch(error => console.error("Job alert sweep failed", error));
+        await sendDueAlerts(env.JOB_BOARD, { send: message => deliverEmail(env.EMAIL!, message) }, env.BETTER_AUTH_SECRET, { postalAddress: env.EMAIL_POSTAL_ADDRESS })
+          .then(result => { if (result.sent || result.failed || result.status === "throttled") console.log("Job alerts", result); })
+          .catch(error => console.error("Job alert sweep failed", error));
       }
       // New listings to the social channels that are configured.
       const { postNewListings } = await import("./lib/job-board/social");

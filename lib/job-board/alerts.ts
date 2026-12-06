@@ -1,12 +1,11 @@
 import { z } from "zod";
 import type { D1Database } from "@/cloudflare-env";
-import { emailBrandMark } from "@/lib/email/brand";
-import { PAY_LABELS, PAY_TYPES } from "./display";
+import { buttonStyle, escape, header, jobRowHtml, jobRowText, LIST_SENDER, shell, unsubscribeHeaders } from "@/lib/email-list/emails";
+import { PAY_TYPES } from "./display";
 import { describeAlert, FREQUENCIES, SITE, type Frequency } from "./alert-terms";
 export { describeAlert, filterQuery, FREQUENCIES, SITE, type Frequency } from "./alert-terms";
 import type { BoardJob } from "./model";
 import { minPayValue } from "./pay";
-import { compensationSummary } from "./presentation";
 import { filterClauses, PUBLIC_FIELDS } from "./search";
 import { TAGS } from "./tags";
 
@@ -131,7 +130,11 @@ export async function manageAlerts(db: D1Database, secret: string, token: string
     await db.prepare("UPDATE board_alerts SET confirmed_at=COALESCE(confirmed_at, ?), last_run_at=COALESCE(last_run_at, ?) WHERE id=? AND unsubscribed_at IS NULL")
       .bind(now, now, found.alert.id).run();
   } else if (action === "unsubscribe_all") {
-    await db.prepare("UPDATE board_alerts SET unsubscribed_at=? WHERE email=? AND unsubscribed_at IS NULL").bind(now, email).run();
+    // Everything we send this address: its alerts and the Monday lists (the link proves it gets our email).
+    await db.batch([
+      db.prepare("UPDATE board_alerts SET unsubscribed_at=? WHERE email=? AND unsubscribed_at IS NULL").bind(now, email),
+      db.prepare("UPDATE email_subscribers SET status='unsubscribed', unsubscribed_at=?, confirm_token_hash=NULL WHERE email=? AND status!='unsubscribed'").bind(now, email),
+    ]);
   } else if (action === "unsubscribe") {
     await db.prepare("UPDATE board_alerts SET unsubscribed_at=? WHERE id=? AND email=? AND unsubscribed_at IS NULL").bind(now, target, email).run();
   } else {
@@ -148,64 +151,103 @@ export async function alertMatches(db: D1Database, alert: Pick<Alert, "q" | "pay
   return rows.results;
 }
 
-const escape = (text: string) => text.replace(/[&<>"']/g, value => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[value]!);
 const oneLine = (text: string) => text.replace(/[\r\n]+/g, " ").trim();
+/** The one-click unsubscribe endpoint for one alert (RFC 8058), for the List-Unsubscribe header. */
+export const alertUnsubscribeUrl = (token: string) => `${SITE}/api/job-board/alerts/manage?token=${encodeURIComponent(token)}&action=unsubscribe`;
+
+function alertFooter(alert: Alert, token: string, postalAddress: string) {
+  const what = describeAlert(alert), url = manageUrl(token);
+  return {
+    html: `You get this ${alert.frequency === "daily" ? "daily" : "weekly"} because you asked for UGC job alerts about ${escape(what)}.<br><a href="${escape(url)}" style="color:#625850">Change or unsubscribe</a> · <a href="${SITE}/dashboard/settings#email" style="color:#625850">Email preferences</a><br>ugc.community · ${escape(postalAddress)}`,
+    text: `You get this ${alert.frequency} because you asked for UGC job alerts about ${what}.\nChange or unsubscribe: ${url}\nEmail preferences: ${SITE}/dashboard/settings#email\nugc.community · ${postalAddress}`,
+  };
+}
 
 /** The confirmation email for a new alert. */
 export function confirmationEmail(alert: Alert, token: string) {
   const url = manageUrl(token), what = describeAlert(alert);
-  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#292524">${emailBrandMark()}`
-    + `<h1 style="font-size:22px">Confirm your UGC job alert</h1><p>You asked for ${alert.frequency} emails about <strong>${escape(what)}</strong>.</p>`
-    + `<p><a href="${url}" style="display:inline-block;padding:14px 20px;background:#1A1614;color:white;border-radius:24px;text-decoration:none">Confirm my alert</a></p>`
-    + `<p style="font-size:13px;color:#57534e">If you didn't ask for this, ignore this email and you won't hear from us again.</p></div>`;
-  return { subject: "Confirm your UGC job alert", html, text: `Confirm your UGC job alert\n\nYou asked for ${alert.frequency} emails about ${what}.\n\nConfirm: ${url}\n\nIf you didn't ask for this, ignore this email.` };
+  const html = shell(`<tr><td style="padding:36px 36px 28px">${header("Job alert")}
+<h1 style="margin:28px 0 12px;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-0.03em">Confirm your job alert</h1>
+<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#453D37">You asked for ${alert.frequency} emails about <strong>${escape(what)}</strong>. We only send one when a new job matches.</p>
+<a href="${escape(url)}" style="${buttonStyle}">Confirm My Alert</a>
+<p style="margin:24px 0 0;font-size:13px;line-height:1.55;color:#625850">Didn’t ask for this? Ignore it and we won’t email you again.</p>
+</td></tr>`, "You got this because someone entered this address at ugc.community.");
+  return { subject: "Confirm your UGC job alert", html, text: `Confirm your UGC job alert\n\nYou asked for ${alert.frequency} emails about ${what}. We only send one when a new job matches.\n\nConfirm: ${url}\n\nDidn’t ask for this? Ignore it and we won’t email you again.` };
 }
 
-/** A digest of new matching jobs. */
-export function digestEmail(alert: Alert, jobs: BoardJob[], token: string) {
+/** New jobs matching an alert, in the Monday email's layout. */
+export function digestEmail(alert: Alert, jobs: BoardJob[], token: string, { postalAddress, now = new Date() }: { postalAddress: string; now?: Date }) {
   const shown = jobs.slice(0, MAX_JOBS_PER_EMAIL), more = jobs.length > MAX_JOBS_PER_EMAIL;
-  const what = describeAlert(alert), url = manageUrl(token);
-  const link = (job: BoardJob) => `${SITE}/jobs/${encodeURIComponent(job.id)}?utm_source=job-alert&utm_medium=email`;
+  const what = describeAlert(alert);
+  const link = (job: BoardJob) => `${SITE}/jobs/${encodeURIComponent(job.id)}?utm_source=email&utm_medium=email&utm_campaign=job-alert`;
   const browse = new URL(`${SITE}/jobs`);
   for (const [key, value] of [["q", alert.q], ["pay", alert.pay], ["tag", alert.tag], ["min", alert.min_pay ? String(alert.min_pay) : ""]] as const) if (value) browse.searchParams.set(key, value);
+  browse.hash = "jobs";
   const subject = oneLine(`${shown.length}${more ? "+" : ""} new UGC job${shown.length === 1 && !more ? "" : "s"}: ${shown[0] ? `${shown[0].title} at ${shown[0].company}` : what}`).slice(0, 200);
-  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#292524">${emailBrandMark()}`
-    + `<p style="color:#57534e;margin-top:20px">New since your last alert · ${escape(what)}</p>`
-    + shown.map(job => `<div style="border-top:1px solid #f1e4dc;padding:16px 0"><a href="${link(job)}" style="font-size:17px;font-weight:600;color:#1A1614">${escape(job.title)}</a>`
-      + `<div style="color:#57534e;font-size:14px;margin-top:4px">${escape(job.company)}</div>`
-      + `<div style="font-size:15px;margin-top:6px">${escape(compensationSummary(job.compensation_text, job.compensation_type))} · ${escape(PAY_LABELS[job.compensation_type] || "")}</div></div>`).join("")
-    + `<p style="border-top:1px solid #f1e4dc;padding-top:16px"><a href="${browse.href}" style="color:#be3455">${more ? "See all new matches" : "Browse these jobs on ugc.community"}</a></p>`
-    + `<p style="font-size:12px;color:#78716c">You get this ${alert.frequency} because you asked for UGC job alerts about ${escape(what)}. <a href="${url}" style="color:#78716c">Change or unsubscribe</a>.</p></div>`;
-  const text = `New since your last alert: ${what}\n\n${shown.map(job => `${job.title} at ${job.company}\n${compensationSummary(job.compensation_text, job.compensation_type)}\n${link(job)}`).join("\n\n")}\n\nAll matches: ${browse.href}\n\nChange or unsubscribe: ${url}`;
+  const featured = (job: BoardJob) => Boolean(job.featured_until && Date.parse(job.featured_until) > now.getTime());
+  const footer = alertFooter(alert, token, postalAddress);
+  const date = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const html = shell(`<tr><td style="padding:32px 36px 8px">
+${header(date)}
+<h1 style="margin:28px 0 8px;font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-0.035em">New jobs for your alert</h1>
+<p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#453D37">${escape(what)}. Every brief was reviewed before it went live.</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${shown.map(job => jobRowHtml(job, featured(job), now, link(job))).join("")}</table>
+<p style="margin:0;padding:20px 0 28px;border-top:1px solid #F4EAE5"><a href="${escape(browse.href)}" style="${buttonStyle}">${more ? "See All New Matches" : "See These Jobs"}</a></p>
+</td></tr>`, footer.html);
+  const text = `New jobs for your alert: ${what}\n\n${shown.map(job => jobRowText(job, featured(job), now, link(job))).join("\n\n")}\n\nAll matches: ${browse.href}\n\n${footer.text}`;
   return { subject, html, text };
 }
 
-export interface AlertMailer { send(message: { to: string; subject: string; html: string; text: string }): Promise<unknown> }
+export type AlertMessage = { to: string; subject: string; html: string; text: string; headers: Record<string, string>; from: typeof LIST_SENDER };
+export interface AlertMailer { send(message: AlertMessage): Promise<unknown> }
 
 /**
- * Sends the alerts that are due: daily ones a day after they last ran, weekly ones a week after. An alert with no
- * new matches is still marked as run, so it doesn't send a burst later. Run from the cron, a batch at a time.
+ * Sends the alerts that are due: daily ones a day after they last ran, weekly ones a week after. An alert with no new
+ * matches is still marked as run, so it doesn't send a burst later. Run from the cron, a batch at a time.
+ * Like the Monday email: nothing goes out without a postal address (CAN-SPAM), every email has a one-click unsubscribe
+ * header, a send refused for rate limits leaves the rest for the next run, and any other failure isn't retried.
  */
-export async function sendDueAlerts(db: D1Database, mailer: AlertMailer, secret: string, now = new Date().toISOString(), limit = 40) {
-  const at = Date.parse(now), slack = 15 * 60_000;
+export async function sendDueAlerts(db: D1Database, mailer: AlertMailer, secret: string, options: { postalAddress?: string; now?: string; limit?: number }) {
+  if (!options.postalAddress?.trim()) return { status: "no-postal-address" as const, checked: 0, sent: 0, failed: 0 };
+  const now = options.now ?? new Date().toISOString(), at = Date.parse(now), slack = 15 * 60_000;
   const dailyBefore = new Date(at - 86400_000 + slack).toISOString(), weeklyBefore = new Date(at - 7 * 86400_000 + slack).toISOString();
   const due = await db.prepare(`SELECT * FROM board_alerts WHERE confirmed_at IS NOT NULL AND unsubscribed_at IS NULL
       AND ((frequency='daily' AND last_run_at<=?) OR (frequency='weekly' AND last_run_at<=?)) ORDER BY last_run_at LIMIT ?`)
-    .bind(dailyBefore, weeklyBefore, limit).all<Alert>();
-  let sent = 0;
+    .bind(dailyBefore, weeklyBefore, options.limit ?? 40).all<Alert>();
+  let sent = 0, failed = 0;
   for (const alert of due.results) {
     const jobs = await alertMatches(db, alert, alert.last_run_at || alert.confirmed_at || now, now);
+    let delivered = false;
     if (jobs.length) {
       try {
-        await mailer.send({ to: alert.email, ...digestEmail(alert, jobs, await alertToken(secret, alert.id)) });
-        sent++;
+        const token = await alertToken(secret, alert.id);
+        await mailer.send({ to: alert.email, from: LIST_SENDER, headers: unsubscribeHeaders(alertUnsubscribeUrl(token)), ...digestEmail(alert, jobs, token, { postalAddress: options.postalAddress, now: new Date(now) }) });
+        sent++; delivered = true;
       } catch (error) {
-        // Leave it due; the next run tries again.
+        const code = (error as { code?: string } | null)?.code;
+        // Refused before acceptance: leave it due and stop, the next run picks it up.
+        if (code === "E_RATE_LIMIT_EXCEEDED" || code === "E_DAILY_LIMIT_EXCEEDED") return { status: "throttled" as const, checked: due.results.length, sent, failed };
+        // Rejected or unknown: mark it run anyway, so a bad address isn't retried every 10 minutes.
         console.error("Job alert email failed", error instanceof Error ? error.message : "unknown");
-        continue;
+        failed++;
       }
     }
-    await db.prepare("UPDATE board_alerts SET last_run_at=?, sent_count=sent_count+? WHERE id=?").bind(now, jobs.length ? 1 : 0, alert.id).run();
+    await db.prepare("UPDATE board_alerts SET last_run_at=?, sent_count=sent_count+? WHERE id=?").bind(now, delivered ? 1 : 0, alert.id).run();
   }
-  return { checked: due.results.length, sent };
+  return { status: "ok" as const, checked: due.results.length, sent, failed };
+}
+
+/** Alerts for a signed-in account's own (verified) address, for Settings › Email preferences. */
+export async function accountAlerts(db: D1Database, email: string) {
+  const { results } = await db.prepare("SELECT * FROM board_alerts WHERE email=? AND unsubscribed_at IS NULL ORDER BY created_at").bind(email.trim().toLowerCase()).all<Alert>();
+  return results.map(alert => ({ id: alert.id, label: describeAlert(alert), frequency: alert.frequency, confirmed: Boolean(alert.confirmed_at) }));
+}
+
+/** Stop an account's alert or change how often it sends. Only alerts of the account's own address. */
+export async function updateAccountAlert(db: D1Database, email: string, id: string, action: "unsubscribe" | Frequency, now = new Date().toISOString()) {
+  const owner = email.trim().toLowerCase();
+  const result = action === "unsubscribe"
+    ? await db.prepare("UPDATE board_alerts SET unsubscribed_at=? WHERE id=? AND email=? AND unsubscribed_at IS NULL").bind(now, id, owner).run()
+    : await db.prepare("UPDATE board_alerts SET frequency=? WHERE id=? AND email=? AND unsubscribed_at IS NULL").bind(action, id, owner).run();
+  return result.meta.changes > 0;
 }

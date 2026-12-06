@@ -10,7 +10,7 @@ import { boardFilterCounts, listBoardJobs } from "./search";
 import { perVideoUsd } from "./pay";
 import { postedAgo } from "./freshness";
 import { activateUpgrades, recordUpgradePayment, refundRejectedUpgrades, runAutoBumps, upgradeableJob, UpgradeUnavailable } from "./upgrades";
-import { alertToken, createAlert, digestEmail, manageAlerts, markConfirmationSent, sendDueAlerts, verifyAlertToken, type Alert } from "./alerts";
+import { alertToken, createAlert, digestEmail, manageAlerts, markConfirmationSent, sendDueAlerts, verifyAlertToken, type Alert, type AlertMessage } from "./alerts";
 import { reportJob, AUTO_PAUSE_REPORTS } from "./job-reports";
 import { isSaved, saveJob, savedJobs, unsaveJob } from "./saved";
 import { companyPage, companySlug, fillCompanySlugs } from "./companies";
@@ -160,29 +160,50 @@ test("alerts need confirmation, sign their links, and send each new job once", a
   assert.equal(await verifyAlertToken(SECRET, token.replace(/.$/, c => c === "A" ? "B" : "A")), null, "a tampered link is refused");
   assert.equal(await verifyAlertToken("other-secret", token), null);
 
-  const mail: { to: string; subject: string }[] = [];
-  const mailer = { send: async (message: { to: string; subject: string }) => { mail.push(message); } };
-  await sendDueAlerts(db, mailer, SECRET, "2026-12-03T00:00:00.000Z");
+  const mail: AlertMessage[] = [];
+  const mailer = { send: async (message: AlertMessage) => { mail.push(message); } };
+  await sendDueAlerts(db, mailer, SECRET, { postalAddress: "1 Main St", now: "2026-12-03T00:00:00.000Z" });
   assert.equal(mail.length, 0, "unconfirmed alerts send nothing");
   assert.ok(await manageAlerts(db, SECRET, token, "confirm", undefined, "2026-12-01T01:00:00.000Z"));
 
   const id = await submit("f", { title: "Lip oil reels", niches: ["parenting"] });
   await publish(id, "2026-12-01T12:00:00.000Z");
-  await sendDueAlerts(db, mailer, SECRET, "2026-12-02T02:00:00.000Z");
+  await sendDueAlerts(db, mailer, SECRET, { postalAddress: "1 Main St", now: "2026-12-02T02:00:00.000Z" });
   assert.equal(mail.length, 1);
   assert.equal(mail[0].to, "creator@example.com");
   assert.match(mail[0].subject, /Lip oil reels/);
-  await sendDueAlerts(db, mailer, SECRET, "2026-12-03T03:00:00.000Z");
+  assert.equal(mail[0].from.email, "jobs@ugc.community");
+  assert.equal(mail[0].headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
+  assert.match(mail[0].headers["List-Unsubscribe"], /^<https:\/\/ugc\.community\/api\/job-board\/alerts\/manage\?token=.+&action=unsubscribe>$/);
+  assert.ok(mail[0].html.includes("1 Main St") && mail[0].text.includes("1 Main St"), "the postal address is in the footer");
+  await sendDueAlerts(db, mailer, SECRET, { postalAddress: "1 Main St", now: "2026-12-03T03:00:00.000Z" });
   assert.equal(mail.length, 1, "the same job isn't sent twice");
 
   const signedIn = await createAlert(db, { ...input, email: "Me@Example.com".toLowerCase(), tag: "" }, { userId: "u1", email: "me@example.com" });
   assert.equal(signedIn.status, "active", "a signed-in person's own address needs no confirmation");
   assert.ok(await manageAlerts(db, SECRET, token, "unsubscribe_all"));
-  await sendDueAlerts(db, mailer, SECRET, "2026-12-10T00:00:00.000Z");
+  await sendDueAlerts(db, mailer, SECRET, { postalAddress: "1 Main St", now: "2026-12-10T00:00:00.000Z" });
   assert.ok(mail.every(message => message.to !== "creator@example.com" || message === mail[0]), "unsubscribed alerts stop");
 
-  const digest = digestEmail({ ...alert, q: "<script>" }, [{ id: "j1", title: "A & B", company: "C", compensation_text: "USD 1", compensation_type: "cash" } as BoardJob], token);
+  const digest = digestEmail({ ...alert, q: "<script>" }, [{ id: "j1", title: "A & B", company: "C", compensation_text: "USD 1", compensation_type: "cash" } as BoardJob], token, { postalAddress: "1 Main St" });
   assert.ok(!digest.html.includes("<script>") && digest.html.includes("A &amp; B") && digest.html.includes(encodeURIComponent(token)));
+});
+
+test("alert emails wait for a postal address, stop on rate limits, and never retry a rejected send", async () => {
+  const id = await submit("alert-mail", { title: "Serum reels", niches: ["beauty"] });
+  await publish(id, "2026-12-01T12:00:00.000Z");
+  const input = { email: "beauty@example.com", q: "", pay: "" as const, tag: "beauty" as const, minPay: null, frequency: "daily" as const };
+  const own = await createAlert(db, input, { userId: "u-beauty", email: "beauty@example.com" }, "2026-12-01T00:00:00.000Z");
+  assert.equal(own.status, "active");
+  const ok = { send: async () => "x" };
+  assert.deepEqual(await sendDueAlerts(db, ok, SECRET, { postalAddress: "", now: "2026-12-02T02:00:00.000Z" }), { status: "no-postal-address", checked: 0, sent: 0, failed: 0 });
+  const fail = (code: string) => ({ send: async () => { throw Object.assign(new Error("no"), { code }); } });
+  const throttled = await sendDueAlerts(db, fail("E_RATE_LIMIT_EXCEEDED"), SECRET, { postalAddress: "1 Main St", now: "2026-12-02T02:00:00.000Z" });
+  assert.equal(throttled.status, "throttled");
+  const rejected = await sendDueAlerts(db, fail("E_RECIPIENT_SUPPRESSED"), SECRET, { postalAddress: "1 Main St", now: "2026-12-02T02:10:00.000Z" });
+  assert.equal(rejected.failed, 1);
+  const later = await sendDueAlerts(db, ok, SECRET, { postalAddress: "1 Main St", now: "2026-12-02T02:20:00.000Z" });
+  assert.equal(later.checked, 0, "a rejected alert waits for its next day instead of retrying every run");
 });
 
 test("reports count once per reporter and send a listing back to review after three", async () => {

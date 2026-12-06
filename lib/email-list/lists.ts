@@ -3,5 +3,5 @@
 export const EMAIL_LISTS = ["jobs", "creators"] as const;
 export type EmailList = (typeof EMAIL_LISTS)[number];
 /** Where a sign-up happened. Stored on the row and sent to analytics, never with the address. */
-export const EMAIL_SOURCES = ["feed", "hero", "empty", "job", "guide", "applied", "posted", "profile", "settings", "resubscribe"] as const;
+export const EMAIL_SOURCES = ["feed", "hero", "empty", "job", "guide", "applied", "posted", "profile", "settings", "resubscribe", "alert"] as const;
 export type EmailSource = (typeof EMAIL_SOURCES)[number];
