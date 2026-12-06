@@ -71,12 +71,12 @@ function TutorialCard({ tutorial }: { tutorial: TutorialMeta }) {
             {tutorial.description}
           </p>
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1 text-xs text-warm-gray-400">
+            <span className="inline-flex items-center gap-1 text-xs text-warm-gray-500">
               <Clock size={12} />
               {tutorial.estimatedReadTime}
             </span>
             <span className="text-xs text-warm-gray-300">·</span>
-            <span className="text-xs text-warm-gray-400">
+            <span className="text-xs text-warm-gray-500">
               {tutorial.category}
             </span>
           </div>
@@ -109,6 +109,7 @@ export default function TutorialsPage() {
     <div className="relative min-h-screen overflow-hidden bg-warm-white">
       <Navbar />
       <div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
+      <main>
 
       {/* Hero section */}
       <section className="pt-10 pb-16 sm:pt-14 sm:pb-20">
@@ -164,7 +165,7 @@ export default function TutorialsPage() {
                     <h2 className="text-lg font-semibold text-warm-gray-900 font-[family-name:var(--font-body)]">
                       {group.name}
                     </h2>
-                    <span className="text-xs text-warm-gray-400 bg-warm-gray-100 px-2 py-0.5 rounded-full">
+                    <span className="text-xs text-warm-gray-600 bg-warm-gray-100 px-2 py-0.5 rounded-full">
                       {group.tutorials.length}{" "}
                       {group.tutorials.length === 1 ? "guide" : "guides"}
                     </span>
@@ -196,6 +197,8 @@ export default function TutorialsPage() {
           </div>
         </div>
       </section>
+
+      </main>
 
       <Footer />
     </div>
