@@ -26,7 +26,7 @@ export function JobTable({ jobs, sort = "", sortUrl }: { jobs: BoardJob[]; sort?
     : <span className={className}>{label}</span>;
   return (
     <div>
-      <div className="hidden gap-6 border-b border-field-line bg-warm-white px-5 py-2.5 text-xs text-warm-gray-600 md:flex">
+      <div data-feed-nav className="hidden gap-6 border-b border-field-line bg-warm-white px-5 py-2.5 text-xs text-warm-gray-600 md:flex">
         <span className="flex-1">Brief</span><span className="w-[260px]">{header("Pay", "pay")}</span><span className="w-28 text-right">{header("Closes", "closing", "justify-end")}</span>
       </div>
       <ul aria-label={`UGC opportunities, ${SORT_LABELS[sort].toLowerCase()}`}>
