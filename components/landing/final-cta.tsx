@@ -8,7 +8,7 @@ export function FinalCTA() {
     <section className="relative z-[1] py-32">
       <div className="container">
         <motion.div
-          className="bg-gradient-to-br from-sun via-coral to-rose rounded-[--radius-2xl] p-8 sm:p-16 text-center shadow-glow"
+          className="bg-gradient-to-br from-sun via-coral to-rose rounded-[12px] p-8 sm:p-16 text-center shadow-glow"
           initial={{ opacity: 0, scale: 0.95 }}
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}

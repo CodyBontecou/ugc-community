@@ -20,7 +20,7 @@ export default async function DashboardLayout({
 
   // Check user status to block suspended/banned users
   const user = await db
-    .select({ status: users.status })
+    .select({ status: users.status, role: users.role, roleChosenAt: users.roleChosenAt })
     .from(users)
     .where(eq(users.id, session.user.id))
     .limit(1);
@@ -32,22 +32,19 @@ export default async function DashboardLayout({
   }
 
   const userIsAdmin = isAdmin(session.user.email);
+  // Nav follows the dashboard the user picked; until they pick, it shows both sides.
+  const navRole = user[0]?.roleChosenAt && (user[0].role === "creator" || user[0].role === "brand") ? user[0].role : null;
 
   return (
-    <div className="min-h-dvh bg-warm-gray-50">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-sm border-b border-warm-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center gap-3 h-14">
-            <BrandLink className="hover:text-coral transition-colors" />
-
-            <DashboardNav user={session.user} isAdmin={userIsAdmin} />
-          </div>
+    <div className="min-h-dvh bg-warm-white">
+      <header className="sticky top-0 z-30 border-b border-field-line bg-surface pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-6 px-4 sm:px-6 md:h-16">
+          <BrandLink iconSize={28} className="text-[15px] tracking-[-0.01em]" />
+          <DashboardNav user={session.user} isAdmin={userIsAdmin} role={navRole} />
         </div>
       </header>
-
-      {/* Main content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:pt-8">
+      <div aria-hidden="true" className="h-0.5 sunset-fill" />
+      <main className="mx-auto max-w-[1200px] px-4 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] pt-8 sm:px-6 sm:pt-10">
         {children}
       </main>
     </div>

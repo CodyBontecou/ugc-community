@@ -1,13 +1,17 @@
 import { getServerSession } from "@/lib/auth/session";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { PosterDashboard, type PosterStats } from "@/components/dashboard/poster-dashboard";
+import { postingReport } from "@/lib/analytics/postings";
+import { RoleChooser } from "@/components/dashboard/role-choice";
 import { boardBindings } from "@/lib/job-board/access";
 import { getCreatorProfile } from "@/lib/job-board/profiles";
 import { listCreatorApplications, type ApplicationHistoryEntry } from "@/lib/job-board/application-history";
+import { dashboardRole, posterSummary, type DashboardRoleState, type PosterSummary } from "@/lib/job-board/dashboard-role";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Your job search — ugc.community",
-  description: "Manage your creator profile and email applications.",
+  title: "Dashboard — ugc.community",
+  description: "Manage your creator profile, applications and job postings.",
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";
@@ -15,22 +19,42 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const session = await getServerSession();
   if (!session) return null;
-  let profile: Awaited<ReturnType<typeof getCreatorProfile>> = null;
-  let profileSaved: boolean | null = null;
-  let applications: ApplicationHistoryEntry[] | null = null;
+  const firstName = (session.user.name || "").trim().split(/\s+/)[0] || "there";
+
+  let JOB_BOARD;
+  // If the role can't be read, fall back to the creator dashboard rather than asking again.
+  let role: DashboardRoleState = { role: "creator", source: "inferred" };
   try {
-    const { JOB_BOARD } = await boardBindings();
+    JOB_BOARD = (await boardBindings()).JOB_BOARD;
+    role = await dashboardRole(JOB_BOARD, session.user.id);
+  } catch (error) {
+    console.error("Reading dashboard role failed", error);
+  }
+
+  if (role.role === null) return <RoleChooser firstName={firstName} />;
+
+  if (role.role === "brand") {
+    let summary: PosterSummary | null = null, stats: PosterStats = null;
+    if (JOB_BOARD) {
+      const [summaryResult, reportResult] = await Promise.allSettled([posterSummary(JOB_BOARD, session.user.id), postingReport(JOB_BOARD, session.user.id, { days: 30 })]);
+      if (summaryResult.status === "fulfilled") summary = summaryResult.value;
+      else console.error("Loading poster summary failed", summaryResult.reason);
+      // Analytics are a bonus here: if they fail, the dashboard still shows the listings.
+      if (reportResult.status === "fulfilled") stats = { clicks: reportResult.value.current.clicks, byJob: Object.fromEntries(reportResult.value.jobs.map(job => [job.id, { views: job.briefs, clicks: job.clicks }])) };
+      else console.error("Loading posting analytics failed", reportResult.reason);
+    }
+    return <PosterDashboard firstName={firstName} summary={summary} stats={stats} />;
+  }
+
+  let profile: Awaited<ReturnType<typeof getCreatorProfile>> | undefined;
+  let applications: ApplicationHistoryEntry[] | null = null;
+  if (JOB_BOARD) {
     const [profileResult, historyResult] = await Promise.allSettled([
       getCreatorProfile(JOB_BOARD, session.user.id),
       listCreatorApplications(JOB_BOARD, session.user.id),
     ]);
-    if (profileResult.status === "fulfilled") {
-      profile = profileResult.value;
-      profileSaved = Boolean(profile);
-    }
+    if (profileResult.status === "fulfilled") profile = profileResult.value;
     if (historyResult.status === "fulfilled") applications = historyResult.value;
-  } catch {
-    // Keep navigation usable and show truthful unavailable states.
   }
-  return <DashboardShell userName={session.user.name || "Creator"} profileSaved={profileSaved} profileShareId={profile?.shareId} applications={applications} />;
+  return <DashboardShell userName={session.user.name || ""} profile={profile} applications={applications} />;
 }

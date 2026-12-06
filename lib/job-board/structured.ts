@@ -5,6 +5,7 @@ import {
   CURRENCIES, PAY_UNITS, PAY_UNIT_LABELS, PLATFORMS, PLATFORM_LABELS, POSTED_FROM, POSTED_FROM_LABELS,
   SUBMIT_PAY_TYPES, USAGE_DURATIONS, USAGE_DURATION_LABELS, VIDEO_PERIODS, VIDEO_PERIOD_LABELS,
 } from "./structured-terms";
+import { MAX_NICHES, NICHES } from "./tags";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const notes = z.string().trim().max(1000).default("");
@@ -18,6 +19,7 @@ export const structuredSubmissionSchema = z.object({
   companyWebsite: link("Enter your brand's website, starting with https://"),
   title: text(200),
   description: text(12_000),
+  niches: z.array(z.enum(NICHES)).min(1, "Choose your brand's niche").max(MAX_NICHES, `Choose up to ${MAX_NICHES} niches`),
   pay: z.object({
     type: z.enum(SUBMIT_PAY_TYPES),
     amount: money.nullable().default(null),

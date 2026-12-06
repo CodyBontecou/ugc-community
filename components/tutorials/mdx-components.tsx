@@ -56,7 +56,7 @@ export function Callout({
   const style = calloutStyles[variant];
   return (
     <div
-      className={`${style.bg} ${style.border} border rounded-[--radius-md] p-4 my-6`}
+      className={`${style.bg} ${style.border} border rounded-[8px] p-4 my-6`}
     >
       <div className="flex items-start gap-3">
         <div className="mt-0.5">{style.icon}</div>
@@ -92,7 +92,7 @@ export function ChecklistItem({
   return (
     <label
       role="listitem"
-      className="group flex items-start gap-3 p-3 rounded-[--radius-md] border cursor-pointer transition-all select-none bg-surface border-warm-gray-200 hover:border-warm-gray-300 has-checked:bg-emerald-50/40 has-checked:border-emerald-200/60"
+      className="group flex items-start gap-3 p-3 rounded-[8px] border cursor-pointer transition-all select-none bg-surface border-warm-gray-200 hover:border-warm-gray-300 has-checked:bg-emerald-50/40 has-checked:border-emerald-200/60"
     >
       <input type="checkbox" className="peer sr-only" />
       <div className="w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 mt-0.5 transition-all border-warm-gray-300 peer-checked:bg-emerald-500 peer-checked:border-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-300">
@@ -142,7 +142,7 @@ export function CodeBlock({
   language?: string;
 }) {
   return (
-    <div className="relative group my-6 rounded-[--radius-md] overflow-hidden border border-warm-gray-200">
+    <div className="relative group my-6 rounded-[8px] overflow-hidden border border-warm-gray-200">
       {language && (
         <div className="bg-warm-gray-100 px-4 py-1.5 text-xs font-mono text-warm-gray-500 border-b border-warm-gray-200">
           {language}
@@ -174,7 +174,7 @@ export function Highlight({
   children: ReactNode;
 }) {
   return (
-    <div className="bg-gradient-to-br from-coral/5 to-rose/5 border border-coral/15 rounded-[--radius-md] p-4 my-4">
+    <div className="bg-gradient-to-br from-coral/5 to-rose/5 border border-coral/15 rounded-[8px] p-4 my-4">
       <div className="flex items-center gap-2 mb-1">
         {emoji && <span className="text-lg">{emoji}</span>}
         <span className="text-sm font-semibold text-warm-gray-900">

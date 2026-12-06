@@ -21,6 +21,14 @@ function start() {
   window.addEventListener("storage", () => void update());
   void update();
   void resolveRegion(); // Answers once per tab, then fires analytics-consent, which calls update().
+  // The feed's filter menus are <details>: close the others when one opens, and all of them on Escape or an outside click.
+  const menus = () => document.querySelectorAll<HTMLDetailsElement>("details[data-menu][open]");
+  document.addEventListener("click", event => menus().forEach(menu => { if (!menu.contains(event.target as Node)) menu.open = false; }));
+  document.addEventListener("keydown", event => { if (event.key === "Escape") menus().forEach(menu => { menu.open = false; menu.querySelector("summary")?.focus(); }); });
+  // The job feed's filters, sort and pages swap the feed in place instead of reloading the page.
+  if (document.querySelector("#jobs")) void import("./feed-enhance").then(({ installFeedFiltering }) => installFeedFiltering(() => void update()));
+  // The Monday jobs sign-up posts as a plain form until this loads, then stays on the page.
+  if (document.querySelector("form[data-email-signup]")) void import("../email-list/enhance").then(({ installEmailSignups }) => installEmailSignups());
   if (document.cookie.split(";").some(c => /^(?:__Secure-)?better-auth\.session_token=/.test(c.trim()))) {
     void fetch("/api/auth/get-session", { credentials: "same-origin", cache: "no-store" }).then(r => r.ok ? r.json() : null).then(session => {
       const link = document.querySelector<HTMLAnchorElement>("#public-account");

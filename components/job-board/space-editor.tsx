@@ -110,8 +110,8 @@ export function SpaceEditor({ initial, initialUploads, name }: { initial: Creato
   }
 
   const fileButton = "inline-flex min-h-11 cursor-pointer items-center rounded-full border-[1.5px] border-field-line px-4 text-sm font-semibold text-warm-gray-800 hover:bg-peach-100 focus-within:ring-4 focus-within:ring-coral/25";
-  return <details open={Boolean(initial)} className="group rounded-[28px] border border-peach-200 bg-surface shadow-warm">
-    <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-[28px] px-5 py-4 sm:px-8 [&::-webkit-details-marker]:hidden">
+  return <details open={Boolean(initial)} className="group rounded-[12px] border border-peach-200 bg-surface shadow-warm">
+    <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-[12px] px-5 py-4 sm:px-8 [&::-webkit-details-marker]:hidden">
       <span><span className="block text-xl font-semibold text-warm-gray-900">Custom HTML &amp; CSS</span><span className="block text-sm text-warm-gray-600">Optional, for technical creators: build your own section under your profile, MySpace style.</span></span>
       <span aria-hidden="true" className="text-2xl text-warm-gray-600 transition-transform group-open:rotate-45">+</span>
     </summary>
@@ -174,13 +174,13 @@ export function SpaceEditor({ initial, initialUploads, name }: { initial: Creato
       {notice && <p role="status" className="rounded-2xl bg-[#EFFAF4] px-4 py-3 text-sm font-medium text-[#1F5A3D]">{notice}</p>}
 
       <div className="flex flex-wrap gap-3">
-        <button type="button" onClick={() => request("PUT")} disabled={busy || tooBig || !html.trim() || !dirty} className="primary-action inline-flex min-h-12 items-center rounded-full px-7 font-semibold shadow-[0_10px_26px_rgba(255,107,149,0.3)] disabled:opacity-50">{busy ? "Saving…" : saved ? "Save space" : "Add to my profile"}</button>
+        <button type="button" onClick={() => request("PUT")} disabled={busy || tooBig || !html.trim() || !dirty} className="primary-action inline-flex min-h-12 items-center rounded-full px-7 font-semibold shadow-[0_10px_26px_rgba(255,107,149,0.3)] dark:shadow-none disabled:opacity-50">{busy ? "Saving…" : saved ? "Save space" : "Add to my profile"}</button>
         {saved && <button type="button" onClick={() => request("DELETE")} disabled={busy} className="inline-flex min-h-12 items-center rounded-full border-[1.5px] border-field-line px-6 font-semibold text-warm-gray-800 disabled:opacity-50">Remove space</button>}
       </div>
 
       <div className="space-y-3">
         <p className="flex items-center gap-2 text-[13px] font-semibold text-warm-gray-600"><span aria-hidden="true" className="size-2 rounded-full bg-sun" />Live preview · the same sandbox and width brands see</p>
-        <div className="rounded-[24px] bg-warm-gray-100 p-3 sm:p-4"><div className="mx-auto max-w-[1136px]"><CustomSpaceFrame title={`Preview of ${name || "your"} space`} html={resolveUploads(html, uploads)} css={resolveUploads(css, uploads)} videos={saved?.videos} /></div></div>
+        <div className="rounded-[12px] bg-warm-gray-100 p-3 sm:p-4"><div className="mx-auto max-w-[1136px]"><CustomSpaceFrame title={`Preview of ${name || "your"} space`} html={resolveUploads(html, uploads)} css={resolveUploads(css, uploads)} videos={saved?.videos} /></div></div>
       </div>
     </div>
   </details>;

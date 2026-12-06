@@ -16,7 +16,7 @@ better-auth (`lib/auth/index.ts`) uses Drizzle with the `sqlite` provider on the
 ### Adding new fields or tables
 
 1. Write the next migration by hand in the database's folder, e.g. `migrations/job-board/0008_descriptive_name.sql`. For auth tables, update `lib/auth/schema.ts` to match.
-2. Apply it to production: `pnpm db:jobs:migrate` (or `pnpm db:creators:migrate`).
+2. Merge it. The Deploy workflow (`.github/workflows/deploy.yml`) applies pending migrations to both production databases before it deploys the new code, so a migration must also work with the code that is live until then: add tables and columns, and drop or rename only after nothing uses them. `pnpm db:jobs:migrate` / `pnpm db:creators:migrate` still apply them by hand. Staging is separate: `--env staging`.
 
 ### Migration naming convention
 

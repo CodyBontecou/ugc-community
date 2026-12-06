@@ -3,6 +3,7 @@ import { EmailDeliveryError } from "@/lib/email/delivery";
 import type { D1Database } from "@/cloudflare-env";
 import { VISIBLE, visibleBindings } from "./search";
 import { getCreatorProfile, type CreatorProfile } from "./profiles";
+import { DAILY_APPLICATION_LIMIT } from "./apply-state";
 export const applicationSchema = z.object({
   message: z.string().trim().min(20, "Add a short message explaining your fit (at least 20 characters)").max(3000),
   consent: z.literal(true, { error: "Confirm that you want to share your profile and email with this employer" }),
@@ -29,11 +30,11 @@ export async function submitApplication(db: D1Database, user: { id: string; emai
   await db.prepare(`INSERT OR IGNORE INTO board_applications
     (id, job_id, user_id, recipient, reply_email, job_title, company, profile_json, message, status, created_at)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?
-    WHERE (SELECT COUNT(*) FROM board_applications WHERE user_id=? AND created_at>=?) < 10`)
+    WHERE (SELECT COUNT(*) FROM board_applications WHERE user_id=? AND created_at>=?) < ${DAILY_APPLICATION_LIMIT}`)
     .bind(crypto.randomUUID(), jobId, user.id, job.application_email, user.email, job.title, job.company,
       JSON.stringify(saved.profile), input.message, now, user.id, new Date(Date.now() - 86400_000).toISOString()).run();
   const application = await db.prepare("SELECT * FROM board_applications WHERE job_id=? AND user_id=?").bind(jobId, user.id).first<Application>();
-  if (!application) throw new ApplicationError("You have reached the daily limit of 10 applications", 429);
+  if (!application) throw new ApplicationError(`You have reached the daily limit of ${DAILY_APPLICATION_LIMIT} applications`, 429);
   if (application.status === "sent") return application;
   if (application.recipient !== job.application_email) throw new ApplicationError("The application destination changed. Please contact support before retrying.", 409);
   if (application.status === "sending") {

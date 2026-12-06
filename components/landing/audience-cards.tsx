@@ -3,26 +3,26 @@ import Link from "@/components/public/link";
 // Two calls to action under the feed: creators set up quick apply, brands post a brief.
 export function AudienceCards() {
   return (
-    <section aria-label="Get started" className="relative z-[1] pt-4">
-      <div className="container grid max-w-6xl gap-5 md:grid-cols-2">
-        <div className="sunset-wash flex flex-col items-start gap-2.5 rounded-[28px] p-3.5 pb-7 sm:p-4 sm:pb-8">
+    <section aria-label="Get started" className="relative z-[1] mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-px overflow-hidden rounded-[12px] border border-field-line bg-field-line">
+        <div className="sunset-wash p-3 pb-8">
           {/* eslint-disable-next-line @next/next/no-img-element -- Static public asset; the Worker HTML has no image optimizer. */}
-          <img src="/images/landing/creators-makeup-review.webp" alt="Two creators filming a makeup review with a phone on a ring light" width={1120} height={500} loading="lazy" decoding="async" className="mb-3 h-44 w-full rounded-[20px] border-4 border-surface/70 object-cover sm:h-56" />
-          <div className="flex w-full flex-1 flex-col items-start gap-2.5 px-3 sm:px-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ember-deep">For creators</p>
-            <h2 className="text-[clamp(1.9rem,3.4vw,2.5rem)] leading-[1.05]">Apply in one tap with a quick-apply profile.</h2>
-            <p className="mb-2 text-warm-gray-700">Save your headline, bio and work links once. Send them with any job that accepts email applications.</p>
-            <Link prefetch={false} href="/apply-profile" className="mt-auto inline-flex min-h-12 items-center rounded-full bg-ink px-6 font-semibold text-on-ink hover:bg-ink-hover">Create your profile</Link>
+          <img src="/images/landing/creators-makeup-review.webp" alt="Two creators filming a makeup review with a phone on a ring light" width={1120} height={500} loading="lazy" decoding="async" className="mb-6 h-44 w-full rounded-[8px] object-cover sm:h-[220px]" />
+          <div className="px-2 sm:px-5">
+            <p className="mb-4 font-mono text-xs text-[#7A3412] dark:text-[#FFC9A8]">FOR CREATORS</p>
+            <h2 className="mb-2 text-2xl tracking-[-0.03em] text-[#1A1614] dark:text-warm-gray-900">Apply in one tap with a quick-apply profile.</h2>
+            <p className="mb-6 text-[15px] text-[#625850] dark:text-warm-gray-700">Save your headline, bio and work links once. Send them with any job that accepts email applications.</p>
+            <Link prefetch={false} href="/apply-profile" className="inline-flex h-10 items-center rounded-[6px] bg-[#1A1614] px-4 text-sm font-medium text-white hover:bg-[#453D37] dark:bg-[#EDEDED] dark:text-[#0A0A0A] dark:hover:bg-[#EADFD7]">Create Your Profile</Link>
           </div>
         </div>
-        <div className="flex flex-col items-start gap-2.5 rounded-[28px] border border-peach-200 bg-surface p-3.5 pb-7 sm:p-4 sm:pb-8">
+        <div className="bg-surface p-3 pb-8">
           {/* eslint-disable-next-line @next/next/no-img-element -- Static public asset. */}
-          <img src="/images/landing/phone-tripod-shoot.webp" alt="A phone on a small tripod filming a creator at a table" width={1120} height={500} loading="lazy" decoding="async" className="mb-3 h-44 w-full rounded-[20px] object-cover sm:h-56" />
-          <div className="flex w-full flex-1 flex-col items-start gap-2.5 px-3 sm:px-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-clay">For brands</p>
-            <h2 className="text-[clamp(1.9rem,3.4vw,2.5rem)] leading-[1.05]">Post a brief in three short steps.</h2>
-            <p className="mb-2 text-warm-gray-700">Free to post. We review it, then creators see it in the feed. Feature it to pin it to the top.</p>
-            <Link prefetch={false} href="/post-job" className="primary-action mt-auto inline-flex min-h-12 items-center rounded-full px-6 font-semibold">Post a free job</Link>
+          <img src="/images/landing/phone-tripod-shoot.webp" alt="A phone on a small tripod filming a creator at a table" width={1120} height={500} loading="lazy" decoding="async" className="mb-6 h-44 w-full rounded-[8px] object-cover sm:h-[220px]" />
+          <div className="px-2 sm:px-5">
+            <p className="mb-4 font-mono text-xs text-warm-gray-600">FOR BRANDS</p>
+            <h2 className="mb-2 text-2xl tracking-[-0.03em]">Post a brief in three short steps.</h2>
+            <p className="mb-6 text-[15px] text-warm-gray-600">Free to post. We review it, then creators see it in the feed. Feature it to pin it to the top.</p>
+            <Link prefetch={false} href="/post-job" className="inline-flex h-10 items-center rounded-[6px] border border-field-line bg-surface px-4 text-sm font-medium text-warm-gray-900 hover:bg-peach-100">Post a Free Job</Link>
           </div>
         </div>
       </div>

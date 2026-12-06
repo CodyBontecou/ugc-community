@@ -7,6 +7,19 @@ import { appHandler } from "./.open-next/lazy/next-loader.js";
 interface ScheduledEnv extends CloudflareEnv {
   STRIPE_SECRET_KEY?: string;
   OPENROUTER_API_KEY?: string;
+  /** The postal address CAN-SPAM requires in list email. The Monday email doesn't send until it is set. */
+  EMAIL_POSTAL_ADDRESS?: string;
+  BETTER_AUTH_SECRET?: string;
+  // Social channels (lib/job-board/social.ts): each is on when its secrets are set.
+  DISCORD_JOBS_WEBHOOK_URL?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHANNEL_ID?: string;
+  BLUESKY_HANDLE?: string;
+  BLUESKY_APP_PASSWORD?: string;
+  X_API_KEY?: string;
+  X_API_SECRET?: string;
+  X_ACCESS_TOKEN?: string;
+  X_ACCESS_TOKEN_SECRET?: string;
 }
 
 interface ScheduledEventLike {
@@ -45,11 +58,42 @@ const worker = {
       if (env.STRIPE_SECRET_KEY) {
         const { refundRejectedFeatured } = await import("./lib/job-board/featured");
         await refundRejectedFeatured(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Featured refund sweep failed", error));
+        const { refundUnusableUpgrades } = await import("./lib/job-board/upgrades");
+        await refundUnusableUpgrades(env.JOB_BOARD, env.STRIPE_SECRET_KEY).catch(error => console.error("Upgrade refund sweep failed", error));
       }
+      // Auto-bumped listings go back to the top of the newest jobs once a week.
+      const { runAutoBumps } = await import("./lib/job-board/upgrades");
+      await runAutoBumps(env.JOB_BOARD).catch(error => console.error("Auto-bump sweep failed", error));
+      // Company pages for listings saved before company slugs existed.
+      const { fillCompanySlugs } = await import("./lib/job-board/companies");
+      await fillCompanySlugs(env.JOB_BOARD).catch(error => console.error("Company slug backfill failed", error));
+      // Tags and per-video pay for listings saved without structured terms, read from their text.
+      const { fillInferredTerms } = await import("./lib/job-board/infer");
+      await fillInferredTerms(env.JOB_BOARD).catch(error => console.error("Inferred terms backfill failed", error));
+      // Daily and weekly job alert emails. Like the Monday email, they don't send until EMAIL_POSTAL_ADDRESS is set.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueAlerts }, { deliverEmail }] = await Promise.all([import("./lib/job-board/alerts"), import("./lib/email/delivery")]);
+        await sendDueAlerts(env.JOB_BOARD, { send: message => deliverEmail(env.EMAIL!, message) }, env.BETTER_AUTH_SECRET, { postalAddress: env.EMAIL_POSTAL_ADDRESS })
+          .then(result => { if (result.sent || result.failed || result.status === "throttled") console.log("Job alerts", result); })
+          .catch(error => console.error("Job alert sweep failed", error));
+      }
+      // New listings to the social channels that are configured.
+      const { postNewListings } = await import("./lib/job-board/social");
+      await postNewListings(env.JOB_BOARD, env).catch(error => console.error("Social post sweep failed", error));
       // Shadow decision-model scores for listings the submit request didn't score (failed or before the key was set).
       if (env.OPENROUTER_API_KEY) {
         const { jevDecider, sweepListingScores } = await import("./lib/job-board/decision-shadow");
         await sweepListingScores(env.JOB_BOARD, jevDecider(env.OPENROUTER_API_KEY)).catch(error => console.error("Decision shadow sweep failed", error));
+      }
+      // Monday jobs email: a batch per run during the Monday window, until every confirmed subscriber has this week's.
+      const { currentEdition } = await import("./lib/email-list/digest");
+      if (currentEdition() && env.EMAIL) {
+        const [{ sendDigestBatch }, { deliverEmail }] = await Promise.all([import("./lib/email-list/digest"), import("./lib/email/delivery")]);
+        for (const list of ["jobs", "creators"] as const) {
+          await sendDigestBatch(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { list, postalAddress: env.EMAIL_POSTAL_ADDRESS })
+            .then(result => { if (result.status !== "outside-window") console.log("Monday email", list, result); })
+            .catch(error => console.error("Monday email failed", list, error));
+        }
       }
       return;
     }

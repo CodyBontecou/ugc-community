@@ -10,25 +10,18 @@ const questions = [
 
 export function FAQ() {
   return (
-    <section id="faq" className="relative z-[1] scroll-mt-28 py-16 sm:py-24">
-      <div className="container max-w-6xl">
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-14">
-          <div>
-            <span className="mb-4 inline-block rounded-full bg-butter-soft px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-amber-deep">FAQ</span>
-            <h2 className="text-[clamp(2.4rem,5vw,3.4rem)] leading-none">A few things <em className="gradient-text">to know.</em></h2>
-          </div>
-          <div className="border-b border-peach-300/60">
-            {questions.map((item, index) => (
-              <details key={item.question} name="faq" open={index === 0} className="group border-t border-peach-300/60 py-5">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-semibold text-warm-gray-900 [&::-webkit-details-marker]:hidden">
-                  {item.question}
-                  <Plus size={18} aria-hidden="true" className="shrink-0 text-clay transition-transform group-open:rotate-45" />
-                </summary>
-                <p className="mt-2 max-w-2xl leading-relaxed text-warm-gray-600">{item.answer}</p>
-              </details>
-            ))}
-          </div>
-        </div>
+    <section id="faq" className="relative z-[1] mx-auto flex max-w-[1200px] scroll-mt-20 flex-wrap gap-10 px-4 pb-20 pt-6 sm:px-6 sm:pb-[88px]">
+      <h2 className="flex-[1_1_280px] text-[32px]">A few things to know</h2>
+      <div className="min-w-0 flex-[999_1_560px] border-t border-field-line">
+        {questions.map((item, index) => (
+          <details key={item.question} name="faq" open={index === 0} className="group border-b border-field-line py-[18px]">
+            <summary className="flex min-h-6 cursor-pointer list-none items-center justify-between gap-4 text-base font-medium text-warm-gray-900 [&::-webkit-details-marker]:hidden">
+              {item.question}
+              <Plus size={16} aria-hidden="true" className="shrink-0 text-warm-gray-500 transition-transform group-open:rotate-45" />
+            </summary>
+            <p className="mt-3 max-w-[620px] text-[15px] leading-[1.6] text-warm-gray-600">{item.answer}</p>
+          </details>
+        ))}
       </div>
     </section>
   );

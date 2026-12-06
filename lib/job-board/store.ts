@@ -1,9 +1,13 @@
 import { featuredUntil } from "./featured-terms";
 import type { D1Database } from "@/cloudflare-env";
 import { safeLink, submissionSchema, type BoardJob, type Submission } from "./model";
+import { companySlug } from "./companies";
+import { perVideoUsd, storedPayTerms } from "./pay";
+import { normalizeTags, submissionTags, type Tag } from "./tags";
+import { activateUpgrades } from "./upgrades";
 import { baseDomain, checkApplicationLink, reviewFlags, stripReferral, toStoredSubmission, type LinkCheck, type ReviewFlag, type StructuredSubmission } from "./structured";
 
-export interface SubmissionExtras { companyWebsite: string; terms: unknown; flags: ReviewFlag[]; applicantCountries?: string[] | null }
+export interface SubmissionExtras { companyWebsite: string; terms: unknown; flags: ReviewFlag[]; applicantCountries?: string[] | null; tags?: Tag[]; payPerVideoUsd?: number | null }
 
 export async function submitDirectJob(db: D1Database, input: Submission, user: { id: string; email: string }, extras?: SubmissionExtras) {
   const data = submissionSchema.parse(input);
@@ -13,15 +17,17 @@ export async function submitDirectJob(db: D1Database, input: Submission, user: {
   const saved = await db.prepare(`INSERT INTO board_jobs
     (id, company, title, description, compensation_type, compensation_text, cash_amount, deliverables, eligibility,
       usage_rights, application_url, application_email, closing_at, submitter_user_id, submitter_email, created_at, updated_at,
-      company_website, submission_terms, review_flags, applicant_countries)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      company_website, submission_terms, review_flags, applicant_countries, company_slug, pay_per_video_usd)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     WHERE (SELECT COUNT(*) FROM board_jobs WHERE submitter_user_id=? AND created_at>=?) < 5`)
     .bind(id, data.company, data.title, data.description, data.compensationType, data.compensationText, data.cashAmount, data.deliverables,
       data.eligibility, data.usageRights, data.applicationUrl, data.applicationEmail || null, data.closingAt, user.id, user.email, now, now,
       extras?.companyWebsite ?? null, extras ? JSON.stringify(extras.terms) : null, JSON.stringify(extras?.flags ?? []),
       extras?.applicantCountries?.length ? JSON.stringify(extras.applicantCountries) : null,
+      companySlug(data.company) ?? "", extras?.payPerVideoUsd ?? null,
       user.id, new Date(Date.now() - 86400_000).toISOString()).run();
   if (!saved.meta.changes) throw new Error("Daily submission limit reached");
+  if (extras?.tags?.length) await setJobTags(db, id, extras.tags);
   return id;
 }
 
@@ -42,7 +48,24 @@ export async function submitStructuredJob(db: D1Database, input: StructuredSubmi
   const flags = reviewFlags(input, { removedParams: removed, link, priorSubmissions: await priorSubmissionCount(db, user.id, input.companyWebsite) });
   const { contactEmail: _contact, applicationEmail: _apply, ...terms } = input;
   const applicantCountries = input.eligibility.worldwide ? null : input.eligibility.countries;
-  return submitDirectJob(db, toStoredSubmission(input, url), user, { companyWebsite: new URL(input.companyWebsite).href, terms, flags, applicantCountries });
+  const tags = submissionTags({ platforms: input.deliverables.platforms, niches: input.niches, worldwide: input.eligibility.worldwide });
+  const payPerVideoUsd = perVideoUsd(input.pay.type, input.pay.amount, { unit: input.pay.unit, currency: input.pay.currency, per: input.deliverables.per, videos: input.deliverables.videos });
+  return submitDirectJob(db, toStoredSubmission(input, url), user, { companyWebsite: new URL(input.companyWebsite).href, terms, flags, applicantCountries, tags, payPerVideoUsd });
+}
+
+/** Replaces a listing's tags. */
+export async function setJobTags(db: D1Database, jobId: string, tags: readonly string[]) {
+  const clean = normalizeTags(tags);
+  await db.batch([
+    db.prepare("DELETE FROM board_job_tags WHERE job_id=?").bind(jobId),
+    ...clean.map(tag => db.prepare("INSERT OR IGNORE INTO board_job_tags (job_id, tag) VALUES (?, ?)").bind(jobId, tag)),
+  ]);
+}
+
+/** A listing's tags, in display order. */
+export async function jobTags(db: D1Database, jobId: string) {
+  const rows = await db.prepare("SELECT tag FROM board_job_tags WHERE job_id=?").bind(jobId).all<{ tag: string }>();
+  return normalizeTags(rows.results.map(row => row.tag));
 }
 
 /** A submission problem the brand can fix; its message is safe to show them. */
@@ -56,6 +79,10 @@ export interface ReviewInput {
   campaignKey: string; notes: string; verified: boolean;
   /** Omitted: keep the stored countries. Empty: clear them. */
   applicantCountries?: string[];
+  /** Omitted: keep the stored tags. Empty: clear them. */
+  tags?: string[];
+  /** For listings without structured pay terms. Omitted: keep the stored figure. Null: clear it. */
+  payPerVideoUsd?: number | null;
 }
 export async function reviewJob(db: D1Database, input: ReviewInput) {
   const job = await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(input.id).first<BoardJob>();
@@ -74,15 +101,27 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
     if (duplicate) throw new Error("Campaign already exists; reject this duplicate or update its existing listing");
   }
   const status = input.action === "publish" ? "published" : input.action === "reject" ? "rejected" : "closed";
+  // Pay can be corrected in review. With structured terms the comparable per-video figure follows it. Older listings
+  // have no terms to work it out from, so the reviewer sets it, and a review that doesn't send one keeps it.
+  const terms = storedPayTerms(job.submission_terms);
+  const guaranteed = ["cash", "mixed"].includes(input.compensationType);
+  const payPerVideo = terms ? perVideoUsd(input.compensationType, input.cashAmount, terms)
+    : !guaranteed ? null
+    : input.payPerVideoUsd === undefined ? job.pay_per_video_usd ?? null
+    : input.payPerVideoUsd === null ? null : Math.round(input.payPerVideoUsd * 100) / 100;
   const update = db.prepare(`UPDATE board_jobs SET status=?, company=?, title=?, description=?, compensation_type=?, compensation_text=?, cash_amount=?,
     deliverables=?, eligibility=?, usage_rights=?, application_url=?, application_email=?, applicant_countries=?, closing_at=?, campaign_key=?, review_notes=?, verified_at=?,
+    company_slug=?, pay_per_video_usd=?,
     published_at=CASE WHEN ?='published' THEN COALESCE(published_at, ?) ELSE published_at END,
     featured_until=CASE WHEN ?='published' AND featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL THEN COALESCE(featured_until, ?)
       WHEN ?='rejected' THEN NULL ELSE featured_until END, updated_at=? WHERE id=? AND updated_at=?`)
     .bind(status, input.company, input.title, input.description, input.compensationType, input.compensationText, input.cashAmount, input.deliverables,
       input.eligibility, input.usageRights, input.applicationUrl, applicationEmail, countries, input.closingAt,
       input.action === "publish" ? input.campaignKey.trim().toLowerCase() : job.campaign_key, input.notes,
-      input.action === "publish" ? now : null, status, now, status, featuredUntil(now), status, now, job.id, input.expectedUpdatedAt);
+      input.action === "publish" ? now : null, companySlug(input.company) ?? "", payPerVideo, status, now, status, featuredUntil(now), status, now, job.id, input.expectedUpdatedAt);
   const result = await update.run();
   if (!result.meta.changes) throw new Error("Listing changed; reload before reviewing");
+  if (input.tags !== undefined) await setJobTags(db, job.id, input.tags);
+  // Paid highlight and auto-bump windows start at publication, like the featured window.
+  if (status === "published") await activateUpgrades(db, job.id, now);
 }

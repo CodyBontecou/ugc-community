@@ -57,12 +57,14 @@ export const mdxComponents = {
       {children}
     </ol>
   ),
-  li: ({ children, ...props }: React.HTMLAttributes<HTMLLIElement>) => (
+  li: ({ children, className, ...props }: React.HTMLAttributes<HTMLLIElement>) => (
     <li
-      className="text-warm-gray-600 leading-relaxed pl-4 relative before:content-['•'] before:absolute before:left-0 before:text-coral before:font-bold [ol>&]:before:content-none [ol>&]:pl-0"
+      // GFM task items arrive with className="task-list-item", which replaces the bullet styling.
+      className={className ?? "text-warm-gray-600 leading-relaxed pl-4 relative before:content-['•'] before:absolute before:left-0 before:text-coral before:font-bold [ol>&]:before:content-none [ol>&]:pl-0"}
       {...props}
     >
-      {children}
+      {/* GFM task items ("- [ ]") render a checkbox; the label gives it an accessible name. */}
+      {className?.includes("task-list-item") ? <label>{children}</label> : children}
     </li>
   ),
   strong: ({ children, ...props }: React.HTMLAttributes<HTMLElement>) => (
@@ -100,7 +102,7 @@ export const mdxComponents = {
     return (
       <a
         href={resolvedHref}
-        className="text-coral hover:text-coral-dark underline underline-offset-2 transition-colors"
+        className="text-rose-deep hover:text-rose underline underline-offset-2 transition-colors"
         target={resolvedHref?.startsWith("http") ? "_blank" : undefined}
         rel={resolvedHref?.startsWith("http") ? "noopener noreferrer" : undefined}
         {...props}
@@ -110,7 +112,7 @@ export const mdxComponents = {
     );
   },
   table: ({ children, ...props }: React.HTMLAttributes<HTMLTableElement>) => (
-    <div className="my-6 overflow-x-auto rounded-[--radius-md] border border-warm-gray-200">
+    <div className="my-6 overflow-x-auto rounded-[8px] border border-warm-gray-200">
       <table className="w-full text-sm" {...props}>
         {children}
       </table>

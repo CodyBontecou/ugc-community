@@ -11,6 +11,9 @@ import { Navbar, Footer } from "@/components/landing";
 import { TableOfContents } from "@/components/tutorials/table-of-contents";
 import { CodeCopyButtons } from "@/components/tutorials/code-copy-buttons";
 import type { Metadata } from "next";
+import { EmailSignup } from "@/components/email/email-signup";
+
+const BRAND_GUIDES = new Set(["ugc-job-brief-template"]);
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -74,11 +77,13 @@ export default async function TutorialPage({ params }: PageProps) {
   };
 
   return (
-    <div className="relative overflow-hidden">
+    <div className="relative min-h-screen overflow-hidden bg-warm-white">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(article).replace(/</g, "\\u003c") }} />
       <Navbar />
+      <div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
+      <main>
 
-      <section className="pt-32 pb-16 sm:pt-36 sm:pb-20">
+      <section className="pt-6 pb-16 sm:pt-8 sm:pb-20">
         <div className="container">
           <div className="max-w-5xl mx-auto">
             {/* Back link */}
@@ -96,15 +101,15 @@ export default async function TutorialPage({ params }: PageProps) {
                 {/* Header */}
                 <header className="mb-8 pb-8 border-b border-warm-gray-200">
                   <div className="flex items-center gap-3 mb-3">
-                    <span className="text-xs font-medium text-coral bg-coral/10 px-2.5 py-1 rounded-full">
+                    <span className="text-xs font-medium text-rose-deep bg-coral/10 px-2.5 py-1 rounded-full">
                       {tutorial.category}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs text-warm-gray-400">
+                    <span className="inline-flex items-center gap-1 text-xs text-warm-gray-500">
                       <Clock size={12} />
                       {tutorial.estimatedReadTime}
                     </span>
                   </div>
-                  <h1 className="text-3xl md:text-4xl font-[family-name:var(--font-display)] text-warm-gray-900 mb-3">
+                  <h1 className="text-[clamp(2rem,4.5vw,2.75rem)] leading-[1.08] tracking-[-0.04em] text-warm-gray-900 mb-3">
                     {tutorial.title}
                   </h1>
                   <p className="text-lg text-warm-gray-500">
@@ -123,14 +128,17 @@ export default async function TutorialPage({ params }: PageProps) {
                   <CodeCopyButtons />
                 </div>
 
+                {/* Creator guides end on the Monday jobs sign-up; the brief template is for brands. */}
+                {!BRAND_GUIDES.has(slug) && <EmailSignup source="guide" variant="guide" />}
+
                 {/* Prev / Next navigation */}
                 <nav className="mt-12 pt-8 border-t border-warm-gray-200 grid grid-cols-2 gap-4">
                   {prev ? (
                     <Link
                       href={`/tutorials/${prev.slug}`}
-                      className="group flex flex-col p-4 rounded-[--radius-lg] border border-warm-gray-200 hover:border-warm-gray-300 hover:shadow-sm transition-all"
+                      className="group flex flex-col p-4 rounded-[12px] border border-warm-gray-200 hover:border-warm-gray-300 hover:shadow-sm transition-all"
                     >
-                      <span className="text-xs text-warm-gray-400 flex items-center gap-1 mb-1">
+                      <span className="text-xs text-warm-gray-500 flex items-center gap-1 mb-1">
                         <ChevronLeft size={12} />
                         Previous
                       </span>
@@ -144,9 +152,9 @@ export default async function TutorialPage({ params }: PageProps) {
                   {next ? (
                     <Link
                       href={`/tutorials/${next.slug}`}
-                      className="group flex flex-col items-end text-right p-4 rounded-[--radius-lg] border border-warm-gray-200 hover:border-warm-gray-300 hover:shadow-sm transition-all"
+                      className="group flex flex-col items-end text-right p-4 rounded-[12px] border border-warm-gray-200 hover:border-warm-gray-300 hover:shadow-sm transition-all"
                     >
-                      <span className="text-xs text-warm-gray-400 flex items-center gap-1 mb-1">
+                      <span className="text-xs text-warm-gray-500 flex items-center gap-1 mb-1">
                         Next
                         <ChevronRight size={12} />
                       </span>
@@ -170,6 +178,8 @@ export default async function TutorialPage({ params }: PageProps) {
           </div>
         </div>
       </section>
+
+      </main>
 
       <Footer />
     </div>

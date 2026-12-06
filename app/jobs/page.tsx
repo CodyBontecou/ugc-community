@@ -5,7 +5,7 @@ import { JobFeed } from "@/components/job-board/feed";
 import { listingRobotsMetadata } from "@/lib/seo/listing-robots";
 
 export const dynamic = "force-dynamic";
-const metadata: Metadata = { title: "UGC Jobs — ugc.community", description: "Find reviewed UGC jobs posted by brands. Search roles by keyword and compensation, with the full terms up front.", alternates: { canonical: "/jobs" } };
+const metadata: Metadata = { title: "UGC Jobs — ugc.community", description: "Find reviewed UGC jobs posted by brands. Search roles by keyword and compensation, with the full terms up front.", alternates: { canonical: "/jobs", types: { "application/rss+xml": "/jobs.rss" } } };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 

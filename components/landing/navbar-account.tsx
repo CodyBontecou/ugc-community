@@ -21,7 +21,7 @@ export default function NavbarAccount() {
                 />
               ) : (
                 <div
-                  className="w-8 h-8 rounded-full primary-action flex items-center justify-center text-white text-sm font-medium cursor-pointer"
+                  className="w-8 h-8 rounded-full primary-action flex items-center justify-center text-sm font-semibold cursor-pointer"
                 >
                   {session.user.name?.charAt(0) || "U"}
                 </div>
@@ -30,9 +30,9 @@ export default function NavbarAccount() {
           ) : (
             <Link
               href="/sign-in"
-              className="inline-flex min-h-11 items-center justify-center gap-2 font-medium rounded-full py-2 px-2 sm:px-3 text-sm text-warm-gray-700 hover:text-warm-gray-900 transition-colors"
+              className="inline-flex min-h-11 items-center justify-center rounded-[6px] px-2.5 text-sm text-warm-gray-600 hover:text-warm-gray-900 transition-colors"
             >
-              Login
+              Log In
             </Link>
           ));
 }

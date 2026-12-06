@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
-import { listBoardJobs } from "./search";
+import { facetCounts, listBoardJobs } from "./search";
+import { feedFilters } from "@/lib/public-site/feed";
 import { applyJobBoardMigrations } from "./test-migrations";
 
 test("parallel feed reads preserve pagination, out-of-range recovery, and expiry", async () => {
@@ -30,5 +31,33 @@ test("parallel feed reads preserve pagination, out-of-range recovery, and expiry
     assert.equal(empty.total, 0);
     assert.equal(empty.page, 1);
     assert.deepEqual(empty.jobs, []);
+  } finally { await mf.dispose(); }
+});
+
+test("the feed sorts by newest, highest pay and closing soon, and counts each facet within the other filters", async () => {
+  const mf = new Miniflare({ modules: true, script: "export default {fetch(){return new Response('test')}}", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
+  try {
+    const { JOB_BOARD: db } = await mf.getBindings<{ JOB_BOARD: D1Database }>();
+    await applyJobBoardMigrations(db);
+    const now = "2026-10-25T12:00:00.000Z";
+    const rows: [string, string, string, string | null, number | null, string | null][] = [
+      // id, type, published, closing, pay per video, featured until
+      ["a", "cash", "2026-10-20T00:00:00.000Z", "2026-12-01T00:00:00.000Z", 100, "2026-11-01T00:00:00.000Z"],
+      ["b", "cash", "2026-10-24T00:00:00.000Z", null, 300, null],
+      ["c", "affiliate", "2026-10-22T00:00:00.000Z", "2026-10-27T00:00:00.000Z", null, null],
+    ];
+    await db.batch(rows.map(([id, type, published, closing, pay, featured]) => db.prepare("INSERT INTO board_jobs (id, status, company, title, description, compensation_type, created_at, updated_at, published_at, closing_at, pay_per_video_usd, featured_until) VALUES (?, 'published', 'Example', 'UGC opportunity', 'Create one product video.', ?, ?, ?, ?, ?, ?, ?)").bind(id, type, published, published, published, closing, pay, featured)));
+    await db.batch([db.prepare("INSERT INTO board_job_tags (job_id, tag) VALUES ('a','tiktok'),('b','tiktok'),('c','instagram')")]);
+    const order = async (sort: string) => (await listBoardJobs(db, { q: "", pay: "", page: 1, sort }, now)).jobs.map(job => job.id);
+    assert.deepEqual(await order(""), ["a", "b", "c"], "featured first, then newest");
+    assert.deepEqual(await order("new"), ["b", "c", "a"]);
+    assert.deepEqual(await order("pay"), ["b", "a", "c"]);
+    assert.deepEqual(await order("closing"), ["c", "a", "b"], "open-ended listings last");
+    assert.equal(feedFilters({ sort: "closing" }).sort, "closing");
+    assert.equal(feedFilters({ sort: "bogus" }).sort, "");
+    const facets = await facetCounts(db, { pay: "cash", tag: "tiktok" }, now);
+    assert.deepEqual(facets.pay, { cash: 2 }, "pay types counted within the tiktok filter");
+    assert.deepEqual(facets.tags, { tiktok: 2 }, "tags counted within the cash filter");
+    assert.equal(facets.total, 2);
   } finally { await mf.dispose(); }
 });

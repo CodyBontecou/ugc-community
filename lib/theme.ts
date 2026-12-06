@@ -13,7 +13,7 @@ export const THEME_KEY = "ugc.theme";
 export const THEME_EVENT = "ugc-theme";
 export type ThemePreference = "light" | "dark" | "system";
 
-const THEME_COLORS = { light: "#FFF5F3", dark: "#1C1714" };
+const THEME_COLORS = { light: "#FFF5F3", dark: "#0A0A0A" };
 
 export const THEME_SCRIPT = `(function(){var d=document.documentElement,k=${JSON.stringify(THEME_KEY)},m=window.matchMedia("(prefers-color-scheme: dark)");
 function pref(){try{var v=localStorage.getItem(k);return v==="light"||v==="dark"?v:"system"}catch(e){return "system"}}

@@ -34,12 +34,12 @@ test("submissions require all terms, remain pending, and cannot spoof their stat
   const id = await submitDirectJob(db, parsed, { id: "brand-user", email: "private@example.com" });
   assert.equal((await db.prepare("SELECT status FROM board_jobs WHERE id=?").bind(id).first<{ status: string }>())?.status, "pending_review");
   assert.equal((await listBoardJobs(db, filters)).total, 0);
-  assert.deepEqual(await boardFilterCounts(db), { total: 0, cash: 0 });
+  assert.deepEqual(await boardFilterCounts(db), { total: 0, cash: 0, tags: {}, pay: {} });
   await assert.rejects(() => review(id, { usageRights: "" }), /Listings require compensation/);
   await assert.rejects(() => review(id, { closingAt: null }), /Listings require compensation/);
   await review(id);
   assert.equal((await listBoardJobs(db, filters)).total, 1);
-  assert.deepEqual(await boardFilterCounts(db), { total: 1, cash: 1 });
+  assert.deepEqual(await boardFilterCounts(db), { total: 1, cash: 1, tags: {}, pay: { cash: 1 } });
   await assert.rejects(() => review(id, { expectedUpdatedAt: "2000-01-01T00:00:00.000Z" }), /Listing changed/);
 });
 

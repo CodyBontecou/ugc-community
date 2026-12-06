@@ -1,39 +1,46 @@
 import { structuredData } from "@/lib/public-site/metadata";
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Outfit, Inter, Inter_Tight } from "next/font/google";
+import localFont from "next/font/local";
 import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
+import { EmailSignupScript } from "@/components/email/email-signup-script";
 import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "@/lib/analytics/cloudflare";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { EXPERIMENT_SCRIPT } from "@/lib/experiments/design";
 import { I18nProvider } from "@/lib/i18n/provider";
 import "./globals.css";
 
-const instrumentSerif = Instrument_Serif({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: "400",
+// Fonts are served from this site (app/fonts, latin subsets as Google Fonts served them, SIL OFL), not fetched
+// from Google at build time: that fetch failed CI and production deploys on 2026-12-06.
+// Geist for all text, Geist Mono for pay, dates and other figures (redesign, 2026-12).
+const geist = localFont({
+  src: "./fonts/geist-latin.woff2",
+  weight: "100 900",
+  variable: "--font-geist",
   display: "swap",
 });
 
-const outfit = Outfit({
-  variable: "--font-body",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-// Glaze design experiment fonts (lib/experiments/design.ts). Not preloaded:
-// browsers fetch them only when the glaze skin uses them.
-const glazeDisplay = Inter_Tight({
-  variable: "--font-glaze-display",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const geistMono = localFont({
+  src: "./fonts/geist-mono-latin.woff2",
+  weight: "400 500",
+  variable: "--font-geist-mono",
   display: "swap",
   preload: false,
 });
 
-const glazeBody = Inter({
+// Glaze design experiment fonts (lib/experiments/design.ts). Not preloaded:
+// browsers fetch them only when the glaze skin uses them.
+const glazeDisplay = localFont({
+  src: "./fonts/inter-tight-latin.woff2",
+  weight: "100 900",
+  variable: "--font-glaze-display",
+  display: "swap",
+  preload: false,
+});
+
+const glazeBody = localFont({
+  src: "./fonts/inter-latin.woff2",
+  weight: "100 900",
   variable: "--font-glaze-body",
-  subsets: ["latin"],
   display: "swap",
   preload: false,
 });
@@ -84,7 +91,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${instrumentSerif.variable} ${outfit.variable} ${glazeDisplay.variable} ${glazeBody.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${geist.variable} ${geistMono.variable} ${glazeDisplay.variable} ${glazeBody.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: EXPERIMENT_SCRIPT }} />
@@ -97,6 +104,7 @@ export default function RootLayout({
       <body>
         <I18nProvider>{children}</I18nProvider>
         <AIReferralTracker />
+        <EmailSignupScript />
         <script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG} />
       </body>
     </html>

@@ -10,7 +10,8 @@ import { listSpaceUploads } from "@/lib/job-board/space-media";
 import { authDb as db } from "@/lib/auth/db";
 import { users } from "@/lib/auth/schema";
 import { eq } from "drizzle-orm";
-import { Navbar, Footer, BackgroundBlobs } from "@/components/landing";
+import { Navbar, Footer } from "@/components/landing";
+import { calendarCard } from "@/lib/job-board/availability-links";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your quick-apply profile — ugc.community", robots: { index: false, follow: false } };
 export default async function ApplyProfilePage({ searchParams }: { searchParams: Promise<{ job?: string }> }) {
@@ -29,10 +30,19 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
     location: "", niches: "", availability: "",
     instagram: "", tiktok: "", youtube: "", portfolio: account?.websiteUrl || "",
   };
-  return <div className="relative overflow-hidden min-h-screen"><BackgroundBlobs /><Navbar /><main className="container relative z-[1] max-w-6xl pt-28 sm:pt-36 pb-20 space-y-8">
-    {job && /^[a-zA-Z0-9-]+$/.test(job) && <a href={`/jobs/${job}/apply`} className="inline-flex min-h-11 items-center font-semibold text-clay underline underline-offset-4">Return to your application after saving</a>}
-    <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialPublicSlug={saved?.publicSlug} accountEmail={user.email} accountName={saved?.profile.name || account?.displayName || account?.name || undefined} />
-    {space !== undefined && <SpaceEditor initial={space} initialUploads={uploads} name={saved?.profile.name ?? ""} />}
-    <a href="/dashboard#applications" className="inline-flex min-h-11 items-center font-semibold text-clay underline underline-offset-4">View your applications</a>
-  </main><Footer /></div>;
+  const calendar = saved ? await calendarCard(board, user.id).catch(() => null) : undefined;
+  const returnTo = job && /^[a-zA-Z0-9-]+$/.test(job) ? `/jobs/${job}/apply` : undefined;
+  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
+    <main className="mx-auto max-w-[1200px] px-4 pb-[88px] pt-9 sm:px-6">
+      {returnTo && <p className="mb-5 rounded-[10px] border border-[#FFD0B8] bg-[#FFF3EC] px-4 py-3 text-sm dark:border-[#5A3A30] dark:bg-[#2A1C18]">Save your profile, then <a href={returnTo} className="font-medium underline underline-offset-4">go back to your application</a>.</p>}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="mb-1.5 text-[34px] leading-[1.05] tracking-[-0.035em]">{saved ? "Your creator profile" : "Set up your creator profile"}</h1>
+          <p className="text-[15px] text-warm-gray-600">Add your details, generate a draft, and edit it before saving. We only use the facts you provide. Signed in as <span className="[overflow-wrap:anywhere]">{user.email}</span>.</p>
+        </div>
+        <a href="/dashboard#applications" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900">Your applications →</a>
+      </div>
+      <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialPublicSlug={saved?.publicSlug} returnTo={returnTo} calendar={calendar} />
+      {space !== undefined && <div className="mt-10"><SpaceEditor initial={space} initialUploads={uploads} name={saved?.profile.name ?? ""} /></div>}
+    </main><Footer /></div>;
 }

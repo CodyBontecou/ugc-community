@@ -1,0 +1,82 @@
+// What a poster can do with a listing after submitting it. Every action is scoped to the owner's account.
+import type { D1Database } from "@/cloudflare-env";
+import { extendedClosing, listingPhase, type ListingFacts } from "./listing-state";
+import { COMMON_COUNTRIES } from "./structured-terms";
+import type { StructuredSubmission } from "./structured";
+
+export class ListingActionError extends Error {}
+
+type OwnedRow = { id: string; status: string; closing_at: string | null; featured_paid_at: string | null; featured_until: string | null; featured_refunded_at: string | null };
+const facts = (row: OwnedRow): ListingFacts => ({ status: row.status, closingAt: row.closing_at, featuredPaidAt: row.featured_paid_at, featuredUntil: row.featured_until, featuredRefundedAt: row.featured_refunded_at });
+
+async function owned(db: D1Database, jobId: string, userId: string) {
+  const row = await db.prepare("SELECT id,status,closing_at,featured_paid_at,featured_until,featured_refunded_at FROM board_jobs WHERE id=? AND submitter_user_id=?")
+    .bind(jobId, userId).first<OwnedRow>();
+  if (!row) throw new ListingActionError("Listing not found");
+  return row;
+}
+
+/** Takes a live listing out of the feed now. Its closing date becomes now, so every feed and apply check treats it as closed. */
+export async function closeListingEarly(db: D1Database, jobId: string, userId: string, now = new Date().toISOString()) {
+  const row = await owned(db, jobId, userId);
+  if (!["live", "closing"].includes(listingPhase(facts(row), now))) throw new ListingActionError("Only a live listing can be closed early");
+  // The status/closing guard makes a double click or a race with review a no-op instead of a second change.
+  const result = await db.prepare("UPDATE board_jobs SET closing_at=?, updated_at=? WHERE id=? AND submitter_user_id=? AND status='published' AND closing_at>?")
+    .bind(now, now, jobId, userId, now).run();
+  if (!result.meta.changes) throw new ListingActionError("This listing changed. Reload and try again.");
+  return { closingAt: now };
+}
+
+/** Pushes a live listing's closing date out by two weeks, up to 90 days from today. */
+export async function extendListing(db: D1Database, jobId: string, userId: string, now = new Date().toISOString()) {
+  const row = await owned(db, jobId, userId);
+  const next = extendedClosing(facts(row), now);
+  if (!next) throw new ListingActionError(["live", "closing"].includes(listingPhase(facts(row), now)) ? "It already closes as late as a listing can" : "Only a live listing can be extended");
+  const result = await db.prepare("UPDATE board_jobs SET closing_at=?, updated_at=? WHERE id=? AND submitter_user_id=? AND status='published' AND closing_at=?")
+    .bind(next, now, jobId, userId, row.closing_at).run();
+  if (!result.meta.changes) throw new ListingActionError("This listing changed. Reload and try again.");
+  return { closingAt: next };
+}
+
+/**
+ * The /post-job form's fields for posting a listing again (or fixing a rejected one), as [name, value] pairs.
+ * It becomes a new submission that goes through review; the closing date is left blank because the old one has passed.
+ */
+export async function relistDraft(db: D1Database, jobId: string, userId: string): Promise<[string, string][] | null> {
+  const row = await db.prepare(`SELECT company,title,description,application_url,application_email,submitter_email,company_website,submission_terms
+    FROM board_jobs WHERE id=? AND submitter_user_id=?`).bind(jobId, userId)
+    .first<{ company: string; title: string; description: string; application_url: string; application_email: string | null; submitter_email: string | null; company_website: string | null; submission_terms: string | null }>();
+  if (!row) return null;
+  const out: [string, string][] = [];
+  const put = (name: string, value: unknown) => { if (value !== null && value !== undefined && value !== "") out.push([name, String(value)]); };
+  put("contactEmail", row.submitter_email); put("company", row.company); put("companyWebsite", row.company_website);
+  put("title", row.title); put("description", row.description);
+  let terms: Omit<StructuredSubmission, "contactEmail" | "applicationEmail"> | null = null;
+  try { terms = row.submission_terms ? JSON.parse(row.submission_terms) : null; } catch { terms = null; }
+  if (terms?.pay) {
+    const { pay, deliverables: d, eligibility: e, usage: u } = terms;
+    put("compensationType", pay.type); put("payAmount", pay.amount); put("payUpTo", pay.upTo); put("payUnit", pay.unit); put("currency", pay.currency);
+    put("commissionPercent", pay.commissionPercent); put("payVariable", pay.variable); put("payNotes", pay.notes);
+    if (d) {
+      put("videos", d.videos); put("videosPer", d.per); put("minSeconds", d.minSeconds); put("maxSeconds", d.maxSeconds);
+      for (const platform of d.platforms || []) put("platforms", platform);
+      put("postedFrom", d.postedFrom); put("revisions", d.revisions); put("deliveryDays", d.deliveryDays); put("deliverablesNotes", d.notes);
+    }
+    if (e) {
+      if (e.worldwide) put("worldwide", "on");
+      const common = new Set<string>(COMMON_COUNTRIES);
+      for (const code of e.countries || []) if (common.has(code)) put("countries", code);
+      put("otherCountries", (e.countries || []).filter(code => !common.has(code)).join(", "));
+      put("minAge", e.minAge); put("languages", (e.languages || []).join(", ")); put("eligibilityNotes", e.notes);
+    }
+    if (u) {
+      if (u.organic) put("usageOrganic", "on");
+      if (u.paid) put("usagePaid", "on");
+      if (u.whitelisting) put("usageWhitelisting", "on");
+      if (u.rawFootage) put("usageRaw", "on");
+      put("usageDuration", u.duration); put("exclusivityDays", u.exclusivityDays); put("usageNotes", u.notes);
+    }
+  }
+  put("applicationUrl", row.application_url); put("applicationEmail", row.application_email);
+  return out;
+}

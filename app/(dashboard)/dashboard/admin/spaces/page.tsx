@@ -16,7 +16,7 @@ export default async function SpaceModerationPage() {
   return <div className="space-y-8">
     <div><h3 className="text-3xl">Custom spaces</h3><p className="text-warm-gray-600">Spaces with open reports, hidden automatically after reports, or edited by their creator since being hidden. Oldest first.</p></div>
     {queue.length === 0 && <p className="rounded-2xl border border-warm-gray-200 bg-surface p-6 text-warm-gray-700">Nothing to review.</p>}
-    {queue.map(item => <article key={item.userId} className="space-y-4 rounded-[28px] border border-warm-gray-200 bg-surface p-6">
+    {queue.map(item => <article key={item.userId} className="space-y-4 rounded-[12px] border border-warm-gray-200 bg-surface p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h4 className="text-2xl">{item.name}</h4>
         <div className="flex flex-wrap gap-3 text-sm">
@@ -37,7 +37,7 @@ export default async function SpaceModerationPage() {
           {report.details && <p className="mt-1 whitespace-pre-wrap text-warm-gray-800">{report.details}</p>}
           <p className="mt-1 text-xs text-warm-gray-600">{when(report.createdAt)} · {report.signedIn ? "signed-in reporter" : "anonymous reporter"} · from {report.page.split(":")[0]} page</p>
         </li>)}</ul></div>}
-      <div className="rounded-[24px] bg-warm-gray-100 p-3">{item.html.trim()
+      <div className="rounded-[12px] bg-warm-gray-100 p-3">{item.html.trim()
         ? <CustomSpaceFrame title={`${item.name}’s space, for review`} html={item.html} css={item.css} videos={item.videos} />
         : <p className="p-4 text-sm text-warm-gray-700">The creator deleted this space. It stays hidden if they make a new one.</p>}</div>
       <details><summary className="cursor-pointer text-sm font-medium">View code</summary>
