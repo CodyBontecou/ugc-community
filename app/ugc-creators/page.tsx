@@ -44,7 +44,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
   const box = "rounded-[12px] border border-field-line bg-surface p-7";
 
   return <div className="min-h-screen bg-warm-white"><Navbar /><main className="pb-24">
-    <div className="border-b border-field-line bg-cream pt-14 md:pt-16"><div aria-hidden="true" className="h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)]" />
+    <div className="border-b border-field-line bg-cream pt-14 md:pt-16"><div aria-hidden="true" className="h-0.5 sunset-fill" />
     <section className="mx-auto flex max-w-[1200px] flex-wrap items-end justify-between gap-6 px-4 pb-8 pt-10 sm:px-6 sm:pt-14">
       <div className="max-w-[640px]">
         <h1 className="mb-2 text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] tracking-[-0.045em]">Your creator search <span className="gradient-text">starts here.</span></h1>

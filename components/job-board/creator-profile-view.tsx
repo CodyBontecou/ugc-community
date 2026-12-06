@@ -12,7 +12,7 @@ export function CreatorProfileView({ profile, headingLevel = 2, space, reportTar
   const links = [["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]].filter(([, url]) => url);
   const tags = [profile.location, ...profile.niches.split(",")].map(value => value?.trim()).filter(Boolean);
   return <><article className="min-w-0 overflow-hidden rounded-[12px] border border-field-line bg-surface [overflow-wrap:anywhere]">
-    <div aria-hidden="true" className="h-20 bg-[linear-gradient(120deg,#FFE7A3_0%,#FFB48A_45%,#FF8FAE_100%)] dark:bg-[linear-gradient(120deg,#6B4614_0%,#7A3420_45%,#7A1F45_100%)]" />
+    <div aria-hidden="true" className="h-20 bg-[linear-gradient(120deg,#FFE7A3_0%,#FFB48A_45%,#FF8FAE_100%)] dark:bg-none dark:bg-warm-gray-100" />
     <div className="space-y-5 px-5 pb-6 sm:px-8 sm:pb-8">
       <div className="-mt-9 flex size-[72px] items-center justify-center rounded-full border-4 border-surface bg-[#FFE7A3] text-2xl font-semibold text-[#7A3412]" aria-hidden="true">{initials(profile.name)}</div>
       <div>

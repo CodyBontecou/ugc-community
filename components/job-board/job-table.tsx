@@ -34,7 +34,7 @@ export function JobTable({ jobs, sort = "", sortUrl }: { jobs: BoardJob[]; sort?
           const featured = isFeatured(job, now), highlighted = !featured && isHighlighted(job, now), fresh = isNew(job.published_at), closes = closing(job.closing_at, nowMs);
           return (
             <li key={job.id} data-analytics-job-id={job.id} data-featured={featured || undefined} data-highlighted={highlighted || undefined} className="border-b border-field-line">
-              <a href={`/jobs/${job.id}`} className={`group flex flex-wrap items-start gap-x-6 gap-y-2 px-4 py-4 text-warm-gray-900 transition-colors hover:bg-warm-white sm:px-5 ${featured ? "bg-gradient-to-r from-butter/25 to-transparent" : highlighted ? "bg-butter/20 shadow-[inset_3px_0_0_var(--color-sun)]" : ""}`}>
+              <a href={`/jobs/${job.id}`} className={`group flex flex-wrap items-start gap-x-6 gap-y-2 px-4 py-4 text-warm-gray-900 transition-colors hover:bg-warm-white sm:px-5 ${featured ? "bg-gradient-to-r from-butter/25 to-transparent dark:bg-none dark:bg-butter/20" : highlighted ? "bg-butter/20 shadow-[inset_3px_0_0_var(--color-sun)]" : ""}`}>
                 <span className="min-w-0 flex-[1_1_320px]">
                   <span role="heading" aria-level={2} className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-medium tracking-[-0.01em] [overflow-wrap:anywhere]">
                     <span className="group-hover:underline group-hover:underline-offset-4">{job.title}</span>

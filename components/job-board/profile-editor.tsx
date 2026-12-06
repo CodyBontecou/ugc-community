@@ -37,7 +37,7 @@ function PreviewCard({ profile, shadow = false }: { profile: CreatorProfile; sha
   const niches = profile.niches.split(",").map(niche => niche.trim()).filter(Boolean).slice(0, 4);
   const links = LINKS.filter(([key]) => profile[key].trim()).map(([, name]) => name);
   return <div className={`${card} overflow-hidden ${shadow ? "shadow-[0_16px_40px_-22px_rgba(122,52,18,0.45)]" : ""}`}>
-    <div aria-hidden="true" className="h-16 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)]" />
+    <div aria-hidden="true" className="h-16 sunset-fill" />
     <div className="px-5 pb-5 [overflow-wrap:anywhere]">
       <span aria-hidden="true" className="-mt-[26px] flex size-[52px] items-center justify-center rounded-full border-[3px] border-surface bg-[#FFE7A3] text-[19px] font-semibold text-[#7A3412]">{(profile.name.trim().charAt(0) || "?").toUpperCase()}</span>
       <p className="mb-0.5 mt-2.5 text-lg font-semibold">{profile.name.trim() || <span className="font-normal italic text-[#857A70]">Your name</span>}</p>
@@ -52,7 +52,7 @@ function PreviewCard({ profile, shadow = false }: { profile: CreatorProfile; sha
 
 /** The calendar card's data: two weeks of painted days from this Monday, the next opening and a summary. */
 export type CalendarCard = { strip: ("open" | "limited" | "booked" | "away" | "past" | null)[]; next: string | null; summary: string } | null;
-const STRIP: Record<string, string> = { open: "bg-[#FF9A8B]", limited: "bg-[#FFE1B0]", booked: "bg-[#3A302B] dark:bg-[#E8DFDA]", away: "bg-[#EAE1DB] dark:bg-[#3A302B]", past: "bg-transparent", none: "bg-[#F4EFEC] dark:bg-[#2A2320]" };
+const STRIP: Record<string, string> = { open: "bg-[#FF9A8B]", limited: "bg-[#FFE1B0]", booked: "bg-[#3A302B] dark:bg-[#E5E5E5]", away: "bg-[#EAE1DB] dark:bg-[#333333]", past: "bg-transparent", none: "bg-[#F4EFEC] dark:bg-[#262626]" };
 
 export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialPublicSlug, returnTo, calendar }: {
   initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialPublicSlug?: string | null;

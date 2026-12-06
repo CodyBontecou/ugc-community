@@ -45,7 +45,7 @@ export default async function ApplyPage({ params }: { params: Promise<{ jobId: s
 }
 
 function ApplyLayout({ back, job, children }: { back: string; job: BoardJob | null; children: ReactNode }) {
-  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" /><main className="mx-auto max-w-[1200px] px-4 pb-20 pt-6 sm:px-6">
+  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" /><main className="mx-auto max-w-[1200px] px-4 pb-20 pt-6 sm:px-6">
     <a href={back} className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm text-warm-gray-600 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />{back === "/jobs" ? "Browse open jobs" : "Back to the job"}</a>
     <div className="flex flex-wrap items-start gap-6">
       <div className={`min-w-0 flex-[999_1_560px] ${job ? "" : "max-w-2xl"}`}>{children}</div>

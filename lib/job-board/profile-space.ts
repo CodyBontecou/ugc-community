@@ -161,7 +161,7 @@ export function cleanSpace(input: { html: string; css: string }, uploads: { orig
 export const SPACE_VARIABLES = {
   "--ugc-font-display": `"Instrument Serif", Georgia, "Times New Roman", serif`,
   "--ugc-font-body": `system-ui, -apple-system, "Segoe UI", sans-serif`,
-  "--ugc-text": "#1A1614 (light) / #F3EFEC (dark)",
+  "--ugc-text": "#1A1614 (light) / #EDEDED (dark)",
   "--ugc-link": "#A83B2D (light) / #FF9A8B (dark)",
   "--ugc-coral": "#FF9A8B", "--ugc-rose": "#FF6B95", "--ugc-sun": "#FFC65C", "--ugc-peach": "#FFF5F3", "--ugc-butter": "#FFF1D1",
 } as const;
@@ -183,7 +183,7 @@ export function spaceDocument(html: string, css: string, scheme: "light" | "dark
     + `<meta http-equiv="Content-Security-Policy" content="${spaceCsp(nonce, options.origin)}"><meta name="referrer" content="no-referrer">`
     + `<meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{color-scheme:${scheme};`
     + `--ugc-font-display:${SPACE_VARIABLES["--ugc-font-display"]};--ugc-font-body:${SPACE_VARIABLES["--ugc-font-body"]};`
-    + `--ugc-text:${dark ? "#F3EFEC" : "#1A1614"};--ugc-link:${dark ? "#FF9A8B" : "#A83B2D"};--ugc-coral:#FF9A8B;--ugc-rose:#FF6B95;`
+    + `--ugc-text:${dark ? "#EDEDED" : "#1A1614"};--ugc-link:${dark ? "#FF9A8B" : "#A83B2D"};--ugc-coral:#FF9A8B;--ugc-rose:#FF6B95;`
     + `--ugc-sun:#FFC65C;--ugc-peach:#FFF5F3;--ugc-butter:#FFF1D1}html{background:transparent;color:var(--ugc-text)}`
     + `body{margin:0;font-family:var(--ugc-font-body);line-height:1.5;overflow-wrap:anywhere}img{max-width:100%;height:auto}`
     + `a{color:var(--ugc-link)}${VIDEO_CARD_CSS}</style><style>${styles}</style></head><body>${body}`

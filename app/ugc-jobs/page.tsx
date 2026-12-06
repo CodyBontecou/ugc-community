@@ -22,7 +22,7 @@ export default async function TagIndexPage() {
         <span className="shrink-0 font-mono text-xs tabular-nums text-warm-gray-600">{counts[tag] || 0} open</span>
       </a></li>)}</ul>
   </section>;
-  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
+  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
     <main className="mx-auto max-w-[1200px] px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
       <h1 className="mb-2 text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] tracking-[-0.045em]">Browse UGC jobs</h1>
       <p className="mb-10 max-w-2xl text-base text-warm-gray-600 sm:text-lg">Find briefs for the platform you create on and the niche you know. Every listing is reviewed and shows the pay up front.</p>

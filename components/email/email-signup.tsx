@@ -48,7 +48,7 @@ export function EmailSignup({ source, list = "jobs", variant = "band", id, alert
     <p id={`${field}-note`} className="mt-2.5 text-xs text-warm-gray-600">{alert ? <>Unsubscribe in one click. Or <a href="/jobs#alerts" className="underline underline-offset-2">get every new job on Mondays</a>. </> : "One email a week. Unsubscribe in one click. "}<a href="/privacy#email" className="underline underline-offset-2">Privacy</a></p>
   </form>;
   const done = <div data-email-done="" role="status" hidden className="flex items-start gap-3.5 rounded-[8px] border border-field-line bg-warm-white px-[18px] py-4">
-    <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(120deg,#FFC65C,#FF6B95)] text-[#1A1614]"><Mail size={16} strokeWidth={2.4} /></span>
+    <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full sunset-fill text-[#1A1614]"><Mail size={16} strokeWidth={2.4} /></span>
     <span className="min-w-0">
       <span data-email-done-title="" className="block text-[15px] font-semibold">Check your inbox</span>
       <span data-email-done-body="" className="mt-0.5 block text-sm text-warm-gray-600">We sent a confirmation link. Nothing is sent until you click it.</span>
@@ -57,7 +57,7 @@ export function EmailSignup({ source, list = "jobs", variant = "band", id, alert
   </div>;
 
   if (variant === "band") return <section id={id} aria-labelledby={heading} className="relative mt-6 flex scroll-mt-20 flex-wrap items-center gap-x-12 gap-y-6 overflow-hidden rounded-[12px] border border-field-line bg-surface px-5 py-6 sm:px-8 sm:py-7">
-    <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)]" />
+    <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 sunset-fill" />
     <div className="min-w-0 flex-[1_1_360px]">
       <p className="mb-2.5 font-mono text-xs text-[#7A3412] dark:text-warm-gray-600">{copy.eyebrow}</p>
       <h2 id={heading} className="mb-2 text-2xl tracking-[-0.03em]">{copy.title}</h2>

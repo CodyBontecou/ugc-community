@@ -52,7 +52,7 @@ async function SettingsContent() {
               className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-full"
             />
           ) : (
-            <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-full bg-[linear-gradient(120deg,#FFC65C,#FF6B95)] flex items-center justify-center text-warm-gray-900 text-xl font-semibold">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-full sunset-fill flex items-center justify-center text-warm-gray-900 text-xl font-semibold">
               {session.user.name?.charAt(0) || <User size={24} />}
             </div>
           )}

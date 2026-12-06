@@ -12,7 +12,7 @@ export function AudienceCards() {
             <p className="mb-4 font-mono text-xs text-[#7A3412] dark:text-[#FFC9A8]">FOR CREATORS</p>
             <h2 className="mb-2 text-2xl tracking-[-0.03em] text-[#1A1614] dark:text-warm-gray-900">Apply in one tap with a quick-apply profile.</h2>
             <p className="mb-6 text-[15px] text-[#625850] dark:text-warm-gray-700">Save your headline, bio and work links once. Send them with any job that accepts email applications.</p>
-            <Link prefetch={false} href="/apply-profile" className="inline-flex h-10 items-center rounded-[6px] bg-[#1A1614] px-4 text-sm font-medium text-white hover:bg-[#453D37] dark:bg-[#FBF4EF] dark:text-[#1A1614] dark:hover:bg-[#EADFD7]">Create Your Profile</Link>
+            <Link prefetch={false} href="/apply-profile" className="inline-flex h-10 items-center rounded-[6px] bg-[#1A1614] px-4 text-sm font-medium text-white hover:bg-[#453D37] dark:bg-[#EDEDED] dark:text-[#0A0A0A] dark:hover:bg-[#EADFD7]">Create Your Profile</Link>
           </div>
         </div>
         <div className="bg-surface p-3 pb-8">

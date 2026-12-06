@@ -161,7 +161,7 @@ export function AvailabilityEditor({ initial, savedAt, shareUrl, previewHref }: 
     <div className="flex flex-wrap items-start gap-6">
       <section aria-label="Calendar" className={`${card} min-w-0 flex-[999_1_640px] px-4 py-5 sm:px-[22px]`}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div role="tablist" aria-label="Mode" className="inline-flex gap-0.5 rounded-[10px] bg-[#F4EFEC] p-[3px] dark:bg-[#2A2320]">
+          <div role="tablist" aria-label="Mode" className="inline-flex gap-0.5 rounded-[10px] bg-[#F4EFEC] p-[3px] dark:bg-[#262626]">
             {([["paint", "Paint days"], ["hours", "Set hours"]] as const).map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={mode === id} onClick={() => { setMode(id); if (id === "hours" && !selected) setSelected(next?.key || null); }} className={`h-9 rounded-[8px] px-3.5 text-sm ${mode === id ? "bg-surface font-semibold text-warm-gray-900 shadow-[0_1px_3px_rgba(26,22,20,.15)]" : "text-warm-gray-600"}`}>{name}</button>)}
           </div>
           <span className="font-mono text-xs text-warm-gray-600">All times {zoneAbbr(value.timezone)} · {zoneCity(value.timezone)}</span>
@@ -261,7 +261,7 @@ export function AvailabilityEditor({ initial, savedAt, shareUrl, previewHref }: 
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-field-line pt-3.5">
             <span><span className="block text-sm font-medium">Share my calendar</span><span className="block text-[13px] text-warm-gray-600">On your profile, at its own link, and in our weekly email to brands when you’re in the directory</span></span>
-            <button type="button" role="switch" aria-checked={value.shared} aria-label="Share my calendar" onClick={() => edit(current => ({ ...current, shared: !current.shared }))} className={`relative h-6 w-10 shrink-0 rounded-full ${value.shared ? "bg-[#E0457B]" : "bg-[#D9CFC9] dark:bg-[#4A403A]"}`}><span className={`absolute top-[3px] size-[18px] rounded-full bg-white transition-[left] ${value.shared ? "left-[19px]" : "left-[3px]"}`} /></button>
+            <button type="button" role="switch" aria-checked={value.shared} aria-label="Share my calendar" onClick={() => edit(current => ({ ...current, shared: !current.shared }))} className={`relative h-6 w-10 shrink-0 rounded-full ${value.shared ? "bg-[#E0457B]" : "bg-[#D9CFC9] dark:bg-[#404040]"}`}><span className={`absolute top-[3px] size-[18px] rounded-full bg-white transition-[left] ${value.shared ? "left-[19px]" : "left-[3px]"}`} /></button>
           </div>
           {value.shared && <>
             <div className="flex items-center gap-2">

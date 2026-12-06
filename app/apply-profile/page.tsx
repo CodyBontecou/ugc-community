@@ -32,7 +32,7 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
   };
   const calendar = saved ? await calendarCard(board, user.id).catch(() => null) : undefined;
   const returnTo = job && /^[a-zA-Z0-9-]+$/.test(job) ? `/jobs/${job}/apply` : undefined;
-  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
+  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
     <main className="mx-auto max-w-[1200px] px-4 pb-[88px] pt-9 sm:px-6">
       {returnTo && <p className="mb-5 rounded-[10px] border border-[#FFD0B8] bg-[#FFF3EC] px-4 py-3 text-sm dark:border-[#5A3A30] dark:bg-[#2A1C18]">Save your profile, then <a href={returnTo} className="font-medium underline underline-offset-4">go back to your application</a>.</p>}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">

@@ -80,7 +80,7 @@ export default async function TutorialPage({ params }: PageProps) {
     <div className="relative min-h-screen overflow-hidden bg-warm-white">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(article).replace(/</g, "\\u003c") }} />
       <Navbar />
-      <div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
+      <div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
       <main>
 
       <section className="pt-6 pb-16 sm:pt-8 sm:pb-20">

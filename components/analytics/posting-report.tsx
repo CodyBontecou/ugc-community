@@ -52,9 +52,9 @@ function DailyChart({ daily }: { daily: PostingReport["daily"] }) {
   const label = `Daily impressions and email applications, ${daily.length} days. ${peak?.impressions ? `Most impressions on ${day(peak.day)}: ${number(peak.impressions)}.` : "No impressions recorded."} ${number(daily.reduce((sum, d) => sum + d.sent, 0))} applications in total.`;
   return <>
     <svg role="img" aria-label={label} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="block h-[220px] w-full">
-      <g className="stroke-[#F4EAE5] dark:stroke-[#2A2422]" strokeWidth="1"><path d={`M0 ${top + 20}H${w}M0 100H${w}M0 160H${w}`} /></g>
+      <g className="stroke-[#F4EAE5] dark:stroke-[#262626]" strokeWidth="1"><path d={`M0 ${top + 20}H${w}M0 100H${w}M0 160H${w}`} /></g>
       {daily.length > 1 && <><path d={`${line} L${w} ${base} L0 ${base} Z`} className="fill-[#FFF1EC] dark:fill-[#2A1C18]" />
-        <path d={line} fill="none" className="stroke-[#E4CFC6] dark:stroke-[#5A4A44]" strokeWidth="2" vectorEffect="non-scaling-stroke" /></>}
+        <path d={line} fill="none" className="stroke-[#E4CFC6] dark:stroke-[#525252]" strokeWidth="2" vectorEffect="non-scaling-stroke" /></>}
       <g className="fill-[#FF6B95]">{daily.map((d, i) => d.sent ? <rect key={d.day} x={Math.min(w - bar, Math.max(0, x(i) - bar / 2))} y={base - Math.max(4, 60 * d.sent / maxSent)} width={bar} height={Math.max(4, 60 * d.sent / maxSent)} /> : null)}</g>
     </svg>
     <p className="mt-1.5 flex justify-between font-mono text-xs text-warm-gray-600"><span>{daily[0] && day(daily[0].day)}</span>{daily.length > 2 && <span>{day(daily[Math.floor(daily.length / 2)].day)}</span>}<span>{daily.at(-1) && `${day(daily.at(-1)!.day)} (partial)`}</span></p>
@@ -67,7 +67,7 @@ function Funnel({ conversions }: { conversions: PostingConversions }) {
   return <>
     <ul className="flex flex-col gap-3.5 text-sm">{rows.map(([label, value, tone]) => <li key={label}>
       <span className="flex justify-between gap-3"><span>{label}</span><span className="font-mono">{percent(value)}</span></span>
-      <span aria-hidden="true" className="mt-1.5 block h-2 rounded-[4px] bg-[#F4EFEC] dark:bg-[#2A2422]"><span className={`block h-2 rounded-[4px] ${tone}`} style={{ width: `${Math.min(100, (value || 0) / scale * 100)}%` }} /></span>
+      <span aria-hidden="true" className="mt-1.5 block h-2 rounded-[4px] bg-[#F4EFEC] dark:bg-[#262626]"><span className={`block h-2 rounded-[4px] ${tone}`} style={{ width: `${Math.min(100, (value || 0) / scale * 100)}%` }} /></span>
     </li>)}</ul>
     <p className="mt-4 text-xs text-warm-gray-600">{conversions.impressions ? <>Bars scaled to <span className="font-mono">{Math.round(scale)}%</span>. From <span className="font-mono">{number(conversions.impressions)}</span> sessions that saw a listing.</> : "No measured views yet."} Each rate counts actions after a view of the same listing in the same session.</p>
   </>;
@@ -290,7 +290,7 @@ function ListingView({ report, job, url }: { report: PostingReport; job: Posting
         <section className={`${card} min-w-0 flex-[999_1_560px] px-[22px] py-5`}>
           <h2 className="mb-3 text-[17px]">Daily impressions</h2>
           <div role="img" aria-label={`Daily impressions over the last ${report.days} days, peaking at ${number(Math.max(0, ...report.daily.map(d => d.impressions)))}${start ? `. Featured from ${day(start)}` : ""}.`} className="flex h-[200px] items-end gap-[3px] border-b border-field-line">
-            {report.daily.map(d => <span key={d.day} className={`flex-1 rounded-t-[2px] ${featuredDay(d.day) ? "bg-[#FF6B95]" : "bg-[#F1E4DE] dark:bg-[#3A302C]"}`} style={{ height: `${d.impressions ? Math.max(2, d.impressions / maxViews * 100) : 0}%` }} />)}
+            {report.daily.map(d => <span key={d.day} className={`flex-1 rounded-t-[2px] ${featuredDay(d.day) ? "bg-[#FF6B95]" : "bg-[#F1E4DE] dark:bg-[#333333]"}`} style={{ height: `${d.impressions ? Math.max(2, d.impressions / maxViews * 100) : 0}%` }} />)}
           </div>
           <p className="mt-1.5 flex justify-between gap-2 font-mono text-xs text-warm-gray-600">
             <span>{report.daily[0] && day(report.daily[0].day)}</span>

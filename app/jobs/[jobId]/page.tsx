@@ -60,7 +60,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       ? <a href={applicationUrl} target="_blank" rel="noopener noreferrer nofollow" className="primary-action flex h-11 w-full items-center justify-center gap-2 rounded-[6px] text-[15px] font-semibold">Apply on Their Site<ExternalLink size={15} aria-hidden="true" /></a>
       : null;
   const prose = "whitespace-pre-line break-words text-[15px] leading-[1.6] text-warm-gray-700";
-  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
+  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
   <main className="mx-auto max-w-[1200px] px-4 pb-[88px] pt-8 sm:px-6">
     {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />}
     <nav aria-label="Breadcrumb" className="mb-6 flex min-w-0 gap-2 text-[13px] text-warm-gray-600"><a href="/jobs" className="hover:text-warm-gray-900">Jobs</a><span aria-hidden="true">/</span><span className="truncate text-warm-gray-900">{job.title}</span></nav>

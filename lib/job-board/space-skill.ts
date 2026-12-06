@@ -94,7 +94,7 @@ ugc.community shows spaces to brands next to job applications. Keep it to the cr
 1. Use what the creator has already told you. If you can ask them, ask about anything missing (what they make, links, style); if you can't, leave \`[PLACEHOLDERS]\` and list them when you hand over.
 2. Write \`space.html\` (markup only: no \`<html>\`, \`<head>\` or \`<body>\`) and \`space.css\`.
 3. Check it against the rules above: no scripts, no remote URLs, under ${SPACE_LIMITS.maxCodeChars / 1000} KB, works from ${SPACE_LIMITS.phoneWidth}px to ${SPACE_LIMITS.maxWidth}px wide, readable on light and dark.
-4. To preview locally, paste your code into this wrapper (the same document ugc.community builds, light theme, all variables defined), save it as \`preview.html\` and open it in a browser. To check the dark page, change \`data-theme=\"light\"\` to \`data-theme=\"dark\"\` and add \`style=\"background:#14110F;--ugc-text:#F3EFEC;--ugc-link:#FF9A8B\"\` to \`<html>\`. Narrow the window to check phones:
+4. To preview locally, paste your code into this wrapper (the same document ugc.community builds, light theme, all variables defined), save it as \`preview.html\` and open it in a browser. To check the dark page, change \`data-theme=\"light\"\` to \`data-theme=\"dark\"\` and add \`style=\"background:#0A0A0A;--ugc-text:#EDEDED;--ugc-link:#FF9A8B\"\` to \`<html>\`. Narrow the window to check phones:
 
 \`\`\`html
 ${preview}

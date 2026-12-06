@@ -7,12 +7,12 @@ const secondary = "inline-flex min-h-11 items-center justify-center rounded-[6px
 export function Hero() {
   return (
     <section className="relative overflow-hidden border-b border-field-line bg-cream pt-14 md:pt-16">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(600px_320px_at_78%_30%,rgba(255,198,92,0.35),transparent_70%),radial-gradient(520px_300px_at_92%_70%,rgba(255,107,149,0.22),transparent_70%),radial-gradient(480px_260px_at_60%_85%,rgba(255,154,139,0.25),transparent_70%)] dark:opacity-40" />
-      <div aria-hidden="true" className="absolute inset-x-0 top-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:top-16" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(600px_320px_at_78%_30%,rgba(255,198,92,0.35),transparent_70%),radial-gradient(520px_300px_at_92%_70%,rgba(255,107,149,0.22),transparent_70%),radial-gradient(480px_260px_at_60%_85%,rgba(255,154,139,0.25),transparent_70%)] dark:hidden" />
+      <div aria-hidden="true" className="absolute inset-x-0 top-14 h-0.5 sunset-fill md:top-16" />
       <div className="relative mx-auto flex max-w-[1200px] flex-wrap items-center gap-14 px-4 pb-10 pt-8 sm:px-6 md:pb-[72px] md:pt-[88px]">
         <div className="min-w-0 flex-[999_1_520px]">
           <p className="mb-6 inline-flex h-7 items-center gap-2 rounded-full border border-field-line bg-surface/80 px-3 text-[13px] text-warm-gray-600">
-            <span aria-hidden="true" className="size-2 rounded-full bg-[linear-gradient(120deg,#FFC65C,#FF9A8B,#FF6B95)]" />
+            <span aria-hidden="true" className="size-2 rounded-full sunset-fill" />
             The UGC job board · every listing reviewed
           </p>
           <h1 className="mb-5 max-w-[640px] text-[clamp(2.5rem,6vw,4rem)] leading-[1.02] tracking-[-0.045em]">
