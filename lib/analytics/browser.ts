@@ -34,9 +34,12 @@ export type Device = "mobile" | "tablet" | "desktop";
 export type BrowserEvent = typeof BROWSER_EVENTS[number];
 export type ServerEvent = typeof SERVER_EVENTS[number];
 
+const ROUTE_TEMPLATES = new Set(["/jobs/:id", "/jobs/:id/apply", "/creator-profile/:id", "/guide/:slug", "/docs/:slug"]);
 // An allowlist of route templates prevents tokens, usernames, and share IDs being stored.
 export function analyticsPath(value: string): string | null {
   const path = value.split(/[?#]/)[0].replace(/\/$/, "") || "/";
+  // Already a template: the browser normalizes before sending and the server checks the same value again.
+  if (ROUTE_TEMPLATES.has(path)) return path;
   if (path === "/tutorials" || publicTutorialPaths.has(path)) return path;
   if (["/", "/jobs", "/post-job", "/apply-profile", "/sign-in", "/sign-up", "/about", "/contact", "/guide", "/docs", "/database", "/privacy", "/terms", "/dashboard", "/dashboard/settings"].includes(path)) return path;
   if (/^\/jobs\/[^/]+\/apply$/.test(path)) return "/jobs/:id/apply";

@@ -22,7 +22,7 @@ export function JobTable({ jobs }: { jobs: BoardJob[] }) {
                 <span className="min-w-0 flex-[1_1_320px]">
                   <span role="heading" aria-level={2} className="mb-1 flex flex-wrap items-center gap-2 text-[15px] font-medium tracking-[-0.01em] [overflow-wrap:anywhere]">
                     {featured && <span className="sunset-badge rounded-full px-2 py-px text-[11px] font-semibold uppercase tracking-[0.04em]">Featured</span>}
-                    {fresh && !featured && <span className="rounded-full bg-peach-100 px-2 py-px text-[11px] font-semibold uppercase tracking-[0.04em] text-[#7A3412] dark:text-peach-line">New</span>}
+                    {fresh && !featured && <span className="rounded-full bg-peach-100 px-2 py-px text-[11px] font-semibold uppercase tracking-[0.04em] text-[#7A3412] dark:text-[#F0C9BC]">New</span>}
                     {job.title}
                   </span>
                   <span className="line-clamp-2 text-[13px] text-warm-gray-600 [overflow-wrap:anywhere]">{job.company}{job.deliverables ? ` · ${job.deliverables}` : ""}</span>

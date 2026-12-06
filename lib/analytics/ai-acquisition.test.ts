@@ -1,12 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyticsPath, referralSource } from "./model";
+import { analyticsPath, batchSchema, referralSource } from "./model";
 
 test("published tutorial landings are measurable without accepting private or unknown paths", () => {
   assert.equal(analyticsPath("/tutorials"), "/tutorials");
   assert.equal(analyticsPath("/tutorials/find-paid-ugc-jobs?email=private@example.com#secret"), "/tutorials/find-paid-ugc-jobs");
   assert.equal(analyticsPath("/tutorials/private-contact-details"), null);
   assert.equal(analyticsPath("/tutorials/find-paid-ugc-jobs/content.md"), null);
+});
+
+test("route templates the browser sends pass the server's check unchanged", () => {
+  // The browser normalizes /jobs/<id> to /jobs/:id before sending, and the server runs the same check again.
+  // Until December 2026 the server rejected these templates, dropping every job and docs page event with a 400.
+  for (const raw of ["/jobs/035bb080-48f6-4d69-83c6-1b0114d23913", "/jobs/abc/apply", "/creator-profile/share-1", "/guide/brief", "/docs/deprecation"]) {
+    const template = analyticsPath(raw);
+    assert.ok(template?.includes(":"), raw);
+    assert.equal(analyticsPath(template!), template);
+  }
+  const batch = { consent: "default", sessionId: crypto.randomUUID(), source: "direct", device: "tablet", events: [
+    { id: crypto.randomUUID(), occurredAt: new Date().toISOString(), name: "web_vital", path: "/jobs/:id", properties: { metric: "LCP", value: 628, sample: "v6-1-2" } },
+    { id: crypto.randomUUID(), occurredAt: new Date().toISOString(), name: "page_engagement", path: "/docs/:slug", properties: { seconds: 6 } },
+  ] };
+  assert.equal(batchSchema.safeParse(batch).success, true);
+  assert.equal(analyticsPath("/jobs/:other"), null);
 });
 
 test("recognized AI campaign sources survive missing referrers without storing query values", () => {

@@ -20,7 +20,7 @@ function List({ children }: { children: ReactNode }) {
   return <ul className="mt-3 list-disc space-y-2 pl-5">{children}</ul>;
 }
 function Mail() {
-  return <a className="text-rose-deep hover:underline" href={`mailto:${EMAIL}`}>{EMAIL}</a>;
+  return <a className="text-rose-deep underline underline-offset-2" href={`mailto:${EMAIL}`}>{EMAIL}</a>;
 }
 
 export default function PrivacyPage() {

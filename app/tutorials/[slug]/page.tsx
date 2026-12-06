@@ -81,6 +81,7 @@ export default async function TutorialPage({ params }: PageProps) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(article).replace(/</g, "\\u003c") }} />
       <Navbar />
       <div aria-hidden="true" className="mt-14 h-0.5 bg-[linear-gradient(120deg,#FFC65C_0%,#FF9A8B_50%,#FF6B95_100%)] md:mt-16" />
+      <main>
 
       <section className="pt-6 pb-16 sm:pt-8 sm:pb-20">
         <div className="container">
@@ -100,10 +101,10 @@ export default async function TutorialPage({ params }: PageProps) {
                 {/* Header */}
                 <header className="mb-8 pb-8 border-b border-warm-gray-200">
                   <div className="flex items-center gap-3 mb-3">
-                    <span className="text-xs font-medium text-coral bg-coral/10 px-2.5 py-1 rounded-full">
+                    <span className="text-xs font-medium text-rose-deep bg-coral/10 px-2.5 py-1 rounded-full">
                       {tutorial.category}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs text-warm-gray-400">
+                    <span className="inline-flex items-center gap-1 text-xs text-warm-gray-500">
                       <Clock size={12} />
                       {tutorial.estimatedReadTime}
                     </span>
@@ -137,7 +138,7 @@ export default async function TutorialPage({ params }: PageProps) {
                       href={`/tutorials/${prev.slug}`}
                       className="group flex flex-col p-4 rounded-[12px] border border-warm-gray-200 hover:border-warm-gray-300 hover:shadow-sm transition-all"
                     >
-                      <span className="text-xs text-warm-gray-400 flex items-center gap-1 mb-1">
+                      <span className="text-xs text-warm-gray-500 flex items-center gap-1 mb-1">
                         <ChevronLeft size={12} />
                         Previous
                       </span>
@@ -153,7 +154,7 @@ export default async function TutorialPage({ params }: PageProps) {
                       href={`/tutorials/${next.slug}`}
                       className="group flex flex-col items-end text-right p-4 rounded-[12px] border border-warm-gray-200 hover:border-warm-gray-300 hover:shadow-sm transition-all"
                     >
-                      <span className="text-xs text-warm-gray-400 flex items-center gap-1 mb-1">
+                      <span className="text-xs text-warm-gray-500 flex items-center gap-1 mb-1">
                         Next
                         <ChevronRight size={12} />
                       </span>
@@ -177,6 +178,8 @@ export default async function TutorialPage({ params }: PageProps) {
           </div>
         </div>
       </section>
+
+      </main>
 
       <Footer />
     </div>
