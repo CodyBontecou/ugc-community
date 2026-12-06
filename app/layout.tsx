@@ -101,7 +101,7 @@ export default function RootLayout({
         <I18nProvider>{children}</I18nProvider>
         <AIReferralTracker />
         <EmailSignupScript />
-        <script type="module" src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG} />
+        <script type="module" defer src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG} />
       </body>
     </html>
   );
