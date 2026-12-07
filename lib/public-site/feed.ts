@@ -32,3 +32,6 @@ export async function showcaseData(db: D1Database, home: boolean) {
   const [rail, showcase] = await Promise.all([railSource(db, now), home ? homeShowcase(db, now) : null]);
   return { pool: railPool(rail.featured, rail.fillers, priceLabel(rail.priceCents), rail.held), home: showcase, validUntil: rail.validUntil };
 }
+
+/** No search, filter, sort or page: the homepage shows the v3 showcase. Tracking parameters (utm_*, fbclid) don't count. */
+export const unfiltered = (filters: JobFilters) => !filters.q && !filters.pay && !filters.tag && !filters.minPay && (filters.maxPay === null || filters.maxPay === undefined) && !filters.sort && (filters.page || 1) <= 1;

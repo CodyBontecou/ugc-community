@@ -3,7 +3,7 @@ import { Navbar, BackgroundBlobs, FAQ, Footer, AudienceCards } from "@/component
 import { JobFeed } from "@/components/job-board/feed";
 import { listingRobotsMetadata } from "@/lib/seo/listing-robots";
 import { boardBindings, markPublicFeedReady } from "@/lib/job-board/bindings";
-import { showcaseData } from "@/lib/public-site/feed";
+import { feedFilters, showcaseData, unfiltered } from "@/lib/public-site/feed";
 import { HomeShowcase } from "@/components/showcase/home";
 import { RailLayout } from "@/components/showcase/rail";
 import { EmailModal } from "@/components/showcase/email-modal";
@@ -22,7 +22,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 // Mirrors the public Worker's homepage (lib/public-site/response.tsx): the v3 showcase, or the feed for an old filtered link.
 export default async function HomePage({ searchParams }: Props) {
   const params = await searchParams;
-  const showcase = !Object.keys(params).length;
+  const showcase = unfiltered(feedFilters(params));
   let shown: Awaited<ReturnType<typeof showcaseData>> | null = null;
   try {
     shown = await showcaseData((await boardBindings()).JOB_BOARD, showcase);

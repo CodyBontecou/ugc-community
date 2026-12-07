@@ -37,7 +37,7 @@ export interface BoardJob {
   company_slug?: string | null;
   /** Comma-separated tags (lib/job-board/tags.ts), as the feed queries return them. */
   tags?: string | null;
-  /** Recent distinct sessions that viewed the brief / clicked apply (STATS_FIELDS in lib/job-board/search.ts). Admin only. */
+  /** Recent distinct sessions that viewed the brief / clicked apply (STATS_FIELDS in lib/job-board/search.ts), for admin lists. */
   view_count?: number; apply_count?: number;
 }
 

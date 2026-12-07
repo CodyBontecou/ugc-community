@@ -8,7 +8,7 @@ import { showcaseData } from "@/lib/public-site/feed";
 import { RailLayout } from "@/components/showcase/rail";
 import { EmailModal } from "@/components/showcase/email-modal";
 import { ShowcaseScript } from "@/components/showcase/rail-script";
-import { getServerSession } from "@/lib/auth/session";
+import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
 const metadata: Metadata = { title: "UGC Jobs — ugc.community", description: "Find reviewed UGC jobs posted by brands. Search roles by keyword and compensation, with the full terms up front.", alternates: { canonical: "/jobs", types: { "application/rss+xml": "/jobs.rss" } } };
@@ -20,16 +20,16 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return { ...metadata, robots: listingRobotsMetadata(await searchParams) };
 }
 
-// Mirrors the public Worker's /jobs (lib/public-site/response.tsx), which unlocks on the session cookie alone.
+// Mirrors the public Worker's /jobs (lib/public-site/response.tsx): open to everyone; a session cookie unlocks the filters.
 export default async function JobsPage({ searchParams }: Props) {
-  const [params, session, shown] = await Promise.all([searchParams, getServerSession().catch(() => null), boardBindings().then(b => showcaseData(b.JOB_BOARD, false)).catch(() => null)]);
+  const [params, jar, shown] = await Promise.all([searchParams, cookies(), boardBindings().then(b => showcaseData(b.JOB_BOARD, false)).catch(() => null)]);
   return (
     <div className="relative min-h-screen overflow-hidden">
       <BackgroundBlobs /><Navbar />
       <main>
         <RailLayout pool={shown?.pool || null}>
           <JobsHeading underNav={false} />
-          <div data-email-modal-trigger=""><JobFeed params={params} locked={!session} /></div>
+          <div data-email-modal-trigger=""><JobFeed params={params} locked={!jar.getAll().some(c => /^(?:__Secure-)?better-auth\.session_token$/.test(c.name))} /></div>
         </RailLayout>
       </main>
       <Footer />

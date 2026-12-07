@@ -3,7 +3,12 @@
 The site can run one design experiment at a time: the current design (control)
 against a variant, measured with the first-party analytics in `docs/analytics.md`.
 
-The current experiment, `design-glaze-2026-12`, compares the sunset design with
+**Status: ended 2026-12-07.** The owner ended `design-glaze-2026-12` to ship the
+v3 redesign (rotating featured rail, homepage showcase, job stats; see
+`components/showcase/`). Everyone now sees control and nothing is tagged. The
+notes below describe how it ran, for the next experiment.
+
+The experiment, `design-glaze-2026-12`, compared the sunset design with
 **glaze**, a rhode-inspired skin: espresso and milk neutrals, a dusty pink
 accent, lowercase Inter Tight headings, tighter corners and pale glaze-gradient
 primary buttons. Glaze has light and dark versions and follows each visitor's

@@ -4,6 +4,7 @@ import { brandInitial, brandSwatch, oneLiner, payFigure, totalLabel, videosLabel
 import { isFeatured } from "@/lib/job-board/featured-terms";
 import { isNew, postedAgo } from "@/lib/job-board/freshness";
 import { PLATFORM_TAGS, TAG_INFO, tagPath } from "@/lib/job-board/tags";
+import { EmptyBoard } from "@/components/job-board/feed-view";
 
 /**
  * The v3 homepage body (redesign canvas v3 "Home", after TrustMRR's front page): a centered headline and search,
@@ -108,7 +109,7 @@ export function HomeShowcase({ data }: { data: Showcase | null }) {
       </p>
     </div>
 
-    {!data ? <div role="alert" className="mt-12 rounded-[14px] border border-field-line bg-surface px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-medium tracking-normal">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div> : <>
+    {data && !data.total ? <div className="mt-12 rounded-[14px] border border-field-line bg-surface"><EmptyBoard /></div> : !data ? <div role="alert" className="mt-12 rounded-[14px] border border-field-line bg-surface px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-medium tracking-normal">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div> : <>
       <Row title="Recently posted" note="The newest reviewed jobs." href="/jobs?sort=new#jobs" jobs={data.recent} now={now} start={1} />
       <Row title={data.highestIsWeek ? "Highest paying this week" : "Highest paying"} note="Guaranteed pay per video, highest first." href="/jobs?sort=pay#jobs" jobs={data.highest} now={now} start={5} />
       {data.topPay.length > 0 && <section className="mt-12" aria-labelledby="top-pay-heading">

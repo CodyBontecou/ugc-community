@@ -23,8 +23,10 @@ export const DESIGN_EXPERIMENT = {
   arms: ["control", "glaze"] as const,
   // "running" assigns and tags; "paused" or "ended" shows control to everyone
   // and stops tagging. Change it and deploy.
-  status: "running" as "running" | "paused" | "ended",
+  // Ended 2026-12-07 by the owner: the v3 redesign (TrustMRR-style rail, showcase and job pages) replaced both arms.
+  status: "ended" as "running" | "paused" | "ended",
   startedAt: "2026-12-05T00:00:00Z",
+  endedAt: "2026-12-07T00:00:00Z",
   glazeShare: 0.5,
 };
 export type DesignArm = typeof DESIGN_EXPERIMENT.arms[number];

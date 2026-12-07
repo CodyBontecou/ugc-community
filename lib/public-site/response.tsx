@@ -8,7 +8,7 @@ import { Footer } from "@/components/landing/footer";
 import { BackgroundBlobs } from "@/components/landing/background-blobs";
 import { JobFeedView } from "@/components/job-board/feed-view";
 import { PublicConsent } from "@/components/public/consent";
-import { publicFeed, feedFilters, hasSessionCookie, showcaseData } from "./feed";
+import { publicFeed, feedFilters, hasSessionCookie, showcaseData, unfiltered } from "./feed";
 import { HomeShowcase } from "@/components/showcase/home";
 import { RailLayout } from "@/components/showcase/rail";
 import { EmailModal } from "@/components/showcase/email-modal";
@@ -23,7 +23,7 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  const url = new URL(request.url), home = url.pathname === "/", path = home ? "/" : "/jobs";
  const filters = feedFilters(Object.fromEntries(url.searchParams)), robots = listingRobotsContent(url.searchParams);
  // The v3 homepage shows the showcase; an old filtered link (/?pay=cash) still gets the feed it asked for.
- const showcase = home && !url.search.replace(/^\?/, "");
+ const showcase = home && unfiltered(filters);
  const locked = !home && !hasSessionCookie(request);
  let data: Awaited<ReturnType<typeof publicFeed>> | null = null, shown: Awaited<ReturnType<typeof showcaseData>> | null = null;
  try { [data, shown] = await Promise.all([showcase ? null : publicFeed(env.JOB_BOARD, filters), showcaseData(env.JOB_BOARD, showcase)]); } catch { /* Show unavailable view; never cache it. */ }

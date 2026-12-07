@@ -223,7 +223,7 @@ export const EMPTY_BOARD_GUIDES = [
 
 // Shown while the board has no published jobs, so the listing explains how it
 // works and points to guides instead of rendering an empty page (a soft 404).
-function EmptyBoard() {
+export function EmptyBoard() {
   return (
     <div className="px-5 py-12 sm:px-10">
       <div className="text-center">

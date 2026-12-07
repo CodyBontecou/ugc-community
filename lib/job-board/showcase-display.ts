@@ -40,7 +40,7 @@ export function payFigure(job: Payable) {
 }
 
 const PERIOD: Record<string, string> = { month: "/mo", week: "/wk", day: "/day", campaign: "" };
-type Counted = Payable & { videos: number | null; video_period: string | null };
+type Counted = Payable & { videos?: number | null; video_period?: string | null };
 /** "30/mo", "3", or "—". */
 export function videosLabel(job: Counted) {
   return job.videos ? `${job.videos}${PERIOD[job.video_period || "campaign"] ?? ""}` : "—";
