@@ -68,18 +68,23 @@ function Row({ title, href, jobs, now, start }: { title: string; href: string; j
   </section>;
 }
 
-const MEDALS = ["🥇", "🥈", "🥉"];
 const select = "h-10 appearance-none rounded-[8px] border border-field-line bg-surface pl-3 pr-8 text-[13px] text-warm-gray-900 hover:border-field-line-strong bg-[url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")] bg-[length:12px] bg-[position:right_10px_center] bg-no-repeat";
 
-/** The ranked table in a card, with TrustMRR's two select menus (they submit on change; a button covers no-script). */
+/**
+ * Every open job in a card, TrustMRR's table look. Paid (Featured) listings are pinned at the top, tinted and unnumbered;
+ * the rest are numbered in date order, newest first. The platform menu submits on change (a button covers no-script).
+ */
+/** The # column of a pinned row: a pin, read as "Featured". */
+const PinIcon = () => <svg role="img" aria-label="Featured" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mx-auto"><path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></svg>;
+
 export function TopTable({ data, now, start = 9 }: { data: Showcase; now: string; start?: number }) {
-  const { rank, platform } = data.options;
+  const { platform } = data.options;
+  const pinned = data.feed.filter(job => isFeatured(job, now)).length;
   const cols = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 @2xl:grid-cols-[36px_minmax(0,1.5fr)_minmax(0,1fr)_110px_80px] @2xl:gap-4";
   return <section aria-labelledby="top-heading" data-email-modal-trigger="" className="mt-12 rounded-[14px] @container border border-field-line bg-surface pb-2 pt-4">
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 sm:px-6">
-      <h2 id="top-heading" className="text-[16px] font-bold">Top {Math.min(100, data.topPay.length)} UGC jobs</h2>
+      <h2 id="top-heading" className="text-[16px] font-bold">Latest UGC jobs</h2>
       <form action="/#top-heading" method="get" data-autosubmit="" className="flex w-full gap-2 @lg:w-auto">
-        <label className="min-w-0 flex-1"><span className="sr-only">Rank by</span><select name="rank" defaultValue={rank} className={`w-full ${select}`}><option value="pay">Pay per video</option><option value="new">Newest</option></select></label>
         <label className="min-w-0 flex-1"><span className="sr-only">Platform</span><select name="platform" defaultValue={platform} className={`w-full ${select}`}><option value="">All platforms</option>{PLATFORM_TAGS.map(tag => <option key={tag} value={tag}>{TAG_INFO[tag].label}</option>)}</select></label>
         <noscript><button type="submit" className="h-10 rounded-[8px] border border-field-line px-3 text-[13px]">Show</button></noscript>
       </form>
@@ -87,16 +92,17 @@ export function TopTable({ data, now, start = 9 }: { data: Showcase; now: string
     <div aria-hidden="true" className={`${cols} mx-4 border-b border-field-line pb-3 text-[13px] font-medium sm:mx-6`}>
       <span className="text-center">#</span><span>Job</span><span className="hidden @2xl:block">Brand</span><span className="text-right">Pay per video</span><span className="hidden text-right @2xl:block">Videos</span>
     </div>
-    <ol aria-label={`UGC jobs ranked by ${rank === "new" ? "date posted" : "pay per video"}`}>
-      {data.topPay.slice(0, 100).map((job, i) => {
-        const pay = payFigure(job), medal = i < 3 && (rank === "new" || pay.numeric);
-        return <li key={job.id} data-analytics-job-id={job.id} data-analytics-position={start + i} data-featured={isFeatured(job, now) || undefined}>
+    <ol aria-label="UGC jobs: Featured first, then newest first">
+      {data.feed.slice(0, 100).map((job, i) => {
+        const pay = payFigure(job), featured = i < pinned, swatch = brandSwatch(job.company);
+        return <li key={job.id} data-analytics-job-id={job.id} data-analytics-position={start + i} data-featured={featured || undefined}
+          className={featured ? "bg-[var(--tint)] dark:bg-[var(--tint-dark)]" : undefined} style={featured ? { "--tint": swatch.tint, "--tint-dark": swatch.tintDark } as CSSProperties : undefined}>
           <a href={`/jobs/${job.id}`} className={`group ${cols} mx-4 border-b border-field-line py-3 sm:mx-6`}>
-            <span className="text-center text-[14px] tabular-nums text-warm-gray-700">{medal ? <span role="img" aria-label={`Rank ${i + 1}`} className="text-[18px]">{MEDALS[i]}</span> : i + 1}</span>
+            <span className="text-center text-[14px] tabular-nums text-warm-gray-700">{featured ? <PinIcon /> : i - pinned + 1}</span>
             <span className="flex min-w-0 items-center gap-3">
               <BrandTile company={job.company} size={36} />
               <span className="min-w-0">
-                <span className="flex min-w-0 items-center gap-2"><span className="truncate text-[14px] font-bold group-hover:underline group-hover:underline-offset-4">{job.title}</span>{isFeatured(job, now) && <span className="shrink-0 rounded-[4px] bg-[#FFE7A3] px-1.5 py-0.5 text-[9px] font-bold text-[#7A3412] dark:bg-[#3A2A0E] dark:text-[#F5B83D]">FEATURED</span>}</span>
+                <span className="flex min-w-0 items-center gap-2"><span className="truncate text-[14px] font-bold group-hover:underline group-hover:underline-offset-4">{job.title}</span>{featured && <span className="shrink-0 rounded-[4px] bg-[#FFE7A3] px-1.5 py-0.5 text-[9px] font-bold text-[#7A3412] dark:bg-[#3A2A0E] dark:text-[#F5B83D]">FEATURED</span>}</span>
                 <span className="block truncate text-[12px] text-warm-gray-600"><span className="@2xl:hidden">{job.company} · </span>{oneLiner(job)}</span>
               </span>
             </span>
@@ -131,7 +137,7 @@ export function HomeShowcase({ data }: { data: Showcase | null }) {
     {data && !data.total ? <div className="mt-10 rounded-[14px] border border-field-line bg-surface"><EmptyBoard /></div> : !data ? <div role="alert" className="mt-10 rounded-[14px] border border-field-line bg-surface px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-bold">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div> : <>
       <Row title="Recently posted" href="/jobs?sort=new" jobs={data.recent} now={now} start={1} />
       <Row title={data.highestIsWeek ? "Highest paying this week" : "Highest paying"} href="/jobs?sort=pay" jobs={data.highest} now={now} start={5} />
-      {data.topPay.length > 0 && <TopTable data={data} now={now} />}
+      {data.feed.length > 0 && <TopTable data={data} now={now} />}
       <p className="mt-4 text-center text-[13px] text-warm-gray-600">Every job is reviewed by hand before it’s listed. Pay is what the brand states; never pay to apply.</p>
       <section className="mt-16 border-t border-field-line pt-8" aria-labelledby="categories-heading">
         <h2 id="categories-heading" className="mb-4 text-[16px] font-bold">Browse by category</h2>

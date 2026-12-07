@@ -3,6 +3,7 @@ import type { BoardJob } from "./model";
 import { PUBLIC_FIELDS, RECENCY, VISIBLE, visibleBindings } from "./search";
 import { clickDay } from "./apply-clicks";
 import { currentFeaturedPrice } from "./featured";
+import { isFeatured } from "./featured-terms";
 
 /**
  * Data for the v3 public pages (redesign canvas "v3": Home, Job, Browse, Rail): the rotating featured rail, the
@@ -23,11 +24,11 @@ export async function featuredJobs(db: D1Database, limit: number, now = new Date
 const WEEK = 7 * 86400_000;
 /** The homepage feed lists every open job up to this many (the board has well under it). */
 export const FEED_LIMIT = 200;
-/** How the homepage's ranked table is ordered and narrowed (its two select menus). */
-export type TopOptions = { rank?: "pay" | "new"; platform?: string };
+/** How the homepage's job table is narrowed (its platform menu). The order is fixed: Featured first, then newest. */
+export type TopOptions = { platform?: string };
 export const topOptions = (params: Record<string, string | string[] | undefined>): TopOptions => {
   const one = (key: string) => typeof params[key] === "string" ? params[key] as string : "";
-  return { rank: one("rank") === "new" ? "new" : "pay", platform: ["tiktok", "instagram", "youtube"].includes(one("platform")) ? one("platform") : "" };
+  return { platform: ["tiktok", "instagram", "youtube"].includes(one("platform")) ? one("platform") : "" };
 };
 
 /** The homepage: card rows (recent, highest paying this week), the ranked table and the board's size. */
@@ -36,19 +37,22 @@ export async function homeShowcase(db: D1Database, now = new Date().toISOString(
   const select = (where: string, order: string, limit: number, ...extra: (string | number)[]) =>
     db.prepare(`SELECT ${SHOWCASE_FIELDS} FROM board_jobs WHERE ${VISIBLE}${where} ORDER BY ${order} LIMIT ?`).bind(...visibleBindings(now), ...extra, limit).all<ShowcaseJob>().then(r => r.results);
   const byPay = `pay_per_video_usd DESC, ${RECENCY} DESC, id`;
-  const [recent, weekTop, topPay, count] = await Promise.all([
+  const [recent, weekTop, newest, count] = await Promise.all([
     select("", `${RECENCY} DESC, id`, 8),
     select(" AND pay_per_video_usd IS NOT NULL AND published_at>=?", byPay, 8, weekAgo),
-    // The full feed, best paid first; listings without a per-video figure follow, newest first.
+    // The full feed, newest first (bumps count as new); Featured listings are pinned above it below.
     options.platform
-      ? select(" AND id IN (SELECT job_id FROM board_job_tags WHERE tag=?)", options.rank === "new" ? `${RECENCY} DESC, id` : `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, FEED_LIMIT, options.platform)
-      : select("", options.rank === "new" ? `${RECENCY} DESC, id` : `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, FEED_LIMIT),
+      ? select(" AND id IN (SELECT job_id FROM board_job_tags WHERE tag=?)", `${RECENCY} DESC, id`, FEED_LIMIT, options.platform)
+      : select("", `${RECENCY} DESC, id`, FEED_LIMIT),
     db.prepare(`SELECT COUNT(*) AS total FROM board_jobs WHERE ${VISIBLE}`).bind(...visibleBindings(now)).first<{ total: number }>(),
   ]);
+  // Paid (Featured) listings are pinned at the top; the rest stay in date order.
+  const live = (job: ShowcaseJob) => isFeatured(job, now);
+  const feed = [...newest.filter(live), ...newest.filter(job => !live(job))];
   // A quiet week still fills the row: top up with the best-paying listings overall.
-  const paid = topPay.filter(job => job.pay_per_video_usd).sort((a, b) => (b.pay_per_video_usd || 0) - (a.pay_per_video_usd || 0));
+  const paid = newest.filter(job => job.pay_per_video_usd).sort((a, b) => (b.pay_per_video_usd || 0) - (a.pay_per_video_usd || 0));
   const highest = weekTop.length >= 4 ? weekTop : [...weekTop, ...paid.filter(job => !weekTop.some(w => w.id === job.id))].slice(0, 8);
-  return { recent, highest, highestIsWeek: weekTop.length >= 4, topPay, total: count?.total || 0, options: { rank: options.rank || "pay", platform: options.platform || "" } };
+  return { recent, highest, highestIsWeek: weekTop.length >= 4, feed, total: count?.total || 0, options: { platform: options.platform || "" } };
 }
 
 export type DayCount = { day: string; views: number; applies: number };

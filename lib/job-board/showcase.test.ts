@@ -42,12 +42,28 @@ test("homepage rows: newest first, best paid first, with video counts", async ()
   const top = await listing({ pay: 90, age: 2, videos: 30 });
   await listing({ pay: 10, age: 0.5 });
   const show = await homeShowcase(db, now.toISOString());
-  assert.equal(show.topPay[0].id, top);
-  assert.equal(show.topPay[0].videos, 30);
-  assert.equal(show.topPay[0].video_period, "month");
+  const row = show.feed.find(job => job.id === top)!;
+  assert.equal(row.videos, 30);
+  assert.equal(row.video_period, "month");
+  assert.equal(show.highest[0].id, top);
   assert.ok(Date.parse(show.recent[0].published_at!) >= Date.parse(show.recent[1].published_at!));
   assert.ok(show.highest.length >= 2 && show.highest.length <= 8);
   assert.ok(show.total >= 6);
+});
+
+test("job table: live Featured listings pinned first, then everything else newest first, whatever the pay", async () => {
+  const oldFeatured = await listing({ age: 20, featuredDays: 5 });
+  const rich = await listing({ pay: 500, age: 10 });
+  const fresh = await listing({ age: 0.1 });
+  await listing({ age: 0.2, featuredDays: -1 }); // feature ended: back in date order
+  const { feed } = await homeShowcase(db, now.toISOString());
+  const featured = feed.filter(job => job.featured_until && job.featured_until > now.toISOString());
+  assert.ok(featured.some(job => job.id === oldFeatured));
+  assert.deepEqual(feed.slice(0, featured.length).map(job => job.id), featured.map(job => job.id));
+  const rest = feed.slice(featured.length);
+  const at = (job: (typeof rest)[number]) => Date.parse(job.bumped_at || job.published_at!);
+  assert.ok(rest.every((job, i) => i === 0 || at(rest[i - 1]) >= at(job)), "the rest is newest first");
+  assert.ok(rest.findIndex(job => job.id === fresh) < rest.findIndex(job => job.id === rich), "pay does not move a job up");
 });
 
 test("job stats count views, clicks and sent applications, by day, and rank by pay", async () => {
