@@ -11,6 +11,9 @@ export const FEATURED_MAX_CENTS = 29900;
 export const FEATURED_CURRENCY = "usd";
 export const FEATURED_DAYS = 14;
 export const FEATURED_KIND = "featured_listing";
+/** Featured spots in the rotation (owner decision 2026-12-07, after TrustMRR's 20 sponsor slots). Checkout closes when all are held. */
+export const FEATURED_SPOTS = 20;
+export const spotsLeft = (held: number) => Math.max(0, FEATURED_SPOTS - Math.max(0, Math.floor(held)));
 
 export function featuredPriceCents(activeFeatured: number, highestHeldCents = 0) {
   const ladder = Math.min(FEATURED_MAX_CENTS, FEATURED_BASE_CENTS + FEATURED_STEP_CENTS * Math.max(0, Math.floor(activeFeatured)));

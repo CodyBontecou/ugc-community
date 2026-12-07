@@ -1,4 +1,5 @@
 import { structuredData } from "@/lib/public-site/metadata";
+import { PAY_RANGE_SCRIPT } from "@/lib/job-board/pay-range-script";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
@@ -95,6 +96,8 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: EXPERIMENT_SCRIPT }} />
+        {/* The feed's pay slider label, for pages reached by client navigation (lib/job-board/pay-range-script.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: PAY_RANGE_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{if(localStorage.getItem("ugc.analytics.consent")!==null||navigator.doNotTrack==="1"||navigator.globalPrivacyControl)document.documentElement.dataset.analyticsPreference="set"}catch(e){document.documentElement.dataset.analyticsPreference="set"}})()` }} />
         <script
           type="application/ld+json"

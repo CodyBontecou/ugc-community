@@ -307,3 +307,12 @@ test("analytics records the sign-up spot, never the address", () => {
   assert.ok(propertiesSchema.safeParse({ form: "email" }).success);
   assert.equal(propertiesSchema.safeParse({ placement: "maya@example.com" }).success, false);
 });
+
+test("digest links say whether the row was the featured slot, for featured-click counts", () => {
+  const base = { title: "T", company: "C", deliverables: "", compensation_type: "cash", compensation_text: "$100", closing_at: null };
+  const { html, text } = digestEmail({ jobs: [{ ...base, id: "paid", featured_until: "2026-12-20T00:00:00Z" }, { ...base, id: "plain" }], edition: "2026-12-07", now: MONDAY, unsubscribeUrl: "https://u", preferencesUrl: "https://p", signedUpAt: "2026-12-01T10:00:00Z", postalAddress: "1 Main St" });
+  for (const body of [html.replaceAll("&amp;", "&"), text]) {
+    assert.match(body, /\/jobs\/paid\?utm_source=email&utm_medium=email&utm_campaign=monday-jobs&utm_content=featured/);
+    assert.match(body, /\/jobs\/plain\?utm_source=email&utm_medium=email&utm_campaign=monday-jobs&utm_content=listing/);
+  }
+});

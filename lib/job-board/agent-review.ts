@@ -2,10 +2,11 @@ import { z } from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { safeLink } from "./model";
 import { reviewSchema } from "./review-schema";
+import { agentClarifications, clarificationsFor } from "./clarifications";
 import { reviewJob } from "./store";
 
 export const agentDecisionSchema = z.object({
-  review: reviewSchema.extend({ action: z.enum(["publish", "reject", "close", "defer"]) }),
+  review: reviewSchema.extend({ action: z.enum(["publish", "reject", "close", "defer", "clarify"]) }),
   checkedAt: z.iso.datetime(),
   evidence: z.array(z.object({
     url: z.string().max(2000).refine(value => Boolean(safeLink(value))),
@@ -13,7 +14,8 @@ export const agentDecisionSchema = z.object({
   })).max(6),
 });
 
-// No submitter identifiers or emails are needed by the review agent.
+// No submitter identifiers or emails are needed by the review agent. Each listing carries its earlier clarification
+// rounds (questions and round only), so the agent doesn't ask the same thing twice.
 export async function agentReviewQueue(db: D1Database) {
   const jobs = await db.prepare(`SELECT id, status, campaign_key,
     company, title, description, compensation_type, compensation_text, cash_amount,
@@ -21,10 +23,12 @@ export async function agentReviewQueue(db: D1Database) {
     verified_at, updated_at, review_notes, company_website, review_flags, submission_terms,
     (featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL) AS featured_paid
     FROM board_jobs WHERE status IN ('pending_review','published')
-    ORDER BY verified_at ASC, created_at ASC LIMIT 100`).all();
+    ORDER BY verified_at ASC, created_at ASC LIMIT 100`).all<{ id: string; featured_paid: number } & Record<string, unknown>>();
   const campaigns = await db.prepare(`SELECT id, campaign_key, company, title, application_url, status
     FROM board_jobs WHERE campaign_key IS NOT NULL`).all();
-  return { jobs: jobs.results, campaigns: campaigns.results, limit: 100 };
+  const rounds = await clarificationsFor(db, jobs.results.map(job => String(job.id)));
+  const withRounds = jobs.results.map(job => ({ ...job, clarifications: agentClarifications(rounds.get(String(job.id))) }));
+  return { jobs: withRounds, campaigns: campaigns.results, limit: 100 };
 }
 
 export async function applyAgentDecision(db: D1Database, raw: unknown) {
@@ -53,6 +57,6 @@ export async function applyAgentDecision(db: D1Database, raw: unknown) {
       .bind(notes, new Date().toISOString(), input.id, input.expectedUpdatedAt).run();
     if (!result.meta.changes) throw new Error("Listing changed; reload before reviewing");
   } else {
-    await reviewJob(db, { ...input, action: input.action, notes });
+    await reviewJob(db, { ...input, action: input.action, notes, actor: "agent" });
   }
 }

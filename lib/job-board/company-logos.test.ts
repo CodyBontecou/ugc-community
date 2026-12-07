@@ -68,6 +68,26 @@ test("a listing keeps its poster's own logo and drops anyone else's", async () =
   assert.equal(structuredSubmissionSchema.safeParse(structuredInput({ companyLogo: "../../etc/passwd.png" })).success, false);
 });
 
+test("a listing sent back for changes takes the logo from the resubmitted form", async () => {
+  const user = { id: "u-resubmit", email: "brand@glowlab.com" };
+  const first = await uploadCompanyLogo(db, bucket, user.id, PNG), second = await uploadCompanyLogo(db, bucket, user.id, PNG);
+  const theirs = await uploadCompanyLogo(db, bucket, "u-not-them", PNG);
+  const resubmit = async (id: string, companyLogo: string) => {
+    const row = (await job(id))!;
+    await reviewJob(db, { id, expectedUpdatedAt: row.updated_at, action: "clarify", company: row.company, title: row.title, description: row.description,
+      compensationType: row.compensation_type, compensationText: row.compensation_text, cashAmount: row.cash_amount, deliverables: row.deliverables,
+      eligibility: row.eligibility, usageRights: row.usage_rights, applicationUrl: row.application_url, closingAt: future, campaignKey: "", notes: "",
+      verified: false, actor: "admin:test", questions: [{ field: "general", message: "Which product is this for?" }] });
+    await submitStructuredJob(db, structuredSubmissionSchema.parse(structuredInput({ companyLogo })), user, async () => "ok", id);
+    return (await job(id))!;
+  };
+  const post = () => submitStructuredJob(db, structuredSubmissionSchema.parse(structuredInput({ companyLogo: first })), user, async () => "ok");
+  const changed = await resubmit(await post(), second);
+  assert.equal(changed.status, "pending_review");
+  assert.equal(changed.company_logo, second);
+  assert.equal((await resubmit(await post(), theirs)).company_logo, null, "another account's logo is dropped on resubmission too");
+});
+
 test("the next listing for the same company starts with the last logo; posting it again keeps it", async () => {
   const first = await uploadCompanyLogo(db, bucket, "u-prefill", PNG);
   const second = await uploadCompanyLogo(db, bucket, "u-prefill", PNG);

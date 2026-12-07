@@ -1,25 +1,34 @@
+import type { CSSProperties } from "react";
 import Link from "@/components/public/link";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Search, X } from "lucide-react";
 import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-board/search";
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { JobTable } from "./job-table";
+import { JobGrid } from "@/components/showcase/job-grid";
+import { SearchBar } from "@/components/showcase/shell-footer";
 import { EmailSignup } from "@/components/email/email-signup";
 import { describeAlert } from "@/lib/job-board/alert-terms";
-import { MIN_PAY_OPTIONS, SORTS, SORT_LABELS, minPayLabel, sortValue } from "@/lib/job-board/pay";
+import { PAY_RANGE_SCRIPT } from "@/lib/job-board/pay-range-script";
+import { PAY_STOPS, SORTS, SORT_LABELS, payRangeLabel, payStop, sortValue } from "@/lib/job-board/pay";
 import { NICHES, PLATFORM_TAGS, TAG_INFO, isTag } from "@/lib/job-board/tags";
 
-type Query = { q?: string; pay?: string; tag?: string; minPay?: number | null; sort?: string; page?: number };
+type Query = { q?: string; pay?: string; tag?: string; minPay?: number | null; maxPay?: number | null; sort?: string; page?: number };
 
 // Rendered as static HTML by the public Worker: every control works as a plain link or form submit.
 // basePath is the page the filters stay on: "/", "/jobs", or a tag page ("/ugc-jobs/tiktok"), whose tag is fixed.
-export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string }) {
+/** Signed-out visitors on /jobs (v3 "Browse") can search, filter and sort, but each result list shows only LOCK_AFTER
+ *  jobs (no pagination); the rest blur behind a free-account prompt. Job pages, the homepage and tag pages stay open. */
+export const LOCK_AFTER = 5;
+export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag, locked = false, browse = false }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string; locked?: boolean; browse?: boolean }) {
+  const signIn = `/sign-in?callbackUrl=${encodeURIComponent(basePath)}`;
   const tag = isTag(filters.tag) ? filters.tag : "";
-  const current: Query = { q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, minPay: filters.minPay, sort: filters.sort };
+  const current: Query = { q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, minPay: filters.minPay, maxPay: filters.maxPay, sort: filters.sort };
+  const payRanged = Boolean(filters.minPay) || (filters.maxPay !== null && filters.maxPay !== undefined);
   const activeFilters = [
     ...(filters.q ? [{ key: "q", label: `Search: ${filters.q}` }] : []),
     ...(filters.pay ? [{ key: "pay", label: PAY_LABELS[filters.pay] }] : []),
     ...(tag && !fixedTag ? [{ key: "tag", label: TAG_INFO[tag].label }] : []),
-    ...(filters.minPay ? [{ key: "minPay", label: minPayLabel(filters.minPay) }] : []),
+    ...(payRanged ? [{ key: "minPay", label: payRangeLabel(filters.minPay, filters.maxPay) }] : []),
   ] as { key: keyof Query; label: string }[];
   const url = (next: Query) => {
     const query = new URLSearchParams();
@@ -27,17 +36,19 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
     if (next.pay) query.set("pay", next.pay);
     if (next.tag) query.set("tag", next.tag);
     if (next.minPay) query.set("min", String(next.minPay));
+    if (next.maxPay) query.set("max", String(next.maxPay));
     if (next.sort) query.set("sort", next.sort);
     if (next.page && next.page > 1) query.set("page", String(next.page));
     return `${basePath}${query.size ? `?${query}` : ""}#jobs`;
   };
-  const filterUrl = (remove?: keyof Query, page?: number) => url({ ...current, ...(remove ? { [remove]: undefined } : {}), page });
+  // The pay range is one chip: removing it clears both ends.
+  const filterUrl = (remove?: keyof Query, page?: number) => url({ ...current, ...(remove ? { [remove]: undefined } : {}), ...(remove === "minPay" ? { maxPay: undefined } : {}), page });
   // Tag chips link to the tag pages. Only tags with live jobs are shown, platforms first.
   const tagChips = [...PLATFORM_TAGS, ...NICHES].filter(item => (counts?.tags?.[item] || 0) > 0 || item === tag)
     .sort((a, b) => (PLATFORM_TAGS.includes(a as never) ? 0 : 1) - (PLATFORM_TAGS.includes(b as never) ? 0 : 1) || (counts?.tags?.[b] || 0) - (counts?.tags?.[a] || 0)).slice(0, 10);
   // With a search or filter on, the sign-up band offers an alert for exactly that search.
-  const searched = Boolean(filters.q || filters.pay || tag || filters.minPay);
-  const alert = searched ? { q: filters.q, pay: filters.pay, tag, minPay: filters.minPay ?? null, label: describeAlert({ q: filters.q, pay: filters.pay, tag, minPay: filters.minPay }) } : undefined;
+  const searched = Boolean(filters.q || filters.pay || tag || payRanged);
+  const alert = searched ? { q: filters.q, pay: filters.pay, tag, minPay: filters.minPay ?? null, maxPay: filters.maxPay ?? null, label: describeAlert({ q: filters.q, pay: filters.pay, tag, minPay: filters.minPay, maxPay: filters.maxPay }) } : undefined;
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
   const sort = sortValue(filters.sort);
   // Category chips filter in place (/jobs?tag=tiktok) and keep the search, pay filters and sort, so the page doesn't
@@ -47,6 +58,87 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
   const pillOn = "border-ink bg-ink font-medium text-on-ink";
   const pillOff = "border-field-line bg-surface text-warm-gray-700 hover:border-field-line-strong hover:text-warm-gray-900";
   const pageLink = "inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-field-line bg-surface px-3 text-[13px] text-warm-gray-900 hover:bg-peach-100";
+
+  // /jobs in TrustMRR's marketplace layout: heading and search, a FILTERS column, then the card grid.
+  if (browse) {
+    const side = "flex min-h-9 items-center justify-between gap-2 rounded-[6px] px-2.5 text-[13px]";
+    const sideOn = "bg-peach-100 font-bold text-warm-gray-900", sideOff = "text-warm-gray-700 hover:bg-peach-100 hover:text-warm-gray-900";
+    const label = "mb-2 block text-[13px] font-bold text-warm-gray-900";
+    return <section id="jobs" aria-label="Browse UGC jobs" className="mx-auto max-w-5xl scroll-mt-4 px-4 py-8 @container md:py-12">
+      <header className="mb-10 flex flex-col items-center text-center">
+        <a href="/" className="mb-6 inline-flex items-center gap-2 text-[20px] font-bold text-warm-gray-600">
+          {/* eslint-disable-next-line @next/next/no-img-element -- Static public asset; the Worker HTML has no image optimizer. */}
+          <img src="/brand/icon.svg" alt="" width={22} height={22} />ugc.community
+        </a>
+        <h1 className="text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">Browse paid UGC jobs</h1>
+        <p className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">Every job reviewed by hand before it’s listed, with pay per video, deliverables and usage rights up front.</p>
+        <div className="mt-8 flex w-full justify-center"><SearchBar big /></div>
+      </header>
+      <div className="@3xl:grid @3xl:grid-cols-[220px_minmax(0,1fr)] @3xl:gap-6">
+        {/* The full filter column needs @3xl; narrower, the same filters sit in one row of dropdowns above the list. */}
+        <aside aria-label="Filters" className="hidden @3xl:block">
+          <h2 className="mb-3 text-[12px] font-medium tracking-[0.06em] text-warm-gray-600">FILTERS</h2>
+          <div className="rounded-[12px] border border-field-line bg-surface p-4">
+            <div data-feed-nav className="grid gap-5 @lg:grid-cols-2 @3xl:flex @3xl:flex-col">
+              <form key={JSON.stringify([filters.q, filters.pay, filters.minPay, filters.maxPay, tag, filters.sort])} action={`${basePath}#jobs`} role="search">
+                <label><span className={label}>Search</span>
+                  <input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} autoComplete="off" placeholder="Brand, platform…" className="h-10 w-full rounded-[8px] border border-field-line bg-warm-white px-3 text-[13px] text-warm-gray-900 placeholder:text-warm-gray-500" />
+                </label>
+                {filters.pay && <input type="hidden" name="pay" value={filters.pay} />}
+                {tag && !fixedTag && <input type="hidden" name="tag" value={tag} />}
+                {filters.minPay ? <input type="hidden" name="min" value={filters.minPay} /> : null}
+                {filters.maxPay ? <input type="hidden" name="max" value={filters.maxPay} /> : null}
+                {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
+                <button type="submit" className="sr-only">Search jobs</button>
+              </form>
+              <div><span className={label}>Pay type</span>
+                <ul className="-mx-2.5">{[["", "Any pay type", counts?.total], ...PAY_TYPES.filter(type => type !== "unspecified").map(type => [type, PAY_LABELS[type], counts?.pay?.[type] ?? 0])].map(([value, text, n]) => <li key={String(value)}>
+                  <Link prefetch={false} href={url({ ...current, pay: String(value), page: undefined })} aria-current={(filters.pay || "") === value ? "true" : undefined} className={`${side} ${(filters.pay || "") === value ? sideOn : sideOff}`}><span className="truncate">{text}</span><span className="text-[11px] tabular-nums text-warm-gray-500">{n ?? ""}</span></Link>
+                </li>)}</ul>
+              </div>
+              <div><span className={label}>Pay per video</span>
+                <PayRange key={`${filters.minPay}-${filters.maxPay}`} action={`${basePath}#jobs`} minPay={filters.minPay ?? null} maxPay={filters.maxPay ?? null} clearHref={url({ ...current, minPay: null, maxPay: null, page: undefined })}
+                  hidden={{ q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, sort: filters.sort }} />
+              </div>
+              {tagChips.length > 0 && <div><span className={label}>Category</span>
+                <ul className="-mx-2.5">
+                  <li><Link prefetch={false} href={chipUrl("")} aria-current={!tag ? "true" : undefined} className={`${side} ${!tag ? sideOn : sideOff}`}>All categories<span className="text-[11px] tabular-nums text-warm-gray-500">{counts?.total ?? ""}</span></Link></li>
+                  {tagChips.map(item => <li key={item}><Link prefetch={false} href={chipUrl(item)} aria-current={item === tag ? "true" : undefined} className={`${side} ${item === tag ? sideOn : sideOff}`}><span className="truncate">{TAG_INFO[item].label}</span><span className="text-[11px] tabular-nums text-warm-gray-500">{counts?.tags?.[item] ?? ""}</span></Link></li>)}
+                </ul>
+              </div>}
+            </div>
+          </div>
+        </aside>
+        <div data-email-modal-trigger="" className="min-w-0">
+          <div data-feed-nav className="mb-3 flex min-h-10 flex-wrap items-center gap-2">
+            <span aria-live="polite" className="mr-auto text-[13px] text-warm-gray-600 @max-3xl:order-last @max-3xl:w-full">{result ? <><span className="font-bold tabular-nums text-warm-gray-900">{result.total}</span> {result.total === 1 ? "job" : "jobs"} found</> : null}</span>
+            <div className="flex w-full flex-wrap gap-2 @lg:contents @3xl:hidden">
+              <Menu label="Pay type" value={filters.pay ? PAY_LABELS[filters.pay] : ""} placeholder="Any pay type" items={[{ label: "Any pay type", href: url({ ...current, pay: "", page: undefined }), active: !filters.pay, count: counts?.total },
+                ...PAY_TYPES.filter(type => type !== "unspecified").map(type => ({ label: PAY_LABELS[type], href: url({ ...current, pay: type, page: undefined }), active: filters.pay === type, count: counts?.pay?.[type] ?? 0 }))]} />
+              <PayRange key={`${filters.minPay}-${filters.maxPay}`} action={`${basePath}#jobs`} minPay={filters.minPay ?? null} maxPay={filters.maxPay ?? null} clearHref={url({ ...current, minPay: null, maxPay: null, page: undefined })}
+                hidden={{ q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, sort: filters.sort }} />
+              {tagChips.length > 0 && <Menu label="Category" value={tag ? TAG_INFO[tag].label : ""} placeholder="All categories" items={[{ label: "All categories", href: chipUrl(""), active: !tag, count: counts?.total },
+                ...tagChips.map(item => ({ label: TAG_INFO[item].label, href: chipUrl(item), active: item === tag, count: counts?.tags?.[item] ?? 0 }))]} />}
+            </div>
+            <Menu label="Sort" value={SORT_LABELS[sort]} align="right" className="@lg:ml-auto" items={SORTS.map(value => ({ label: SORT_LABELS[value], href: url({ ...current, sort: value, page: undefined }), active: sort === value }))} />
+          </div>
+          {activeFilters.length > 0 && <div data-feed-nav className="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
+            {activeFilters.map(filter => <Link prefetch={false} key={filter.key} href={filterUrl(filter.key)} aria-label={`Remove ${filter.label} filter`} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-peach-100 pl-2.5 pr-2 text-warm-gray-900 hover:bg-peach-200"><span className="truncate">{filter.label}</span><X size={12} aria-hidden="true" className="shrink-0 opacity-60" /></Link>)}
+            <Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex min-h-7 items-center px-1 font-bold text-warm-gray-900 underline underline-offset-4">Clear all</Link>
+          </div>}
+          {!result ? <div role="alert" className="rounded-[12px] border border-field-line bg-surface px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-bold">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div>
+            : !result.jobs.length ? <div className="rounded-[12px] border border-field-line bg-surface">{activeFilters.length ? <div className="px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-bold">No jobs match these filters</h2><p className="mb-4 text-sm text-warm-gray-600">Try another pay type, or clear the search. New briefs arrive every week.</p><Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex h-10 items-center rounded-[8px] border border-field-line px-3.5 text-sm hover:bg-peach-100">Clear all</Link></div> : <EmptyBoard />}</div>
+            : <JobGrid jobs={result.jobs} offset={(result.page - 1) * result.pageSize} lockAfter={locked ? LOCK_AFTER : undefined} lockedTotal={result.total} signInHref={signIn} />}
+          {result && !locked && result.total > result.pageSize && <nav data-feed-nav aria-label="Job pagination" className="mt-6 flex items-center justify-center gap-2 text-[13px]">
+            {result.page > 1 ? <Link prefetch={false} href={filterUrl(undefined, result.page - 1)} className={pageLink}><ArrowLeft size={14} aria-hidden="true" />Previous</Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400"><ArrowLeft size={14} aria-hidden="true" />Previous</span>}
+            <span className="text-xs tabular-nums">{result.page} / {pages}</span>
+            {result.page * result.pageSize < result.total ? <Link prefetch={false} href={filterUrl(undefined, result.page + 1)} className={pageLink}>Next<ArrowRight size={14} aria-hidden="true" /></Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400">Next<ArrowRight size={14} aria-hidden="true" /></span>}
+          </nav>}
+        </div>
+      </div>
+      <div className="mt-12"><EmailSignup id="alerts" source="feed" alert={alert} /></div>
+    </section>;
+  }
 
   return (
     <section id="jobs" aria-label="Browse UGC opportunities" className="relative z-[1] scroll-mt-20">
@@ -60,7 +152,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
         </div>}
 
         <div data-feed-nav className="mb-3 flex flex-wrap items-center gap-2">
-          <form key={JSON.stringify([filters.q, filters.pay, filters.minPay, tag, filters.sort])} action={`${basePath}#jobs`} role="search" className="relative min-w-[min(100%,240px)] flex-[1_1_320px]">
+          <form key={JSON.stringify([filters.q, filters.pay, filters.minPay, filters.maxPay, tag, filters.sort])} action={`${basePath}#jobs`} role="search" className="relative min-w-[min(100%,240px)] flex-[1_1_320px]">
             <label><span className="sr-only">Search jobs</span>
               <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-warm-gray-500" />
               <input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} autoComplete="off" placeholder="Search briefs, brands, platforms…" className="h-10 w-full rounded-[8px] border border-field-line bg-surface pl-9 pr-3 text-sm text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong max-sm:h-11 max-sm:text-base" />
@@ -68,20 +160,20 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
             {filters.pay && <input type="hidden" name="pay" value={filters.pay} />}
             {tag && !fixedTag && <input type="hidden" name="tag" value={tag} />}
             {filters.minPay && <input type="hidden" name="min" value={filters.minPay} />}
+            {filters.maxPay && <input type="hidden" name="max" value={filters.maxPay} />}
             {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
             <button type="submit" className="sr-only">Search jobs</button>
           </form>
           <div className="flex w-full gap-2 sm:contents">
           <Menu label="Pay type" value={filters.pay ? PAY_LABELS[filters.pay] : ""} placeholder="Any pay type" items={[{ label: "Any pay type", href: url({ ...current, pay: "", page: undefined }), active: !filters.pay, count: counts?.total },
             ...PAY_TYPES.filter(type => type !== "unspecified").map(type => ({ label: PAY_LABELS[type], href: url({ ...current, pay: type, page: undefined }), active: filters.pay === type, count: counts?.pay?.[type] ?? 0 }))]} />
-          <Menu label="Min pay" value={filters.minPay ? minPayLabel(filters.minPay) : ""} placeholder="Any amount" items={[{ label: "Any amount", href: url({ ...current, minPay: null, page: undefined }), active: !filters.minPay },
-            ...MIN_PAY_OPTIONS.map(value => ({ label: minPayLabel(value), href: url({ ...current, minPay: value, page: undefined }), active: filters.minPay === value }))]}
-            note="Guaranteed pay per video, converted to USD." panelClass="max-sm:left-auto max-sm:right-0" />
+          <PayRange key={`${filters.minPay}-${filters.maxPay}`} action={`${basePath}#jobs`} minPay={filters.minPay ?? null} maxPay={filters.maxPay ?? null} clearHref={url({ ...current, minPay: null, maxPay: null, page: undefined })}
+            hidden={{ q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, sort: filters.sort }} />
           <Menu label="Sort" value={SORT_LABELS[sort]} align="right" className="sm:ml-auto" items={SORTS.map(value => ({ label: SORT_LABELS[value], href: url({ ...current, sort: value, page: undefined }), active: sort === value }))} />
           </div>
         </div>
 
-        {tagChips.length > 0 && <nav data-feed-nav aria-label="Platforms and niches" className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0">
+        {tagChips.length > 0 && <nav data-feed-nav aria-label="Platforms and niches" className={`-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0`}>
           <Link prefetch={false} href={chipUrl("")} aria-current={!(fixedTag || tag) ? "page" : undefined} className={`${pill} ${!(fixedTag || tag) ? pillOn : pillOff}`}>All categories</Link>
           {tagChips.map(item => { const active = item === (fixedTag || tag); return <Link prefetch={false} key={item} href={chipUrl(item)} aria-current={active ? "page" : undefined} className={`${pill} ${active ? pillOn : pillOff}`}>{TAG_INFO[item].label}<span className={`tabular-nums text-xs ${active ? "opacity-70" : "text-warm-gray-500"}`}>{counts?.tags?.[item] ?? ""}</span></Link>; })}
         </nav>}
@@ -108,11 +200,11 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
               <Link prefetch={false} href="/jobs#jobs" className="inline-flex h-10 items-center rounded-[6px] border border-field-line bg-surface px-3.5 text-sm hover:bg-peach-100">Browse All Jobs</Link>
               <a href="#alerts" className="inline-flex h-10 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Email Me New Jobs</a>
             </div>
-          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} sort={sort} sortUrl={value => url({ ...current, sort: value, page: undefined })} />}
+          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} offset={(result.page - 1) * result.pageSize} sort={sort} sortUrl={value => url({ ...current, sort: value, page: undefined })} lockAfter={locked ? LOCK_AFTER : undefined} lockedTotal={result.total} signInHref={signIn} />}
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px] text-warm-gray-600 sm:px-5">
             <span>Free to browse · Reviewed before publication · Quick apply by email where accepted</span>
-            {result && result.total > result.pageSize && <nav data-feed-nav aria-label="Job pagination" className="flex items-center gap-2">
+            {result && !locked && result.total > result.pageSize && <nav data-feed-nav aria-label="Job pagination" className="flex items-center gap-2">
               {result.page > 1 ? <Link prefetch={false} href={filterUrl(undefined, result.page - 1)} className={pageLink}><ArrowLeft size={14} aria-hidden="true" />Previous</Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400"><ArrowLeft size={14} aria-hidden="true" />Previous</span>}
               <span className="font-mono text-xs">{result.page} / {pages}</span>
               {result.page * result.pageSize < result.total ? <Link prefetch={false} href={filterUrl(undefined, result.page + 1)} className={pageLink}>Next<ArrowRight size={14} aria-hidden="true" /></Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400">Next<ArrowRight size={14} aria-hidden="true" /></span>}
@@ -152,6 +244,51 @@ function Menu({ label, value, placeholder, items, note, align = "left", classNam
   );
 }
 
+const usd = (value: number) => `$${value.toLocaleString("en-US")}`;
+
+/**
+ * The pay filter: a two-thumb slider from $0 to $10,000+ per video. Like every feed control it works without
+ * JavaScript: the range inputs submit their slider stops (minStep, maxStep) in a GET form, which lib/public-site/feed.ts
+ * reads. With JavaScript the label follows the thumbs (PAY_RANGE_SCRIPT) and, on the Worker's pages, the form submits in
+ * place (lib/public-site/feed-enhance.ts).
+ */
+function PayRange({ action, minPay, maxPay, clearHref, hidden }: { action: string; minPay: number | null; maxPay: number | null; clearHref: string; hidden: Record<string, string | undefined> }) {
+  const set = Boolean(minPay) || maxPay !== null;
+  const top = PAY_STOPS.length - 1, lo = minPay ? payStop(minPay) : 0, hi = maxPay !== null ? payStop(maxPay) : top;
+  const thumb = "pay-range-input absolute inset-x-0 top-1/2 h-0 w-full -translate-y-1/2 appearance-none bg-transparent";
+  return (
+    <details data-menu className="group relative min-w-0 max-sm:flex-1 sm:shrink-0">
+      <summary className={`flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-[8px] border px-3 text-sm max-sm:h-11 [&::-webkit-details-marker]:hidden ${set ? "border-ink bg-ink text-on-ink" : "border-field-line bg-surface text-warm-gray-900 hover:border-field-line-strong"}`}>
+        <span className={`whitespace-nowrap ${set ? "opacity-70 max-sm:hidden" : "text-warm-gray-500"}`}>{set ? "Pay" : "Pay per video"}</span>
+        {set && <span className="min-w-0 flex-1 truncate font-medium">{payRangeLabel(minPay, maxPay).replace(/ per video$/, "")}</span>}
+        <ChevronDown size={14} aria-hidden="true" className="ml-auto shrink-0 opacity-60 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="absolute left-0 top-[calc(100%+6px)] z-20 w-[300px] rounded-[10px] border border-field-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,22,20,0.12)] max-sm:max-w-[calc(100vw-32px)]">
+        <form action={action} method="get" data-feed-form>
+          {Object.entries(hidden).map(([name, value]) => value ? <input key={name} type="hidden" name={name} value={value} /> : null)}
+          <fieldset>
+            <legend className="mb-1 text-[13px] text-warm-gray-600">Guaranteed pay per video</legend>
+            <output data-pay-output aria-live="polite" className="mb-3 block text-[15px] font-medium tabular-nums text-warm-gray-900">{payRangeLabel(PAY_STOPS[lo] || null, hi === top ? null : PAY_STOPS[hi])}</output>
+            <div data-pay-range className="pay-range relative h-6" style={{ "--lo": `${lo / top * 100}%`, "--hi": `${hi / top * 100}%` } as CSSProperties}>
+              <label><span className="sr-only">Minimum pay per video</span>
+                <input type="range" name="minStep" min={0} max={top} step={1} defaultValue={lo} aria-valuetext={usd(PAY_STOPS[lo])} className={thumb} style={lo > top / 2 ? { zIndex: 2 } : undefined} /></label>
+              <label><span className="sr-only">Maximum pay per video</span>
+                <input type="range" name="maxStep" min={0} max={top} step={1} defaultValue={hi} aria-valuetext={hi === top ? "$10,000 or more" : usd(PAY_STOPS[hi])} className={thumb} /></label>
+            </div>
+            <div aria-hidden="true" className="mt-1 flex justify-between font-mono text-[11px] text-warm-gray-500"><span>$0</span><span>$10,000+</span></div>
+          </fieldset>
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <span data-feed-nav><Link prefetch={false} href={clearHref} className="inline-flex h-9 items-center px-1 text-sm text-warm-gray-700 underline underline-offset-4 hover:text-warm-gray-900">Any amount</Link></span>
+            <button type="submit" className="inline-flex h-9 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Show jobs</button>
+          </div>
+          <script dangerouslySetInnerHTML={{ __html: PAY_RANGE_SCRIPT }} />
+          <p className="mt-3 border-t border-field-line pt-2.5 text-xs text-warm-gray-500">Converted to USD. Listings without guaranteed per-video pay are hidden while a range is set.</p>
+        </form>
+      </div>
+    </details>
+  );
+}
+
 export const EMPTY_BOARD_STEPS = [
   { title: "Brands post their roles", body: "Brands post UGC briefs directly on ugc.community. Each one is reviewed for clear pay terms and a way to apply before it is published." },
   { title: "Compare pay before you apply", body: "Listings show whether a role pays cash, product, performance bonuses, or a mix, along with the deliverables and usage rights." },
@@ -167,7 +304,7 @@ export const EMPTY_BOARD_GUIDES = [
 
 // Shown while the board has no published jobs, so the listing explains how it
 // works and points to guides instead of rendering an empty page (a soft 404).
-function EmptyBoard() {
+export function EmptyBoard() {
   return (
     <div className="px-5 py-12 sm:px-10">
       <div className="text-center">

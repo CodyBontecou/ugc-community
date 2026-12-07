@@ -20,7 +20,7 @@ export async function feedJobs(db: D1Database, filters: Omit<JobFilters, "page" 
 
 export function rssDocument(jobs: BoardJob[], filters: Omit<JobFilters, "page" | "sort">, now = new Date()) {
   const query = filterQuery(filters);
-  const what = describeAlert({ q: filters.q, pay: filters.pay, tag: filters.tag || "", minPay: filters.minPay });
+  const what = describeAlert({ q: filters.q, pay: filters.pay, tag: filters.tag || "", minPay: filters.minPay, maxPay: filters.maxPay });
   const title = what === "All new UGC jobs" ? "UGC jobs — ugc.community" : `${what} — ugc.community`;
   const items = jobs.map(job => {
     const link = `${SITE}/jobs/${encodeURIComponent(job.id)}`;

@@ -23,6 +23,10 @@ export const propertiesSchema = z.object({
   // No longer sent (listings have no source filter since December 2026); accepted so pages cached before then still record.
   source: z.enum(["external", "direct", "all"]).optional(),
   page: z.number().int().min(1).max(10000).optional(),
+  // Listing events from a feed row or the Monday email: whether the listing showed as Featured there, and its
+  // 1-based rank in the feed across pages (feed rows only). Says nothing about the visitor.
+  featured: z.boolean().optional(),
+  position: z.number().int().min(1).max(200000).optional(),
 }).strict();
 export type EventProperties = z.infer<typeof propertiesSchema>;
 export const eventSchema = z.object({
