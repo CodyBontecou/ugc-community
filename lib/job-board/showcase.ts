@@ -3,7 +3,7 @@ import type { BoardJob } from "./model";
 import { PUBLIC_FIELDS, RECENCY, VISIBLE, visibleBindings } from "./search";
 import { clickDay } from "./apply-clicks";
 import { currentFeaturedPrice } from "./featured";
-import { isFeatured } from "./featured-terms";
+import { FEATURED_SPOTS, isFeatured } from "./featured-terms";
 
 /**
  * Data for the v3 public pages (redesign canvas "v3": Home, Job, Browse, Rail): the rotating featured rail, the
@@ -101,11 +101,11 @@ export async function jobStats(db: D1Database, job: { id: string; pay_per_video_
 }
 
 /**
- * What the rail needs: live featured jobs (up to the 20 spots), the best-paying open jobs to pad a thin pool, the
+ * What the rail needs: live featured jobs (up to FEATURED_SPOTS), the best-paying open jobs to pad a thin pool, the
  * spots held (paid listings in review count too) and the current price. The earliest feature end bounds the page cache.
  */
 export async function railSource(db: D1Database, now = new Date().toISOString()) {
-  const [featured, price, extra] = await Promise.all([featuredJobs(db, 20, now), currentFeaturedPrice(db, now),
+  const [featured, price, extra] = await Promise.all([featuredJobs(db, FEATURED_SPOTS, now), currentFeaturedPrice(db, now),
     db.prepare("SELECT MIN(until) AS next FROM board_featured_spots WHERE refunded_at IS NULL AND until>?").bind(now).first<{ next: string | null }>()]);
   // The next time any spot ends (a first feature or an extra spot) changes the rail.
   const t = Date.parse(now);
