@@ -65,7 +65,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
     const side = "flex min-h-9 items-center justify-between gap-2 rounded-[6px] px-2.5 text-[13px]";
     const sideOn = "bg-peach-100 font-bold text-warm-gray-900", sideOff = "text-warm-gray-700 hover:bg-peach-100 hover:text-warm-gray-900";
     const label = "mb-2 block text-[13px] font-bold text-warm-gray-900";
-    return <section id="jobs" aria-label="Browse UGC jobs" className="mx-auto max-w-5xl scroll-mt-4 px-4 py-8 md:py-12">
+    return <section id="jobs" aria-label="Browse UGC jobs" className="mx-auto max-w-5xl scroll-mt-4 px-4 py-8 @container md:py-12">
       <header className="mb-10 flex flex-col items-center text-center">
         <a href="/" className="mb-6 inline-flex items-center gap-2 text-[20px] font-bold text-warm-gray-600">
           {/* eslint-disable-next-line @next/next/no-img-element -- Static public asset; the Worker HTML has no image optimizer. */}
@@ -75,11 +75,11 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
         <p className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">Every job reviewed by hand before it’s listed, with pay per video, deliverables and usage rights up front.</p>
         <div className="mt-8 flex w-full justify-center"><SearchBar big /></div>
       </header>
-      <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
-        <aside aria-label="Filters" className="mb-6 lg:mb-0">
+      <div className="@3xl:grid @3xl:grid-cols-[220px_minmax(0,1fr)] @3xl:gap-6">
+        <aside aria-label="Filters" className="mb-6 @3xl:mb-0">
           <h2 className="mb-3 text-[12px] font-medium tracking-[0.06em] text-warm-gray-600">FILTERS</h2>
           <div className="relative rounded-[12px] border border-field-line bg-surface p-4">
-            <div data-feed-nav inert={locked || undefined} aria-hidden={locked || undefined} className={`flex flex-col gap-5 ${locked ? "pointer-events-none select-none opacity-45" : ""}`}>
+            <div data-feed-nav inert={locked || undefined} aria-hidden={locked || undefined} className={`grid gap-5 @lg:grid-cols-2 @3xl:flex @3xl:flex-col ${locked ? "pointer-events-none select-none opacity-45" : ""}`}>
               <form key={JSON.stringify([filters.q, filters.pay, filters.minPay, filters.maxPay, tag, filters.sort])} action={`${basePath}#jobs`} role="search">
                 <label><span className={label}>Search</span>
                   <input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} autoComplete="off" placeholder="Brand, platform…" className="h-10 w-full rounded-[8px] border border-field-line bg-warm-white px-3 text-[13px] text-warm-gray-900 placeholder:text-warm-gray-500" />

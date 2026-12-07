@@ -33,9 +33,9 @@ const tinted = (job: ShowcaseJob, now: string) => {
   return { "--tint": s.tint, "--tint-dark": s.tintDark, "--edge": s.edge, "--edge-dark": s.edgeDark } as CSSProperties;
 };
 
-export function JobCard({ job, now, position }: { job: ShowcaseJob; now: string; position?: number }) {
+export function JobCard({ job, now, position, fluid = false }: { job: ShowcaseJob; now: string; position?: number; fluid?: boolean }) {
   const pay = payFigure(job), style = tinted(job, now);
-  return <li data-analytics-job-id={job.id} data-analytics-position={position} data-featured={isFeatured(job, now) || undefined} className="min-w-[230px] snap-start max-sm:min-w-[72%]">
+  return <li data-analytics-job-id={job.id} data-analytics-position={position} data-featured={isFeatured(job, now) || undefined} className={fluid ? "min-w-0" : "w-[72%] max-w-[260px] shrink-0 snap-start @lg:w-auto @lg:max-w-none"}>
     <a href={`/jobs/${job.id}`} style={style} className={`relative flex h-full flex-col gap-3 rounded-[10px] border p-3 transition-colors hover:border-warm-gray-400 ${style ? "border-[var(--edge)] bg-[var(--tint)] dark:border-[var(--edge-dark)] dark:bg-[var(--tint-dark)]" : "border-field-line bg-surface"}`}>
       <CornerTab job={job} now={now} />
       <span className="flex min-w-0 items-start gap-2.5 pr-10 pt-1">
@@ -57,12 +57,12 @@ export function JobCard({ job, now, position }: { job: ShowcaseJob; now: string;
 
 function Row({ title, href, jobs, now, start }: { title: string; href: string; jobs: ShowcaseJob[]; now: string; start: number }) {
   if (!jobs.length) return null;
-  return <section className="mt-8" aria-label={title}>
+  return <section className="mt-8 @container" aria-label={title}>
     <div className="mb-2.5 flex items-center justify-between gap-4 text-[13px]">
       <h2 className="font-medium text-warm-gray-600">{title}</h2>
       <a href={href} className="inline-flex min-h-8 items-center gap-0.5 text-warm-gray-600 hover:text-warm-gray-900">View all<ChevronRight size={14} aria-hidden="true" /></a>
     </div>
-    <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 md:grid-cols-4">
+    <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 scrollbar-hide @lg:mx-0 @lg:grid @lg:grid-cols-2 @lg:overflow-visible @lg:px-0 @4xl:grid-cols-4">
       {jobs.slice(0, 4).map((job, i) => <JobCard key={job.id} job={job} now={now} position={start + i} />)}
     </ul>
   </section>;
@@ -74,18 +74,18 @@ const select = "h-10 appearance-none rounded-[8px] border border-field-line bg-s
 /** The ranked table in a card, with TrustMRR's two select menus (they submit on change; a button covers no-script). */
 export function TopTable({ data, now, start = 9 }: { data: Showcase; now: string; start?: number }) {
   const { rank, platform } = data.options;
-  const cols = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[36px_minmax(0,1.5fr)_minmax(0,1fr)_110px_80px] md:gap-4";
-  return <section aria-labelledby="top-heading" data-email-modal-trigger="" className="mt-12 rounded-[14px] border border-field-line bg-surface pb-2 pt-4">
+  const cols = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 @2xl:grid-cols-[36px_minmax(0,1.5fr)_minmax(0,1fr)_110px_80px] @2xl:gap-4";
+  return <section aria-labelledby="top-heading" data-email-modal-trigger="" className="mt-12 rounded-[14px] @container border border-field-line bg-surface pb-2 pt-4">
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 sm:px-6">
       <h2 id="top-heading" className="text-[16px] font-bold">Top {Math.min(100, data.topPay.length)} UGC jobs</h2>
-      <form action="/#top-heading" method="get" data-autosubmit="" className="flex gap-2">
-        <label><span className="sr-only">Rank by</span><select name="rank" defaultValue={rank} className={select}><option value="pay">Pay per video</option><option value="new">Newest</option></select></label>
-        <label><span className="sr-only">Platform</span><select name="platform" defaultValue={platform} className={select}><option value="">All platforms</option>{PLATFORM_TAGS.map(tag => <option key={tag} value={tag}>{TAG_INFO[tag].label}</option>)}</select></label>
+      <form action="/#top-heading" method="get" data-autosubmit="" className="flex w-full gap-2 @lg:w-auto">
+        <label className="min-w-0 flex-1"><span className="sr-only">Rank by</span><select name="rank" defaultValue={rank} className={`w-full ${select}`}><option value="pay">Pay per video</option><option value="new">Newest</option></select></label>
+        <label className="min-w-0 flex-1"><span className="sr-only">Platform</span><select name="platform" defaultValue={platform} className={`w-full ${select}`}><option value="">All platforms</option>{PLATFORM_TAGS.map(tag => <option key={tag} value={tag}>{TAG_INFO[tag].label}</option>)}</select></label>
         <noscript><button type="submit" className="h-10 rounded-[8px] border border-field-line px-3 text-[13px]">Show</button></noscript>
       </form>
     </div>
     <div aria-hidden="true" className={`${cols} mx-4 border-b border-field-line pb-3 text-[13px] font-medium sm:mx-6`}>
-      <span className="text-center">#</span><span>Job</span><span className="hidden md:block">Brand</span><span className="text-right">Pay per video</span><span className="hidden text-right md:block">Videos</span>
+      <span className="text-center">#</span><span>Job</span><span className="hidden @2xl:block">Brand</span><span className="text-right">Pay per video</span><span className="hidden text-right @2xl:block">Videos</span>
     </div>
     <ol aria-label={`UGC jobs ranked by ${rank === "new" ? "date posted" : "pay per video"}`}>
       {data.topPay.slice(0, 100).map((job, i) => {
@@ -97,12 +97,12 @@ export function TopTable({ data, now, start = 9 }: { data: Showcase; now: string
               <BrandTile company={job.company} size={36} />
               <span className="min-w-0">
                 <span className="flex min-w-0 items-center gap-2"><span className="truncate text-[14px] font-bold group-hover:underline group-hover:underline-offset-4">{job.title}</span>{isFeatured(job, now) && <span className="shrink-0 rounded-[4px] bg-[#FFE7A3] px-1.5 py-0.5 text-[9px] font-bold text-[#7A3412] dark:bg-[#3A2A0E] dark:text-[#F5B83D]">FEATURED</span>}</span>
-                <span className="block truncate text-[12px] text-warm-gray-600"><span className="md:hidden">{job.company} · </span>{oneLiner(job)}</span>
+                <span className="block truncate text-[12px] text-warm-gray-600"><span className="@2xl:hidden">{job.company} · </span>{oneLiner(job)}</span>
               </span>
             </span>
-            <span className="hidden min-w-0 items-center gap-2 md:flex"><BrandTile company={job.company} size={24} round /><span className="truncate text-[14px]">{job.company}</span></span>
+            <span className="hidden min-w-0 items-center gap-2 @2xl:flex"><BrandTile company={job.company} size={24} round /><span className="truncate text-[14px]">{job.company}</span></span>
             <span className={`text-right tabular-nums ${pay.numeric ? "text-[15px] font-bold" : "text-[12px] text-warm-gray-600"}`}>{pay.value}</span>
-            <span className="hidden text-right text-[14px] tabular-nums text-warm-gray-600 md:block">{videosLabel(job)}</span>
+            <span className="hidden text-right text-[14px] tabular-nums text-warm-gray-600 @2xl:block">{videosLabel(job)}</span>
           </a>
         </li>;
       })}

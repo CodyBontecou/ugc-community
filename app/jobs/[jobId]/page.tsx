@@ -107,7 +107,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     ["How to apply", job.email_apply_enabled ? "Quick apply by email" : applicationUrl ? "On the brand’s site" : "See the brief"],
   ];
   return <><Shell pool={shown?.pool || null}>
-  <div className="mx-auto max-w-5xl px-4 py-6 md:py-8">
+  <div className="mx-auto max-w-5xl px-4 py-6 @container md:py-8">
     {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />}
     {/* The hiring banner (TrustMRR's "This startup is for sale" strip). */}
     <div style={{ "--tint": swatch.tint, "--tint-dark": swatch.tintDark, "--edge": swatch.edge, "--edge-dark": swatch.edgeDark } as CSSProperties} className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[14px] border border-[var(--edge)] bg-[var(--tint)] px-4 py-3.5 dark:border-[var(--edge-dark)] dark:bg-[var(--tint-dark)] sm:px-5">
@@ -148,7 +148,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       </div>
     </header>
 
-    <dl className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <dl className="mb-4 grid grid-cols-2 gap-3 @3xl:grid-cols-4">
       {cards.map(([term, value, note]) => <div key={term} className={`min-w-0 px-4 py-4 ${card}`}>
         <dt className="text-[13px] text-warm-gray-600">{term}</dt>
         <dd className={`mt-1.5 truncate font-bold tabular-nums tracking-[-0.02em] ${value.length > 10 ? "text-lg" : "text-[26px]"}`}>{value}</dd>
@@ -159,7 +159,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
 
     <section aria-labelledby="insights-heading" className={`mb-4 p-5 sm:p-6 ${card}`}>
       <h2 id="insights-heading" className="mb-5 text-[16px] font-bold">Job details</h2>
-      <dl className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
+      <dl className="grid gap-x-10 gap-y-5 @xl:grid-cols-2">
         {insights.map(([term, value]) => <div key={term} className="min-w-0">
           <dt className="mb-1 text-[11px] font-medium tracking-[0.06em] text-warm-gray-500">{term.toUpperCase()}</dt>
           <dd className="whitespace-pre-line break-words text-[14px] leading-[1.6] text-warm-gray-900">{value}</dd>
@@ -184,7 +184,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
         <h2 id="more-heading" className="font-medium text-warm-gray-600">More UGC jobs</h2>
         <a href="/jobs" className="text-warm-gray-600 hover:text-warm-gray-900">View all ›</a>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-3">{more.map(other => <JobCard key={other.id} job={other} now={now} />)}</ul>
+      <ul className="grid gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">{more.map(other => <JobCard key={other.id} job={other} now={now} fluid />)}</ul>
     </section>}
     <div className="mt-12"><EmailSignup source="job" variant="card" copy={NEXT_JOB_COPY} /></div>
     <ShellFooter total={stats?.openJobs} />

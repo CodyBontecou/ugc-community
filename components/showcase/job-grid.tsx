@@ -16,8 +16,8 @@ const PAY_SHORT: Record<string, string> = { cash: "Cash", mixed: "Base + bonus",
 export function JobGrid({ jobs, offset, lockAfter, lockedTotal, signInHref = "/sign-in" }: { jobs: BoardJob[]; offset?: number; lockAfter?: number; lockedTotal?: number; signInHref?: string }) {
   const now = new Date().toISOString();
   const locking = lockAfter !== undefined && jobs.length > lockAfter;
-  return <div className={`relative ${locking ? "pb-56" : ""}`}>
-    <ul aria-label="UGC jobs" className="grid gap-4 md:grid-cols-2">
+  return <div className={`relative @container ${locking ? "pb-56" : ""}`}>
+    <ul aria-label="UGC jobs" className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
       {jobs.map((job, index) => {
         const hidden = lockAfter !== undefined && index >= lockAfter, featured = isFeatured(job, now), pay = payFigure(job);
         const tag = (job.tags || "").split(",").find(isTag);

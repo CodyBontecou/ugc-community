@@ -35,7 +35,7 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  {assets.fonts.map((font: string) => <link key={font} rel="preload" href={font} as="font" type="font/woff2" crossOrigin="anonymous"/>)}
  <style dangerouslySetInnerHTML={{__html: assets.css}}/><script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData)}}/>
  </head><body><Shell pool={shown?.pool || null}>
- {showcase ? <HomeShowcase data={shown?.home || null}/> : home ? <div className="mx-auto max-w-5xl px-4 py-8"><div data-email-modal-trigger=""><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath="/"/></div><ShellFooter/></div>
+ {showcase ? <HomeShowcase data={shown?.home || null}/> : home ? <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath="/" browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter total={data?.result?.total}/></div></>
   : <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={path} locked={locked} browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter total={data?.result?.total}/></div></>}
  </Shell><EmailModal/><PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
  return new Response("<!doctype html>"+html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Vary": "Accept, Cookie, RSC", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "frame-ancestors *", "X-XSS-Protection": "1; mode=block", "Referrer-Policy": "strict-origin-when-cross-origin" } });
