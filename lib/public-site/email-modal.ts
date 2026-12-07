@@ -22,11 +22,23 @@ export function installEmailModal(doc: Document = document, win: Window = window
   // The job list: the ranked table on the homepage, the cards on /jobs.
   const feed = doc.querySelector<HTMLElement>("[data-email-modal-trigger]");
   if (!feed) return;
+  // Non-modal, like TrustMRR's card: the page stays usable underneath.
   const open = () => {
     if (dialog.open || doc.querySelector("dialog[open]")) return;
     storage!.setItem(EMAIL_MODAL_KEY, String(Date.now()));
-    dialog.showModal();
+    dialog.show();
   };
+  dialog.querySelector("[data-email-modal-close]")?.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("keydown", event => { if (event.key === "Escape") dialog.close(); });
+  // Digest or instant alert: one card, two forms.
+  const switcher = dialog.querySelector<HTMLButtonElement>("[data-email-switch]");
+  switcher?.addEventListener("click", () => {
+    const tabs = dialog.querySelectorAll<HTMLElement>("[data-email-tab]");
+    tabs.forEach(tab => { tab.hidden = !tab.hidden; });
+    const alert = !dialog.querySelector<HTMLElement>("[data-email-tab=alert]")!.hidden;
+    switcher.textContent = alert ? "Rather get everything on Mondays?" : "Want only some jobs? Get an instant alert";
+    dialog.querySelector<HTMLInputElement>(`[data-email-tab=${alert ? "alert" : "digest"}] input[type=email]`)?.focus();
+  });
   // "The job feed becomes the main view": the list's top has scrolled into the upper third of the screen.
   const check = () => {
     if (feed.getBoundingClientRect().top > win.innerHeight / 3 || win.scrollY < 200) return;
@@ -36,8 +48,6 @@ export function installEmailModal(doc: Document = document, win: Window = window
   let frame = 0;
   const onScroll = () => { if (!frame) frame = win.requestAnimationFrame(() => { frame = 0; check(); }); };
   win.addEventListener("scroll", onScroll, { passive: true });
-  // A click on the backdrop closes it, like the close button and Escape.
-  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
   // A sign-up from the box stops it for good.
   dialog.addEventListener("submit", event => {
     if (event.target instanceof HTMLFormElement && event.target.hasAttribute("data-email-signup")) storage!.setItem(EMAIL_MODAL_KEY, "joined");

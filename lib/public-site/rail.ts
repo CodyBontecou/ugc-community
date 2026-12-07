@@ -1,7 +1,7 @@
 // Browser-only. Flips the v3 rail cards (components/showcase/rail.tsx) to the next items of the pool every 10 seconds,
 // one card after another down each column, like TrustMRR's sponsor sidebars. Installed by lib/public-site/browser.ts on
 // the Worker's pages and by components/showcase/rail-script.tsx in the Next app.
-type Item = { href: string; name: string; initial: string; line: string; tag: string; eyebrow: string; swatch: { solid: string; tint: string; tintDark: string; edge: string; edgeDark: string } };
+type Item = { href: string; name: string; initial: string; line: string; featured?: boolean; swatch: { solid: string; tint: string; tintDark: string; edge: string; edgeDark: string } };
 
 export const RAIL_INTERVAL = 10_000;
 const STAGGER = 90;
@@ -17,12 +17,10 @@ function fill(face: HTMLAnchorElement, item: Item, doc: Document) {
   const add = (tag: string, cls: string, text: string, attr?: string) => {
     const el = doc.createElement(tag); el.className = cls; el.textContent = text; if (attr) el.setAttribute(attr, ""); face.append(el); return el;
   };
-  if (item.eyebrow) add("span", "font-mono text-[10px] uppercase tracking-[0.08em] text-warm-gray-600", item.eyebrow, "data-rail-eyebrow");
-  const initial = add("span", "grid size-9 shrink-0 place-items-center rounded-[9px] text-[15px] font-bold text-white", item.initial, "data-rail-initial");
+  const initial = add("span", "mb-1 grid size-6 shrink-0 place-items-center rounded-[6px] text-[12px] font-bold text-white", item.initial, "data-rail-initial");
   initial.setAttribute("aria-hidden", "true"); initial.style.background = item.swatch.solid;
-  add("strong", "line-clamp-1 text-[15px] font-semibold tracking-[-0.01em]", item.name, "data-rail-name");
-  add("span", "line-clamp-2 text-[12.5px] leading-[1.4] text-warm-gray-600", item.line, "data-rail-line");
-  add("span", "mt-0.5 rounded-full bg-surface px-2 py-0.5 font-mono text-[11.5px] font-semibold", item.tag, "data-rail-tag");
+  add("strong", "line-clamp-1 text-[14px] font-bold", item.name, "data-rail-name");
+  add("span", "line-clamp-2 text-[12px] leading-[1.45] text-warm-gray-600", item.line, "data-rail-line");
   if (front) { face.removeAttribute("aria-hidden"); face.removeAttribute("tabindex"); } else { face.setAttribute("aria-hidden", "true"); face.tabIndex = -1; }
 }
 
@@ -50,7 +48,8 @@ export function installRails(doc: Document = document, win: Window = window) {
   });
   timer = setInterval(() => {
     // Only flip what someone can see: not in a background tab, not while they point at or tab through the rail.
-    if (paused || hovered || doc.hidden || !cards[0].offsetParent) return;
+    // The rails are position: fixed, so check for layout boxes rather than offsetParent (null for fixed elements).
+    if (paused || hovered || doc.hidden || !cards[0].getClientRects().length) return;
     turn++;
     cards.forEach((card, i) => {
       const slot = Number(card.dataset.railCard);

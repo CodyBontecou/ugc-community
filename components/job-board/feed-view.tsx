@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, Lock, Search, X } from "luci
 import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-board/search";
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { JobTable } from "./job-table";
+import { JobGrid } from "@/components/showcase/job-grid";
+import { SearchBar } from "@/components/showcase/shell-footer";
 import { EmailSignup } from "@/components/email/email-signup";
 import { describeAlert } from "@/lib/job-board/alert-terms";
 import { PAY_RANGE_SCRIPT } from "@/lib/job-board/pay-range-script";
@@ -17,7 +19,7 @@ type Query = { q?: string; pay?: string; tag?: string; minPay?: number | null; m
 /** Signed-out visitors on /jobs (v3 "Browse"): the filters are locked and the list blurs after LOCK_AFTER jobs, behind a
  *  free-account prompt. Search, job pages, the homepage and the tag pages stay open to everyone. */
 export const LOCK_AFTER = 5;
-export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag, locked = false }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string; locked?: boolean }) {
+export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag, locked = false, browse = false }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string; locked?: boolean; browse?: boolean }) {
   const signIn = `/sign-in?callbackUrl=${encodeURIComponent(basePath)}`;
   const lockedControls = locked ? "pointer-events-none select-none opacity-45" : "";
   const tag = isTag(filters.tag) ? filters.tag : "";
@@ -57,6 +59,81 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
   const pillOn = "border-ink bg-ink font-medium text-on-ink";
   const pillOff = "border-field-line bg-surface text-warm-gray-700 hover:border-field-line-strong hover:text-warm-gray-900";
   const pageLink = "inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-field-line bg-surface px-3 text-[13px] text-warm-gray-900 hover:bg-peach-100";
+
+  // /jobs in TrustMRR's marketplace layout: heading and search, a FILTERS column, then the card grid.
+  if (browse) {
+    const side = "flex min-h-9 items-center justify-between gap-2 rounded-[6px] px-2.5 text-[13px]";
+    const sideOn = "bg-peach-100 font-bold text-warm-gray-900", sideOff = "text-warm-gray-700 hover:bg-peach-100 hover:text-warm-gray-900";
+    const label = "mb-2 block text-[13px] font-bold text-warm-gray-900";
+    return <section id="jobs" aria-label="Browse UGC jobs" className="mx-auto max-w-5xl scroll-mt-4 px-4 py-8 md:py-12">
+      <header className="mb-10 flex flex-col items-center text-center">
+        <a href="/" className="mb-6 inline-flex items-center gap-2 text-[20px] font-bold text-warm-gray-600">
+          {/* eslint-disable-next-line @next/next/no-img-element -- Static public asset; the Worker HTML has no image optimizer. */}
+          <img src="/brand/icon.svg" alt="" width={22} height={22} />ugc.community
+        </a>
+        <h1 className="text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">Browse paid UGC jobs</h1>
+        <p className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">Every job reviewed by hand before it’s listed, with pay per video, deliverables and usage rights up front.</p>
+        <div className="mt-8 flex w-full justify-center"><SearchBar big /></div>
+      </header>
+      <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
+        <aside aria-label="Filters" className="mb-6 lg:mb-0">
+          <h2 className="mb-3 text-[12px] font-medium tracking-[0.06em] text-warm-gray-600">FILTERS</h2>
+          <div className="relative rounded-[12px] border border-field-line bg-surface p-4">
+            <div data-feed-nav inert={locked || undefined} aria-hidden={locked || undefined} className={`flex flex-col gap-5 ${locked ? "pointer-events-none select-none opacity-45" : ""}`}>
+              <form key={JSON.stringify([filters.q, filters.pay, filters.minPay, filters.maxPay, tag, filters.sort])} action={`${basePath}#jobs`} role="search">
+                <label><span className={label}>Search</span>
+                  <input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} autoComplete="off" placeholder="Brand, platform…" className="h-10 w-full rounded-[8px] border border-field-line bg-warm-white px-3 text-[13px] text-warm-gray-900 placeholder:text-warm-gray-500" />
+                </label>
+                {filters.pay && <input type="hidden" name="pay" value={filters.pay} />}
+                {tag && !fixedTag && <input type="hidden" name="tag" value={tag} />}
+                {filters.minPay ? <input type="hidden" name="min" value={filters.minPay} /> : null}
+                {filters.maxPay ? <input type="hidden" name="max" value={filters.maxPay} /> : null}
+                {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
+                <button type="submit" className="sr-only">Search jobs</button>
+              </form>
+              <div><span className={label}>Pay type</span>
+                <ul className="-mx-2.5">{[["", "Any pay type", counts?.total], ...PAY_TYPES.filter(type => type !== "unspecified").map(type => [type, PAY_LABELS[type], counts?.pay?.[type] ?? 0])].map(([value, text, n]) => <li key={String(value)}>
+                  <Link prefetch={false} href={url({ ...current, pay: String(value), page: undefined })} aria-current={(filters.pay || "") === value ? "true" : undefined} className={`${side} ${(filters.pay || "") === value ? sideOn : sideOff}`}><span className="truncate">{text}</span><span className="text-[11px] tabular-nums text-warm-gray-500">{n ?? ""}</span></Link>
+                </li>)}</ul>
+              </div>
+              <div><span className={label}>Pay per video</span>
+                <PayRange key={`${filters.minPay}-${filters.maxPay}`} action={`${basePath}#jobs`} minPay={filters.minPay ?? null} maxPay={filters.maxPay ?? null} clearHref={url({ ...current, minPay: null, maxPay: null, page: undefined })}
+                  hidden={{ q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, sort: filters.sort }} />
+              </div>
+              {tagChips.length > 0 && <div><span className={label}>Category</span>
+                <ul className="-mx-2.5">
+                  <li><Link prefetch={false} href={chipUrl("")} aria-current={!tag ? "true" : undefined} className={`${side} ${!tag ? sideOn : sideOff}`}>All categories<span className="text-[11px] tabular-nums text-warm-gray-500">{counts?.total ?? ""}</span></Link></li>
+                  {tagChips.map(item => <li key={item}><Link prefetch={false} href={chipUrl(item)} aria-current={item === tag ? "true" : undefined} className={`${side} ${item === tag ? sideOn : sideOff}`}><span className="truncate">{TAG_INFO[item].label}</span><span className="text-[11px] tabular-nums text-warm-gray-500">{counts?.tags?.[item] ?? ""}</span></Link></li>)}
+                </ul>
+              </div>}
+            </div>
+            {locked && <a href={signIn} className="absolute inset-x-4 top-4 flex h-10 items-center justify-center gap-1.5 rounded-[8px] border border-field-line-strong bg-surface text-[13px] font-bold text-warm-gray-900 shadow-sm hover:bg-peach-100"><Lock size={14} aria-hidden="true" />Sign in to filter</a>}
+          </div>
+        </aside>
+        <div data-email-modal-trigger="" className="min-w-0">
+          <div data-feed-nav className="mb-3 flex min-h-10 flex-wrap items-center justify-between gap-3">
+            <span aria-live="polite" className="text-[13px] text-warm-gray-600">{result ? <><span className="font-bold tabular-nums text-warm-gray-900">{result.total}</span> {result.total === 1 ? "job" : "jobs"} found</> : null}</span>
+            <div inert={locked || undefined} className={locked ? "pointer-events-none opacity-45" : ""}>
+              <Menu label="Sort" value={SORT_LABELS[sort]} align="right" items={SORTS.map(value => ({ label: SORT_LABELS[value], href: url({ ...current, sort: value, page: undefined }), active: sort === value }))} />
+            </div>
+          </div>
+          {activeFilters.length > 0 && <div data-feed-nav className="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
+            {activeFilters.map(filter => <Link prefetch={false} key={filter.key} href={filterUrl(filter.key)} aria-label={`Remove ${filter.label} filter`} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-peach-100 pl-2.5 pr-2 text-warm-gray-900 hover:bg-peach-200"><span className="truncate">{filter.label}</span><X size={12} aria-hidden="true" className="shrink-0 opacity-60" /></Link>)}
+            <Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex min-h-7 items-center px-1 font-bold text-warm-gray-900 underline underline-offset-4">Clear all</Link>
+          </div>}
+          {!result ? <div role="alert" className="rounded-[12px] border border-field-line bg-surface px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-bold">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div>
+            : !result.jobs.length ? <div className="rounded-[12px] border border-field-line bg-surface">{activeFilters.length ? <div className="px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-bold">No jobs match these filters</h2><p className="mb-4 text-sm text-warm-gray-600">Try another pay type, or clear the search. New briefs arrive every week.</p><Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex h-10 items-center rounded-[8px] border border-field-line px-3.5 text-sm hover:bg-peach-100">Clear all</Link></div> : <EmptyBoard />}</div>
+            : <JobGrid jobs={result.jobs} offset={(result.page - 1) * result.pageSize} lockAfter={locked ? LOCK_AFTER : undefined} lockedTotal={result.total} signInHref={signIn} />}
+          {result && !locked && result.total > result.pageSize && <nav data-feed-nav aria-label="Job pagination" className="mt-6 flex items-center justify-center gap-2 text-[13px]">
+            {result.page > 1 ? <Link prefetch={false} href={filterUrl(undefined, result.page - 1)} className={pageLink}><ArrowLeft size={14} aria-hidden="true" />Previous</Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400"><ArrowLeft size={14} aria-hidden="true" />Previous</span>}
+            <span className="text-xs tabular-nums">{result.page} / {pages}</span>
+            {result.page * result.pageSize < result.total ? <Link prefetch={false} href={filterUrl(undefined, result.page + 1)} className={pageLink}>Next<ArrowRight size={14} aria-hidden="true" /></Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400">Next<ArrowRight size={14} aria-hidden="true" /></span>}
+          </nav>}
+        </div>
+      </div>
+      <div className="mt-12"><EmailSignup id="alerts" source="feed" alert={alert} /></div>
+    </section>;
+  }
 
   return (
     <section id="jobs" aria-label="Browse UGC opportunities" className="relative z-[1] scroll-mt-20">

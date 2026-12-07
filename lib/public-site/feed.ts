@@ -3,7 +3,7 @@ import { boardFilterSnapshot, facetCounts, listBoardJobs, type JobFilters } from
 import { PAY_TYPES } from "@/lib/job-board/display";
 import { isTag } from "@/lib/job-board/tags";
 import { payRange, sortValue } from "@/lib/job-board/pay";
-import { homeShowcase, railSource } from "@/lib/job-board/showcase";
+import { homeShowcase, railSource, type TopOptions } from "@/lib/job-board/showcase";
 import { railPool } from "@/components/showcase/rail";
 import { priceLabel } from "@/lib/job-board/featured-terms";
 /** Feed filters from a query string. A tag page passes its own tag, which a ?tag= parameter can't override. */
@@ -27,9 +27,9 @@ export async function publicFeed(db: D1Database, filters: JobFilters) {
 export const hasSessionCookie = (request: Request) => (request.headers.get("cookie") || "").split(";").some(c => /^(?:__Secure-)?better-auth\.session_token=/.test(c.trim()));
 
 /** The rail (every v3 page) and, on the homepage, the card rows and ranked table. */
-export async function showcaseData(db: D1Database, home: boolean) {
+export async function showcaseData(db: D1Database, home: boolean, top: TopOptions = {}) {
   const now = new Date().toISOString();
-  const [rail, showcase] = await Promise.all([railSource(db, now), home ? homeShowcase(db, now) : null]);
+  const [rail, showcase] = await Promise.all([railSource(db, now), home ? homeShowcase(db, now, top) : null]);
   return { pool: railPool(rail.featured, rail.fillers, priceLabel(rail.priceCents), rail.held), home: showcase, validUntil: rail.validUntil };
 }
 

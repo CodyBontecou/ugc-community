@@ -23,8 +23,15 @@ export async function featuredJobs(db: D1Database, limit: number, now = new Date
 const WEEK = 7 * 86400_000;
 /** The homepage feed lists every open job up to this many (the board has well under it). */
 export const FEED_LIMIT = 200;
-/** The homepage: card rows (recent, highest paying this week), the ranked top-pay table and the board's size. */
-export async function homeShowcase(db: D1Database, now = new Date().toISOString()) {
+/** How the homepage's ranked table is ordered and narrowed (its two select menus). */
+export type TopOptions = { rank?: "pay" | "new"; platform?: string };
+export const topOptions = (params: Record<string, string | string[] | undefined>): TopOptions => {
+  const one = (key: string) => typeof params[key] === "string" ? params[key] as string : "";
+  return { rank: one("rank") === "new" ? "new" : "pay", platform: ["tiktok", "instagram", "youtube"].includes(one("platform")) ? one("platform") : "" };
+};
+
+/** The homepage: card rows (recent, highest paying this week), the ranked table and the board's size. */
+export async function homeShowcase(db: D1Database, now = new Date().toISOString(), options: TopOptions = {}) {
   const weekAgo = new Date(Date.parse(now) - WEEK).toISOString();
   const select = (where: string, order: string, limit: number, ...extra: (string | number)[]) =>
     db.prepare(`SELECT ${SHOWCASE_FIELDS} FROM board_jobs WHERE ${VISIBLE}${where} ORDER BY ${order} LIMIT ?`).bind(...visibleBindings(now), ...extra, limit).all<ShowcaseJob>().then(r => r.results);
@@ -33,13 +40,15 @@ export async function homeShowcase(db: D1Database, now = new Date().toISOString(
     select("", `${RECENCY} DESC, id`, 8),
     select(" AND pay_per_video_usd IS NOT NULL AND published_at>=?", byPay, 8, weekAgo),
     // The full feed, best paid first; listings without a per-video figure follow, newest first.
-    select("", `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, FEED_LIMIT),
+    options.platform
+      ? select(" AND id IN (SELECT job_id FROM board_job_tags WHERE tag=?)", options.rank === "new" ? `${RECENCY} DESC, id` : `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, FEED_LIMIT, options.platform)
+      : select("", options.rank === "new" ? `${RECENCY} DESC, id` : `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, FEED_LIMIT),
     db.prepare(`SELECT COUNT(*) AS total FROM board_jobs WHERE ${VISIBLE}`).bind(...visibleBindings(now)).first<{ total: number }>(),
   ]);
   // A quiet week still fills the row: top up with the best-paying listings overall.
-  const paid = topPay.filter(job => job.pay_per_video_usd);
+  const paid = topPay.filter(job => job.pay_per_video_usd).sort((a, b) => (b.pay_per_video_usd || 0) - (a.pay_per_video_usd || 0));
   const highest = weekTop.length >= 4 ? weekTop : [...weekTop, ...paid.filter(job => !weekTop.some(w => w.id === job.id))].slice(0, 8);
-  return { recent, highest, highestIsWeek: weekTop.length >= 4, topPay, total: count?.total || 0 };
+  return { recent, highest, highestIsWeek: weekTop.length >= 4, topPay, total: count?.total || 0, options: { rank: options.rank || "pay", platform: options.platform || "" } };
 }
 
 export type DayCount = { day: string; views: number; applies: number };
@@ -91,4 +100,11 @@ export async function railSource(db: D1Database, now = new Date().toISOString())
   ]);
   const ends = featured.map(job => Date.parse(job.featured_until || "")).filter(Number.isFinite);
   return { featured, fillers, held: price.activeFeatured, priceCents: price.cents, validUntil: ends.length ? Math.min(...ends) : Infinity };
+}
+
+/** "More jobs" under a job page (TrustMRR's "More startups for sale"): featured first, then best paid, never this job. */
+export async function moreJobs(db: D1Database, excludeId: string, limit = 3, now = new Date().toISOString()) {
+  const rows = await db.prepare(`SELECT ${SHOWCASE_FIELDS} FROM board_jobs WHERE ${VISIBLE} AND id<>? ORDER BY (featured_until>?) DESC, pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id LIMIT ?`)
+    .bind(...visibleBindings(now), excludeId, now, limit).all<ShowcaseJob>();
+  return rows.results;
 }

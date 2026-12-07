@@ -5,7 +5,10 @@ import { useEffect } from "react";
 export function ShowcaseScript() {
   useEffect(() => {
     void import("@/lib/public-site/rail").then(({ installRails }) => installRails());
+    const change = (event: Event) => { const form = event.target instanceof HTMLSelectElement ? event.target.closest<HTMLFormElement>("form[data-autosubmit]") : null; if (form) form.requestSubmit(); };
+    document.addEventListener("change", change);
     if (document.querySelector("dialog[data-email-modal]")) void import("@/lib/public-site/email-modal").then(({ installEmailModal }) => installEmailModal());
+    return () => document.removeEventListener("change", change);
   }, []);
   return null;
 }

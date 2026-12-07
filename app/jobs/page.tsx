@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { JobsHeading } from "@/components/job-board/jobs-heading";
-import { Navbar, BackgroundBlobs, Footer } from "@/components/landing";
 import { JobFeed } from "@/components/job-board/feed";
 import { listingRobotsMetadata } from "@/lib/seo/listing-robots";
 import { boardBindings } from "@/lib/job-board/bindings";
 import { showcaseData } from "@/lib/public-site/feed";
-import { RailLayout } from "@/components/showcase/rail";
+import { Shell } from "@/components/showcase/rail";
+import { ShellFooter } from "@/components/showcase/shell-footer";
 import { EmailModal } from "@/components/showcase/email-modal";
 import { ShowcaseScript } from "@/components/showcase/rail-script";
 import { cookies } from "next/headers";
@@ -24,16 +23,10 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 export default async function JobsPage({ searchParams }: Props) {
   const [params, jar, shown] = await Promise.all([searchParams, cookies(), boardBindings().then(b => showcaseData(b.JOB_BOARD, false)).catch(() => null)]);
   return (
-    <div className="relative min-h-screen overflow-x-clip">
-      <BackgroundBlobs /><Navbar />
-      <main>
-        <RailLayout pool={shown?.pool || null}>
-          <JobsHeading underNav={false} />
-          <div data-email-modal-trigger=""><JobFeed params={params} locked={!jar.getAll().some(c => /^(?:__Secure-)?better-auth\.session_token$/.test(c.name))} /></div>
-        </RailLayout>
-      </main>
-      <Footer />
+    <Shell pool={shown?.pool || null}>
+      <JobFeed params={params} browse locked={!jar.getAll().some(c => /^(?:__Secure-)?better-auth\.session_token$/.test(c.name))} />
+      <div className="mx-auto max-w-5xl px-4"><ShellFooter /></div>
       <EmailModal /><ShowcaseScript />
-    </div>
+    </Shell>
   );
 }
