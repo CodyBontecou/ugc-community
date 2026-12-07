@@ -153,6 +153,76 @@ export function buildSnapshot([eventRows, jobRows, clickRows, appRows, userRows]
   };
 }
 
+// ── Brand outreach (local files from ~/dev/ugc-metrics/outreach) ─────────────
+
+/** Minimal CSV: a header row, commas, and "quoted, fields" with "" escapes. */
+export function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; } else if (ch === '"') quoted = false; else field += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") { row.push(field); field = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.some(f => f !== "")) rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  row.push(field);
+  if (row.some(f => f !== "")) rows.push(row);
+  const [head, ...rest] = rows;
+  return head ? rest.map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] ?? "").trim()]))) : [];
+}
+
+const hostOf = url => {
+  try { return new URL(/^https?:/.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return ""; }
+};
+
+/**
+ * Outreach as the view shows it, from the files the outreach tasks write (null when there are none):
+ * contacts.csv (every brand emailed), inbox.json (replies, opt-outs and bounces the inbox check found),
+ * runs/<date>.json (what each weekly run sent). `jobs` are the snapshot's board_jobs rows, to spot brands that posted.
+ */
+export function buildOutreach({ contactsCsv, inbox, runs = [] }, jobs, now) {
+  if (!contactsCsv && !inbox && !runs.length) return null;
+  const contacts = contactsCsv ? parseCsv(contactsCsv) : [];
+  const count = status => contacts.filter(c => c.status === status).length;
+  const posted = contacts.filter(c => {
+    const domain = (c.domain || c.email.split("@")[1] || "").toLowerCase();
+    const name = c.brand.toLowerCase().replace(/\s*\(.*\)\s*/, "").trim();
+    return jobs.some(j => (domain && hostOf(j.company_website ?? "").endsWith(domain))
+      || (name.length > 2 && String(j.company ?? "").toLowerCase().includes(name)));
+  }).map(c => c.brand);
+  const monthAgo = now.getTime() - 30 * 86_400_000;
+  const items = (inbox?.items ?? [])
+    .filter(i => Date.parse(i.at) >= monthAgo)
+    .map(i => ({ ...i, id: `reach:${i.id}`, needsOwner: Boolean(i.needs_owner) }))
+    .sort((a, b) => Number(b.needsOwner) - Number(a.needsOwner) || b.at.localeCompare(a.at));
+  const recentRuns = runs
+    .map(r => ({ ...r, id: `run:${r.date ?? r.at}`, sent: r.sent ?? [], followups: r.followups ?? [], skipped: r.skipped ?? [] }))
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+    .slice(0, 4);
+  return {
+    checkedAt: inbox?.checked_at ?? null,
+    summary: {
+      contacted: contacts.length,
+      replied: count("replied"),
+      optedOut: count("opted_out"),
+      bounced: count("bounced"),
+      waiting: items.filter(i => i.needsOwner).length,
+      posted,
+    },
+    items,
+    runs: recentRuns,
+  };
+}
+
 /** A session as the view lists it: where from, how long, what it did, and its trail of events. */
 export function describeSession(s, jobName) {
   const engaged = s.events.filter(e => e.name === "page_engagement").reduce((t, e) => t + (Number(e.props.seconds) || 0), 0);
@@ -216,6 +286,12 @@ export function trackChanges(prev, next, changes) {
   for (const u of next.signups) if (!userIds.has(u.id)) add(`user:${u.id}`, u.at, `sign-up: ${u.email}`);
   const visitorIds = had(prev.visitors);
   for (const v of next.visitors) if (!visitorIds.has(v.id)) add(`visit:${v.id}`, v.start, `new visitor · ${v.source} · ${v.device} · ${v.pages[0] ?? ""}`);
+  if (prev.outreach && next.outreach) {
+    const reachIds = had(prev.outreach.items);
+    for (const i of next.outreach.items) if (!reachIds.has(i.id)) add(i.id, i.at, `${reachLabel(i.kind)}: ${i.brand}${i.gist ? ` — ${i.gist}` : ""}`);
+    const runIds = had(prev.outreach.runs);
+    for (const r of next.outreach.runs) if (!runIds.has(r.id)) add(r.id, r.at, `outreach run: ${runText(r)}`);
+  }
   return out;
 }
 
@@ -312,7 +388,10 @@ function money(job) {
 
 // ── The view ─────────────────────────────────────────────────────────────────
 
-export const SECTIONS = ["review", "applications", "postings", "visitors", "signups"];
+export const SECTIONS = ["review", "outreach", "applications", "postings", "visitors", "signups"];
+
+const reachLabel = kind => ({ reply: "brand reply", opt_out: "opted out", bounce: "bounced" })[kind] ?? kind;
+const runText = r => `sent ${r.sent.length}, ${r.followups.length} follow-up${r.followups.length === 1 ? "" : "s"}${r.skipped.length ? `, skipped ${r.skipped.length}` : ""}`;
 
 /** The header and every body line, each { text, key?, kind } where kind is title, row, detail, info or blank. */
 export function viewLines(snap, state, { width, color = true, changes = [] }) {
@@ -388,6 +467,32 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
     text: j => ` ${yellow(j.status === "needs_changes" ? "changes" : "review ")} ${dim(ago(j.created_at, now).padStart(4))}  ${bold(j.company)} — ${j.title}${j.review_flags.length ? yellow(`  ⚑ ${j.review_flags.length}`) : ""}`,
   }, j => jobDetails(j, now, { dim, yellow }), "nothing waiting");
 
+  const reach = snap.outreach;
+  if (reach) {
+    const s = reach.summary;
+    const line = `${s.contacted} contacted · ${s.replied} replied · ${s.optedOut} opted out · ${s.bounced} bounced · `
+      + `${s.posted.length ? green(`${s.posted.length} posted (${s.posted.join(", ")})`) : "0 posted"}`
+      + dim(` · inbox checked ${reach.checkedAt ? `${ago(reach.checkedAt, now)} ago` : "never"}`);
+    const rows = [...reach.items, ...reach.runs];
+    push(bold(`Outreach${s.waiting ? yellow(` · ${s.waiting} need${s.waiting === 1 ? "s" : ""} you`) : ""}`), "title", "section:outreach");
+    push(`  ${line}`);
+    for (const r of rows) {
+      const isRun = r.id.startsWith("run:");
+      const tag = isRun ? cyan("run    ") : r.needsOwner ? yellow("reply  ") : r.kind === "reply" ? dim("replied") : r.kind === "bounce" ? yellow("bounce ") : dim("opt-out");
+      const text = isRun ? `weekly run: ${runText(r)}` : `${bold(r.brand)}${r.gist ? `  ${dim(r.gist)}` : ""}`;
+      push(`${bar(isRun ? cyan : r.needsOwner ? yellow : dim)}${star(r.id)} ${tag} ${dim(ago(r.at, now).padStart(4))}  ${text}`, "row", r.id);
+      if (state.expanded.has(r.id)) {
+        for (const d of isRun ? runDetails(r, { dim }) : reachDetails(r, now, { dim, yellow })) {
+          const pieces = wrap(d.text ?? d, width - 8, d.max ?? 3);
+          pieces.forEach((piece, i) => push(`      ${i ? "  " : ""}${d.style ? d.style(piece) : piece}`, "detail", r.id));
+        }
+        push("", "blank", r.id);
+      }
+    }
+    if (!rows.length) push(dim("  no replies yet"));
+    push("", "blank");
+  }
+
   section("applications", "Applications, last 48 h", snap.applications.filter(a => now - Date.parse(a.at) < 172_800_000), {
     key: a => a.id, color: green,
     text: a => ` ${dim(clock(a.at, now).padStart(12))}  ${a.source.padEnd(8)} ${dim(a.device.padEnd(7))} ${green(a.destination.padEnd(8))} ${a.job}`,
@@ -410,6 +515,27 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
   }, u => [{ text: `account ${u.id}`, style: dim }], "none yet");
 
   return { header, body };
+}
+
+function reachDetails(r, now, { dim, yellow }) {
+  const out = [
+    { text: `${reachLabel(r.kind)} from ${r.email ?? "?"} · ${clock(r.at, now)}`, style: dim },
+  ];
+  if (r.gist) out.push({ text: r.gist, max: 4 });
+  out.push(r.needsOwner
+    ? { text: "waiting on you: the outreach task never answers replies", style: yellow }
+    : { text: r.kind === "reply" ? "you've answered it" : "logged; never emailed again", style: dim });
+  out.push({ text: "o: open the Gmail thread · ⏎ close", style: dim });
+  return out;
+}
+
+function runDetails(r, { dim }) {
+  const out = [];
+  for (const x of r.sent) out.push(`sent → ${x.brand}${x.email ? ` <${x.email}>` : ""}${x.source ? dim(` · ${x.source}`) : ""}`);
+  for (const b of r.followups) out.push({ text: `follow-up → ${typeof b === "string" ? b : b.brand}`, style: dim });
+  for (const x of r.skipped) out.push({ text: `skipped ${typeof x === "string" ? x : `${x.brand}: ${x.reason}`}`, style: dim, max: 2 });
+  if (!out.length) out.push({ text: "nothing sent", style: dim });
+  return out;
 }
 
 function stats(p, { dim, green }) {
@@ -536,7 +662,8 @@ export function parseInput(data) {
     const keys = {
       "\x1b": "collapse", k: "up", j: "down", g: "home", G: "end", h: "left", l: "right", "\r": "toggle", " ": "toggle",
       q: "quit", "\x03": "quit", r: "refresh", c: "clear", o: "open", a: "admin", "\t": "next-section",
-      1: "section:review", 2: "section:applications", 3: "section:postings", 4: "section:visitors", 5: "section:signups",
+      1: "section:review", 2: "section:outreach", 3: "section:applications", 4: "section:postings", 5: "section:visitors",
+      6: "section:signups",
     };
     if (keys[ch]) out.push({ type: "key", key: keys[ch] });
     i++;
@@ -589,12 +716,13 @@ export function apply(state, input, layout) {
   }
 }
 
-/** The first row key of each section, for Tab and 1–5. */
+/** The first row key of each section, for Tab and 1–6. */
 export function sectionStarts(snap, rows) {
   const firstOf = prefixes => rows.find(r => prefixes.some(p => r.startsWith(p)));
   const reviewIds = new Set(snap.review.map(j => `job:${j.id}`));
   return {
     review: rows.find(r => reviewIds.has(r)),
+    outreach: firstOf(["reach:", "run:"]),
     applications: firstOf(["click:", "app:"]),
     postings: rows.find(r => r.startsWith("job:") && !reviewIds.has(r)),
     visitors: firstOf(["visit:"]),
@@ -615,6 +743,7 @@ export function urlFor(snap, key, admin = false) {
     return a?.jobId ? `${SITE}/${admin ? "dashboard/admin/jobs" : "jobs"}/${a.jobId}` : null;
   }
   if (kind === "user") return `${SITE}/dashboard/admin/users`;
+  if (kind === "reach") return snap.outreach?.items.find(i => i.id === key)?.url ?? null;
   return null;
 }
 
@@ -622,9 +751,12 @@ export function urlFor(snap, key, admin = false) {
 export function tabStatus(snap, changes) {
   const enc = msg => Buffer.from(msg, "utf8").toString("base64");
   const unseen = changes.filter(c => !c.seen).sort((a, b) => b.at.localeCompare(a.at));
-  if (snap.review.length) {
-    return `\x1b]7501;state=blocked:kind=permission:app=ugc:msg=${enc(`${snap.review.length} posting${snap.review.length === 1 ? "" : "s"} to review`)}\x1b\\`;
-  }
+  const replies = snap.outreach?.summary.waiting ?? 0;
+  const waiting = [
+    snap.review.length && `${snap.review.length} posting${snap.review.length === 1 ? "" : "s"} to review`,
+    replies && `${replies} brand repl${replies === 1 ? "y" : "ies"}`,
+  ].filter(Boolean);
+  if (waiting.length) return `\x1b]7501;state=blocked:kind=permission:app=ugc:msg=${enc(waiting.join(" · "))}\x1b\\`;
   if (unseen.length) {
     return `\x1b]7501;state=idle:app=ugc:msg=${enc(`✦ ${unseen[0].text}${unseen.length > 1 ? ` (+${unseen.length - 1} more)` : ""}`)}\x1b\\`;
   }

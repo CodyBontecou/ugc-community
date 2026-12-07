@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  apply, buildSnapshot, changedKeys, cut, dayBounds, initialState, markSeen, parseInput, render, sectionStarts, sparkline,
+  apply, buildOutreach, buildSnapshot, changedKeys, cut, dayBounds, initialState, markSeen, parseCsv, parseInput, render, sectionStarts, sparkline,
   tabStatus, trackChanges, urlFor, visibleWidth,
 } from "./core.mjs";
 
@@ -112,4 +112,56 @@ test("tab status asks for review first", () => {
   const snap = buildSnapshot(fixture(), now);
   assert.match(tabStatus(snap, []), /state=blocked/);
   assert.match(tabStatus({ ...snap, review: [] }, []), /state=idle/);
+});
+
+const CONTACTS = `brand,email,domain,first_sent,followup_sent,status,source,notes
+Acme,hi@acme.co,acme.co,2026-12-01,,sent,Sideshift,
+"Beta (Reels, app)",b@beta.app,beta.app,2026-12-01,,replied,,"found on, the footer"
+Gamma,g@gamma.io,gamma.io,2026-12-01,,opted_out,,
+`;
+const INBOX = {
+  checked_at: at(14),
+  items: [
+    { id: "t1", kind: "reply", brand: "Beta (Reels, app)", email: "b@beta.app", at: at(13), gist: "Sent a brief", needs_owner: true, url: "https://mail.google.com/x/t1" },
+    { id: "t2", kind: "opt_out", brand: "Gamma", email: "g@gamma.io", at: at(12), gist: "no thanks", needs_owner: false, url: "https://mail.google.com/x/t2" },
+    { id: "old", kind: "reply", brand: "Old", email: "o@old.co", at: at(9, 0, -40), needs_owner: true },
+  ],
+};
+const RUN = { date: "2026-12-08", at: at(8), sent: [{ brand: "Delta", email: "d@delta.co", source: "Pitchlo" }], followups: ["Acme"], skipped: [{ brand: "Eps", reason: "no email" }] };
+
+test("csv parsing handles quotes and commas", () => {
+  const rows = parseCsv(CONTACTS);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[1].brand, "Beta (Reels, app)");
+  assert.equal(rows[1].notes, "found on, the footer");
+});
+
+test("outreach: replies that need you first, posted brands, old items dropped", () => {
+  const jobs = [{ id: "j9", company: "Acme Inc", company_website: "https://www.acme.co/", status: "pending_review" }];
+  const o = buildOutreach({ contactsCsv: CONTACTS, inbox: INBOX, runs: [RUN] }, jobs, now);
+  assert.deepEqual(o.summary, { contacted: 3, replied: 1, optedOut: 1, bounced: 0, waiting: 1, posted: ["Acme"] });
+  assert.deepEqual(o.items.map(i => i.id), ["reach:t1", "reach:t2"]);
+  assert.equal(o.runs[0].id, "run:2026-12-08");
+  assert.equal(buildOutreach({ contactsCsv: null, inbox: null, runs: [] }, [], now), null);
+});
+
+test("outreach in the view, tab status, links and changes", () => {
+  const snap = buildSnapshot(fixture(), now);
+  snap.outreach = buildOutreach({ contactsCsv: CONTACTS, inbox: INBOX, runs: [RUN] }, [], now);
+  const screen = render(snap, initialState(), { width: 100, height: 60, color: false });
+  assert.ok(screen.lines.some(l => l.includes("Outreach · 1 needs you")));
+  assert.ok(screen.lines.some(l => l.includes("reply") && l.includes("Beta (Reels, app)")));
+  assert.ok(screen.lines.some(l => l.includes("weekly run: sent 1, 1 follow-up, skipped 1")));
+  const layout = { rows: screen.rows, hits: screen.hits, page: 10, sections: sectionStarts(snap, screen.rows) };
+  const { state } = apply(screen.state, { type: "key", key: "section:outreach" }, layout);
+  assert.equal(state.selected, "reach:t1");
+  assert.equal(urlFor(snap, "reach:t1"), "https://mail.google.com/x/t1");
+  const status = Buffer.from(/msg=([^\x1b]+)/.exec(tabStatus({ ...snap, review: [] }, []))[1], "base64").toString();
+  assert.equal(status, "1 brand reply");
+  assert.match(tabStatus({ ...snap, review: [] }, []), /state=blocked/);
+  const before = { ...snap, outreach: { ...snap.outreach, items: [], runs: [] } };
+  const changes = trackChanges(before, snap, []);
+  assert.ok(changes.some(c => c.key === "reach:t1" && c.text.startsWith("brand reply: Beta")));
+  assert.ok(changes.some(c => c.key === "run:2026-12-08"));
+  assert.ok(screen.lines.every(l => visibleWidth(l) <= 100));
 });

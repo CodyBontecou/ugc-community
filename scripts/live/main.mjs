@@ -6,20 +6,24 @@
  *   node scripts/live/main.mjs --json       the snapshot as JSON (for scripts and scripts/live/ugc.lua)
  *   node scripts/live/main.mjs --watch [s]  interactive full-screen view, re-read every s seconds (default 15)
  *
- * In the view: ↑/↓ (j/k) select, ⏎/space/click open or close a row's details, ←/→ close/open, Tab or 1–5 jump to a
+ * In the view: ↑/↓ (j/k) select, ⏎/space/click open or close a row's details, ←/→ close/open, Tab or 1–6 jump to a
  * section, o opens the row on the site (a: in admin) on the device running Rex, r re-reads, c clears changes, q quits.
  * Rex: scripts/live/ugc.lua adds "ugc: Live" (this view in a tab) and "ugc: Postings…" to the palette.
  */
 import { execFile } from "node:child_process";
+import { readdir, readFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  apply, buildSnapshot, dropSeen, initialState, markSeen, parseInput, queries, render, sectionStarts, tabStatus,
+  apply, buildOutreach, buildSnapshot, dropSeen, initialState, markSeen, parseInput, queries, render, sectionStarts, tabStatus,
   trackChanges, urlFor, viewLines,
 } from "./core.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const WRANGLER = join(ROOT, "node_modules/.bin/wrangler");
+/** Where the brand outreach tasks keep their files (agents-cron ugc-brand-outreach and ugc-outreach-inbox). */
+const OUTREACH = process.env.UGC_OUTREACH_DIR ?? join(homedir(), "dev/ugc-metrics/outreach");
 
 function run(cmd, args, timeout) {
   return new Promise((resolve, reject) => {
@@ -36,8 +40,18 @@ export async function readSnapshot(now = new Date()) {
   const out = await run(WRANGLER, ["d1", "execute", "ugc-job-board", "--remote", "--json", "--command", queries(now).join(";\n")], 45_000);
   const results = JSON.parse(out.slice(out.indexOf("[")));
   const snap = buildSnapshot(results.map(r => r.results ?? []), now);
+  snap.outreach = buildOutreach(await readOutreach(), [...snap.review, ...snap.postings], now);
   snap.readMs = Date.now() - started;
   return snap;
+}
+
+/** The outreach files; any that are missing or unreadable are left out. */
+async function readOutreach() {
+  const text = name => readFile(join(OUTREACH, name), "utf8").catch(() => null);
+  const parse = t => { try { return t ? JSON.parse(t) : null; } catch { return null; } };
+  const names = (await readdir(join(OUTREACH, "runs")).catch(() => [])).filter(n => n.endsWith(".json")).sort().slice(-4);
+  const runs = (await Promise.all(names.map(async n => parse(await text(join("runs", n)))))).filter(Boolean);
+  return { contactsCsv: await text("contacts.csv"), inbox: parse(await text("inbox.json")), runs };
 }
 
 function openUrl(url) {
@@ -58,7 +72,7 @@ async function watch(seconds) {
   let layout = { rows: [], hits: [], page: 10, sections: {} };
   let status;
   let statusTimer;
-  const footer = `↑↓ select · ⏎/click details · tab/1–5 sections · o open · a admin · r refresh · c clear ✦ · q quit · every ${seconds}s`;
+  const footer = `↑↓ select · ⏎/click details · tab/1–6 sections · o open · a admin · r refresh · c clear ✦ · q quit · every ${seconds}s`;
   const say = line => {
     status = line;
     clearTimeout(statusTimer);

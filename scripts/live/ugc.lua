@@ -71,9 +71,9 @@ end
 rex.action{
   name = "ugc_live",
   title = "ugc: Live",
-  description = "ugc.community today: visitors, sources, apply clicks, postings to review and live postings, updating",
+  description = "ugc.community today: visitors, sources, apply clicks, postings to review, brand outreach replies and live postings, updating",
   category = "ugc",
-  keywords = "analytics traffic applications postings jobs live dashboard",
+  keywords = "analytics traffic applications postings jobs outreach replies live dashboard",
   run = function(ctx)
     local sid, wid = find_tab()
     if sid then
