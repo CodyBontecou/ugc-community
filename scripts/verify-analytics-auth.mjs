@@ -3,6 +3,9 @@ const base = new URL(process.argv[2] || "https://ugc.community");
 async function check(path, status, init = {}) {
   const response = await fetch(new URL(path, base), { redirect: "manual", signal: AbortSignal.timeout(30_000), ...init });
   assert.equal(response.status, status, `${path}: expected ${status}, received ${response.status}`);
+  // Read the body so the connection and the 30s timeout are released; an unread
+  // body kept the process alive until the timeout, adding 30s to every deploy.
+  await response.arrayBuffer();
   console.log(`PASS ${path}: ${status}`);
   return response;
 }
