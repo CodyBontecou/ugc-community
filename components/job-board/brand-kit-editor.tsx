@@ -102,7 +102,7 @@ export function BrandKitEditor({ initial, name }: { initial: OwnBrand; name: str
     <p className="mb-5 mt-1 text-[15px] text-warm-gray-600">A photo, header and accent color for your profile, directory card and media kit. Each one is optional. Images show right away; anyone can report one that breaks the rules.</p>
     <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div style={accentVars(brand.accent)} aria-label="Preview" role="img" className="overflow-hidden rounded-[12px] border border-field-line bg-warm-white">
-        <CreatorCover brand={preview} seed={name || "Your name"} className="aspect-[3/1] h-auto" />
+        <CreatorCover brand={preview} className="aspect-[3/1] h-auto" />
         <div className="px-5 pb-5">
           <CreatorAvatar name={name || "Your name"} brand={preview} className="relative -mt-9 size-[72px] border-4 border-warm-white text-2xl" />
           <p className={`mt-3 text-sm ${brand.accent ? "font-medium text-[var(--accent)] dark:text-[var(--accent-dark)]" : "text-warm-gray-600"}`}>UGC creator</p>

@@ -40,7 +40,7 @@ export function CreatorProfilePage({ profile, space, reportTarget, contact, eyeb
   const niches = nicheList(profile.niches);
   const reportFile = (brand?.photo ?? brand?.header)?.split("/").pop();
   return <div style={accentVars(brand?.accent ?? null)}>
-    <CreatorCover brand={brand} seed={profile.name} className="h-28 rounded-[12px] sm:h-40 lg:h-52" />
+    <CreatorCover brand={brand} className="h-28 rounded-[12px] sm:h-40 lg:h-52" />
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
       <div className="min-w-0 [overflow-wrap:anywhere] sm:pl-6">
         <CreatorAvatar name={profile.name} brand={brand} className="relative -mt-11 size-[88px] border-[5px] border-warm-white text-[28px] sm:-mt-14 sm:size-28 sm:text-4xl" />
@@ -62,7 +62,7 @@ export function CreatorProfilePage({ profile, space, reportTarget, contact, eyeb
         <div className={`flex flex-col gap-3.5 rounded-[12px] border border-field-line bg-surface p-6 ${brand?.accent ? "border-t-4 border-t-[var(--accent)] dark:border-t-[var(--accent-dark)]" : ""}`}>
           {profile.availability && <p className="flex items-center gap-2 rounded-[8px] bg-[#E9F8EE] px-3 py-2.5 text-sm text-[#0F5C2E] dark:bg-[#12291D] dark:text-[#8FE0B5]"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#2F9E68]" /><span><span className="sr-only">Availability: </span>{profile.availability}</span></p>}
           {calendar && <a href={calendar.href} className="flex items-center justify-between gap-3 rounded-[8px] border border-field-line bg-warm-white px-3 py-2.5 text-sm hover:border-field-line-strong">
-            <span className="flex items-center gap-2"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#FF6B95]" />{calendar.chip || "Fully booked for now"}</span>
+            <span className="flex items-center gap-2"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-ink" />{calendar.chip || "Fully booked for now"}</span>
             <span className="font-medium underline underline-offset-4">See calendar</span>
           </a>}
           <h2 className="text-[22px] tracking-[-0.02em]">Work with {first}</h2>
