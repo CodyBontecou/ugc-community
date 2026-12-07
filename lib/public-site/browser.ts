@@ -27,6 +27,11 @@ function start() {
   document.addEventListener("keydown", event => { if (event.key === "Escape") menus().forEach(menu => { menu.open = false; menu.querySelector("summary")?.focus(); }); });
   // The job feed's filters, sort and pages swap the feed in place instead of reloading the page.
   if (document.querySelector("#jobs")) void import("./feed-enhance").then(({ installFeedFiltering }) => installFeedFiltering(() => void update()));
+  // Select menus in a form[data-autosubmit] (the homepage table) apply as soon as they change.
+  document.addEventListener("change", event => { const form = event.target instanceof HTMLSelectElement ? event.target.closest<HTMLFormElement>("form[data-autosubmit]") : null; if (form) form.requestSubmit(); });
+  // The v3 rail flips its featured cards; the email box opens once the visitor scrolls into the job list.
+  if (document.querySelector("[data-rail]")) void import("./rail").then(({ installRails }) => installRails());
+  if (document.querySelector("dialog[data-email-modal]")) void import("./email-modal").then(({ installEmailModal }) => installEmailModal());
   // The Monday jobs sign-up posts as a plain form until this loads, then stays on the page.
   if (document.querySelector("form[data-email-signup]")) void import("../email-list/enhance").then(({ installEmailSignups }) => installEmailSignups());
   if (document.cookie.split(";").some(c => /^(?:__Secure-)?better-auth\.session_token=/.test(c.trim()))) {

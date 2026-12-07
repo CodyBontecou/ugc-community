@@ -66,8 +66,8 @@ export function PosterDashboard({ firstName, summary, stats = null }: { firstNam
                   return <tr key={job.id} className="border-t border-[#F4EAE5] hover:bg-warm-white dark:border-field-line">
                     <td className="px-[22px] py-3.5 [overflow-wrap:anywhere]"><Link href={`/dashboard/postings?job=${encodeURIComponent(job.id)}`} className="font-medium text-warm-gray-900 hover:underline">{job.title}</Link><span className="block text-[13px] text-warm-gray-500">{job.company}</span></td>
                     <td className="whitespace-nowrap px-3 py-3.5 font-mono text-warm-gray-600"><time dateTime={job.created_at}>{shortDate(job.created_at)}</time></td>
-                    <td className="px-3 py-3.5 text-right font-mono">{status === "Awaiting review" || status === "Not approved" ? "—" : count(row?.views)}</td>
-                    <td className="px-3 py-3.5 text-right font-mono">{status === "Awaiting review" || status === "Not approved" ? "—" : count(row?.clicks)}</td>
+                    <td className="px-3 py-3.5 text-right font-mono">{status === "Awaiting review" || status === "Needs changes" || status === "Not approved" ? "—" : count(row?.views)}</td>
+                    <td className="px-3 py-3.5 text-right font-mono">{status === "Awaiting review" || status === "Needs changes" || status === "Not approved" ? "—" : count(row?.clicks)}</td>
                     <td className="px-[22px] py-3.5"><ListingPills job={{ status: job.status, closingAt: job.closing_at, featuredUntil: job.featured_until }} now={now} compact /></td>
                   </tr>;
                 })}</tbody>

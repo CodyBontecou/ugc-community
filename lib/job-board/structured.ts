@@ -6,6 +6,7 @@ import {
   SUBMIT_PAY_TYPES, USAGE_DURATIONS, USAGE_DURATION_LABELS, VIDEO_PERIODS, VIDEO_PERIOD_LABELS,
 } from "./structured-terms";
 import { MAX_NICHES, NICHES } from "./tags";
+import { cadenceMismatch } from "./cadence";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const notes = z.string().trim().max(1000).default("");
@@ -161,6 +162,8 @@ export function reviewFlags(s: StructuredSubmission, context: { removedParams: s
   }
   if (context.removedParams.length) flags.push({ code: "referral_removed", message: `Removed referral/tracking parameters from the application link: ${context.removedParams.join(", ")}.` });
   if (context.link === "unverified") flags.push({ code: "link_unverified", message: "The application link couldn't be opened automatically (blocked, slow or an error page)." });
+  const cadence = cadenceMismatch(s.description, s.deliverables.videos, s.deliverables.per);
+  if (cadence) flags.push({ code: "cadence_mismatch", message: `${cadence} Check the deliverables and the pay per video.` });
   if (context.priorSubmissions > 0) flags.push({ code: "repeat_submitter", message: `${context.priorSubmissions} earlier submission${context.priorSubmissions === 1 ? "" : "s"} from this account or brand website.` });
   return flags;
 }

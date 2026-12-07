@@ -10,6 +10,7 @@ import { PayType } from "./pay-type";
 import { FeatureButton } from "./feature-button";
 import { UpgradeButton } from "./upgrade-button";
 import { MAX_NICHES, NICHES, TAG_INFO } from "@/lib/job-board/tags";
+import { cadenceMismatch } from "@/lib/job-board/cadence";
 import { Spinner } from "./apply-panels";
 import { AccountOptIn } from "@/components/email/account-opt-in";
 
@@ -22,6 +23,8 @@ const PAY_HINTS: Record<string, string> = {
   gifted_or_unpaid: "Product only, no cash",
 };
 const DATE_CHIPS = [["2 weeks", 14], ["30 days", 30], ["60 days", 60]] as const;
+// Brands kept missing the empty closing date and had to submit twice, so it starts 30 days out.
+const DEFAULT_CLOSING_DAYS = 30;
 const DRAFT_KEY = "ugc.post-job.draft";
 
 // Canvas controls: 40px fields, 6px corners, hairline borders, a red ring when invalid.
@@ -46,6 +49,7 @@ const PARTS: [string, RegExp][] = [
 const num = (form: FormData, key: string) => { const value = String(form.get(key) || "").trim(); return value ? Number(value) : null; };
 const words = (value: string) => value.split(",").map(item => item.trim()).filter(Boolean);
 const today = () => new Date().toISOString().slice(0, 10);
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 // Which step holds a server-reported field, so the brand lands where the fix is.
 const STEP_OF = (field: string) => /^(applicationUrl|applicationEmail|closingAt)/.test(field) ? 2 : /^(pay|deliverables|eligibility|usage)/.test(field) ? 1 : 0;
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -105,11 +109,11 @@ function structuredBody(form: FormData) {
 function ErrorIcon() { return <AlertCircle size={14} aria-hidden="true" className="shrink-0" />; }
 
 /** `initialDraft`: fields to start from instead of a saved draft, e.g. when posting a closed listing again. */
-export function SubmissionForm({ initialDraft }: { initialDraft?: [string, string][] } = {}) {
+export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [string, string][]; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string } } = {}) {
   const [state, setState] = useState<Submit>("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
-  const [preview, setPreview] = useState({ company: "", title: "", payAmount: "", payUpTo: "", commissionPercent: "", payUnit: "per_video", currency: "USD", description: "", videos: "", minSeconds: "", maxSeconds: "" });
+  const [preview, setPreview] = useState({ company: "", title: "", payAmount: "", payUpTo: "", commissionPercent: "", payUnit: "per_video", currency: "USD", description: "", videos: "", videosPer: "campaign", minSeconds: "", maxSeconds: "" });
   const [worldwide, setWorldwide] = useState(false);
   const [problems, setProblems] = useState<Problem[]>([]), [showSummary, setShowSummary] = useState(false);
   const [parts, setParts] = useState<Record<string, boolean>>({});
@@ -121,6 +125,8 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
   const closing = useRef<HTMLInputElement>(null);
   const cashRequired = ["cash", "mixed"].includes(payType);
   const hasUnit = ["cash", "mixed", "performance_only"].includes(payType);
+  // The brief's posting rate ("1-2 TikToks a day") against the deliverables, so per-video pay isn't overstated.
+  const cadence = cadenceMismatch(preview.description, Number(preview.videos), preview.videosPer as (typeof VIDEO_PERIODS)[number]);
   const errorFor = (name: string) => problems.find(problem => problem.name === name)?.message;
 
   // Bring back a draft saved on this device (for example after signing in again).
@@ -129,7 +135,8 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
     let draft: [string, string][] | null = null;
     if (initialDraft) draft = initialDraft;
     else try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { /* no draft */ }
-    if (!form || !Array.isArray(draft)) return;
+    // Without a draft, still tick the parts that start filled in (the default closing date).
+    if (!form || !Array.isArray(draft)) { refreshParts(); return; }
     const values = new Map<string, string[]>();
     for (const [name, value] of draft) values.set(name, [...(values.get(name) || []), value]);
     const type = values.get("compensationType")?.[0];
@@ -140,6 +147,8 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
       for (const field of form.querySelectorAll<Field>("input[name], textarea[name], select[name]")) {
         const saved = values.get(field.name);
         if (!saved || field.name === "compensationType" || field.name === "worldwide") continue;
+        // An empty closing date in an older draft would wipe the default.
+        if (field.name === "closingDate" && !saved[0]) continue;
         if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) field.checked = saved.includes(field.value);
         else field.value = saved[0];
       }
@@ -147,6 +156,8 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
       setPreview(current => Object.fromEntries(Object.keys(current).map(key => [key, String(data.get(key) ?? (current as Record<string, string>)[key])])) as typeof current);
       // A listing being posted again becomes this device's draft, so "Draft saved" is true and a reload keeps it.
       if (initialDraft) saveDraft(); else setSaved(true);
+      // Mark the fields the reviewer asked about.
+      for (const question of changes?.questions || []) for (const field of form.querySelectorAll<Field>(`[name="${question.field}"]`)) { field.style.outline = "2px solid #FF9A8B"; field.style.outlineOffset = "2px"; field.dataset.asked = "true"; }
       refreshParts();
       // Unlock every step the draft already completes, so the brand can jump straight to where they left off.
       let done = 0;
@@ -227,7 +238,7 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
   }
   function setClosingIn(days: number) {
     if (!closing.current) return;
-    closing.current.value = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    closing.current.value = inDays(days);
     closing.current.setCustomValidity("");
     closing.current.setAttribute("aria-invalid", "false");
     setProblems(current => current.filter(problem => problem.name !== "closingDate"));
@@ -241,7 +252,7 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
     if (firstInvalid !== -1) { setStep(firstInvalid); requestAnimationFrame(() => validStep(firstInvalid)); return; }
     setState("saving"); setError("");
     try {
-      const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(structuredBody(new FormData(event.currentTarget))) });
+      const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...structuredBody(new FormData(event.currentTarget)), ...(changes ? { resubmitJobId: changes.jobId } : {}) }) });
       const result = await response.json().catch(() => ({})) as { id?: string; error?: string; field?: string };
       if (response.status === 401) { saveDraft(); setState("signed-out"); return; }
       if (response.status >= 500) { setState("failed"); return; }
@@ -270,6 +281,11 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
   const busy = state === "saving";
 
   return <div className="flex flex-wrap items-start gap-8">
+    {changes && <section aria-label="Changes we need" className="w-full rounded-[12px] border border-field-line bg-surface p-5">
+      <h2 className="mb-2 text-[17px]">What we need from you</h2>
+      <ul className="mb-2 list-disc space-y-1.5 pl-5 text-sm">{changes.questions.map((question, index) => <li key={index}>{question.field !== "general" && <span className="font-medium">{question.field}: </span>}{question.message}</li>)}</ul>
+      <p className="text-[13px] text-warm-gray-600">The fields we asked about are outlined. Save by {new Date(changes.expiresAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}, or the listing is closed.</p>
+    </section>}
     <div ref={topRef} className="min-w-0 flex-[999_1_560px] scroll-mt-24">
       <ol aria-label="Steps" className="mb-6 flex flex-wrap gap-2 text-[13px]">
         {STEPS.map((name, index) => {
@@ -282,14 +298,14 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
         })}
       </ol>
 
-      {showSummary && problems.length > 0 && <section ref={summaryRef} tabIndex={-1} role="alert" aria-labelledby="form-problems" className="mb-6 scroll-mt-24 rounded-[12px] border border-[#F5C2C4] bg-[#FFF5F5] px-5 py-[18px] outline-none focus-visible:outline-none dark:border-[#5A2A2D] dark:bg-[#2A1517]">
+      {showSummary && problems.length > 0 && <section ref={summaryRef} tabIndex={-1} role="alert" data-analytics-form="post-job-form" aria-labelledby="form-problems" className="mb-6 scroll-mt-24 rounded-[12px] border border-[#F5C2C4] bg-[#FFF5F5] px-5 py-[18px] outline-none focus-visible:outline-none dark:border-[#5A2A2D] dark:bg-[#2A1517]">
         <h2 id="form-problems" className="mb-2.5 flex items-center gap-2 text-base font-semibold tracking-normal text-[#A51D26] dark:text-[#FF8A8F]"><AlertCircle size={18} aria-hidden="true" />{problems.length === 1 ? "1 thing to fix" : `${problems.length} things to fix`} before you {step === STEPS.length - 1 ? "submit" : "continue"}</h2>
         <ul className="flex list-disc flex-col gap-1.5 pl-[26px] text-sm text-[#A51D26] dark:text-[#FF8A8F]">
           {problems.map(problem => <li key={problem.name}><button type="button" onClick={() => focusField(problem.name)} className="text-left underline underline-offset-[3px]">{problem.message}</button></li>)}
         </ul>
       </section>}
 
-      <form ref={formRef} noValidate onSubmit={submit}
+      <form id="post-job-form" ref={formRef} noValidate onSubmit={submit}
         onKeyDown={event => { if (event.key === "Enter" && step < STEPS.length - 1 && (event.target as HTMLElement).tagName === "INPUT") { event.preventDefault(); next(); } }}
         onChange={event => { const target = event.target as unknown as HTMLSelectElement; if (target.tagName === "SELECT" && target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); saveDraft(); refreshParts(); recheck(target); }}
         onInput={event => { const target = event.target as HTMLInputElement; if (target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); saveDraft(); refreshParts(); recheck(target); }}
@@ -347,6 +363,7 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
                 <label className={label}>Shortest (sec)<input name="minSeconds" required type="number" inputMode="numeric" min="1" max="600" step="1" placeholder="15" aria-describedby={describe("minSeconds")} className={`${input} font-mono`} />{err("minSeconds")}</label>
                 <label className={label}>Longest (sec)<input name="maxSeconds" required type="number" inputMode="numeric" min="1" max="600" step="1" placeholder="45" aria-describedby={describe("maxSeconds")} className={`${input} font-mono`} />{err("maxSeconds")}</label>
               </div>
+              {cadence && <p id="cadence-hint" role="status" className="-mt-2 flex items-start gap-2 rounded-[8px] border border-[#F6DDA8] bg-[#FFF8EC] px-3 py-2.5 text-[13px] text-[#7A4A00] dark:border-[#4A3A14] dark:bg-[#2A2210] dark:text-[#FCD34D]"><AlertCircle size={14} aria-hidden="true" className="mt-0.5 shrink-0" /><span>{cadence} Creators compare pay per video, so enter the full count, for example per day or per month.</span></p>}
               <fieldset aria-describedby={describe("platforms")}><legend className={`${label} mb-2`}>Platforms</legend><div className="flex flex-wrap gap-2">{PLATFORMS.map(platform => <label key={platform} className={check}><input type="checkbox" name="platforms" value={platform} className="size-4 accent-[#E0457B]" />{PLATFORM_LABELS[platform]}</label>)}</div>{err("platforms")}</fieldset>
               <label className={label}>Who posts the videos?<select name="postedFrom" required defaultValue="" aria-describedby={describe("postedFrom")} className={input}><option value="" disabled>Choose one</option>{POSTED_FROM.map(option => <option key={option} value={option}>{POSTED_FROM_LABELS[option]}</option>)}</select>{err("postedFrom")}</label>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -384,7 +401,7 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
             <div className="grid gap-5 sm:grid-cols-2">
               <label className={label}>Application destination<input name="applicationUrl" type="url" inputMode="url" required maxLength={2000} placeholder="https://acmeskincare.com/apply" aria-describedby={describe("applicationUrl")} className={input} />{err("applicationUrl")}</label>
               <div>
-                <label className={label}>Closing date (end of day, UTC)<input ref={closing} name="closingDate" type="date" required min={today()} aria-describedby={describe("closingDate")} className={`${input} font-mono`} />{err("closingDate")}</label>
+                <label className={label}>Closing date (end of day, UTC)<input ref={closing} name="closingDate" type="date" required min={today()} defaultValue={inDays(DEFAULT_CLOSING_DAYS)} suppressHydrationWarning aria-describedby={describe("closingDate")} className={`${input} font-mono`} />{err("closingDate")}</label>
                 <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Closing date shortcuts">{DATE_CHIPS.map(([text, days]) => <button key={text} type="button" onClick={() => setClosingIn(days)} className="inline-flex h-8 items-center rounded-[6px] border border-field-line bg-surface px-2.5 text-[13px] text-warm-gray-900 hover:bg-peach-100">{text}</button>)}</div>
               </div>
             </div>

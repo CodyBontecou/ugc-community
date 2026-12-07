@@ -1,7 +1,16 @@
-# Deploys ugc.community on every push to main: pending D1 migrations for both
-# databases first, then both Cloudflare Workers (OpenNext app + public static
-# Worker), then live smoke checks against https://ugc.community
-# (scripts/deploy-with-indexnow.sh).
+# Deploys ugc.community on every push to main, in one job: the same checks as
+# CI (lint, unit tests), the Cloudflare build, pending D1 migrations for both
+# databases, then both Cloudflare Workers (OpenNext app + public static Worker)
+# from that build, then live smoke checks against https://ugc.community
+# (scripts/deploy-with-indexnow.sh with DEPLOY_PREBUILT=1).
+#
+# One job rather than CI + deploy: the runner, the install and the Next build
+# each happen once. The build comes before the migrations, so a failed check or
+# build never touches the databases.
+#
+# If uploading the Workers or any live check fails, both Workers roll back to
+# the versions that were live before (scripts/deploy-guard.mjs) and the run
+# fails. Migrations are not undone.
 #
 # Migrations run before the new code, while the previous code is still live,
 # so each one must work with both (add columns and tables; drop or rename only
@@ -10,7 +19,15 @@
 # isobot's content jobs wait for a successful push run of this workflow
 # before they publish (content.deploy: { "workflow": "deploy.yml" }).
 #
-# Needs repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+# Needs repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. They
+# are given only to the steps that talk to Cloudflare.
+#
+# Runner: the repository variable DEPLOY_RUNNER picks it. Set to ugc-deploy, the
+# job runs on the Mac mini's ephemeral container runner (infra/deploy-runner);
+# unset, on GitHub's ubuntu-latest. If the mini is down, delete the variable
+# (gh variable delete DEPLOY_RUNNER) and re-run. Only this workflow, which runs
+# on pushes to main and manual dispatch, may use that runner: never point PR CI
+# at it, since this repository is public.
 name: Deploy
 
 on:
@@ -27,30 +44,48 @@ permissions:
   contents: read
 
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
-
   deploy:
-    needs: ci
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     environment:
       name: production
       url: https://ugc.community
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v4 # version comes from package.json "packageManager"
       - uses: actions/setup-node@v5
         with:
           node-version: 26
-          cache: pnpm
+          # On GitHub's runner the pnpm store cache saves install time. On the
+          # mini, a fresh install takes ~9s, while saving the store to GitHub's
+          # cache took 92s over the home uplink whenever pnpm-lock.yaml changed.
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+          package-manager-cache: ${{ runner.environment == 'github-hosted' }}
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - name: Unit tests
+        run: pnpm test
+      # Next's webpack cache (~26 MB compressed). Each deploy saves a fresh copy
+      # under its commit; PR CI restores the newest one read-only.
+      - uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            nextjs-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build
+        run: pnpm cf:build
       - name: Apply D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           pnpm db:jobs:migrate
           pnpm db:creators:migrate
       - name: Deploy and verify
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_PREBUILT: "1"
         run: pnpm run deploy

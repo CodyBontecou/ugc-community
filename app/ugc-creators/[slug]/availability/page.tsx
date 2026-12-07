@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { Navbar, Footer } from "@/components/landing";
+import { RailPage } from "@/components/showcase/page-shell";
 import { AvailabilityCalendar } from "@/components/job-board/availability-calendar";
 import { boardBindings } from "@/lib/job-board/access";
 import { publicCreator } from "@/lib/job-board/profiles";
@@ -15,9 +15,9 @@ export default async function CreatorAvailabilityPage({ params }: { params: Prom
   const creator = await publicCreator(db, (await params).slug);
   const availability = creator ? await sharedAvailability(db, creator.userId) : null;
   if (!creator || !availability) notFound();
-  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
-    <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-6 sm:px-6">
+  return <RailPage>
+    <main className="pt-2">
       <a href={`/ugc-creators/${creator.slug}`} className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />{creator.profile.name}’s profile</a>
       <AvailabilityCalendar name={creator.profile.name} headline={creator.profile.headline} availability={availability} profileHref={`/ugc-creators/${creator.slug}`} />
-    </main><Footer /></div>;
+    </main></RailPage>;
 }

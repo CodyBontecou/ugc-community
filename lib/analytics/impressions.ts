@@ -28,10 +28,22 @@ export function impressionClock(onImpression: (jobId: string) => void, schedule:
   };
 }
 
-export function observeListingImpressions(onImpression: (jobId: string) => void, doc = document, win = window) {
+/** How a feed row showed the listing: its Featured badge and 1-based feed rank, read from data attributes on the row. */
+export type ListingPlacement = { featured?: boolean; position?: number };
+export function rowPlacement(row: Element | null | undefined): ListingPlacement {
+  // Only main-feed rows carry a rank. Rows elsewhere (a company's jobs) report nothing, so featured and
+  // unfeatured rows are counted the same way.
+  const position = Number(row?.getAttribute?.("data-analytics-position"));
+  if (!row || !Number.isInteger(position) || position < 1 || position > 200000) return {};
+  return { featured: row.hasAttribute("data-featured"), position };
+}
+
+export function observeListingImpressions(onImpression: (jobId: string, placement: ListingPlacement) => void, doc = document, win = window) {
   if (!win.IntersectionObserver) return () => {};
   const targets = new Map<Element, string>();
-  const clock = impressionClock(onImpression);
+  // The placement first seen for each listing (a listing renders once per page).
+  const placements = new Map<string, ListingPlacement>();
+  const clock = impressionClock(id => onImpression(id, placements.get(id) || {}));
   const observer = new win.IntersectionObserver(entries => {
     for (const entry of entries) {
       const id = targets.get(entry.target);
@@ -46,6 +58,7 @@ export function observeListingImpressions(onImpression: (jobId: string) => void,
       const id = row.getAttribute("data-analytics-job-id");
       const target = row.querySelector("summary") || row;
       if (!id || !/^[a-zA-Z0-9_-]{1,100}$/.test(id) || targets.has(target)) return;
+      if (!placements.has(id)) placements.set(id, rowPlacement(row));
       targets.set(target, id); observer.observe(target);
     });
   };
@@ -56,7 +69,7 @@ export function observeListingImpressions(onImpression: (jobId: string) => void,
   doc.addEventListener("visibilitychange", activity);
   win.addEventListener("focus", activity); win.addEventListener("blur", activity);
   return () => {
-    clock.disconnect(); observer.disconnect(); mutations.disconnect(); targets.clear();
+    clock.disconnect(); observer.disconnect(); mutations.disconnect(); targets.clear(); placements.clear();
     doc.removeEventListener("visibilitychange", activity);
     win.removeEventListener("focus", activity); win.removeEventListener("blur", activity);
   };

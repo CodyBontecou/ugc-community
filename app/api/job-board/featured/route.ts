@@ -1,6 +1,6 @@
 import { getServerSession } from "@/lib/auth/session";
 import { boardBindings } from "@/lib/job-board/access";
-import { createFeaturedCheckout, currentFeaturedPrice, featurableJob, FeatureUnavailable, FEATURED_DAYS, priceLabel } from "@/lib/job-board/featured";
+import { createFeaturedCheckout, currentFeaturedPrice, featurableJob, FeatureUnavailable, FEATURED_DAYS, FEATURED_SPOTS, priceLabel, spotsLeft } from "@/lib/job-board/featured";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 
 // Current price of a featured spot. It changes with demand, so never cache it.
@@ -8,7 +8,7 @@ export async function GET() {
   try {
     const { JOB_BOARD } = await boardBindings();
     const price = await currentFeaturedPrice(JOB_BOARD);
-    return Response.json({ cents: price.cents, label: priceLabel(price.cents), days: FEATURED_DAYS, activeFeatured: price.activeFeatured, available: Boolean(process.env.STRIPE_SECRET_KEY) },
+    return Response.json({ cents: price.cents, label: priceLabel(price.cents), days: FEATURED_DAYS, activeFeatured: price.activeFeatured, spots: FEATURED_SPOTS, spotsLeft: spotsLeft(price.activeFeatured), available: Boolean(process.env.STRIPE_SECRET_KEY) },
       { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ error: "Price unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
 }
@@ -30,7 +30,8 @@ export async function POST(request: Request) {
     const job = await featurableJob(JOB_BOARD, jobId, session.user.id);
     const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
     // The price is set here, on the server, and locked into this checkout.
-    const { cents } = await currentFeaturedPrice(JOB_BOARD);
+    const { cents, activeFeatured } = await currentFeaturedPrice(JOB_BOARD);
+    if (!spotsLeft(activeFeatured)) throw new FeatureUnavailable(`All ${FEATURED_SPOTS} featured spots are taken. One opens when a feature ends.`);
     const checkout = await createFeaturedCheckout(secretKey, { job, email: session.user.email, origin, priceCents: cents });
     return Response.json({ url: checkout.url, cents });
   } catch (error) {

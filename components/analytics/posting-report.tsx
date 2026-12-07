@@ -16,6 +16,7 @@ const number = (n: number) => new Intl.NumberFormat("en-US").format(n);
 const day = (value: string) => new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(value.length === 10 ? `${value}T12:00:00Z` : value));
 const percent = (value: number | null) => value === null ? "—" : `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
 const facts = (job: PostingRow): ListingFacts => ({ status: job.status, closingAt: job.closingAt, featuredPaidAt: job.featuredPaidAt, featuredUntil: job.featuredUntil, featuredRefundedAt: job.featuredRefundedAt });
+const changeQuestions = (json?: string | null): { field: string; message: string }[] => { try { const value = JSON.parse(json || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } };
 const silent = (m: PostingMetrics) => !m.impressions && !m.briefs && !m.clicks && !m.sent && !m.sentToSite;
 
 function Change({ now, before, days }: { now: number; before: number; days: number }) {
@@ -184,7 +185,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
       </div>
       {/* Phones get a stacked list: a wide table would hide every number off-screen. */}
       <ul className="sm:hidden">{report.jobs.map(job => {
-        const pending = ["review", "rejected"].includes(listingPhase(facts(job), now));
+        const pending = ["review", "changes", "rejected"].includes(listingPhase(facts(job), now));
         return <li key={job.id} className="border-t border-[#F4EAE5] px-[18px] py-3.5 first:border-t-0 [overflow-wrap:anywhere] dark:border-field-line">
           <Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4">{job.title}</Link>
           <span className="mt-1.5 block"><ListingPills job={facts(job)} now={now} compact /></span>
@@ -199,7 +200,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
           <th scope="col" className="py-2.5 pl-3 pr-[22px] text-right font-medium">View → sent</th>
         </tr></thead>
         <tbody>{report.jobs.map(job => {
-          const pending = ["review", "rejected"].includes(listingPhase(facts(job), now));
+          const pending = ["review", "changes", "rejected"].includes(listingPhase(facts(job), now));
           const cell = (value: string) => <td className={`px-3 py-3.5 text-right font-mono ${pending ? "text-[#857A70]" : ""}`}>{pending ? "—" : value}</td>;
           return <tr key={job.id} className="border-t border-[#F4EAE5] hover:bg-warm-white dark:border-field-line">
             <td className="px-[22px] py-3 [overflow-wrap:anywhere]">
@@ -230,6 +231,7 @@ function statusLine(job: PostingRow, now: string) {
   const phase = listingPhase(facts(job), now), sent = <><span className="font-mono">{number(job.sent)}</span> {job.sent === 1 ? "application" : "applications"}</>;
   switch (phase) {
     case "review": return <>Submitted <span className="font-mono">{day(job.createdAt)}</span>. It goes live once it passes our daily review. Creators can’t see it yet.</>;
+    case "changes": return <>We need a few changes before this can be published. It stays off the board until you update it{job.changesExpiresAt && <> (by <span className="font-mono">{day(job.changesExpiresAt)}</span>)</>}.</>;
     case "live": return <>Closes <span className="font-mono">{day(job.closingAt!)}</span>.</>;
     case "closing": return <>{closesLabel(job.closingAt!, now)}. Need more time? Extend the closing date.</>;
     case "closed": return <>Closed{job.closingAt && <> <span className="font-mono">{day(job.closingAt)}</span></>}. It no longer shows in the feed. {sent} in this period.</>;
@@ -256,7 +258,7 @@ function ListingView({ report, job, url }: { report: PostingReport; job: Posting
   const maxViews = Math.max(1, ...report.daily.map(d => d.impressions));
   const rate = (value: number | null) => value === null ? "No measured views" : `${percent(value)} of views`;
   const feature = featureLine(job, now);
-  const measured = phase !== "review" && phase !== "rejected";
+  const measured = phase !== "review" && phase !== "changes" && phase !== "rejected";
   return <>
     <Link href={url(report.days, 1, null)} className="-ml-1 inline-flex min-h-11 items-center gap-1.5 text-sm text-warm-gray-600 hover:text-warm-gray-900"><ChevronLeft size={16} aria-hidden="true" />All your postings</Link>
     <div className="mb-6 mt-2 flex flex-wrap items-end justify-between gap-4">
@@ -269,7 +271,11 @@ function ListingView({ report, job, url }: { report: PostingReport; job: Posting
     </div>
     <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title }} now={now} /><Upgrades job={job} now={now} open={["review", "live", "closing"].includes(phase)} /></div>
 
-    {phase === "review" ? <section className={`${card} p-7`}>
+    {phase === "changes" ? <section className={`${card} p-7`}>
+      <h2 className="mb-1.5 text-xl">Questions about your listing</h2>
+      <ul className="mb-3 list-disc space-y-1.5 pl-5 text-sm text-warm-gray-900">{changeQuestions(job.changesQuestions).map((question, index) => <li key={index}>{question.field !== "general" && <span className="font-medium">{question.field}: </span>}{question.message}</li>)}</ul>
+      <p className="text-sm text-warm-gray-600">Update the listing and it goes back to review. Nothing is measured while it’s off the board.</p>
+    </section> : phase === "review" ? <section className={`${card} p-7`}>
       <h2 className="mb-1.5 text-xl">No views yet: it isn’t live</h2>
       <p className="text-sm text-warm-gray-600">“{job.title}” is waiting for our daily review. Creators can’t see it until it’s approved, so there’s nothing to measure yet.</p>
     </section> : phase === "rejected" ? <section className={`${card} border-[#F5C2C4] p-7 dark:border-[#5A2A2D]`}>

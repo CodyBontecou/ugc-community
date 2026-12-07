@@ -28,12 +28,13 @@ Public access uses the website and its Markdown representations through normal H
 ## Creator and brand guides
 
 - [How to become a UGC creator (no followers needed)](https://ugc.community/tutorials/getting-started): Step-by-step path from niche and practice samples to a first application, with pay types, disclosure, taxes and scam checks.
-- [Where to find paid UGC jobs](https://ugc.community/tutorials/find-paid-ugc-jobs): Discovery channels, board search, source checks, and application routes.
+- [Best UGC job boards and websites to find UGC gigs](https://ugc.community/tutorials/find-paid-ugc-jobs): Best UGC job boards and websites to find UGC gigs: job boards, marketplace gig feeds, freelance sites and communities compared by cost, follower rules and how you apply.
 - [Best UGC platforms for creators, compared](https://ugc.community/tutorials/ugc-platforms-for-creators): How Billo, JoinBrands, Insense, Collabstr, Cohley, Upwork, Fiverr and ugc.community pay creators, their fees, and which fits a beginner.
 - [How to apply for UGC jobs](https://ugc.community/tutorials/apply-for-ugc-jobs): Beginner checklist, sample selection, and an application template.
 - [How to build a UGC portfolio](https://ugc.community/tutorials/ugc-portfolio): What to include, format comparison, honest practice samples, and a signed-out link check.
 - [How much do UGC creators make? Rates, pay and pricing](https://ugc.community/tutorials/compensation-guide): Earnings formula with a hypothetical month, salary versus freelance, rate formula, usage rights, taxes, and negotiation.
 - [Compare UGC compensation](https://ugc.community/tutorials/compare-ugc-compensation): Fixed versus variable pay, deliverables, and an illustrative offer comparison.
+- [Where to find UGC creators: platforms for brands compared](https://ugc.community/tutorials/where-to-find-ugc-creators): How brands source and hire UGC creators via Billo, Insense, JoinBrands, Cohley, Collabstr, Upwork, Fiverr, a job board or DIY search, by cost model and rights.
 - [UGC job brief template](https://ugc.community/tutorials/ugc-job-brief-template): Copyable brief for brands, submission process, and required terms.
 - [Is UGC legit? Spot UGC job scams](https://ugc.community/tutorials/ugc-job-scams): Red flags, a brand verification checklist, and where to report scams.
 

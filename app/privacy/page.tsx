@@ -1,4 +1,4 @@
-import { BrandLink } from "@/components/brand-link";
+import { FormPage } from "@/components/showcase/page-shell";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 const EMAIL = "cody@isolated.tech";
 
 function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
-  return <section id={id} className="scroll-mt-24"><h2 className="text-2xl text-warm-gray-900">{title}</h2>{children}</section>;
+  return <section id={id} className="scroll-mt-24"><h2 className="text-[18px] font-bold text-warm-gray-900">{title}</h2>{children}</section>;
 }
 function P({ children }: { children: ReactNode }) {
   return <p className="mt-3">{children}</p>;
@@ -20,15 +20,14 @@ function List({ children }: { children: ReactNode }) {
   return <ul className="mt-3 list-disc space-y-2 pl-5">{children}</ul>;
 }
 function Mail() {
-  return <a className="text-rose-deep underline underline-offset-2" href={`mailto:${EMAIL}`}>{EMAIL}</a>;
+  return <a className="text-warm-gray-900 underline underline-offset-2" href={`mailto:${EMAIL}`}>{EMAIL}</a>;
 }
 
 export default function PrivacyPage() {
   return (
-    <main className="min-h-dvh bg-peach-100 dark:bg-warm-white px-4 py-8 sm:px-6 sm:py-20">
-      <article className="mx-auto max-w-3xl rounded-3xl border border-warm-gray-100 bg-surface p-5 sm:p-8 md:p-12">
-        <BrandLink />
-        <h1 className="mt-8 text-4xl sm:text-5xl text-warm-gray-900">Privacy</h1>
+    <FormPage><main className="px-4 pt-6 sm:px-6">
+      <article className="mx-auto max-w-3xl">
+        <h1 className="text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em] text-warm-gray-900">Privacy</h1>
         <p className="mt-3 text-sm text-warm-gray-600">Last updated December 5, 2026</p>
         <div className="mt-10 space-y-8 leading-7 text-warm-gray-600">
           <Section title="Who we are">
@@ -141,6 +140,6 @@ export default function PrivacyPage() {
           </Section>
         </div>
       </article>
-    </main>
+    </main></FormPage>
   );
 }

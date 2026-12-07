@@ -10,7 +10,7 @@ import { boardFilterCounts, listBoardJobs } from "./search";
 import { perVideoUsd } from "./pay";
 import { postedAgo } from "./freshness";
 import { activateUpgrades, markUpgradeRefunded, recordUpgradePayment, refundUnusableUpgrades, runAutoBumps, upgradeableJob, UpgradeUnavailable } from "./upgrades";
-import { alertToken, createAlert, digestEmail, manageAlerts, markConfirmationSent, sendDueAlerts, verifyAlertToken, type Alert, type AlertMessage, MAX_ALERTS_PER_EMAIL } from "./alerts";
+import { alertInputSchema, alertMatches, alertToken, createAlert, describeAlert, digestEmail, manageAlerts, markConfirmationSent, sendDueAlerts, verifyAlertToken, type Alert, type AlertMessage, MAX_ALERTS_PER_EMAIL } from "./alerts";
 import { refundRejectedFeatured } from "./featured";
 import { reportJob, resolveJobReports, AUTO_PAUSE_REPORTS } from "./job-reports";
 import { isSaved, saveJob, savedJobs, unsaveJob } from "./saved";
@@ -87,6 +87,8 @@ test("a submission is tagged and priced, and the feed filters and sorts by both"
   assert.deepEqual(ids(await listBoardJobs(db, { ...filters, tag: "beauty" })), [cheap]);
   assert.deepEqual(ids(await listBoardJobs(db, { ...filters, tag: "worldwide" })), [rich]);
   assert.deepEqual(ids(await listBoardJobs(db, { ...filters, minPay: 250 })), [rich]);
+  assert.deepEqual(ids(await listBoardJobs(db, { ...filters, maxPay: 249 })), [cheap], "a maximum leaves out pricier listings");
+  assert.deepEqual(ids(await listBoardJobs(db, { ...filters, minPay: 1, maxPay: 10 })), [], "a range can match nothing");
   assert.deepEqual(ids(await listBoardJobs(db, filters)), [cheap, rich], "newest first by default");
   assert.deepEqual(ids(await listBoardJobs(db, { ...filters, sort: "pay" })), [rich, cheap], "highest pay first");
   assert.equal((await listBoardJobs(db, { ...filters, tag: "not-a-tag" })).total, (await listBoardJobs(db, filters)).total, "unknown tags are ignored");
@@ -96,7 +98,7 @@ test("a submission is tagged and priced, and the feed filters and sorts by both"
   const [first] = (await listBoardJobs(db, { ...filters, tag: "tech" })).jobs;
   assert.deepEqual(parseTags(first.tags), ["youtube", "tech", "apps", "worldwide"]);
   assert.equal(first.company_slug, "glow-lab");
-  assert.equal(first.view_count, 0);
+  assert.equal(first.view_count, undefined, "view counts are not public");
 });
 
 test("review can retag a listing and keeps the comparable pay in step with corrected pay", async () => {
@@ -154,7 +156,7 @@ test("add-ons wait for publication, refund duplicates and rejected listings, and
 });
 
 test("alerts need confirmation, sign their links, and send each new job once", async () => {
-  const input = { email: "creator@example.com", q: "", pay: "" as const, tag: "parenting" as const, minPay: null, frequency: "daily" as const };
+  const input = { email: "creator@example.com", q: "", pay: "" as const, tag: "parenting" as const, minPay: null, maxPay: null, frequency: "daily" as const };
   const created = await createAlert(db, input, null, "2026-12-01T00:00:00.000Z");
   assert.equal(created.status, "confirm");
   const alert = (created as { alert: Alert }).alert;
@@ -197,7 +199,7 @@ test("alerts need confirmation, sign their links, and send each new job once", a
 test("alert emails wait for a postal address, stop on rate limits, and never retry a rejected send", async () => {
   const id = await submit("alert-mail", { title: "Serum reels", niches: ["beauty"] });
   await publish(id, "2026-12-01T12:00:00.000Z");
-  const input = { email: "beauty@example.com", q: "", pay: "" as const, tag: "beauty" as const, minPay: null, frequency: "daily" as const };
+  const input = { email: "beauty@example.com", q: "", pay: "" as const, tag: "beauty" as const, minPay: null, maxPay: null, frequency: "daily" as const };
   const own = await createAlert(db, input, { userId: "u-beauty", email: "beauty@example.com" }, "2026-12-01T00:00:00.000Z");
   assert.equal(own.status, "active");
   const ok = { send: async () => "x" };
@@ -365,7 +367,7 @@ test("reports never pull a paid listing, and the same people can't pull a republ
 });
 
 test("alerts: unconfirmed ones don't fill an address's quota, and confirming past it is refused", async () => {
-  const base = { email: "quota@example.com", q: "", pay: "" as const, minPay: null, frequency: "daily" as const };
+  const base = { email: "quota@example.com", q: "", pay: "" as const, minPay: null, maxPay: null, frequency: "daily" as const };
   const tags = ["tiktok", "instagram", "youtube", "beauty", "tech", "apps", "food", "pets", "parenting", "fitness", "fashion", "travel", "gaming", "home"] as const;
   // A stranger asks for alerts on this address: a few confirmation emails, but the owner's quota is untouched.
   const strangers: Alert[] = [];
@@ -404,4 +406,22 @@ test("older listings without structured terms get their comparable pay from revi
     compensationType: job.compensation_type, compensationText: job.compensation_text, cashAmount: job.cash_amount, deliverables: job.deliverables, eligibility: job.eligibility,
     usageRights: job.usage_rights, applicationUrl: job.application_url, closingAt: job.closing_at, campaignKey: `campaign-${structured}`, notes: "", verified: true, payPerVideoUsd: 9999 });
   assert.equal((await db.prepare("SELECT pay_per_video_usd FROM board_jobs WHERE id=?").bind(structured).first<{ pay_per_video_usd: number }>())?.pay_per_video_usd, before);
+});
+
+test("an alert keeps the feed's pay range: min and max are saved, matched and described", async () => {
+  const cheap = await submit("range-cheap", { title: "Range cheap", pay: { ...structuredInput().pay, amount: 60 } });
+  const rich = await submit("range-rich", { title: "Range rich", pay: { ...structuredInput().pay, amount: 600 } });
+  await publish(cheap, "2026-12-05T00:00:00.000Z");
+  await publish(rich, "2026-12-05T00:00:00.000Z");
+  const parsed = alertInputSchema.parse({ email: "range@example.com", minPay: "1", maxPay: "249" });
+  assert.equal(parsed.maxPay, 249);
+  assert.equal(alertInputSchema.parse({ email: "range@example.com", maxPay: "10000" }).maxPay, null, "the slider's top is no maximum");
+  const created = await createAlert(db, parsed, { userId: "u-range", email: "range@example.com" }, "2026-12-04T00:00:00.000Z");
+  assert.equal(created.status, "active");
+  assert.equal(created.alert.max_pay, 249);
+  assert.equal(describeAlert(created.alert), "$1–$249 per video");
+  const found = (await alertMatches(db, created.alert, "2026-12-04T00:00:00.000Z", "2026-12-06T00:00:00.000Z")).map(job => job.id);
+  assert.ok(found.includes(cheap) && !found.includes(rich), "only listings inside the range match");
+  const wider = await createAlert(db, { ...parsed, maxPay: null }, { userId: "u-range", email: "range@example.com" });
+  assert.notEqual(wider.status === "limited" ? null : wider.alert.id, created.alert.id, "a different range is a different alert");
 });

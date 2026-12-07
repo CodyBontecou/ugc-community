@@ -1,4 +1,4 @@
-import { BrandLink } from "@/components/brand-link";
+import { FormPage } from "@/components/showcase/form-page";
 import { notFound } from "next/navigation";
 import { boardBindings } from "@/lib/job-board/access";
 import { profileCalendar } from "@/lib/job-board/availability-links";
@@ -13,10 +13,10 @@ export default async function SharedProfilePage({ params }: { params: Promise<{ 
   const row = await db.prepare("SELECT user_id, profile_json FROM board_creator_profiles WHERE share_id=?").bind(shareId).first<{ user_id: string; profile_json: string }>();
   if (!row) notFound();
   const [space, calendar] = await Promise.all([visibleCreatorSpace(db, row.user_id), profileCalendar(db, row.user_id)]);
-  return <div className="min-h-screen bg-warm-white"><main className="mx-auto max-w-[1200px] space-y-6 px-4 py-8 sm:px-6 sm:py-10"><BrandLink href="/jobs" />
+  return <FormPage wide><main className="mx-auto max-w-[1200px] space-y-6 px-4 pt-2 sm:px-6">
     <div><CreatorProfilePage calendar={calendar} profile={creatorProfileSchema.parse(JSON.parse(row.profile_json))} space={space} reportTarget={{ source: "share", id: shareId }} eyebrowText="Creator profile" contact={<>
       <p className="text-[15px] text-warm-gray-600">Hiring creators? Post your brief for free and creators on ugc.community can apply.</p>
       <a href="/post-job" className="primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold">Post a free job</a>
     </>} /></div>
-  </main></div>;
+  </main></FormPage>;
 }
