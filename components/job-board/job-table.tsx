@@ -6,6 +6,7 @@ import { isHighlighted } from "@/lib/job-board/upgrade-terms";
 import { isNew } from "@/lib/job-board/freshness";
 import { SORT_LABELS, type Sort } from "@/lib/job-board/pay";
 import { ArrowDown } from "lucide-react";
+import { CompanyLogo } from "./company-logo";
 
 /** The feed as one hairline table: brief and pay (with its type). Each row opens the full job page.
  *  The Pay header is a sort link; the feed's sort menu offers every order. */
@@ -29,7 +30,9 @@ export function JobTable({ jobs, sort = "", sortUrl, offset, lockAfter, lockedTo
           return (
             <li key={job.id} data-analytics-job-id={job.id} data-analytics-position={offset === undefined ? undefined : offset + index + 1} data-featured={featured || undefined} data-highlighted={highlighted || undefined} inert={hidden || undefined} aria-hidden={hidden || undefined} className={`border-b border-field-line ${hidden ? "pointer-events-none select-none blur-[5px]" : ""}`}>
               <a href={`/jobs/${job.id}`} className={`group flex flex-wrap items-start gap-x-6 gap-y-2 px-4 py-4 text-warm-gray-900 transition-colors hover:bg-warm-white sm:px-5 ${featured ? "bg-butter/25 dark:bg-butter/20" : highlighted ? "bg-butter/20 shadow-[inset_3px_0_0_var(--color-sun)]" : ""}`}>
-                <span className="min-w-0 flex-[1_1_320px]">
+                <span className="flex min-w-0 flex-[1_1_320px] items-start gap-3">
+                <CompanyLogo company={job.company} file={job.company_logo} size={32} className="mt-0.5" />
+                <span className="min-w-0 flex-1">
                   <span role="heading" aria-level={2} className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-medium tracking-[-0.01em] [overflow-wrap:anywhere]">
                     <span className="group-hover:underline group-hover:underline-offset-4">{job.title}</span>
                     {featured && <span className="sunset-badge inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold">Featured</span>}
@@ -37,7 +40,8 @@ export function JobTable({ jobs, sort = "", sortUrl, offset, lockAfter, lockedTo
                   </span>
                   <span className="line-clamp-2 text-[13px] leading-5 text-warm-gray-600 [overflow-wrap:anywhere]"><span className="font-medium text-warm-gray-700">{job.company}</span>{job.deliverables ? ` · ${job.deliverables}` : ""}</span>
                 </span>
-                <span className="flex min-w-0 flex-col items-start gap-1.5 md:w-[260px] max-md:w-full">
+                </span>
+                <span className="flex min-w-0 flex-col items-start gap-1.5 md:w-[260px] max-md:w-full max-md:pl-11">
                   <span className="line-clamp-2 text-sm font-medium leading-5 [overflow-wrap:anywhere]">{compensationSummary(job.compensation_text, job.compensation_type)}</span>
                   <PayType type={job.compensation_type} size="sm" />
                 </span>

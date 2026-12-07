@@ -18,7 +18,7 @@ export interface JobFilters {
 }
 // tags is a comma-separated list. highlight_until and the pay column feed the row's look and pay filter.
 export const PUBLIC_FIELDS = `id, company, title, description, compensation_type, compensation_text, cash_amount, deliverables, eligibility, usage_rights, application_url, CASE WHEN application_email IS NOT NULL THEN 1 ELSE 0 END AS email_apply_enabled, closing_at, verified_at, published_at, featured_until,
-  highlight_until, pay_per_video_usd, company_slug, (SELECT group_concat(tag) FROM board_job_tags t WHERE t.job_id=board_jobs.id) AS tags`;
+  highlight_until, pay_per_video_usd, company_slug, company_logo, (SELECT group_concat(tag) FROM board_job_tags t WHERE t.job_id=board_jobs.id) AS tags`;
 /**
  * Admin only: interest in a listing from consented analytics (lib/analytics): distinct sessions that opened its brief or
  * page, and that clicked apply or sent a quick application. Analytics keep 90 days, so these are recent counts and

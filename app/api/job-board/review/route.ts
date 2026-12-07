@@ -7,6 +7,8 @@ import { resolveJobReports } from "@/lib/job-board/job-reports";
 import { ClarifyError, sendPendingClarifications } from "@/lib/job-board/clarifications";
 import { sendEmail } from "@/lib/email/transport";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
+import { spaceMediaBucket } from "@/lib/job-board/bindings";
+import { withdrawCompanyLogo } from "@/lib/job-board/company-logos";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
@@ -18,13 +20,15 @@ export async function POST(request: Request) {
   if (!result.success) return Response.json({ error: "Invalid review fields" }, { status: 400 });
   try {
     const { JOB_BOARD } = await boardBindings();
-    await reviewJob(JOB_BOARD, { ...result.data, actor: `admin:${admin.user.id}` });
+    const { removedLogo } = await reviewJob(JOB_BOARD, { ...result.data, actor: `admin:${admin.user.id}` });
     if (result.data.action === "clarify") {
       // The questions are saved; the brand is emailed now, and the 10-minute cron retries if this fails.
       await sendPendingClarifications(JOB_BOARD, message => sendEmail(message), { replyTo: process.env.CLARIFICATION_REPLY_TO, appUrl: process.env.NEXT_PUBLIC_APP_URL })
         .catch(error => console.error("Clarification email failed; the cron sweep will retry", error));
       return Response.json({ success: true });
     }
+    // A removed logo comes off every listing and stops being served: it was judged wrong for the brand or the site.
+    if (removedLogo) await withdrawCompanyLogo(JOB_BOARD, await spaceMediaBucket(), removedLogo);
     // A review settles the listing's open reports: publishing it again dismisses them, rejecting or closing acts on them.
     await resolveJobReports(JOB_BOARD, result.data.id, result.data.action === "publish" ? "dismissed" : "actioned");
     // A rejected listing, or one closed before it was ever published, gets its payments back right away; the cron sweep retries failures.

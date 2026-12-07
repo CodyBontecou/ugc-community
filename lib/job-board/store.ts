@@ -5,10 +5,11 @@ import { companySlug } from "./companies";
 import { perVideoUsd, storedPayTerms } from "./pay";
 import { normalizeTags, submissionTags, type Tag } from "./tags";
 import { activateUpgrades } from "./upgrades";
+import { ownsCompanyLogo } from "./company-logos";
 import { askForChanges, closeOpenRound, markAnswered, type ClarificationQuestion } from "./clarifications";
 import { baseDomain, checkApplicationLink, reviewFlags, stripReferral, toStoredSubmission, type LinkCheck, type ReviewFlag, type StructuredSubmission } from "./structured";
 
-export interface SubmissionExtras { companyWebsite: string; terms: unknown; flags: ReviewFlag[]; applicantCountries?: string[] | null; tags?: Tag[]; payPerVideoUsd?: number | null }
+export interface SubmissionExtras { companyWebsite: string; companyLogo?: string | null; terms: unknown; flags: ReviewFlag[]; applicantCountries?: string[] | null; tags?: Tag[]; payPerVideoUsd?: number | null }
 
 export async function submitDirectJob(db: D1Database, input: Submission, user: { id: string; email: string }, extras?: SubmissionExtras) {
   const data = submissionSchema.parse(input);
@@ -18,14 +19,14 @@ export async function submitDirectJob(db: D1Database, input: Submission, user: {
   const saved = await db.prepare(`INSERT INTO board_jobs
     (id, company, title, description, compensation_type, compensation_text, cash_amount, deliverables, eligibility,
       usage_rights, application_url, application_email, closing_at, submitter_user_id, submitter_email, created_at, updated_at,
-      company_website, submission_terms, review_flags, applicant_countries, company_slug, pay_per_video_usd)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      company_website, submission_terms, review_flags, applicant_countries, company_slug, pay_per_video_usd, company_logo)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     WHERE (SELECT COUNT(*) FROM board_jobs WHERE submitter_user_id=? AND created_at>=?) < 5`)
     .bind(id, data.company, data.title, data.description, data.compensationType, data.compensationText, data.cashAmount, data.deliverables,
       data.eligibility, data.usageRights, data.applicationUrl, data.applicationEmail || null, data.closingAt, user.id, user.email, now, now,
       extras?.companyWebsite ?? null, extras ? JSON.stringify(extras.terms) : null, JSON.stringify(extras?.flags ?? []),
       extras?.applicantCountries?.length ? JSON.stringify(extras.applicantCountries) : null,
-      companySlug(data.company) ?? "", extras?.payPerVideoUsd ?? null,
+      companySlug(data.company) ?? "", extras?.payPerVideoUsd ?? null, extras?.companyLogo ?? null,
       user.id, new Date(Date.now() - 86400_000).toISOString()).run();
   if (!saved.meta.changes) throw new Error("Daily submission limit reached");
   if (extras?.tags?.length) await setJobTags(db, id, extras.tags);
@@ -47,11 +48,13 @@ export async function submitStructuredJob(db: D1Database, input: StructuredSubmi
   const link = await check(url);
   if (link === "missing") throw new SubmissionError("Your application link returns \"not found\". Check it and try again.");
   const flags = reviewFlags(input, { removedParams: removed, link, priorSubmissions: Math.max(0, await priorSubmissionCount(db, user.id, input.companyWebsite) - (resubmitJobId ? 1 : 0)) });
-  const { contactEmail: _contact, applicationEmail: _apply, ...terms } = input;
+  // A logo must be one this account uploaded; anything else is dropped rather than failing the whole submission.
+  const companyLogo = input.companyLogo && await ownsCompanyLogo(db, user.id, input.companyLogo) ? input.companyLogo : null;
+  const { contactEmail: _contact, applicationEmail: _apply, companyLogo: _logo, ...terms } = input;
   const applicantCountries = input.eligibility.worldwide ? null : input.eligibility.countries;
   const tags = submissionTags({ platforms: input.deliverables.platforms, niches: input.niches, worldwide: input.eligibility.worldwide });
   const payPerVideoUsd = perVideoUsd(input.pay.type, input.pay.amount, { unit: input.pay.unit, currency: input.pay.currency, per: input.deliverables.per, videos: input.deliverables.videos });
-  const extras = { companyWebsite: new URL(input.companyWebsite).href, terms, flags, applicantCountries, tags, payPerVideoUsd };
+  const extras = { companyWebsite: new URL(input.companyWebsite).href, companyLogo, terms, flags, applicantCountries, tags, payPerVideoUsd };
   if (resubmitJobId) return resubmitJob(db, resubmitJobId, toStoredSubmission(input, url), user, extras);
   return submitDirectJob(db, toStoredSubmission(input, url), user, extras);
 }
@@ -66,11 +69,11 @@ export async function resubmitJob(db: D1Database, jobId: string, input: Submissi
   if (!job) throw new SubmissionError("This listing isn't waiting for changes from your account.");
   const result = await db.prepare(`UPDATE board_jobs SET status='pending_review', verified_at=NULL, company=?, title=?, description=?, compensation_type=?, compensation_text=?,
     cash_amount=?, deliverables=?, eligibility=?, usage_rights=?, application_url=?, application_email=?, closing_at=?, submitter_email=?, company_website=?,
-    submission_terms=?, review_flags=?, applicant_countries=?, company_slug=?, pay_per_video_usd=?, updated_at=?
+    submission_terms=?, review_flags=?, applicant_countries=?, company_slug=?, pay_per_video_usd=?, company_logo=?, updated_at=?
     WHERE id=? AND submitter_user_id=? AND status='needs_changes' AND updated_at=?`)
     .bind(data.company, data.title, data.description, data.compensationType, data.compensationText, data.cashAmount, data.deliverables, data.eligibility, data.usageRights,
       data.applicationUrl, data.applicationEmail || null, data.closingAt, user.email, extras.companyWebsite, JSON.stringify(extras.terms), JSON.stringify(extras.flags),
-      extras.applicantCountries?.length ? JSON.stringify(extras.applicantCountries) : null, companySlug(data.company) ?? "", extras.payPerVideoUsd ?? null,
+      extras.applicantCountries?.length ? JSON.stringify(extras.applicantCountries) : null, companySlug(data.company) ?? "", extras.payPerVideoUsd ?? null, extras.companyLogo ?? null,
       now, jobId, user.id, job.updated_at).run();
   if (!result.meta.changes) throw new SubmissionError("This listing changed. Reload it and try again.");
   await markAnswered(db, jobId, now).run();
@@ -112,6 +115,8 @@ export interface ReviewInput {
   tags?: string[];
   /** For listings without structured pay terms. Omitted: keep the stored figure. Null: clear it. */
   payPerVideoUsd?: number | null;
+  /** Takes the logo off the listing. The caller then withdraws the file everywhere (withdrawCompanyLogo). */
+  removeLogo?: boolean;
 }
 export async function reviewJob(db: D1Database, input: ReviewInput) {
   const job = await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(input.id).first<BoardJob>();
@@ -120,7 +125,7 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
   if (input.action === "clarify") {
     if (!input.actor) throw new Error("Clarification needs the reviewer recorded");
     await askForChanges(db, { jobId: job.id, expectedUpdatedAt: input.expectedUpdatedAt, questions: input.questions, notes: input.notes, createdBy: input.actor });
-    return;
+    return { removedLogo: null };
   }
   const now = new Date().toISOString();
   const applicationEmail = input.applicationEmail === undefined ? job.application_email || null : input.applicationEmail || null;
@@ -145,18 +150,19 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
     : input.payPerVideoUsd === null ? null : Math.round(input.payPerVideoUsd * 100) / 100;
   const update = db.prepare(`UPDATE board_jobs SET status=?, company=?, title=?, description=?, compensation_type=?, compensation_text=?, cash_amount=?,
     deliverables=?, eligibility=?, usage_rights=?, application_url=?, application_email=?, applicant_countries=?, closing_at=?, campaign_key=?, review_notes=?, verified_at=?,
-    company_slug=?, pay_per_video_usd=?,
+    company_slug=?, pay_per_video_usd=?, company_logo=?,
     published_at=CASE WHEN ?='published' THEN COALESCE(published_at, ?) ELSE published_at END,
     featured_until=CASE WHEN ?='published' AND featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL THEN COALESCE(featured_until, ?)
       WHEN ?='rejected' THEN NULL ELSE featured_until END, updated_at=? WHERE id=? AND updated_at=?`)
     .bind(status, input.company, input.title, input.description, input.compensationType, input.compensationText, input.cashAmount, input.deliverables,
       input.eligibility, input.usageRights, input.applicationUrl, applicationEmail, countries, input.closingAt,
       input.action === "publish" ? input.campaignKey.trim().toLowerCase() : job.campaign_key, input.notes,
-      input.action === "publish" ? now : null, companySlug(input.company) ?? "", payPerVideo, status, now, status, featuredUntil(now), status, now, job.id, input.expectedUpdatedAt);
+      input.action === "publish" ? now : null, companySlug(input.company) ?? "", payPerVideo, input.removeLogo ? null : job.company_logo ?? null, status, now, status, featuredUntil(now), status, now, job.id, input.expectedUpdatedAt);
   const result = await update.run();
   if (!result.meta.changes) throw new Error("Listing changed; reload before reviewing");
   if (input.tags !== undefined) await setJobTags(db, job.id, input.tags);
   if (job.status === "needs_changes") await closeOpenRound(db, job.id, status as "published" | "rejected" | "closed");
   // Paid highlight and auto-bump windows start at publication, like the featured window.
   if (status === "published") await activateUpgrades(db, job.id, now);
+  return { removedLogo: input.removeLogo ? job.company_logo ?? null : null };
 }

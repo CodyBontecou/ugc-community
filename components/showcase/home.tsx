@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
 import { ChevronRight } from "lucide-react";
 import type { ShowcaseJob, homeShowcase } from "@/lib/job-board/showcase";
-import { brandInitial, brandSwatch, oneLiner, payFigure, totalLabel, videosLabel } from "@/lib/job-board/showcase-display";
+import { brandSwatch, oneLiner, payFigure, totalLabel, videosLabel } from "@/lib/job-board/showcase-display";
 import { isFeatured } from "@/lib/job-board/featured-terms";
 import { isNew } from "@/lib/job-board/freshness";
 import { NICHES, PLATFORM_TAGS, TAG_INFO, tagPath } from "@/lib/job-board/tags";
 import { EmptyBoard } from "@/components/job-board/feed-view";
+import { CompanyLogo } from "@/components/job-board/company-logo";
 import { FAQ } from "@/components/landing/faq";
 import { SearchBar, ShellFooter } from "./shell-footer";
 
@@ -15,8 +16,9 @@ import { SearchBar, ShellFooter } from "./shell-footer";
  */
 type Showcase = Awaited<ReturnType<typeof homeShowcase>>;
 
-export function BrandTile({ company, size = 32, round = false }: { company: string; size?: number; round?: boolean }) {
-  return <span aria-hidden="true" className={`grid shrink-0 place-items-center font-bold text-white ${round ? "rounded-full" : "rounded-[8px]"}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background: brandSwatch(company).solid }}>{brandInitial(company)}</span>;
+/** The brand's logo when it uploaded one, else its first letter on its swatch color (components/job-board/company-logo.tsx). */
+export function BrandTile({ company, logo, size = 32, round = false, eager = false }: { company: string; logo?: string | null; size?: number; round?: boolean; eager?: boolean }) {
+  return <CompanyLogo company={company} file={logo} size={size} round={round} eager={eager} />;
 }
 
 /** The corner tab ("FOR SALE" on TrustMRR). */
@@ -39,7 +41,7 @@ export function JobCard({ job, now, position, fluid = false }: { job: ShowcaseJo
     <a href={`/jobs/${job.id}`} style={style} className={`relative flex h-full flex-col gap-3 rounded-[10px] border p-3 transition-colors hover:border-warm-gray-400 ${style ? "border-[var(--edge)] bg-[var(--tint)] dark:border-[var(--edge-dark)] dark:bg-[var(--tint-dark)]" : "border-field-line bg-surface"}`}>
       <CornerTab job={job} now={now} />
       <span className="flex min-w-0 items-start gap-2.5 pr-10 pt-1">
-        <BrandTile company={job.company} />
+        <BrandTile company={job.company} logo={job.company_logo} />
         <span className="min-w-0">
           <span className="line-clamp-2 min-h-[2.6em] text-[13px] font-bold leading-[1.3]">{job.title}</span>
           <span className="mt-0.5 block truncate text-[11px] text-warm-gray-600">{job.company}</span>
@@ -100,13 +102,13 @@ export function TopTable({ data, now, start = 9 }: { data: Showcase; now: string
           <a href={`/jobs/${job.id}`} className={`group ${cols} mx-4 border-b border-field-line py-3 sm:mx-6`}>
             <span className="text-center text-[14px] tabular-nums text-warm-gray-700">{featured ? <PinIcon /> : i - pinned + 1}</span>
             <span className="flex min-w-0 items-center gap-3">
-              <BrandTile company={job.company} size={36} />
+              <BrandTile company={job.company} logo={job.company_logo} size={36} />
               <span className="min-w-0">
                 <span className="flex min-w-0 items-center gap-2"><span className="truncate text-[14px] font-bold group-hover:underline group-hover:underline-offset-4">{job.title}</span>{featured && <span className="shrink-0 rounded-[4px] bg-[#FFE7A3] px-1.5 py-0.5 text-[9px] font-bold text-[#7A3412] dark:bg-[#3A2A0E] dark:text-[#F5B83D]">FEATURED</span>}</span>
                 <span className="block truncate text-[12px] text-warm-gray-600"><span className="@2xl:hidden">{job.company} · </span>{oneLiner(job)}</span>
               </span>
             </span>
-            <span className="hidden min-w-0 items-center gap-2 @2xl:flex"><BrandTile company={job.company} size={24} round /><span className="truncate text-[14px]">{job.company}</span></span>
+            <span className="hidden min-w-0 items-center gap-2 @2xl:flex"><BrandTile company={job.company} logo={job.company_logo} size={24} round /><span className="truncate text-[14px]">{job.company}</span></span>
             <span className={`text-right tabular-nums ${pay.numeric ? "text-[15px] font-bold" : "text-[12px] text-warm-gray-600"}`}>{pay.value}</span>
             <span className="hidden text-right text-[14px] tabular-nums text-warm-gray-600 @2xl:block">{videosLabel(job)}</span>
           </a>

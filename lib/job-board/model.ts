@@ -35,6 +35,8 @@ export interface BoardJob {
   /** Guaranteed pay per video in approximate USD (lib/job-board/pay.ts). */
   pay_per_video_usd?: number | null;
   company_slug?: string | null;
+  /** Logo file name (lib/job-board/company-logos.ts). */
+  company_logo?: string | null;
   /** Comma-separated tags (lib/job-board/tags.ts), as the feed queries return them. */
   tags?: string | null;
   /** Recent distinct sessions that viewed the brief / clicked apply (STATS_FIELDS in lib/job-board/search.ts), for admin lists. */

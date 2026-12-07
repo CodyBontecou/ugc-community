@@ -27,7 +27,7 @@ export function JobGrid({ jobs, offset, lockAfter, lockedTotal, signInHref = "/s
           <a href={`/jobs/${job.id}`} style={style} className={`group relative flex h-full flex-col rounded-[12px] border transition-colors hover:border-warm-gray-400 ${featured ? "border-[var(--edge)] bg-[var(--tint)] dark:border-[var(--edge-dark)] dark:bg-[var(--tint-dark)]" : "border-field-line bg-surface"}`}>
             {(featured || isNew(job.published_at)) && <span className={`absolute right-0 top-0 rounded-bl-[8px] rounded-tr-[11px] px-2 py-1 text-[9px] font-bold tracking-[0.04em] ${featured ? "bg-[#FFE7A3] text-[#7A3412] dark:bg-[#3A2A0E] dark:text-[#F5B83D]" : "bg-[#DDF3E6] text-[#1F5A3D] dark:bg-[#12271C] dark:text-[#6BD19A]"}`}>{featured ? "FEATURED" : "NEW"}</span>}
             <span className="flex items-start gap-3 p-4 pb-0">
-              <BrandTile company={job.company} size={48} />
+              <BrandTile company={job.company} logo={job.company_logo} size={48} />
               <span className="min-w-0 pr-14">
                 <span role="heading" aria-level={2} className="block truncate text-[17px] font-bold group-hover:underline group-hover:underline-offset-4">{job.title}</span>
                 <span className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[12px]">

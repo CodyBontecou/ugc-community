@@ -1,7 +1,7 @@
 // Browser-only. Flips the v3 rail cards (components/showcase/rail.tsx) to the next items of the pool every 10 seconds,
 // one card after another down each column, like TrustMRR's sponsor sidebars. Installed by lib/public-site/browser.ts on
 // the Worker's pages and by components/showcase/rail-script.tsx in the Next app.
-import { railFaceClass, railSlots, STRIP_PX_PER_SECOND, type RailItem as Item, type RailPool } from "../job-board/rail-plan";
+import { RAIL_LOGO, RAIL_MARK, railFaceClass, railSlots, STRIP_PX_PER_SECOND, type RailItem as Item, type RailPool } from "../job-board/rail-plan";
 
 /** The narrow-screen strips scroll one copy per cycle: time it from the copy's real width so the speed is fixed. */
 export function timeStrips(doc: Document = document) {
@@ -27,8 +27,14 @@ function fill(face: HTMLAnchorElement, item: Item, doc: Document) {
   face.className = `${railFaceClass(item)} ${turned ? "[transform:rotateY(180deg)]" : ""}`;
   if (!item.featured) for (const key of ["--tint", "--tint-dark", "--edge", "--edge-dark"]) face.style.removeProperty(key);
   if (item.featured) {
-    const initial = add("span", "mb-1 grid size-6 shrink-0 place-items-center rounded-[6px] text-[12px] font-bold text-white", item.initial, "data-rail-initial");
-    initial.setAttribute("aria-hidden", "true"); initial.style.background = item.swatch.solid;
+    // Same mark as the server render (components/showcase/rail.tsx): the logo on white, else the initial on its color.
+    const mark = add("span", item.logo ? RAIL_LOGO : RAIL_MARK, item.logo ? "" : item.initial, "data-rail-initial");
+    mark.setAttribute("aria-hidden", "true");
+    if (item.logo && /^\/company-logos\/[a-f0-9]{32}\.(png|jpg|webp)$/.test(item.logo)) {
+      const img = doc.createElement("img");
+      img.src = item.logo; img.alt = ""; img.width = 24; img.height = 24; img.decoding = "async"; img.className = "size-full object-contain";
+      mark.append(img);
+    } else mark.style.background = item.swatch.solid;
     add("strong", "line-clamp-1 text-[14px] font-bold", item.name, "data-rail-name");
     add("span", "line-clamp-2 text-[12px] leading-[1.45] text-warm-gray-600", item.line, "data-rail-line");
   } else {

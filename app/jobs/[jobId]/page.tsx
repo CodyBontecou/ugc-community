@@ -135,7 +135,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     </nav>
 
     <header className="mb-8 flex flex-wrap items-start gap-5">
-      <BrandTile company={job.company} size={64} />
+      <BrandTile company={job.company} logo={job.company_logo} size={64} eager />
       <div className="min-w-0 flex-[1_1_360px]">
         <h1 className="flex flex-wrap items-center gap-2 break-words text-[clamp(1.75rem,4vw,2.25rem)] font-bold leading-[1.1] tracking-[-0.03em]">{job.title}{reviewed && <span title={`Reviewed ${reviewed}`} className="inline-flex size-6 items-center justify-center rounded-full bg-[#1F9D55] text-white"><Check size={14} strokeWidth={3} aria-hidden="true" /><span className="sr-only">Reviewed {reviewed}</span></span>}</h1>
         <p className="mt-1 text-[14px] text-warm-gray-600">{job.company_slug ? <a href={companyPath(job.company_slug)} className="underline-offset-4 hover:text-warm-gray-900 hover:underline">{job.company}</a> : job.company}</p>

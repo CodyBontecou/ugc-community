@@ -5,6 +5,7 @@ import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { applicantCountries, type BoardJob } from "@/lib/job-board/model";
 import { TAGS, TAG_INFO, parseTags } from "@/lib/job-board/tags";
 import { storedPayTerms } from "@/lib/job-board/pay";
+import { CompanyLogo } from "./company-logo";
 import { MAX_QUESTIONS, QUESTION_FIELDS } from "@/lib/job-board/clarifications";
 
 export function ReviewForm({ job }: { job: BoardJob }) {
@@ -30,7 +31,7 @@ export function ReviewForm({ job }: { job: BoardJob }) {
         compensationType: value("compensationType"), compensationText: value("compensationText"), cashAmount: value("cashAmount") ? Number(value("cashAmount")) : null,
         deliverables: value("deliverables"), eligibility: value("eligibility"), usageRights: value("usageRights"), applicationUrl: value("applicationUrl"), applicationEmail: value("applicationEmail"),
         closingAt: value("closingDate") ? `${value("closingDate")}T23:59:59.000Z` : null, applicantCountries: countries, campaignKey: value("campaignKey"), notes: value("notes"), verified: form.get("verified") === "on",
-        tags: form.getAll("tags").map(String), ...(action === "clarify" ? { questions } : {}),
+        tags: form.getAll("tags").map(String), removeLogo: form.get("removeLogo") === "on", ...(action === "clarify" ? { questions } : {}),
         ...(structuredPay ? {} : { payPerVideoUsd: value("payPerVideoUsd") ? Number(value("payPerVideoUsd")) : null }),
       }) });
       const result = await response.json();
@@ -42,6 +43,7 @@ export function ReviewForm({ job }: { job: BoardJob }) {
   const input = "block w-full mt-1 rounded-xl border border-warm-gray-200 bg-surface px-3 py-2 font-normal";
   return <form onSubmit={save} className="mt-5 grid gap-4 text-sm">
     <div className="grid sm:grid-cols-2 gap-4"><label>Company<input name="company" defaultValue={job.company} maxLength={160} className={input} /></label><label>Title<input name="title" defaultValue={job.title} maxLength={200} className={input} /></label></div>
+    {job.company_logo && <div className="flex flex-wrap items-center gap-3"><CompanyLogo company={job.company} file={job.company_logo} size={64} labelled /><span>Logo the brand uploaded. It shows next to the company name on the job page, in the feed and on the company page.</span><label className="inline-flex items-center gap-1.5 font-normal"><input type="checkbox" name="removeLogo" className="accent-rose" />Remove the logo from all of this brand’s listings (wrong brand, offensive or unreadable)</label></div>}
     <label>Description<textarea name="description" defaultValue={job.description} maxLength={12000} rows={3} className={input} /></label>
     <div className="grid sm:grid-cols-2 gap-4"><label>Pay type<select name="compensationType" defaultValue={job.compensation_type} className={input}>{PAY_TYPES.map(type => <option key={type} value={type}>{PAY_LABELS[type]}</option>)}</select></label><label>Guaranteed cash amount<input name="cashAmount" type="number" min="0.01" step="0.01" defaultValue={job.cash_amount || ""} className={input} /></label></div>
     {structuredPay

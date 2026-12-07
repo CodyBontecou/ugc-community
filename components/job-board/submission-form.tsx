@@ -13,6 +13,8 @@ import { MAX_NICHES, NICHES, TAG_INFO } from "@/lib/job-board/tags";
 import { cadenceMismatch } from "@/lib/job-board/cadence";
 import { Spinner } from "./apply-panels";
 import { AccountOptIn } from "@/components/email/account-opt-in";
+import { LogoField } from "./logo-field";
+import { CompanyLogo } from "./company-logo";
 
 const STEPS = ["The brief", "Pay & terms", "How to apply"] as const;
 const PAY_HINTS: Record<string, string> = {
@@ -85,7 +87,7 @@ function structuredBody(form: FormData) {
   const guaranteed = type === "cash" || type === "mixed";
   const countries = [...new Set([...all("countries"), ...words(value("otherCountries")).map(code => code.toUpperCase())])];
   return {
-    contactEmail: value("contactEmail"), company: value("company"), companyWebsite: value("companyWebsite"), title: value("title"), description: value("description"),
+    contactEmail: value("contactEmail"), company: value("company"), companyWebsite: value("companyWebsite"), companyLogo: value("companyLogo"), title: value("title"), description: value("description"),
     niches: all("niches"),
     pay: {
       type, amount: guaranteed ? num(form, "payAmount") : null, upTo: type === "performance_only" ? num(form, "payUpTo") : null,
@@ -115,6 +117,8 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
   const [preview, setPreview] = useState({ company: "", title: "", payAmount: "", payUpTo: "", commissionPercent: "", payUnit: "per_video", currency: "USD", description: "", videos: "", videosPer: "campaign", minSeconds: "", maxSeconds: "" });
   const [worldwide, setWorldwide] = useState(false);
+  const [logo, setLogo] = useState("");
+  const logoTouched = useRef(false);
   const [problems, setProblems] = useState<Problem[]>([]), [showSummary, setShowSummary] = useState(false);
   const [parts, setParts] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState(false), [submittedAt, setSubmittedAt] = useState("");
@@ -142,11 +146,12 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
     const type = values.get("compensationType")?.[0];
     if (type) setPayType(type);
     setWorldwide(values.get("worldwide")?.[0] === "on");
+    setLogo(values.get("companyLogo")?.[0] || "");
     // Wait a frame so fields that depend on the pay type exist before filling them in.
     requestAnimationFrame(() => {
       for (const field of form.querySelectorAll<Field>("input[name], textarea[name], select[name]")) {
         const saved = values.get(field.name);
-        if (!saved || field.name === "compensationType" || field.name === "worldwide") continue;
+        if (!saved || field.name === "compensationType" || field.name === "worldwide" || field.name === "companyLogo") continue;
         // An empty closing date in an older draft would wipe the default.
         if (field.name === "closingDate" && !saved[0]) continue;
         if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) field.checked = saved.includes(field.value);
@@ -165,6 +170,10 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
       setReached(done);
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The logo lives in state (a hidden field), so changing it doesn't fire the form's change events: save the draft here.
+  useEffect(() => { if (logoTouched.current) saveDraft(); }, [logo]);
+  function changeLogo(file: string) { logoTouched.current = true; setLogo(file); }
 
   function saveDraft() {
     const form = formRef.current;
@@ -322,6 +331,7 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
               <label className={label}>Job title<input name="title" required maxLength={200} autoComplete="off" placeholder="3 TikToks for our new serum" aria-describedby={describe("title")} className={input} />{err("title") || <span className={hint}>Lead with what gets made. Creators scan this line first.</span>}</label>
             </div>
             <label className={label}>Brand website<input name="companyWebsite" type="url" inputMode="url" required maxLength={2000} placeholder="https://acmeskincare.com" aria-describedby={describe("companyWebsite")} className={input} />{err("companyWebsite") || <span className={hint}>Creators see your brand name; we use the website to check the listing.</span>}</label>
+            <LogoField value={logo} onChange={changeLogo} company={preview.company} />
             <fieldset aria-describedby={describe("niches")}><legend className={`${label} mb-2`}>Your niche <span className="font-normal text-warm-gray-600">(up to {MAX_NICHES})</span></legend>
               <div className="flex flex-wrap gap-2">{NICHES.map(niche => <label key={niche} className={check}><input type="checkbox" name="niches" value={niche} className="size-4 accent-[#E0457B]" />{TAG_INFO[niche].label}</label>)}</div>
               {err("niches") || <span className={hint}>Creators browse jobs by niche, and get alerts for theirs.</span>}
@@ -436,8 +446,13 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
     <aside aria-label="Listing preview" className="w-full min-w-0 max-w-[380px] flex-[1_1_340px] space-y-4 lg:sticky lg:top-24">
       <p className="font-mono text-xs text-warm-gray-600">PREVIEW · HOW IT APPEARS IN THE FEED</p>
       <div className="rounded-[12px] border border-field-line bg-surface px-[18px] py-4">
-        <p className="mb-1 break-words text-[15px] font-medium text-warm-gray-900">{preview.title || "Your job title"}</p>
-        <p className="mb-3 break-words text-[13px] text-warm-gray-500">{preview.company || "Brand name"} · {previewDeliverables}</p>
+        <div className="mb-3 flex items-start gap-3">
+          <CompanyLogo company={preview.company || "Brand name"} file={logo} size={32} className="mt-0.5" />
+          <div className="min-w-0">
+            <p className="mb-1 break-words text-[15px] font-medium text-warm-gray-900">{preview.title || "Your job title"}</p>
+            <p className="break-words text-[13px] text-warm-gray-500">{preview.company || "Brand name"} · {previewDeliverables}</p>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-sm font-medium">{previewPay}</span><PayType type={payType} /></div>
       </div>
       <div className="rounded-[12px] border border-field-line bg-surface px-[18px] py-4">

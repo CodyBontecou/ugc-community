@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { RailPage } from "@/components/showcase/page-shell";
 import { JobTable } from "@/components/job-board/job-table";
+import { CompanyLogo } from "@/components/job-board/company-logo";
 import { boardBindings } from "@/lib/job-board/bindings";
 import { companyPage, companyPath } from "@/lib/job-board/companies";
 import { safeLink } from "@/lib/job-board/display";
@@ -28,7 +29,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
   return <RailPage>
     <main className="pt-2">
       <a href="/jobs" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 underline-offset-4 hover:underline">All UGC jobs</a>
-      <h1 className="mb-2 mt-2 break-words text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">{company.name}</h1>
+      <div className="mb-2 mt-2 flex min-w-0 items-center gap-4">
+        <CompanyLogo company={company.name} file={company.logo} size={64} eager />
+        <h1 className="min-w-0 break-words text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">{company.name}</h1>
+      </div>
       <p className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-1 text-warm-gray-600">
         <span>{company.totalPublished} listing{company.totalPublished === 1 ? "" : "s"} on ugc.community since {month(company.firstPublishedAt)}</span>
         {website && <a href={website} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 font-medium text-warm-gray-800 underline underline-offset-4">{new URL(website).hostname.replace(/^www\./, "")}<ExternalLink size={14} aria-hidden="true" /></a>}

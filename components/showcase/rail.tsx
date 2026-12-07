@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { ShowcaseJob } from "@/lib/job-board/showcase";
 import { brandInitial, brandSwatch, payFigure } from "@/lib/job-board/showcase-display";
-import { dealSpots, railFaceClass, railSlots, STRIP_PX_PER_SECOND, stripItems, type RailItem, type RailPool } from "@/lib/job-board/rail-plan";
+import { dealSpots, RAIL_LOGO, RAIL_MARK, railFaceClass, railSlots, STRIP_PX_PER_SECOND, stripItems, type RailItem, type RailPool } from "@/lib/job-board/rail-plan";
+import { companyLogoPath } from "@/lib/job-board/company-logo-path";
 import { FEATURED_SPOTS, spotsLeft } from "@/lib/job-board/featured-terms";
 
 /**
@@ -33,7 +34,7 @@ export function railPool(featured: ShowcaseJob[], held?: number): RailPool {
   const open = spotsLeft(Math.max(held ?? 0, featured.reduce((sum, job) => sum + spotsOf(job), 0)));
   const cards = featured.map((job): RailItem => {
     const pay = payFigure(job);
-    return { href: `/jobs/${job.id}`, name: job.company, initial: brandInitial(job.company), line: `${pay.numeric ? `${pay.value}/video` : pay.value} · ${job.title}`, featured: true, swatch: brandSwatch(job.company) };
+    return { href: `/jobs/${job.id}`, name: job.company, initial: brandInitial(job.company), logo: companyLogoPath(job.company_logo), line: `${pay.numeric ? `${pay.value}/video` : pay.value} · ${job.title}`, featured: true, swatch: brandSwatch(job.company) };
   });
   return { featured: dealSpots(cards, featured.map(spotsOf), FEATURED_SPOTS), ctas: [railCta(open)], open };
 }
@@ -51,7 +52,9 @@ function Face({ item, back }: { item?: RailItem; back?: boolean }) {
   return <a href={item?.href || "#"} data-rail-face={back ? "back" : "front"} aria-hidden={back || undefined} tabIndex={back ? -1 : undefined}
     className={`${railFaceClass(item)} ${back ? "[transform:rotateY(180deg)]" : ""}`} style={item?.featured ? tints(item.swatch) : undefined}>
     {item && (item.featured ? <>
-      <span data-rail-initial aria-hidden="true" className="mb-1 grid size-6 shrink-0 place-items-center rounded-[6px] text-[12px] font-bold text-white" style={{ background: item.swatch.solid }}>{item.initial}</span>
+      {/* eslint-disable-next-line @next/next/no-img-element -- Our own bucket; the Worker has no image optimizer. */}
+      {item.logo ? <span data-rail-initial aria-hidden="true" className={RAIL_LOGO}><img src={item.logo} alt="" width={24} height={24} loading="lazy" decoding="async" className="size-full object-contain" /></span>
+        : <span data-rail-initial aria-hidden="true" className={RAIL_MARK} style={{ background: item.swatch.solid }}>{item.initial}</span>}
       <strong data-rail-name className="line-clamp-1 text-[14px] font-bold">{item.name}</strong>
       <span data-rail-line className="line-clamp-2 text-[12px] leading-[1.45] text-warm-gray-600">{item.line}</span>
     </> : <OpenSlot />)}
@@ -107,7 +110,9 @@ function Strip({ pool, label, bottom }: { pool: RailPool; label: string; bottom?
   const chips = (copy?: boolean) => items.map((item, i) => { const hidden = copy || (!item.featured && i !== firstCta); return <li key={`${copy ? "h" : "v"}${i}`} aria-hidden={hidden || undefined}>
     {item.featured
       ? <a href={item.href} tabIndex={hidden ? -1 : undefined} style={tints(item.swatch)} className="flex h-10 items-center gap-2 whitespace-nowrap rounded-[8px] border border-[var(--edge)] bg-[var(--tint)] px-3 text-[13px] font-bold text-warm-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:border-[var(--edge-dark)] dark:bg-[var(--tint-dark)] dark:shadow-none">
-        <span aria-hidden="true" className="grid size-5 place-items-center rounded-[5px] text-[10px] font-bold text-white" style={{ background: item.swatch.solid }}>{item.initial}</span>{item.name}
+        {/* eslint-disable-next-line @next/next/no-img-element -- Our own bucket; the Worker has no image optimizer. */}
+        {item.logo ? <span aria-hidden="true" className="grid size-5 place-items-center overflow-hidden rounded-[5px] border border-field-line bg-white"><img src={item.logo} alt="" width={20} height={20} loading="lazy" decoding="async" className="size-full object-contain" /></span>
+          : <span aria-hidden="true" className="grid size-5 place-items-center rounded-[5px] text-[10px] font-bold text-white" style={{ background: item.swatch.solid }}>{item.initial}</span>}{item.name}
       </a>
       : <a href={item.href} tabIndex={hidden ? -1 : undefined} className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-dashed border-field-line-strong px-3 text-[13px] font-medium text-warm-gray-600">{PLUS}{item.name}</a>}
   </li>; });

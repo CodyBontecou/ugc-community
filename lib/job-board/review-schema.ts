@@ -21,4 +21,6 @@ export const reviewSchema = z.object({
    * keep the stored figure. Null: clear it. Ignored when the listing has structured terms: it is worked out from them.
    */
   payPerVideoUsd: z.number().positive().max(1_000_000).nullable().optional(),
+  /** Takes the logo off the listing. */
+  removeLogo: z.boolean().optional(),
 });

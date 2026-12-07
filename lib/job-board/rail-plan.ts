@@ -2,7 +2,11 @@
 // flip script (lib/public-site/rail.ts).
 
 export type RailSwatch = { solid: string; tint: string; tintDark: string; edge: string; edgeDark: string };
-export type RailItem = { href: string; name: string; initial: string; line: string; featured: boolean; swatch: RailSwatch };
+/** `logo`: the served path of the brand's logo (shown on a white tile in place of the initial), when it has one. */
+export type RailItem = { href: string; name: string; initial: string; logo?: string | null; line: string; featured: boolean; swatch: RailSwatch };
+/** The small brand mark on a paid card: the logo on white, or the initial on the swatch color. Shared by both renderers. */
+export const RAIL_MARK = "mb-1 grid size-6 shrink-0 place-items-center overflow-hidden rounded-[6px] text-[12px] font-bold text-white";
+export const RAIL_LOGO = `${RAIL_MARK} border border-field-line bg-white`;
 /** Paid listings and the calls to advertise that fill every slot they don't. */
 export type RailPool = { featured: RailItem[]; ctas: RailItem[]; open: number };
 

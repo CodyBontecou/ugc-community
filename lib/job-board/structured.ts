@@ -7,6 +7,7 @@ import {
 } from "./structured-terms";
 import { MAX_NICHES, NICHES } from "./tags";
 import { cadenceMismatch } from "./cadence";
+import { LOGO_FILE } from "./company-logo-path";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const notes = z.string().trim().max(1000).default("");
@@ -18,6 +19,8 @@ export const structuredSubmissionSchema = z.object({
   contactEmail: z.email().max(254),
   company: text(160),
   companyWebsite: link("Enter your brand's website, starting with https://"),
+  /** A logo this account uploaded (POST /api/job-board/company-logo), or empty for none. */
+  companyLogo: z.union([z.string().regex(LOGO_FILE, "Upload your logo again"), z.literal("")]).optional(),
   title: text(200),
   description: text(12_000),
   niches: z.array(z.enum(NICHES)).min(1, "Choose your brand's niche").max(MAX_NICHES, `Choose up to ${MAX_NICHES} niches`),

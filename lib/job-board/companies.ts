@@ -17,6 +17,8 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export interface CompanyPage {
   slug: string; name: string; website: string | null;
+  /** The logo on the latest published listing that has one. */
+  logo: string | null;
   open: BoardJob[];
   /** Earlier published listings that have closed or expired: titles and dates only, their pages are gone. */
   past: { title: string; published_at: string | null }[];
@@ -32,12 +34,14 @@ export async function companyPage(db: D1Database, slug: string, now = new Date()
       AND NOT (${VISIBLE}) ORDER BY published_at DESC LIMIT 50`).bind(slug, ...visibleBindings(now)).all<{ title: string; published_at: string | null }>(),
     // The name and website shown are the ones on the brand's latest published listing.
     db.prepare(`SELECT company, company_website, (SELECT MIN(published_at) FROM board_jobs b WHERE b.company_slug=?1 AND b.published_at IS NOT NULL) AS first,
-        (SELECT COUNT(*) FROM board_jobs b WHERE b.company_slug=?1 AND b.published_at IS NOT NULL AND b.status IN ('published', 'closed')) AS total
+        (SELECT COUNT(*) FROM board_jobs b WHERE b.company_slug=?1 AND b.published_at IS NOT NULL AND b.status IN ('published', 'closed')) AS total,
+        (SELECT b.company_logo FROM board_jobs b WHERE b.company_slug=?1 AND b.company_logo IS NOT NULL AND b.published_at IS NOT NULL
+          AND b.status IN ('published', 'closed') ORDER BY b.published_at DESC LIMIT 1) AS logo
       FROM board_jobs WHERE company_slug=?1 AND published_at IS NOT NULL AND status IN ('published', 'closed') ORDER BY published_at DESC LIMIT 1`)
-      .bind(slug).first<{ company: string; company_website: string | null; first: string | null; total: number }>(),
+      .bind(slug).first<{ company: string; company_website: string | null; first: string | null; total: number; logo: string | null }>(),
   ]);
   if (!summary) return null;
-  return { slug, name: summary.company, website: summary.company_website, open: open.results, past: past.results, firstPublishedAt: summary.first, totalPublished: summary.total };
+  return { slug, name: summary.company, website: summary.company_website, logo: summary.logo, open: open.results, past: past.results, firstPublishedAt: summary.first, totalPublished: summary.total };
 }
 
 /** Companies with at least one open listing, for the sitemap. */
