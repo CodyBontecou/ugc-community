@@ -61,7 +61,7 @@ function Face({ item, back }: { item?: RailItem; back?: boolean }) {
 }
 
 function Card({ item, slot }: { item: RailItem; slot: number }) {
-  return <li data-rail-card={slot} className="min-h-[124px] flex-1 [perspective:900px]">
+  return <li data-rail-card={slot} className="min-h-0 flex-1 [perspective:900px]">
     <div data-rail-inner className="relative h-full [transform-style:preserve-3d] [transition:transform_700ms_cubic-bezier(.2,.7,.2,1)] motion-reduce:[transition:none]">
       <Face item={item} /><Face back />
     </div>
@@ -75,27 +75,30 @@ export function RailData({ pool }: { pool: RailPool }) {
 
 const at = (pool: RailPool, slot: number) => pool.items[slot % pool.items.length];
 
-/** Page content between two rails on wide screens (1280px+), with logo strips above and below it on narrower ones. */
+/**
+ * TrustMRR's shell on wide screens (1280px+): two rails pinned edge to edge at full viewport height, the page in a
+ * bordered center column between them. Narrower screens get logo strips above and pinned below the page instead.
+ */
 export function RailLayout({ pool, children }: { pool: RailPool | null; children: ReactNode }) {
-  if (!pool?.items.length) return <div className="pt-14 md:pt-16">{children}</div>;
-  const column = "sticky top-[72px] hidden h-[calc(100vh-88px)] max-h-[1000px] w-[220px] shrink-0 flex-col gap-3 py-4 min-[1280px]:flex";
-  // The navbar is fixed: start below it. The pinned bottom strip gets room at the end of the page.
+  if (!pool?.items.length) return <div className="@container pt-14 md:pt-16">{children}</div>;
+  // Below the fixed navbar, the full height of the window; the cards share it evenly.
+  const column = "sticky top-16 hidden h-[calc(100vh-64px)] min-w-0 flex-col gap-3 p-3 min-[1280px]:flex";
   return <div data-rail="" className="relative pt-14 md:pt-16 max-[1279px]:pb-[60px]">
     <RailData pool={pool} />
     <Strip pool={pool} label="Featured jobs" />
-    <div className="mx-auto flex max-w-[1680px] items-start gap-6 min-[1280px]:px-5">
+    <div className="min-[1280px]:grid min-[1280px]:grid-cols-[clamp(200px,16vw,300px)_minmax(0,1fr)_clamp(200px,16vw,300px)] min-[1280px]:items-start">
       <aside aria-label="Featured jobs" className={column}>
-        <ul className="flex h-full flex-col gap-3">{[0, 1, 2, 3, 4].map(slot => <Card key={slot} slot={slot} item={at(pool, slot)} />)}</ul>
+        <ul className="flex min-h-0 flex-1 flex-col gap-3">{[0, 1, 2, 3, 4].map(slot => <Card key={slot} slot={slot} item={at(pool, slot)} />)}</ul>
       </aside>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="@container min-h-[calc(100vh-64px)] min-w-0 bg-surface min-[1280px]:border-x min-[1280px]:border-field-line">{children}</div>
       <aside aria-label="More featured jobs" className={column}>
-        <ul className="flex flex-1 flex-col gap-3">{[5, 6, 7, 8].map(slot => <Card key={slot} slot={slot} item={at(pool, slot)} />)}</ul>
-        <a href="/advertise" className="flex min-h-[124px] flex-1 flex-col items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-dashed border-field-line-strong text-warm-gray-600 hover:text-warm-gray-900">
+        <ul className="flex min-h-0 flex-[4_1_0] flex-col gap-3">{[5, 6, 7, 8].map(slot => <Card key={slot} slot={slot} item={at(pool, slot)} />)}</ul>
+        <a href="/advertise" className="flex min-h-0 flex-[1_1_0] flex-col items-center justify-center gap-1 rounded-[14px] border-[1.5px] border-dashed border-field-line-strong text-warm-gray-600 hover:text-warm-gray-900">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /></svg>
           <span className="text-[15px] font-medium text-warm-gray-900">Advertise</span>
           <span className="font-mono text-[13px]">{pool.open}/{FEATURED_SPOTS} spots left</span>
         </a>
-        <button type="button" data-rail-toggle aria-pressed="false" className="min-h-8 text-[12px] text-warm-gray-500 underline-offset-2 hover:text-warm-gray-900 hover:underline">Pause rotation</button>
+        <button type="button" data-rail-toggle aria-pressed="false" className="-my-1 h-5 shrink-0 text-[11px] text-warm-gray-500 underline-offset-2 hover:text-warm-gray-900 hover:underline">Pause rotation</button>
       </aside>
     </div>
     <Strip pool={pool} label="More featured jobs" bottom />

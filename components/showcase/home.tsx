@@ -48,12 +48,12 @@ function JobCard({ job, now, position }: { job: ShowcaseJob; now: string; positi
 
 function Row({ title, note, href, jobs, now, start }: { title: string; note: string; href: string; jobs: ShowcaseJob[]; now: string; start: number }) {
   if (!jobs.length) return null;
-  return <section className="mt-12" aria-label={title}>
-    <div className="mb-4 flex items-end justify-between gap-4">
-      <div><h2 className="text-[22px] tracking-[-0.03em]">{title}</h2><p className="text-sm text-warm-gray-600">{note}</p></div>
+  return <section className="mt-8 first:mt-0" aria-label={title}>
+    <div className="mb-3 flex items-end justify-between gap-4">
+      <div><h2 className="text-lg tracking-[-0.02em]">{title}</h2><p className="text-sm text-warm-gray-600">{note}</p></div>
       <a href={href} className="inline-flex min-h-11 items-center text-sm font-medium text-warm-gray-900">View all <span aria-hidden="true" className="ml-1">→</span></a>
     </div>
-    <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 scrollbar-hide sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+    <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 scrollbar-hide @xl:mx-0 @xl:grid @xl:grid-cols-2 @xl:overflow-visible @xl:px-0 @4xl:grid-cols-4">
       {jobs.slice(0, 4).map((job, i) => <JobCard key={job.id} job={job} now={now} position={start + i} />)}
     </ul>
   </section>;
@@ -61,61 +61,76 @@ function Row({ title, note, href, jobs, now, start }: { title: string; note: str
 
 const MEDALS = ["linear-gradient(135deg,#FFE08A,#F5B83D)", "linear-gradient(135deg,#ECECEC,#BDBDBD)", "linear-gradient(135deg,#F2C29B,#C98450)"];
 
+/** The feed as TrustMRR's ranked table: rank, job, brand, videos, pay. Edge to edge in the center column. */
 export function TopPayTable({ jobs, now, start = 9 }: { jobs: ShowcaseJob[]; now: string; start?: number }) {
-  return <ol data-email-modal-trigger="" aria-label="Top paying jobs" className="overflow-hidden rounded-[14px] border border-field-line bg-surface">
-    {jobs.map((job, i) => {
-      const pay = payFigure(job), posted = postedAgo(job.published_at);
-      return <li key={job.id} data-analytics-job-id={job.id} data-analytics-position={start + i} data-featured={isFeatured(job, now) || undefined} className="border-b border-field-line last:border-b-0">
-        <a href={`/jobs/${job.id}`} className="group flex items-center gap-3 px-3 py-3.5 hover:bg-warm-white sm:gap-4 sm:px-5">
-          <span className="grid size-7 shrink-0 place-items-center rounded-full font-mono text-[13px] font-semibold text-[#1A1614]" style={i < 3 ? { background: MEDALS[i] } : undefined}>
-            <span className={i < 3 ? "" : "text-warm-gray-500"}>{i + 1}</span>
-          </span>
-          <BrandTile company={job.company} size={36} />
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2"><span className="truncate text-[15px] font-semibold tracking-[-0.01em] group-hover:underline group-hover:underline-offset-4">{job.title}</span><Badge job={job} now={now} /></span>
-            <span className="line-clamp-1 text-[13px] text-warm-gray-600">{job.company} · {oneLiner(job)}</span>
-          </span>
-          <span className="hidden w-[110px] shrink-0 text-right text-[13px] text-warm-gray-600 md:block">{videosLabel(job) !== "—" ? `${videosLabel(job)} videos` : posted ? `Posted ${posted}` : ""}</span>
-          <span className="w-[96px] shrink-0 text-right sm:w-[120px]">
-            <span className={`block font-mono font-semibold tabular-nums tracking-[-0.02em] ${pay.numeric ? "text-[20px] sm:text-[22px]" : "text-[14px]"}`}>{pay.value}</span>
-            {pay.unit && <span className="block text-[11px] text-warm-gray-500">{pay.unit}</span>}
-          </span>
-        </a>
-      </li>;
-    })}
-  </ol>;
+  const cols = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 sm:gap-4 md:grid-cols-[36px_minmax(0,1.6fr)_minmax(0,0.8fr)_90px_120px]";
+  return <div data-email-modal-trigger="">
+    <div aria-hidden="true" className={`${cols} sticky top-14 z-[2] border-b border-field-line bg-surface/95 px-3 py-3 text-[13px] font-medium text-warm-gray-600 backdrop-blur-sm sm:px-5 md:top-16`}>
+      <span className="text-center">#</span><span>Job</span><span className="hidden md:block">Brand</span><span className="hidden text-right md:block">Videos</span><span className="text-right">Pay per video</span>
+    </div>
+    <ol aria-label="Open jobs ranked by pay per video">
+      {jobs.map((job, i) => {
+        const pay = payFigure(job), posted = postedAgo(job.published_at), medal = i < 3 && pay.numeric;
+        return <li key={job.id} data-analytics-job-id={job.id} data-analytics-position={start + i} data-featured={isFeatured(job, now) || undefined} className="border-b border-field-line">
+          <a href={`/jobs/${job.id}`} className={`group ${cols} px-3 py-3 hover:bg-warm-white sm:px-5`}>
+            <span className="grid justify-items-center">
+              <span className="grid size-7 place-items-center rounded-full font-mono text-[13px] font-semibold text-[#1A1614]" style={medal ? { background: MEDALS[i] } : undefined}>
+                <span className={medal ? "" : "text-warm-gray-600"}>{i + 1}</span>
+              </span>
+            </span>
+            <span className="flex min-w-0 items-center gap-3">
+              <BrandTile company={job.company} size={40} />
+              <span className="min-w-0">
+                <span className="flex min-w-0 items-center gap-2"><span className="truncate text-[15px] font-semibold tracking-[-0.01em] group-hover:underline group-hover:underline-offset-4">{job.title}</span><Badge job={job} now={now} /></span>
+                <span className="block truncate text-[13px] text-warm-gray-600"><span className="md:hidden">{job.company} · </span>{oneLiner(job)}</span>
+              </span>
+            </span>
+            <span className="hidden min-w-0 md:block">
+              <span className="block truncate text-sm font-medium">{job.company}</span>
+              {posted && <span className="block text-xs text-warm-gray-500">Posted {posted}</span>}
+            </span>
+            <span className="hidden text-right font-mono text-sm tabular-nums text-warm-gray-700 md:block">{videosLabel(job)}</span>
+            <span className="text-right">
+              <span className={`block font-mono font-semibold tabular-nums tracking-[-0.02em] ${pay.numeric ? "text-lg sm:text-xl" : "text-[13px] text-warm-gray-700"}`}>{pay.value}</span>
+            </span>
+          </a>
+        </li>;
+      })}
+    </ol>
+  </div>;
 }
 
 export function HomeShowcase({ data }: { data: Showcase | null }) {
   const now = new Date().toISOString();
-  return <section id="jobs" className="relative z-[1] mx-auto max-w-[1100px] scroll-mt-20 px-4 pb-16 pt-10 sm:px-6 sm:pt-16">
-    <div className="flex flex-col items-center text-center">
-      <span aria-hidden="true" className="mb-5 grid size-12 place-items-center rounded-[14px] sunset-fill text-lg font-bold text-[#1A1614]">U</span>
-      <h1 className="max-w-[760px] text-[clamp(2.25rem,6vw,3.75rem)] leading-[1.02] tracking-[-0.045em]">The database of <span className="gradient-text">paid UGC jobs</span></h1>
-      <p className="mt-4 max-w-[560px] text-base text-warm-gray-600 sm:text-lg">Every job is reviewed, with pay per video, videos and deadline up front.{data?.total ? <> <span className="font-medium tabular-nums text-warm-gray-900">{data.total}</span> open now.</> : null}</p>
-      <div className="mt-7 flex w-full max-w-[620px] flex-col gap-2 sm:flex-row">
+  return <section id="jobs" className="relative z-[1] scroll-mt-20 pb-10">
+    <div className="flex flex-col items-center px-4 pb-8 pt-10 text-center sm:px-8 sm:pt-12">
+      <h1 className="max-w-[760px] text-[clamp(2rem,4.6vw,3.25rem)] leading-[1.04] tracking-[-0.045em]">The database of <span className="gradient-text">paid UGC jobs</span></h1>
+      <p className="mt-3 max-w-[560px] text-[15px] text-warm-gray-600 sm:text-base">Every job is reviewed, with pay per video, videos and deadline up front.{data?.total ? <> <span className="font-medium tabular-nums text-warm-gray-900">{data.total}</span> open now.</> : null}</p>
+      <div className="mt-6 flex w-full max-w-[620px] flex-col gap-2 sm:flex-row">
         <form action="/jobs" role="search" className="relative flex-1">
           <label><span className="sr-only">Search jobs</span>
             <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-warm-gray-500" />
-            <input type="search" name="q" maxLength={100} enterKeyHint="search" autoComplete="off" placeholder="Search brands, niches, platforms…" className="h-12 w-full rounded-[10px] border border-field-line bg-surface pl-10 pr-3 text-base text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong" />
+            <input type="search" name="q" maxLength={100} enterKeyHint="search" autoComplete="off" placeholder="Search brands, niches, platforms…" className="h-11 w-full rounded-[10px] border border-field-line bg-surface pl-10 pr-3 text-base text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong" />
           </label>
           <button type="submit" className="sr-only">Search</button>
         </form>
-        <a href="/post-job" className="primary-action inline-flex h-12 items-center justify-center gap-1.5 rounded-[10px] px-5 text-[15px] font-semibold"><Plus size={16} aria-hidden="true" />Post a job</a>
+        <a href="/post-job" className="primary-action inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] px-5 text-[15px] font-semibold"><Plus size={16} aria-hidden="true" />Post a job</a>
       </div>
-      <p className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[13px] text-warm-gray-600">
+      <p className="mt-2 flex flex-wrap justify-center gap-x-4 text-[13px] text-warm-gray-600">
         {PLATFORM_TAGS.map(tag => <a key={tag} href={tagPath(tag)} className="inline-flex min-h-8 items-center hover:text-warm-gray-900">{TAG_INFO[tag].label} jobs</a>)}
         <a href="/advertise" className="inline-flex min-h-8 items-center hover:text-warm-gray-900">Feature your job</a>
       </p>
     </div>
 
-    {data && !data.total ? <div className="mt-12 rounded-[14px] border border-field-line bg-surface"><EmptyBoard /></div> : !data ? <div role="alert" className="mt-12 rounded-[14px] border border-field-line bg-surface px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-medium tracking-normal">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div> : <>
-      <Row title="Recently posted" note="The newest reviewed jobs." href="/jobs?sort=new#jobs" jobs={data.recent} now={now} start={1} />
-      <Row title={data.highestIsWeek ? "Highest paying this week" : "Highest paying"} note="Guaranteed pay per video, highest first." href="/jobs?sort=pay#jobs" jobs={data.highest} now={now} start={5} />
-      {data.topPay.length > 0 && <section className="mt-12" aria-labelledby="top-pay-heading">
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div><h2 id="top-pay-heading" className="text-[22px] tracking-[-0.03em]">Top paying jobs</h2><p className="text-sm text-warm-gray-600">Open jobs ranked by guaranteed pay per video.</p></div>
-          <a href="/jobs?sort=pay#jobs" className="inline-flex min-h-11 items-center text-sm font-medium text-warm-gray-900">All {data.total} jobs <span aria-hidden="true" className="ml-1">→</span></a>
+    {data && !data.total ? <div className="border-t border-field-line"><EmptyBoard /></div> : !data ? <div role="alert" className="border-t border-field-line px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-medium tracking-normal">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div> : <>
+      <div className="px-4 sm:px-5">
+        <Row title="Recently posted" note="The newest reviewed jobs." href="/jobs?sort=new#jobs" jobs={data.recent} now={now} start={1} />
+        <Row title={data.highestIsWeek ? "Highest paying this week" : "Highest paying"} note="Guaranteed pay per video, highest first." href="/jobs?sort=pay#jobs" jobs={data.highest} now={now} start={5} />
+      </div>
+      {data.topPay.length > 0 && <section className="mt-10 border-t border-field-line" aria-labelledby="top-pay-heading">
+        <div className="flex items-end justify-between gap-4 px-4 pb-3 pt-6 sm:px-5">
+          <div><h2 id="top-pay-heading" className="text-[22px] tracking-[-0.03em]">All open jobs</h2><p className="text-sm text-warm-gray-600">Ranked by guaranteed pay per video.</p></div>
+          <a href="/jobs#jobs" className="inline-flex min-h-11 items-center text-sm font-medium text-warm-gray-900">Search and filter <span aria-hidden="true" className="ml-1">→</span></a>
         </div>
         <TopPayTable jobs={data.topPay} now={now} />
       </section>}

@@ -21,6 +21,8 @@ export async function featuredJobs(db: D1Database, limit: number, now = new Date
 }
 
 const WEEK = 7 * 86400_000;
+/** The homepage feed lists every open job up to this many (the board has well under it). */
+export const FEED_LIMIT = 200;
 /** The homepage: card rows (recent, highest paying this week), the ranked top-pay table and the board's size. */
 export async function homeShowcase(db: D1Database, now = new Date().toISOString()) {
   const weekAgo = new Date(Date.parse(now) - WEEK).toISOString();
@@ -30,11 +32,13 @@ export async function homeShowcase(db: D1Database, now = new Date().toISOString(
   const [recent, weekTop, topPay, count] = await Promise.all([
     select("", `${RECENCY} DESC, id`, 8),
     select(" AND pay_per_video_usd IS NOT NULL AND published_at>=?", byPay, 8, weekAgo),
-    select(" AND pay_per_video_usd IS NOT NULL", byPay, 10),
+    // The full feed, best paid first; listings without a per-video figure follow, newest first.
+    select("", `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, FEED_LIMIT),
     db.prepare(`SELECT COUNT(*) AS total FROM board_jobs WHERE ${VISIBLE}`).bind(...visibleBindings(now)).first<{ total: number }>(),
   ]);
   // A quiet week still fills the row: top up with the best-paying listings overall.
-  const highest = weekTop.length >= 4 ? weekTop : [...weekTop, ...topPay.filter(job => !weekTop.some(w => w.id === job.id))].slice(0, 8);
+  const paid = topPay.filter(job => job.pay_per_video_usd);
+  const highest = weekTop.length >= 4 ? weekTop : [...weekTop, ...paid.filter(job => !weekTop.some(w => w.id === job.id))].slice(0, 8);
   return { recent, highest, highestIsWeek: weekTop.length >= 4, topPay, total: count?.total || 0 };
 }
 
