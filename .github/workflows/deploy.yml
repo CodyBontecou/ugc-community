@@ -52,7 +52,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 26
-          cache: pnpm
+          # On GitHub's runner the pnpm store cache saves install time. On the
+          # mini, a fresh install takes ~9s, while saving the store to GitHub's
+          # cache took 92s over the home uplink whenever pnpm-lock.yaml changed.
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+          package-manager-cache: ${{ runner.environment == 'github-hosted' }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - name: Unit tests
