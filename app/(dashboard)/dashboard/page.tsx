@@ -40,7 +40,11 @@ export default async function DashboardPage() {
       if (summaryResult.status === "fulfilled") summary = summaryResult.value;
       else console.error("Loading poster summary failed", summaryResult.reason);
       // Analytics are a bonus here: if they fail, the dashboard still shows the listings.
-      if (reportResult.status === "fulfilled") stats = { clicks: reportResult.value.current.clicks, byJob: Object.fromEntries(reportResult.value.jobs.map(job => [job.id, { views: job.briefs, clicks: job.clicks }])) };
+      if (reportResult.status === "fulfilled") {
+        // The server count (clicks through /go) covers every visitor; browser clicks also cover email apply. Show the larger.
+        const { current, jobs } = reportResult.value;
+        stats = { clicks: Math.max(current.clicks, current.sentToSite), byJob: Object.fromEntries(jobs.map(job => [job.id, { views: job.briefs, clicks: Math.max(job.clicks, job.sentToSite) }])) };
+      }
       else console.error("Loading posting analytics failed", reportResult.reason);
     }
     return <PosterDashboard firstName={firstName} summary={summary} stats={stats} />;
