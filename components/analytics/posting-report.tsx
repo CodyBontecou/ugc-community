@@ -11,7 +11,7 @@ import { UPGRADES, UPGRADE_KINDS } from "@/lib/job-board/upgrade-terms";
 const card = "rounded-[12px] border border-field-line bg-surface";
 const secondary = "inline-flex h-10 items-center justify-center gap-2 rounded-[8px] border border-field-line bg-surface px-3.5 text-sm font-medium text-warm-gray-900 hover:bg-peach-100";
 const primary = "primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold";
-const accentLink = "text-[#C4265F] underline underline-offset-[3px] dark:text-[#FF8FB0]";
+const accentLink = "text-warm-gray-900 underline underline-offset-[3px]";
 const number = (n: number) => new Intl.NumberFormat("en-US").format(n);
 const day = (value: string) => new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(value.length === 10 ? `${value}T12:00:00Z` : value));
 const percent = (value: number | null) => value === null ? "—" : `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
@@ -37,7 +37,7 @@ function Period({ report, href }: { report: PostingReport; href: (days: number) 
 
 function Note({ tone, children }: { tone: "paid" | "cancelled"; children: React.ReactNode }) {
   return <aside role="status" className={`mb-6 flex items-start gap-3 rounded-[12px] border px-[18px] py-3.5 text-sm ${tone === "paid" ? "border-[#FFD0B8] bg-[#FFF3EC] dark:border-[#5A3A30] dark:bg-[#2A1C18]" : "border-field-line bg-surface"}`}>
-    {tone === "paid" ? <Check size={18} aria-hidden="true" className="mt-px shrink-0 text-[#C4265F]" /> : <CircleX size={18} aria-hidden="true" className="mt-px shrink-0 text-warm-gray-600" />}
+    {tone === "paid" ? <Check size={18} aria-hidden="true" className="mt-px shrink-0 text-warm-gray-900" /> : <CircleX size={18} aria-hidden="true" className="mt-px shrink-0 text-warm-gray-600" />}
     <span>{children}</span>
   </aside>;
 }
@@ -56,19 +56,19 @@ function DailyChart({ daily }: { daily: PostingReport["daily"] }) {
       <g className="stroke-[#F4EAE5] dark:stroke-[#262626]" strokeWidth="1"><path d={`M0 ${top + 20}H${w}M0 100H${w}M0 160H${w}`} /></g>
       {daily.length > 1 && <><path d={`${line} L${w} ${base} L0 ${base} Z`} className="fill-[#FFF1EC] dark:fill-[#2A1C18]" />
         <path d={line} fill="none" className="stroke-[#E4CFC6] dark:stroke-[#525252]" strokeWidth="2" vectorEffect="non-scaling-stroke" /></>}
-      <g className="fill-[#FF6B95]">{daily.map((d, i) => d.sent ? <rect key={d.day} x={Math.min(w - bar, Math.max(0, x(i) - bar / 2))} y={base - Math.max(4, 60 * d.sent / maxSent)} width={bar} height={Math.max(4, 60 * d.sent / maxSent)} /> : null)}</g>
+      <g className="fill-ink">{daily.map((d, i) => d.sent ? <rect key={d.day} x={Math.min(w - bar, Math.max(0, x(i) - bar / 2))} y={base - Math.max(4, 60 * d.sent / maxSent)} width={bar} height={Math.max(4, 60 * d.sent / maxSent)} /> : null)}</g>
     </svg>
     <p className="mt-1.5 flex justify-between font-mono text-xs text-warm-gray-600"><span>{daily[0] && day(daily[0].day)}</span>{daily.length > 2 && <span>{day(daily[Math.floor(daily.length / 2)].day)}</span>}<span>{daily.at(-1) && `${day(daily.at(-1)!.day)} (partial)`}</span></p>
   </>;
 }
 
 function Funnel({ conversions }: { conversions: PostingConversions }) {
-  const rows = [["Open the brief", conversions.briefRate, "bg-[#FFD0B8]"], ["Click apply", conversions.applyRate, "bg-[#FF9A8B]"], ["Send an email application", conversions.emailRate, "bg-[#FF6B95]"]] as const;
+  const rows = [["Open the brief", conversions.briefRate, "bg-warm-gray-300"], ["Click apply", conversions.applyRate, "bg-warm-gray-500"], ["Send an email application", conversions.emailRate, "bg-ink"]] as const;
   const scale = Math.max(25, ...rows.map(([, value]) => value || 0));
   return <>
     <ul className="flex flex-col gap-3.5 text-sm">{rows.map(([label, value, tone]) => <li key={label}>
       <span className="flex justify-between gap-3"><span>{label}</span><span className="font-mono">{percent(value)}</span></span>
-      <span aria-hidden="true" className="mt-1.5 block h-2 rounded-[4px] bg-[#F4EFEC] dark:bg-[#262626]"><span className={`block h-2 rounded-[4px] ${tone}`} style={{ width: `${Math.min(100, (value || 0) / scale * 100)}%` }} /></span>
+      <span aria-hidden="true" className="mt-1.5 block h-2 rounded-[4px] bg-warm-gray-100 dark:bg-[#262626]"><span className={`block h-2 rounded-[4px] ${tone}`} style={{ width: `${Math.min(100, (value || 0) / scale * 100)}%` }} /></span>
     </li>)}</ul>
     <p className="mt-4 text-xs text-warm-gray-600">{conversions.impressions ? <>Bars scaled to <span className="font-mono">{Math.round(scale)}%</span>. From <span className="font-mono">{number(conversions.impressions)}</span> sessions that saw a listing.</> : "No measured views yet."} Each rate counts actions after a view of the same listing in the same session.</p>
   </>;
@@ -80,7 +80,7 @@ function Sources({ rows, title, hint }: { rows: { label: string; sessions: numbe
     <h2 className="mb-0.5 text-[17px]">{title}</h2><p className="mb-3.5 text-xs text-warm-gray-600">{hint}</p>
     {rows.length ? <ul className="flex flex-col gap-2.5 text-sm">{rows.slice(0, 8).map((row, index) => <li key={row.label} className="grid grid-cols-[minmax(0,120px)_1fr_56px] items-center gap-2.5">
       <span className="truncate">{row.label}</span>
-      <span aria-hidden="true" className={`h-2 rounded-[4px] ${index ? "bg-[#FFD0B8] dark:bg-[#5A3A30]" : "bg-[#FF9A8B]"}`} style={{ width: `${Math.max(2, row.sessions / max * 100)}%` }} />
+      <span aria-hidden="true" className={`h-2 rounded-[4px] ${index ? "bg-warm-gray-300 dark:bg-[#5A3A30]" : "bg-warm-gray-500"}`} style={{ width: `${Math.max(2, row.sessions / max * 100)}%` }} />
       <span className="text-right font-mono">{number(row.sessions)}</span>
     </li>)}</ul> : <p className="text-sm text-warm-gray-600">No consented browser sessions recorded.</p>}
   </section>;
@@ -88,7 +88,7 @@ function Sources({ rows, title, hint }: { rows: { label: string; sessions: numbe
 
 function Devices({ rows, hint }: { rows: { label: string; sessions: number }[]; hint?: string }) {
   const total = rows.reduce((sum, row) => sum + row.sessions, 0);
-  const tones = ["bg-[#FF6B95]", "bg-[#FFD0B8]", "bg-[#E4CFC6]", "bg-[#F4EFEC]"];
+  const tones = ["bg-ink", "bg-warm-gray-300", "bg-warm-gray-300", "bg-warm-gray-100"];
   return <section className={`${card} px-[22px] py-5`}>
     <h2 className="mb-0.5 text-[17px]">Device groups</h2><p className="mb-3.5 text-xs text-warm-gray-600">{hint || (total ? "Sessions by device" : "Sessions by device")}</p>
     {total ? <>
@@ -104,7 +104,7 @@ function DailyTable({ report }: { report: PostingReport }) {
     <p className="mt-2.5 text-[13px] text-warm-gray-600">Puerto Rico calendar days. The first and last day may be partial.</p>
     <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[480px] border-collapse text-sm">
       <thead><tr className="text-left text-xs text-warm-gray-500">{["Date", "Impressions", "Brief opens", "Apply clicks", "Emails sent"].map((label, index) => <th key={label} scope="col" className={`py-2 font-medium ${index ? "text-right" : ""}`}>{label}</th>)}</tr></thead>
-      <tbody>{report.daily.map(d => <tr key={d.day} className="border-t border-[#F4EAE5] dark:border-field-line"><th scope="row" className="whitespace-nowrap py-2 text-left font-mono font-normal">{d.day}</th>{[d.impressions, d.briefs, d.clicks, d.sent].map((value, index) => <td key={index} className="py-2 text-right font-mono">{number(value)}</td>)}</tr>)}</tbody>
+      <tbody>{report.daily.map(d => <tr key={d.day} className="border-t border-field-line dark:border-field-line"><th scope="row" className="whitespace-nowrap py-2 text-left font-mono font-normal">{d.day}</th>{[d.impressions, d.briefs, d.clicks, d.sent].map((value, index) => <td key={index} className="py-2 text-right font-mono">{number(value)}</td>)}</tr>)}</tbody>
     </table></div>
   </details>;
 }
@@ -112,7 +112,7 @@ function DailyTable({ report }: { report: PostingReport }) {
 function Quiet({ report, featureHref }: { report: PostingReport; featureHref?: string }) {
   const longer = report.days < 90 ? report.days === 7 ? 30 : 90 : null;
   const href = (days: number) => `?${new URLSearchParams({ days: String(days), ...(report.jobId ? { job: report.jobId } : {}) })}`;
-  return <aside className="mb-4 rounded-[10px] bg-[#FFF3EC] px-4 py-3.5 text-sm text-[#4A403A] dark:bg-[#2A1C18] dark:text-warm-gray-700">
+  return <aside className="mb-4 rounded-[10px] bg-warm-gray-100 px-4 py-3.5 text-sm text-warm-gray-700">
     No measured activity in the last <span className="font-mono">{report.days}</span> days. Analytics only counts visitors who allow tracking, and earlier traffic can’t be reconstructed.
     {longer && <> <Link href={href(longer)} className={accentLink}>Try {longer} days</Link>{featureHref ? " or " : "."}</>}
     {featureHref && <><a href={featureHref} className={accentLink}>feature it</a>.</>}
@@ -159,9 +159,9 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
       <div className="flex flex-wrap items-center gap-2"><Period report={report} href={days => url(days)} /><Link href="/post-job" className={secondary}><Plus size={15} aria-hidden="true" />Post a job</Link></div>
     </div>
     <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-      {([["Listing impressions", "impressions"], ["Brief opens", "briefs"], ["Apply clicks", "clicks"], ["Sent to your site", "sentToSite"], ["Email applications sent", "sent"]] as const).map(([label, metric]) => <section key={metric} className={`${card} px-5 py-[18px] ${metric === "sent" ? "border-[#FFC2D2] dark:border-[#5A2A3A]" : ""}`}>
+      {([["Listing impressions", "impressions"], ["Brief opens", "briefs"], ["Apply clicks", "clicks"], ["Sent to your site", "sentToSite"], ["Email applications sent", "sent"]] as const).map(([label, metric]) => <section key={metric} className={`${card} px-5 py-[18px] ${metric === "sent" ? "border-ink" : ""}`}>
         <h2 className="text-[13px] font-medium tracking-normal text-warm-gray-600">{label}</h2>
-        <p className={`my-1.5 font-mono text-[30px] font-medium tracking-[-0.02em] ${metric === "sent" ? "text-[#C4265F] dark:text-[#FF8FB0]" : ""}`}>{number(current[metric])}</p>
+        <p className={`my-1.5 font-mono text-[30px] font-medium tracking-[-0.02em] ${""}`}>{number(current[metric])}</p>
         <Change now={current[metric]} before={previous[metric]} days={report.days} />
       </section>)}
     </div>
@@ -169,7 +169,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
     <div className="mb-4 flex flex-wrap gap-4">
       <section className={`${card} min-w-0 flex-[999_1_560px] px-[22px] py-5`}>
         <div className="mb-3 flex flex-wrap justify-between gap-3"><h2 className="text-[17px]">Daily impressions and applications</h2>
-          <span aria-hidden="true" className="flex gap-3.5 text-xs text-warm-gray-600"><span className="flex items-center gap-1.5"><span className="h-[3px] w-3 bg-[#E4CFC6]" />Impressions</span><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-[#FF6B95]" />Applications</span></span></div>
+          <span aria-hidden="true" className="flex gap-3.5 text-xs text-warm-gray-600"><span className="flex items-center gap-1.5"><span className="h-[3px] w-3 bg-warm-gray-300" />Impressions</span><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-ink" />Applications</span></span></div>
         <DailyChart daily={report.daily} />
       </section>
       <section className={`${card} flex-[1_1_320px] px-[22px] py-5`}>
@@ -186,7 +186,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
       {/* Phones get a stacked list: a wide table would hide every number off-screen. */}
       <ul className="sm:hidden">{report.jobs.map(job => {
         const pending = ["review", "changes", "rejected"].includes(listingPhase(facts(job), now));
-        return <li key={job.id} className="border-t border-[#F4EAE5] px-[18px] py-3.5 first:border-t-0 [overflow-wrap:anywhere] dark:border-field-line">
+        return <li key={job.id} className="border-t border-field-line px-[18px] py-3.5 first:border-t-0 [overflow-wrap:anywhere] dark:border-field-line">
           <Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4">{job.title}</Link>
           <span className="mt-1.5 block"><ListingPills job={facts(job)} now={now} compact /></span>
           <span className={`mt-1.5 block text-[13px] text-warm-gray-600 ${pending ? "" : "font-mono"}`}>{pending ? "Not live, nothing measured" : `${number(job.impressions)} views · ${number(job.clicks)} clicks · ${number(job.sentToSite)} to your site · ${number(job.sent)} sent`}</span>
@@ -202,7 +202,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
         <tbody>{report.jobs.map(job => {
           const pending = ["review", "changes", "rejected"].includes(listingPhase(facts(job), now));
           const cell = (value: string) => <td className={`px-3 py-3.5 text-right font-mono ${pending ? "text-[#857A70]" : ""}`}>{pending ? "—" : value}</td>;
-          return <tr key={job.id} className="border-t border-[#F4EAE5] hover:bg-warm-white dark:border-field-line">
+          return <tr key={job.id} className="border-t border-field-line hover:bg-warm-white dark:border-field-line">
             <td className="px-[22px] py-3 [overflow-wrap:anywhere]">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700">{job.title}</Link><ListingPills job={facts(job)} now={now} compact /></span>
               <span className="block text-[13px] text-warm-gray-500">{job.company}</span>
@@ -288,7 +288,7 @@ function ListingView({ report, job, url }: { report: PostingReport; job: Posting
           ["Brief opens", m.briefs, rate(report.conversions.briefRate)], ["Apply clicks", m.clicks, rate(report.conversions.applyRate)], ["Emails sent", m.sent, rate(report.conversions.emailRate)]] as const).map(([label, value, sub], index) =>
           <div key={label} className={`border-field-line px-5 py-[18px] [&:not(:first-child)]:border-l ${index === 3 ? "bg-[#FFF7F4] dark:bg-[#2A1C18]" : ""}`}>
             <h2 className="text-[13px] font-medium tracking-normal text-warm-gray-600">{label}</h2>
-            <p className={`my-1.5 font-mono text-[30px] font-medium tracking-[-0.02em] ${index === 3 ? "text-[#C4265F] dark:text-[#FF8FB0]" : silent(m) ? "text-[#857A70]" : ""}`}>{number(value)}</p>
+            <p className={`my-1.5 font-mono text-[30px] font-medium tracking-[-0.02em] ${index === 3 ? "text-warm-gray-900" : silent(m) ? "text-[#857A70]" : ""}`}>{number(value)}</p>
             {typeof sub === "string" ? <span className="font-mono text-xs text-warm-gray-600">{sub}</span> : sub}
           </div>)}
       </section>
@@ -296,11 +296,11 @@ function ListingView({ report, job, url }: { report: PostingReport; job: Posting
         <section className={`${card} min-w-0 flex-[999_1_560px] px-[22px] py-5`}>
           <h2 className="mb-3 text-[17px]">Daily impressions</h2>
           <div role="img" aria-label={`Daily impressions over the last ${report.days} days, peaking at ${number(Math.max(0, ...report.daily.map(d => d.impressions)))}${start ? `. Featured from ${day(start)}` : ""}.`} className="flex h-[200px] items-end gap-[3px] border-b border-field-line">
-            {report.daily.map(d => <span key={d.day} className={`flex-1 rounded-t-[2px] ${featuredDay(d.day) ? "bg-[#FF6B95]" : "bg-[#F1E4DE] dark:bg-[#333333]"}`} style={{ height: `${d.impressions ? Math.max(2, d.impressions / maxViews * 100) : 0}%` }} />)}
+            {report.daily.map(d => <span key={d.day} className={`flex-1 rounded-t-[2px] ${featuredDay(d.day) ? "bg-ink" : "bg-warm-gray-200"}`} style={{ height: `${d.impressions ? Math.max(2, d.impressions / maxViews * 100) : 0}%` }} />)}
           </div>
           <p className="mt-1.5 flex justify-between gap-2 font-mono text-xs text-warm-gray-600">
             <span>{report.daily[0] && day(report.daily[0].day)}</span>
-            {marker > 0 && <span className="text-[#C4265F] dark:text-[#FF8FB0]">{day(report.daily[marker].day)} · featured from here</span>}
+            {marker > 0 && <span className="text-warm-gray-900">{day(report.daily[marker].day)} · featured from here</span>}
             <span>{report.daily.at(-1) && `${day(report.daily.at(-1)!.day)} (partial)`}</span>
           </p>
         </section>
