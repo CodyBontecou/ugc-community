@@ -119,3 +119,14 @@ Limits: 100 KB of HTML and CSS, up to 8000px tall (then it scrolls), as wide as 
 
 Admins work the queue at `/dashboard/admin/spaces`: open reports with reason and details, the space rendered in the same sandbox, its code, and links to the profile and account. **Keep** (or **Restore** a hidden space) shows it and dismisses open reports; **Hide** needs a note, which the creator sees in their editor. A creator who saves changes to a hidden space requests a review: it returns to the queue and stays hidden until an admin restores it. Deleting a hidden space keeps an emptied, still-hidden row, so starting over doesn't get around moderation.
 
+
+## Listing reports
+
+`lib/job-board/listing-reports.ts`, run from the 10-minute cron, emails the account that posted a listing (`submitter_user_id`; imported listings and their contacts never get these):
+
+- **Stats, 7 days after the listing went live:** clicks through to their application page (`board_apply_clicks`, server-counted, every visitor), email applications sent (`board_applications`), and listing opens (browser analytics, measured visitors only). External listings also get the utm tip (`utm_source=ugc.community`, `utm_content=<jobId>`).
+- **Outcome, 14 days after:** "Did you hire anyone through ugc.community?" with three answers (`hired`, `not_yet`, `no`).
+- Each is sent once per listing, only within 3 days of its due time (a cron outage doesn't send stale ones), and only for listings that went live from `REPORTS_FROM` (2026-12-07), when server click counts existed. Sends are recorded in `board_listing_reports` (migration `0024_listing_reports.sql`), sent or not, so a bad address isn't retried; a rate-limit refusal leaves the rest for the next run.
+- Links carry a token signed with `BETTER_AUTH_SECRET` (`listing-report:<jobId>`). They open `/listing-report`, which records nothing until a button is pressed (mail scanners open links). `POST /api/job-board/listing-report` records the answer or the opt-out, and takes the RFC 8058 one-click unsubscribe from the `List-Unsubscribe` header.
+- "Stop these emails" opts the whole account out (`board_report_optouts`). These emails are about the poster's own listing, so unlike the Monday email and job alerts they don't wait for `EMAIL_POSTAL_ADDRESS`; the address is included when set.
+- Answers show in the admin analytics page under "Listing outcomes".
