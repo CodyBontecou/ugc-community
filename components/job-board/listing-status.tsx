@@ -3,6 +3,7 @@ import { closesLabel, featureLabel, featurePhase, listingPhase, type ListingFact
 export const pillBase = "inline-flex h-6 items-center whitespace-nowrap rounded-full px-[9px] text-xs font-medium";
 const PHASE: Record<ListingPhase, [string, string]> = {
   review: ["Awaiting review", "bg-[linear-gradient(110deg,#FFE7A3,#FFD0B8)] text-[#7A3412] dark:bg-none dark:bg-[#2E2410] dark:text-[#FCD34D]"],
+  changes: ["Needs changes", "bg-[#FFF4E5] text-[#8A5300] dark:bg-[#2E2410] dark:text-[#FCD34D]"],
   live: ["Live", "bg-[#E9F8EE] text-[#0F6B33] dark:bg-[#12291D] dark:text-[#8FE0B5]"],
   closing: ["Live", "bg-[#E9F8EE] text-[#0F6B33] dark:bg-[#12291D] dark:text-[#8FE0B5]"],
   closed: ["Closed", "bg-[#F4EFEC] text-[#625850] dark:bg-[#262626] dark:text-warm-gray-600"],
