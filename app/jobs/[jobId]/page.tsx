@@ -15,7 +15,7 @@ import { EmailSignup } from "@/components/email/email-signup";
 import { getServerSession } from "@/lib/auth/session";
 import { companyPath } from "@/lib/job-board/company-path";
 import { isSaved } from "@/lib/job-board/saved";
-import { JobStats, JobTags, SaveJobButton } from "@/components/job-board/job-meta";
+import { JobTags, SaveJobButton } from "@/components/job-board/job-meta";
 import { ReportJob } from "@/components/job-board/report-job";
 
 // Public and indexable: anyone, signed in or not, reads the full brief here. Closed or expired jobs 404,
@@ -77,7 +77,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
         <h1 className="mb-2 break-words text-[clamp(2rem,4.5vw,2.5rem)] leading-[1.1] tracking-[-0.04em]">{job.title}</h1>
         <p className="mb-4 text-base text-warm-gray-600">{job.company_slug ? <a href={companyPath(job.company_slug)} className="underline-offset-4 hover:text-warm-gray-900 hover:underline">{job.company}</a> : job.company}{countries.length > 0 && <> · Remote, {remoteStatement(countries).replace(/\.$/, "")}</>}</p>
 
-        <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2"><JobTags job={job} /><JobStats job={job} className="text-[13px] text-warm-gray-600" /></div>
+        <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2"><JobTags job={job} /></div>
 
         <dl className="mb-10 grid grid-cols-1 overflow-hidden rounded-[12px] border border-field-line bg-surface sm:grid-cols-3">
           {facts.map(([term, value], index) => <div key={term} className={`min-w-0 px-[18px] py-4 ${index ? "border-field-line max-sm:border-t sm:border-l" : ""}`}><dt className="mb-1 text-xs text-warm-gray-600">{term}</dt><dd className="line-clamp-2 break-words font-mono text-lg font-medium">{value}</dd></div>)}

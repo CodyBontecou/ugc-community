@@ -28,6 +28,7 @@ export function filterQuery(filters: Omit<JobFilters, "page" | "sort">) {
   if (filters.pay) query.set("pay", filters.pay);
   if (filters.tag) query.set("tag", filters.tag);
   if (filters.minPay) query.set("min", String(filters.minPay));
+  if (filters.maxPay !== null && filters.maxPay !== undefined) query.set("max", String(filters.maxPay));
   return query.size ? `?${query}` : "";
 }
 

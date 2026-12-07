@@ -87,6 +87,8 @@ test("a submission is tagged and priced, and the feed filters and sorts by both"
   assert.deepEqual(ids(await listBoardJobs(db, { ...filters, tag: "beauty" })), [cheap]);
   assert.deepEqual(ids(await listBoardJobs(db, { ...filters, tag: "worldwide" })), [rich]);
   assert.deepEqual(ids(await listBoardJobs(db, { ...filters, minPay: 250 })), [rich]);
+  assert.deepEqual(ids(await listBoardJobs(db, { ...filters, maxPay: 249 })), [cheap], "a maximum leaves out pricier listings");
+  assert.deepEqual(ids(await listBoardJobs(db, { ...filters, minPay: 1, maxPay: 10 })), [], "a range can match nothing");
   assert.deepEqual(ids(await listBoardJobs(db, filters)), [cheap, rich], "newest first by default");
   assert.deepEqual(ids(await listBoardJobs(db, { ...filters, sort: "pay" })), [rich, cheap], "highest pay first");
   assert.equal((await listBoardJobs(db, { ...filters, tag: "not-a-tag" })).total, (await listBoardJobs(db, filters)).total, "unknown tags are ignored");
@@ -96,7 +98,7 @@ test("a submission is tagged and priced, and the feed filters and sorts by both"
   const [first] = (await listBoardJobs(db, { ...filters, tag: "tech" })).jobs;
   assert.deepEqual(parseTags(first.tags), ["youtube", "tech", "apps", "worldwide"]);
   assert.equal(first.company_slug, "glow-lab");
-  assert.equal(first.view_count, 0);
+  assert.equal(first.view_count, undefined, "view counts are not public");
 });
 
 test("review can retag a listing and keeps the comparable pay in step with corrected pay", async () => {

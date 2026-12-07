@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Link from "@/components/public/link";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Search, X } from "lucide-react";
 import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-board/search";
@@ -5,21 +6,23 @@ import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { JobTable } from "./job-table";
 import { EmailSignup } from "@/components/email/email-signup";
 import { describeAlert } from "@/lib/job-board/alert-terms";
-import { MIN_PAY_OPTIONS, SORTS, SORT_LABELS, minPayLabel, sortValue } from "@/lib/job-board/pay";
+import { PAY_RANGE_SCRIPT } from "@/lib/job-board/pay-range-script";
+import { PAY_STOPS, SORTS, SORT_LABELS, payRangeLabel, payStop, sortValue } from "@/lib/job-board/pay";
 import { NICHES, PLATFORM_TAGS, TAG_INFO, isTag } from "@/lib/job-board/tags";
 
-type Query = { q?: string; pay?: string; tag?: string; minPay?: number | null; sort?: string; page?: number };
+type Query = { q?: string; pay?: string; tag?: string; minPay?: number | null; maxPay?: number | null; sort?: string; page?: number };
 
 // Rendered as static HTML by the public Worker: every control works as a plain link or form submit.
 // basePath is the page the filters stay on: "/", "/jobs", or a tag page ("/ugc-jobs/tiktok"), whose tag is fixed.
 export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string }) {
   const tag = isTag(filters.tag) ? filters.tag : "";
-  const current: Query = { q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, minPay: filters.minPay, sort: filters.sort };
+  const current: Query = { q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, minPay: filters.minPay, maxPay: filters.maxPay, sort: filters.sort };
+  const payRanged = Boolean(filters.minPay) || (filters.maxPay !== null && filters.maxPay !== undefined);
   const activeFilters = [
     ...(filters.q ? [{ key: "q", label: `Search: ${filters.q}` }] : []),
     ...(filters.pay ? [{ key: "pay", label: PAY_LABELS[filters.pay] }] : []),
     ...(tag && !fixedTag ? [{ key: "tag", label: TAG_INFO[tag].label }] : []),
-    ...(filters.minPay ? [{ key: "minPay", label: minPayLabel(filters.minPay) }] : []),
+    ...(payRanged ? [{ key: "minPay", label: payRangeLabel(filters.minPay, filters.maxPay) }] : []),
   ] as { key: keyof Query; label: string }[];
   const url = (next: Query) => {
     const query = new URLSearchParams();
@@ -27,16 +30,18 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
     if (next.pay) query.set("pay", next.pay);
     if (next.tag) query.set("tag", next.tag);
     if (next.minPay) query.set("min", String(next.minPay));
+    if (next.maxPay) query.set("max", String(next.maxPay));
     if (next.sort) query.set("sort", next.sort);
     if (next.page && next.page > 1) query.set("page", String(next.page));
     return `${basePath}${query.size ? `?${query}` : ""}#jobs`;
   };
-  const filterUrl = (remove?: keyof Query, page?: number) => url({ ...current, ...(remove ? { [remove]: undefined } : {}), page });
+  // The pay range is one chip: removing it clears both ends.
+  const filterUrl = (remove?: keyof Query, page?: number) => url({ ...current, ...(remove ? { [remove]: undefined } : {}), ...(remove === "minPay" ? { maxPay: undefined } : {}), page });
   // Tag chips link to the tag pages. Only tags with live jobs are shown, platforms first.
   const tagChips = [...PLATFORM_TAGS, ...NICHES].filter(item => (counts?.tags?.[item] || 0) > 0 || item === tag)
     .sort((a, b) => (PLATFORM_TAGS.includes(a as never) ? 0 : 1) - (PLATFORM_TAGS.includes(b as never) ? 0 : 1) || (counts?.tags?.[b] || 0) - (counts?.tags?.[a] || 0)).slice(0, 10);
   // With a search or filter on, the sign-up band offers an alert for exactly that search.
-  const searched = Boolean(filters.q || filters.pay || tag || filters.minPay);
+  const searched = Boolean(filters.q || filters.pay || tag || payRanged);
   const alert = searched ? { q: filters.q, pay: filters.pay, tag, minPay: filters.minPay ?? null, label: describeAlert({ q: filters.q, pay: filters.pay, tag, minPay: filters.minPay }) } : undefined;
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
   const sort = sortValue(filters.sort);
@@ -60,7 +65,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
         </div>}
 
         <div data-feed-nav className="mb-3 flex flex-wrap items-center gap-2">
-          <form key={JSON.stringify([filters.q, filters.pay, filters.minPay, tag, filters.sort])} action={`${basePath}#jobs`} role="search" className="relative min-w-[min(100%,240px)] flex-[1_1_320px]">
+          <form key={JSON.stringify([filters.q, filters.pay, filters.minPay, filters.maxPay, tag, filters.sort])} action={`${basePath}#jobs`} role="search" className="relative min-w-[min(100%,240px)] flex-[1_1_320px]">
             <label><span className="sr-only">Search jobs</span>
               <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-warm-gray-500" />
               <input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} autoComplete="off" placeholder="Search briefs, brands, platforms…" className="h-10 w-full rounded-[8px] border border-field-line bg-surface pl-9 pr-3 text-sm text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong max-sm:h-11 max-sm:text-base" />
@@ -68,15 +73,15 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
             {filters.pay && <input type="hidden" name="pay" value={filters.pay} />}
             {tag && !fixedTag && <input type="hidden" name="tag" value={tag} />}
             {filters.minPay && <input type="hidden" name="min" value={filters.minPay} />}
+            {filters.maxPay && <input type="hidden" name="max" value={filters.maxPay} />}
             {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
             <button type="submit" className="sr-only">Search jobs</button>
           </form>
           <div className="flex w-full gap-2 sm:contents">
           <Menu label="Pay type" value={filters.pay ? PAY_LABELS[filters.pay] : ""} placeholder="Any pay type" items={[{ label: "Any pay type", href: url({ ...current, pay: "", page: undefined }), active: !filters.pay, count: counts?.total },
             ...PAY_TYPES.filter(type => type !== "unspecified").map(type => ({ label: PAY_LABELS[type], href: url({ ...current, pay: type, page: undefined }), active: filters.pay === type, count: counts?.pay?.[type] ?? 0 }))]} />
-          <Menu label="Min pay" value={filters.minPay ? minPayLabel(filters.minPay) : ""} placeholder="Any amount" items={[{ label: "Any amount", href: url({ ...current, minPay: null, page: undefined }), active: !filters.minPay },
-            ...MIN_PAY_OPTIONS.map(value => ({ label: minPayLabel(value), href: url({ ...current, minPay: value, page: undefined }), active: filters.minPay === value }))]}
-            note="Guaranteed pay per video, converted to USD." panelClass="max-sm:left-auto max-sm:right-0" />
+          <PayRange key={`${filters.minPay}-${filters.maxPay}`} action={`${basePath}#jobs`} minPay={filters.minPay ?? null} maxPay={filters.maxPay ?? null} clearHref={url({ ...current, minPay: null, maxPay: null, page: undefined })}
+            hidden={{ q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, sort: filters.sort }} />
           <Menu label="Sort" value={SORT_LABELS[sort]} align="right" className="sm:ml-auto" items={SORTS.map(value => ({ label: SORT_LABELS[value], href: url({ ...current, sort: value, page: undefined }), active: sort === value }))} />
           </div>
         </div>
@@ -147,6 +152,51 @@ function Menu({ label, value, placeholder, items, note, align = "left", classNam
           </Link></li>)}
         </ul>
         {note && <p className="border-t border-field-line px-2.5 pb-1.5 pt-2 text-xs text-warm-gray-500">{note}</p>}
+      </div>
+    </details>
+  );
+}
+
+const usd = (value: number) => `$${value.toLocaleString("en-US")}`;
+
+/**
+ * The pay filter: a two-thumb slider from $0 to $10,000+ per video. Like every feed control it works without
+ * JavaScript: the range inputs submit their slider stops (minStep, maxStep) in a GET form, which lib/public-site/feed.ts
+ * reads. With JavaScript the label follows the thumbs (PAY_RANGE_SCRIPT) and, on the Worker's pages, the form submits in
+ * place (lib/public-site/feed-enhance.ts).
+ */
+function PayRange({ action, minPay, maxPay, clearHref, hidden }: { action: string; minPay: number | null; maxPay: number | null; clearHref: string; hidden: Record<string, string | undefined> }) {
+  const set = Boolean(minPay) || maxPay !== null;
+  const top = PAY_STOPS.length - 1, lo = minPay ? payStop(minPay) : 0, hi = maxPay !== null ? payStop(maxPay) : top;
+  const thumb = "pay-range-input absolute inset-x-0 top-1/2 h-0 w-full -translate-y-1/2 appearance-none bg-transparent";
+  return (
+    <details data-menu className="group relative min-w-0 max-sm:flex-1 sm:shrink-0">
+      <summary className={`flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-[8px] border px-3 text-sm max-sm:h-11 [&::-webkit-details-marker]:hidden ${set ? "border-ink bg-ink text-on-ink" : "border-field-line bg-surface text-warm-gray-900 hover:border-field-line-strong"}`}>
+        <span className={`whitespace-nowrap ${set ? "opacity-70 max-sm:hidden" : "text-warm-gray-500"}`}>{set ? "Pay" : "Pay per video"}</span>
+        {set && <span className="min-w-0 flex-1 truncate font-medium">{payRangeLabel(minPay, maxPay).replace(/ per video$/, "")}</span>}
+        <ChevronDown size={14} aria-hidden="true" className="ml-auto shrink-0 opacity-60 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="absolute left-0 top-[calc(100%+6px)] z-20 w-[300px] rounded-[10px] border border-field-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,22,20,0.12)] max-sm:max-w-[calc(100vw-32px)]">
+        <form action={action} method="get" data-feed-form>
+          {Object.entries(hidden).map(([name, value]) => value ? <input key={name} type="hidden" name={name} value={value} /> : null)}
+          <fieldset>
+            <legend className="mb-1 text-[13px] text-warm-gray-600">Guaranteed pay per video</legend>
+            <output data-pay-output aria-live="polite" className="mb-3 block text-[15px] font-medium tabular-nums text-warm-gray-900">{payRangeLabel(PAY_STOPS[lo] || null, hi === top ? null : PAY_STOPS[hi])}</output>
+            <div data-pay-range className="pay-range relative h-6" style={{ "--lo": `${lo / top * 100}%`, "--hi": `${hi / top * 100}%` } as CSSProperties}>
+              <label><span className="sr-only">Minimum pay per video</span>
+                <input type="range" name="minStep" min={0} max={top} step={1} defaultValue={lo} aria-valuetext={usd(PAY_STOPS[lo])} className={thumb} style={lo > top / 2 ? { zIndex: 2 } : undefined} /></label>
+              <label><span className="sr-only">Maximum pay per video</span>
+                <input type="range" name="maxStep" min={0} max={top} step={1} defaultValue={hi} aria-valuetext={hi === top ? "$10,000 or more" : usd(PAY_STOPS[hi])} className={thumb} /></label>
+            </div>
+            <div aria-hidden="true" className="mt-1 flex justify-between font-mono text-[11px] text-warm-gray-500"><span>$0</span><span>$10,000+</span></div>
+          </fieldset>
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <span data-feed-nav><Link prefetch={false} href={clearHref} className="inline-flex h-9 items-center px-1 text-sm text-warm-gray-700 underline underline-offset-4 hover:text-warm-gray-900">Any amount</Link></span>
+            <button type="submit" className="inline-flex h-9 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Show jobs</button>
+          </div>
+          <script dangerouslySetInnerHTML={{ __html: PAY_RANGE_SCRIPT }} />
+          <p className="mt-3 border-t border-field-line pt-2.5 text-xs text-warm-gray-500">Converted to USD. Listings without guaranteed per-video pay are hidden while a range is set.</p>
+        </form>
       </div>
     </details>
   );

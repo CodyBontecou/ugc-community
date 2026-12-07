@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { listBoardJobs, PUBLIC_FIELDS, VISIBLE, visibleBindings } from "@/lib/job-board/search";
 import { PAY_TYPES, safeLink, type BoardJob } from "@/lib/job-board/model";
-import { MIN_PAY_OPTIONS } from "@/lib/job-board/pay";
+import { PAY_MAX } from "@/lib/job-board/pay";
 import { parseTags, TAGS } from "@/lib/job-board/tags";
 
 export const searchSchema = z.object({
@@ -12,7 +12,7 @@ export const searchSchema = z.object({
   pay: z.enum(["", ...PAY_TYPES]).default("").describe("Compensation category; empty includes all categories."),
   page: z.number().int().min(1).max(10000).default(1).describe("One-based page number, with 20 results per page."),
   tag: z.enum(["", ...TAGS]).default("").describe("A platform (tiktok, instagram, youtube), niche (beauty, fitness, tech, ...) or worldwide; empty includes all."),
-  minPay: z.literal([...MIN_PAY_OPTIONS]).optional().describe("Minimum guaranteed pay per video in approximate US dollars. Listings without guaranteed per-video pay are excluded when set."),
+  minPay: z.number().int().min(1).max(PAY_MAX).optional().describe("Minimum guaranteed pay per video in approximate US dollars, 1 to 10000. Listings without guaranteed per-video pay are excluded when set."),
 }).strict();
 export const jobSchema = z.object({
   id: z.string(), url: z.string().url(), source: z.enum(["external", "direct"]).describe("Deprecated, kept for compatibility: always direct."), company: z.string(), title: z.string(), description: z.string(),
