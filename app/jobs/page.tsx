@@ -24,7 +24,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 export default async function JobsPage({ searchParams }: Props) {
   const [params, jar, shown] = await Promise.all([searchParams, cookies(), boardBindings().then(b => showcaseData(b.JOB_BOARD, false)).catch(() => null)]);
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="relative min-h-screen overflow-x-clip">
       <BackgroundBlobs /><Navbar />
       <main>
         <RailLayout pool={shown?.pool || null}>

@@ -83,7 +83,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
             <button type="submit" className="sr-only">Search jobs</button>
           </form>
           {locked && <a href={signIn} className="order-last inline-flex h-10 items-center gap-1.5 rounded-[8px] border border-dashed border-field-line-strong px-3 text-sm font-medium text-warm-gray-900 hover:bg-peach-100 max-sm:h-11 max-sm:w-full max-sm:justify-center"><Lock size={14} aria-hidden="true" />Sign in to filter</a>}
-          <div inert={locked || undefined} aria-hidden={locked || undefined} className={`flex w-full gap-2 sm:contents ${lockedControls}`}>
+          <div inert={locked || undefined} aria-hidden={locked || undefined} className={`flex w-full gap-2 sm:contents ${locked ? "pointer-events-none select-none [&>*]:opacity-45" : ""}`}>
           <Menu label="Pay type" value={filters.pay ? PAY_LABELS[filters.pay] : ""} placeholder="Any pay type" items={[{ label: "Any pay type", href: url({ ...current, pay: "", page: undefined }), active: !filters.pay, count: counts?.total },
             ...PAY_TYPES.filter(type => type !== "unspecified").map(type => ({ label: PAY_LABELS[type], href: url({ ...current, pay: type, page: undefined }), active: filters.pay === type, count: counts?.pay?.[type] ?? 0 }))]} />
           <PayRange key={`${filters.minPay}-${filters.maxPay}`} action={`${basePath}#jobs`} minPay={filters.minPay ?? null} maxPay={filters.maxPay ?? null} clearHref={url({ ...current, minPay: null, maxPay: null, page: undefined })}

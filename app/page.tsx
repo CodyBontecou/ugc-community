@@ -29,7 +29,7 @@ export default async function HomePage({ searchParams }: Props) {
     if (showcase) await markPublicFeedReady(shown.validUntil);
   } catch { /* Show a truthful unavailable state. */ }
   return (
-    <div className="relative overflow-hidden">
+    <div className="relative overflow-x-clip">
       <BackgroundBlobs />
       <Navbar />
       <main>

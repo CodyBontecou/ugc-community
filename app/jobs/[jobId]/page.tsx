@@ -90,7 +90,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     ["Pay per video", pay.numeric ? pay.value : pay.value, pay.numeric ? "Guaranteed" : compensationSummary(job.compensation_text, job.compensation_type)],
     [job.video_period === "campaign" || !job.video_period ? "Total" : "Per month", total, total === "—" ? "Not stated" : "Pay × videos"],
     ["Videos", videosLabel(job), job.videos ? (job.video_period === "campaign" ? "In total" : `Per ${job.video_period}`) : "See deliverables"],
-    ["Apply clicks", stats ? String(stats.applies) : "—", stats ? `${stats.views} creators viewed` : ""],
+    ["Apply clicks", stats ? String(stats.applies) : "—", stats ? `${stats.views} ${stats.views === 1 ? "view" : "views"} all time` : ""],
   ];
   const prose = "whitespace-pre-line break-words text-[15px] leading-[1.6] text-warm-gray-700";
   return <div className="min-h-screen bg-warm-white"><Navbar />
