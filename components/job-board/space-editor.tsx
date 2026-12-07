@@ -136,7 +136,7 @@ export function SpaceEditor({ initial, initialUploads, name }: { initial: Creato
           <div role="tablist" aria-label="Code" className="flex gap-1">
             {(["html", "css"] as const).map(kind => <button key={kind} type="button" role="tab" aria-selected={tab === kind} onClick={() => setTab(kind)} className={`min-h-10 rounded-xl px-4 font-mono text-sm text-white ${tab === kind ? "bg-[#453D37]" : ""}`}>space.{kind}</button>)}
           </div>
-          <span className={`ml-auto px-2 font-mono text-xs ${tooBig ? "text-[#FF9A8B]" : "text-[#D4CBC4]"}`}>{(size / 1000).toFixed(1)} KB of {SPACE_LIMITS.maxCodeChars / 1000} KB</span>
+          <span className={`ml-auto px-2 font-mono text-xs ${tooBig ? "text-[#E5484D]" : "text-warm-gray-400"}`}>{(size / 1000).toFixed(1)} KB of {SPACE_LIMITS.maxCodeChars / 1000} KB</span>
         </div>
         <label className="sr-only" htmlFor="space-code">{tab === "html" ? "HTML for your space" : "CSS for your space"}</label>
         <textarea ref={code} id="space-code" spellCheck={false} value={tab === "html" ? html : css} onChange={e => (tab === "html" ? setHtml : setCss)(e.target.value)}
