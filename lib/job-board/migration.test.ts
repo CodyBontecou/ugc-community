@@ -61,3 +61,53 @@ test("0009 rolls back entirely if an external row still has applications", async
     assert.ok(await db.prepare("SELECT name FROM sqlite_master WHERE name='board_sources'").first());
   } finally { await mf.dispose(); }
 });
+
+test("0026 rebuilds board_jobs with foreign keys on, keeping every row, application and index", async () => {
+  const mf = new Miniflare({ modules: true, script: "export default {fetch(){return new Response('test')}}", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
+  try {
+    const db = (await mf.getBindings<{ JOB_BOARD: D1Database }>()).JOB_BOARD;
+    const names = await jobBoardMigrations();
+    const at = names.indexOf("0026_needs_changes.sql");
+    assert.ok(at > 0);
+    await applyJobBoardMigrations(db, names.slice(0, at));
+    // D1 runs with foreign keys enforced.
+    await db.prepare("PRAGMA foreign_keys = ON").run();
+    assert.equal((await db.prepare("PRAGMA foreign_keys").first<{ foreign_keys: number }>())?.foreign_keys, 1);
+
+    const columns = (await db.prepare("PRAGMA table_info(board_jobs)").all<{ name: string; type: string }>()).results;
+    const statuses = ["pending_review", "published", "rejected", "closed"];
+    const stamp = "2026-12-01T12:00:00.000Z";
+    for (const [i, status] of statuses.entries()) {
+      const values = columns.map(c => c.name === "id" ? `job-${i}` : c.name === "status" ? status : c.name === "campaign_key" ? `campaign-${i}`
+        : c.type === "REAL" ? 12.5 + i : c.type === "INTEGER" ? 4900 + i : `${c.name}-${i}-${stamp}`);
+      await db.prepare(`INSERT INTO board_jobs (${columns.map(c => c.name).join(",")}) VALUES (${columns.map(() => "?").join(",")})`).bind(...values).run();
+      for (const n of [1, 2]) {
+        await db.prepare(`INSERT INTO board_applications (id, job_id, user_id, recipient, reply_email, job_title, company, profile_json, message, status, created_at)
+          VALUES (?, ?, ?, 'a@example.com', 'b@example.com', 'Role', 'Brand', '{}', 'Hi', 'sent', ?)`).bind(`app-${i}-${n}`, `job-${i}`, `creator-${n}`, stamp).run();
+      }
+    }
+    const jobsBefore = (await db.prepare("SELECT * FROM board_jobs ORDER BY id").all()).results;
+    const appsBefore = (await db.prepare("SELECT * FROM board_applications ORDER BY id").all()).results;
+    const indexesBefore = (await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='board_jobs' AND name NOT LIKE 'sqlite_%'").all<{ name: string }>()).results.map(r => r.name).sort();
+    assert.equal(jobsBefore.length, 4); assert.equal(appsBefore.length, 8);
+
+    await applyJobBoardMigrations(db, names.slice(at, at + 1));
+
+    assert.deepEqual((await db.prepare("SELECT * FROM board_jobs ORDER BY id").all()).results, jobsBefore);
+    assert.deepEqual((await db.prepare("SELECT * FROM board_applications ORDER BY id").all()).results, appsBefore);
+    const indexesAfter = (await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='board_jobs' AND name NOT LIKE 'sqlite_%'").all<{ name: string }>()).results.map(r => r.name).sort();
+    assert.deepEqual(indexesAfter, indexesBefore);
+    assert.deepEqual((await db.prepare("PRAGMA foreign_key_check").all()).results, []);
+    // The foreign key still points at the new table, and no stash is left behind.
+    const fks = (await db.prepare("PRAGMA foreign_key_list(board_applications)").all<{ table: string }>()).results;
+    assert.deepEqual(fks.map(f => f.table), ["board_jobs"]);
+    assert.equal(await db.prepare("SELECT name FROM sqlite_master WHERE name='board_jobs_stash'").first(), null);
+    await assert.rejects(() => db.prepare(`INSERT INTO board_applications (id, job_id, user_id, recipient, reply_email, job_title, company, profile_json, message, status, created_at)
+      VALUES ('app-x', 'missing-job', 'creator-2', 'a@example.com', 'b@example.com', 'Role', 'Brand', '{}', 'Hi', 'sent', ?)`).bind(stamp).run(), /FOREIGN KEY/);
+
+    await db.prepare("UPDATE board_jobs SET status='needs_changes' WHERE id='job-0'").run();
+    assert.equal((await db.prepare("SELECT status FROM board_jobs WHERE id='job-0'").first<{ status: string }>())?.status, "needs_changes");
+    await assert.rejects(() => db.prepare("UPDATE board_jobs SET status='bogus' WHERE id='job-1'").run(), /CHECK/);
+    assert.ok(await db.prepare("SELECT name FROM sqlite_master WHERE name='board_job_clarifications'").first());
+  } finally { await mf.dispose(); }
+});

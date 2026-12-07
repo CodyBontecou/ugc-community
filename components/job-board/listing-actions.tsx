@@ -36,10 +36,11 @@ export function ListingActions({ job, now, analyticsHref }: { job: Job; now: str
   return <div className="flex flex-col gap-3">
     <div className="flex flex-wrap gap-1.5">
       {extendable && <button type="button" className={smallButton} disabled={Boolean(busy)} onClick={() => act("extend")}>{busy === "extend" && <LoaderCircle size={14} aria-hidden="true" className="motion-safe:animate-spin" />}Extend 2 weeks</button>}
-      {analyticsHref && phase !== "review" && phase !== "rejected" && <Link href={analyticsHref} className={smallButton}>Analytics</Link>}
+      {analyticsHref && phase !== "review" && phase !== "changes" && phase !== "rejected" && <Link href={analyticsHref} className={smallButton}>Analytics</Link>}
       {(phase === "live" || phase === "closing") && <Link href={`/jobs/${encodeURIComponent(job.id)}`} className={smallButton}>View in feed</Link>}
       {featurable && <button type="button" className={smallButton} aria-expanded={offer} onClick={() => setOffer(open => !open)}>{phase === "review" ? "Feature it" : "Feature this listing"}</button>}
       {phase === "closed" && <Link href={`/post-job?from=${encodeURIComponent(job.id)}`} className={smallButton}>Post it again</Link>}
+      {phase === "changes" && <Link href={`/post-job?from=${encodeURIComponent(job.id)}`} className={smallButton}>Update your listing</Link>}
       {phase === "rejected" && <Link href={`/post-job?from=${encodeURIComponent(job.id)}`} className={smallButton}>Edit and resubmit</Link>}
       {phase === "unavailable" && <button type="button" className={smallButton} onClick={() => router.refresh()}>Try again</button>}
       {(phase === "live" || phase === "closing") && !confirmClose && <button type="button" className={smallButton} disabled={Boolean(busy)} onClick={() => setConfirmClose(true)}>Close early</button>}

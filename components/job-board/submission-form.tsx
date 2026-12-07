@@ -109,7 +109,7 @@ function structuredBody(form: FormData) {
 function ErrorIcon() { return <AlertCircle size={14} aria-hidden="true" className="shrink-0" />; }
 
 /** `initialDraft`: fields to start from instead of a saved draft, e.g. when posting a closed listing again. */
-export function SubmissionForm({ initialDraft }: { initialDraft?: [string, string][] } = {}) {
+export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [string, string][]; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string } } = {}) {
   const [state, setState] = useState<Submit>("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
@@ -156,6 +156,8 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
       setPreview(current => Object.fromEntries(Object.keys(current).map(key => [key, String(data.get(key) ?? (current as Record<string, string>)[key])])) as typeof current);
       // A listing being posted again becomes this device's draft, so "Draft saved" is true and a reload keeps it.
       if (initialDraft) saveDraft(); else setSaved(true);
+      // Mark the fields the reviewer asked about.
+      for (const question of changes?.questions || []) for (const field of form.querySelectorAll<Field>(`[name="${question.field}"]`)) { field.style.outline = "2px solid #FF9A8B"; field.style.outlineOffset = "2px"; field.dataset.asked = "true"; }
       refreshParts();
       // Unlock every step the draft already completes, so the brand can jump straight to where they left off.
       let done = 0;
@@ -250,7 +252,7 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
     if (firstInvalid !== -1) { setStep(firstInvalid); requestAnimationFrame(() => validStep(firstInvalid)); return; }
     setState("saving"); setError("");
     try {
-      const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(structuredBody(new FormData(event.currentTarget))) });
+      const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...structuredBody(new FormData(event.currentTarget)), ...(changes ? { resubmitJobId: changes.jobId } : {}) }) });
       const result = await response.json().catch(() => ({})) as { id?: string; error?: string; field?: string };
       if (response.status === 401) { saveDraft(); setState("signed-out"); return; }
       if (response.status >= 500) { setState("failed"); return; }
@@ -279,6 +281,11 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
   const busy = state === "saving";
 
   return <div className="flex flex-wrap items-start gap-8">
+    {changes && <section aria-label="Changes we need" className="w-full rounded-[12px] border border-field-line bg-surface p-5">
+      <h2 className="mb-2 text-[17px]">What we need from you</h2>
+      <ul className="mb-2 list-disc space-y-1.5 pl-5 text-sm">{changes.questions.map((question, index) => <li key={index}>{question.field !== "general" && <span className="font-medium">{question.field}: </span>}{question.message}</li>)}</ul>
+      <p className="text-[13px] text-warm-gray-600">The fields we asked about are outlined. Save by {new Date(changes.expiresAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}, or the listing is closed.</p>
+    </section>}
     <div ref={topRef} className="min-w-0 flex-[999_1_560px] scroll-mt-24">
       <ol aria-label="Steps" className="mb-6 flex flex-wrap gap-2 text-[13px]">
         {STEPS.map((name, index) => {

@@ -5,7 +5,7 @@ export type ListingFacts = {
   status: string; closingAt: string | null;
   featuredPaidAt?: string | null; featuredUntil?: string | null; featuredRefundedAt?: string | null;
 };
-export type ListingPhase = "review" | "live" | "closing" | "closed" | "rejected" | "unavailable";
+export type ListingPhase = "review" | "changes" | "live" | "closing" | "closed" | "rejected" | "unavailable";
 export type FeaturePhase = "none" | "pending" | "active" | "ended" | "refunded";
 
 /** A live listing counts as closing soon inside this window, when extending it starts to matter. */
@@ -19,6 +19,7 @@ const daysUntil = (iso: string, now: string) => Math.max(0, Math.ceil((new Date(
 
 export function listingPhase(job: ListingFacts, now = new Date().toISOString()): ListingPhase {
   if (job.status === "pending_review") return "review";
+  if (job.status === "needs_changes") return "changes";
   if (job.status === "rejected") return "rejected";
   if (job.status === "closed") return "closed";
   if (job.status !== "published") return "unavailable";
