@@ -4,6 +4,9 @@ import { BadgeCheck } from "lucide-react";
 import { boardBindings } from "@/lib/job-board/access";
 import { publicCreator } from "@/lib/job-board/profiles";
 import { profileCommunity } from "@/lib/job-board/profile-community";
+import { publicBrand } from "@/lib/job-board/profile-brand";
+import { accentVars } from "@/lib/job-board/profile-brand-shared";
+import { CreatorAvatar } from "@/components/job-board/creator-identity";
 import { creatorLinks, nicheList } from "@/components/job-board/creator-display";
 import { rateLines } from "@/lib/job-board/rates";
 import { PrintButton } from "@/components/community/print-button";
@@ -24,7 +27,7 @@ export default async function MediaKitPage({ params }: { params: Promise<{ slug:
   const creator = await publicCreator(db, (await params).slug);
   if (!creator) notFound();
   const { profile } = creator;
-  const community = await profileCommunity(db, creator.userId, profile, "public");
+  const [community, brand] = await Promise.all([profileCommunity(db, creator.userId, profile, "public"), publicBrand(db, creator.userId)]);
   const featured = (community.portfolio.some(item => item.featured) ? community.portfolio.filter(item => item.featured) : community.portfolio).slice(0, 3);
   const formats = [...new Set(community.portfolio.flatMap(item => item.formats))];
   const rates = rateLines(community.rates);
@@ -37,10 +40,10 @@ export default async function MediaKitPage({ params }: { params: Promise<{ slug:
     </div>
     <article className="rounded-[14px] border border-field-line bg-surface p-7 [overflow-wrap:anywhere] print:border-0 print:p-0 sm:p-10">
       <header className="mb-7 flex flex-wrap items-start justify-between gap-4 border-b border-field-line pb-6">
-        <div><p className="text-sm text-warm-gray-600">UGC creator · media kit</p>
+        <div style={accentVars(brand.accent)} className="flex items-start gap-4"><CreatorAvatar name={profile.name} brand={brand} className="size-[72px] text-2xl print:[print-color-adjust:exact]" /><div><p className="text-sm text-warm-gray-600">UGC creator · media kit</p>
           <h1 className="text-[34px] font-bold leading-tight tracking-[-0.03em]">{profile.name}</h1>
           <p className="mt-1 text-lg text-warm-gray-700">{profile.headline}</p>
-          {community.collabs.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-[#0F5C2E] dark:text-[#8FE0B5] print:text-[#0F5C2E]"><BadgeCheck size={16} aria-hidden="true" />{community.collabs.length} verified {community.collabs.length === 1 ? "job" : "jobs"} through ugc.community</p>}</div>
+          {community.collabs.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-[#0F5C2E] dark:text-[#8FE0B5] print:text-[#0F5C2E]"><BadgeCheck size={16} aria-hidden="true" />{community.collabs.length} verified {community.collabs.length === 1 ? "job" : "jobs"} through ugc.community</p>}</div></div>
         <dl className="text-sm"><dt className="sr-only">Profile</dt><dd className="font-mono text-warm-gray-700">{profileUrl.replace("https://", "")}</dd>
           {profile.location && <><dt className="sr-only">Location</dt><dd className="text-warm-gray-700">{profile.location}</dd></>}</dl>
       </header>

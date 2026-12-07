@@ -111,3 +111,26 @@ test("0026 rebuilds board_jobs with foreign keys on, keeping every row, applicat
     assert.ok(await db.prepare("SELECT name FROM sqlite_master WHERE name='board_job_clarifications'").first());
   } finally { await mf.dispose(); }
 });
+
+test("0030 lets community reports take profile_images and keeps the reports already filed", async () => {
+  const mf = new Miniflare({ modules: true, script: "export default {fetch(){return new Response('test')}}", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
+  try {
+    const db = (await mf.getBindings<{ JOB_BOARD: D1Database }>()).JOB_BOARD;
+    const names = await jobBoardMigrations();
+    const at = names.indexOf("0030_profile_image_reports.sql");
+    await applyJobBoardMigrations(db, names.slice(0, at));
+    const insert = (id: string, type: string) => db.prepare(`INSERT INTO community_reports (id, subject_type, subject_id, owner_user_id, reporter_key, reason, created_at)
+      VALUES (?, ?, 'subject', 'creator-1', 'anon:1', 'other', 1)`).bind(id, type).run();
+    // As production ran 0023: profile_images is refused.
+    await assert.rejects(insert("r-before", "profile_images"), /CHECK constraint/);
+    await insert("r-1", "testimonial");
+    await applyJobBoardMigrations(db, names.slice(at));
+    await insert("r-2", "profile_images");
+    const rows = await db.prepare("SELECT id, subject_type FROM community_reports ORDER BY id").all<{ id: string; subject_type: string }>();
+    assert.deepEqual(rows.results, [{ id: "r-1", subject_type: "testimonial" }, { id: "r-2", subject_type: "profile_images" }]);
+    // One open report per reporter and subject still holds.
+    await assert.rejects(insert("r-3", "profile_images"), /UNIQUE constraint/);
+    const indexes = (await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='community_reports' AND name NOT LIKE 'sqlite_%'").all<{ name: string }>()).results.map(row => row.name).sort();
+    assert.deepEqual(indexes, ["community_reports_once", "community_reports_open"]);
+  } finally { await mf.dispose(); }
+});

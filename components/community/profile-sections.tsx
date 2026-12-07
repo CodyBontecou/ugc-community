@@ -30,6 +30,21 @@ export function CommunityBadges({ community }: { community: ProfileCommunity }) 
   </ul>;
 }
 
+/**
+ * "Verified work with" and a tile per brand that confirmed a hire, newest first, up to six. Brands that asked to
+ * stay unnamed are left out. Tiles show initials; brand logos replace them once listings carry logos.
+ */
+export function VerifiedBrands({ community }: { community: ProfileCommunity }) {
+  const companies = [...new Set(community.collabs.filter(collab => !collab.companyHidden).map(collab => collab.company.trim()).filter(Boolean))].slice(0, 6);
+  if (!companies.length) return null;
+  const initials = (name: string) => name.replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join("") || "·";
+  return <div className="mb-5">
+    <p className="mb-1.5 text-xs text-warm-gray-600">Verified work with</p>
+    <ul className="flex flex-wrap gap-2">{companies.map(company => <li key={company} className="inline-flex h-9 items-center gap-2 rounded-[8px] border border-field-line bg-surface pl-1 pr-3 text-sm font-medium text-warm-gray-900">
+      <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-[6px] bg-warm-gray-100 text-[11px] font-semibold text-warm-gray-700">{initials(company)}</span>{company}</li>)}</ul>
+  </div>;
+}
+
 export function CommunityMain({ community, name, first }: { community: ProfileCommunity; name: string; first: string }) {
   return <>
     {community.portfolio.length > 0 && <ProfilePortfolio items={community.portfolio} name={name} />}
