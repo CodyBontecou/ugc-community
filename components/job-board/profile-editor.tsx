@@ -4,6 +4,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { AlertCircle, Check, Copy, LoaderCircle, Sparkles } from "lucide-react";
 import { track } from "@/lib/analytics/client";
 import { creatorProfileSchema, generateProfile, type CreatorProfile } from "@/lib/job-board/profiles";
+import { brandSwatch } from "@/lib/job-board/showcase-display";
+import type { CSSProperties } from "react";
 
 type Key = keyof CreatorProfile | "links" | "consent";
 const LABEL: Partial<Record<Key, string>> = { name: "Name", headline: "Headline", bio: "About you", links: "work links", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", portfolio: "Portfolio", consent: "sharing consent" };
@@ -36,10 +38,12 @@ function Err({ id, children }: { id: string; children: string }) {
 function PreviewCard({ profile, shadow = false }: { profile: CreatorProfile; shadow?: boolean }) {
   const niches = profile.niches.split(",").map(niche => niche.trim()).filter(Boolean).slice(0, 4);
   const links = LINKS.filter(([key]) => profile[key].trim()).map(([, name]) => name);
-  return <div className={`${card} overflow-hidden ${shadow ? "shadow-[0_16px_40px_-22px_rgba(122,52,18,0.45)]" : ""}`}>
-    <div aria-hidden="true" className="h-16 bg-warm-gray-100" />
+  // The creator's colour (as on the directory and their public page) appears once they type a name.
+  const swatch = profile.name.trim() ? brandSwatch(profile.name) : null;
+  return <div className={`${card} overflow-hidden ${shadow ? "shadow-[0_16px_40px_-22px_rgba(0,0,0,0.25)] dark:shadow-none" : ""}`}>
+    <div aria-hidden="true" style={swatch ? { "--tint": swatch.tint, "--tint-dark": swatch.tintDark } as CSSProperties : undefined} className={`h-16 ${swatch ? "bg-[var(--tint)] dark:bg-[var(--tint-dark)]" : "bg-warm-gray-200"}`} />
     <div className="px-5 pb-5 [overflow-wrap:anywhere]">
-      <span aria-hidden="true" className="-mt-[26px] flex size-[52px] items-center justify-center rounded-full border-[3px] border-surface bg-ink text-[19px] font-semibold text-on-ink">{(profile.name.trim().charAt(0) || "?").toUpperCase()}</span>
+      <span aria-hidden="true" className={`-mt-[26px] flex size-[52px] items-center justify-center rounded-[12px] border-[3px] border-surface text-[19px] font-bold ${swatch ? "text-white" : "bg-ink text-on-ink"}`} style={swatch ? { background: swatch.solid } : undefined}>{(profile.name.trim().charAt(0) || "?").toUpperCase()}</span>
       <p className="mb-0.5 mt-2.5 text-lg font-semibold">{profile.name.trim() || <span className="font-normal italic text-warm-gray-500">Your name</span>}</p>
       <p className="mb-3 text-sm text-warm-gray-600">{profile.headline.trim() || <span className="italic text-warm-gray-500">Your headline</span>}</p>
       {profile.availability.trim() && <span className="mb-3 inline-flex min-h-[26px] items-center gap-1.5 rounded-full bg-warm-gray-100 px-2.5 text-xs font-medium"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-ink" />{profile.availability.trim()}</span>}

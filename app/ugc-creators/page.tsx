@@ -83,7 +83,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
             : <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-4">{creators.map(({ profile, slug }) => {
               const platform = creatorPlatforms(profile)[0];
               const niche = nicheList(profile.niches)[0];
-              const swatch = brandSwatch(slug);
+              const swatch = brandSwatch(profile.name);
               return <li key={slug}><a href={`/ugc-creators/${slug}`} className="group flex h-full flex-col overflow-hidden rounded-[12px] border border-field-line bg-surface [overflow-wrap:anywhere] hover:border-field-line-strong">
                 <div aria-hidden="true" style={{ "--tint": swatch.tint, "--tint-dark": swatch.tintDark } as CSSProperties} className="relative h-20 bg-[var(--tint)] dark:bg-[var(--tint-dark)]">
                   <span className="absolute -bottom-6 left-[18px] flex size-[52px] items-center justify-center rounded-[10px] border-[3px] border-surface text-[15px] font-bold text-white" style={{ background: swatch.solid }}>{creatorInitials(profile.name)}</span>

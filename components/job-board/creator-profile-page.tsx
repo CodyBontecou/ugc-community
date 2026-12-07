@@ -6,6 +6,8 @@ import type { ReportTarget } from "@/lib/job-board/space-report-reasons";
 import { CustomSpaceFrame } from "./custom-space-frame";
 import { ReportSpace } from "./report-space";
 import { creatorInitials, creatorLinks, firstName, nicheList } from "./creator-display";
+import { brandSwatch } from "@/lib/job-board/showcase-display";
+import type { CSSProperties } from "react";
 
 const label = "mb-2.5 text-sm font-medium text-warm-gray-600";
 
@@ -28,11 +30,12 @@ export function CreatorProfilePage({ profile, space, reportTarget, contact, eyeb
   const first = firstName(profile.name);
   const links = creatorLinks(profile);
   const niches = nicheList(profile.niches);
+  const swatch = brandSwatch(profile.name);
   return <>
-    <div aria-hidden="true" className="h-28 rounded-[12px] bg-warm-gray-100 sm:h-40" />
+    <div aria-hidden="true" style={{ "--tint": swatch.tint, "--tint-dark": swatch.tintDark } as CSSProperties} className="h-28 rounded-[12px] bg-[var(--tint)] dark:bg-[var(--tint-dark)] sm:h-40" />
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
       <div className="min-w-0 [overflow-wrap:anywhere] sm:pl-6">
-        <div aria-hidden="true" className="-mt-11 flex size-[88px] items-center justify-center rounded-full border-[5px] border-warm-white bg-ink text-[28px] font-semibold text-on-ink sm:-mt-14 sm:size-28 sm:text-4xl">{creatorInitials(profile.name)}</div>
+        <div aria-hidden="true" className="-mt-11 flex size-[88px] items-center justify-center rounded-[18px] border-[5px] border-warm-white text-[28px] font-bold text-white sm:-mt-14 sm:size-28 sm:text-4xl" style={{ background: swatch.solid }}>{creatorInitials(profile.name)}</div>
         <p className="mb-1.5 mt-4 text-sm text-warm-gray-600">{eyebrowText}</p>
         <h1 className="mb-2 text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] tracking-[-0.045em]">{profile.name}</h1>
         <p className="mb-5 max-w-[620px] text-lg leading-snug text-warm-gray-700">{profile.headline}</p>
