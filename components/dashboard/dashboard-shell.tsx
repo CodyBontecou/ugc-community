@@ -4,6 +4,9 @@ import { RoleSwitch } from "@/components/dashboard/role-choice";
 import { ApplicationHistory } from "@/components/job-board/application-history";
 import type { ApplicationHistoryEntry } from "@/lib/job-board/application-history";
 import type { CreatorProfile } from "@/lib/job-board/profiles";
+import type { CreatorCollab } from "@/lib/job-board/collabs";
+import { hasRates } from "@/lib/job-board/rates";
+import { StandOut } from "@/components/community/stand-out";
 import { brandSwatch } from "@/lib/job-board/showcase-display";
 import type { CSSProperties } from "react";
 
@@ -14,12 +17,15 @@ export const dashSecondary = "inline-flex h-10 items-center justify-center gap-2
 export const dashPrimary = "primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold";
 
 /** The creator side of /dashboard: quick-apply profile and application history. */
-export function DashboardShell({ userName, profile, applications }: {
+export function DashboardShell({ userName, profile, applications, community }: {
   userName: string;
   /** undefined: couldn't load; null: none saved yet. */
   profile: DashboardProfile | null | undefined;
   applications: ApplicationHistoryEntry[] | null;
+  /** Portfolio size and verified-work requests; undefined when they couldn't load. */
+  community?: { videos: number; collabs: CreatorCollab[] };
 }) {
+  const collabsByApplication = community ? Object.fromEntries(community.collabs.map(collab => [collab.applicationId, collab])) : undefined;
   const firstName = userName.trim().split(/\s+/)[0] || "there";
   const fresh = profile === null && applications !== null && applications.length === 0;
   return (
@@ -32,10 +38,12 @@ export function DashboardShell({ userName, profile, applications }: {
         {!fresh && <Link href="/jobs" className={dashPrimary}><Search size={16} aria-hidden="true" />Browse jobs</Link>}
       </div>
 
+      {!fresh && profile && community && <StandOut searchable={profile.searchable} videos={community.videos} hasRates={hasRates(profile.profile.rates)}
+        verified={community.collabs.filter(collab => collab.status === "confirmed").length} />}
       {fresh ? <GetReady /> : (
         <div className="flex flex-wrap items-start gap-6">
           <ProfileCard profile={profile} initial={firstName.charAt(0).toUpperCase()} />
-          <div className="min-w-0 flex-[999_1_560px]"><ApplicationHistory applications={applications} /></div>
+          <div className="min-w-0 flex-[999_1_560px]"><ApplicationHistory applications={applications} collabs={collabsByApplication} /></div>
         </div>
       )}
 

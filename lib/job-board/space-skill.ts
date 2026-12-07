@@ -50,13 +50,13 @@ The space runs inside a sandboxed iframe: it is its own HTML document, so \`vw\`
 
 ## Images
 
-The creator uploads images on ugc.community (PNG, JPEG, GIF or WebP, up to 5 MB each, 30 in all; location data is stripped). Refer to them by file name with \`upload:\`, and ugc.community swaps in the real address when the creator saves:
+New image uploads are paused on ugc.community, so don't ask the creator to upload images. Images they uploaded before still work: refer to them by file name with \`upload:\`, and ugc.community swaps in the real address when the creator saves:
 
 \`\`\`html
 <img src="upload:portrait.jpg" alt="Sam filming a skincare routine">
 \`\`\`
 
-It works in CSS too: \`background-image: url(upload:texture.png)\`. Names match case-insensitively. Tell the creator exactly which files to upload under which names; if a name has no matching upload when they save, the editor tells them. Addresses the editor inserts look like \`/space-media/<id>.jpg\`: keep those as they are. Always write useful \`alt\` text.
+It works in CSS too: \`background-image: url(upload:texture.png)\`. Names match case-insensitively. Use only names the creator says they already uploaded; if a name has no matching upload when they save, the editor tells them. Otherwise design without photos, or with video cards (see Videos). Addresses the editor inserts look like \`/space-media/<id>.jpg\`: keep those as they are. Always write useful \`alt\` text.
 
 ## Videos
 

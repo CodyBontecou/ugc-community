@@ -8,6 +8,7 @@ import { firstName } from "@/components/job-board/creator-display";
 import { boardBindings } from "@/lib/job-board/access";
 import { profileCalendar } from "@/lib/job-board/availability-links";
 import { publicCreator } from "@/lib/job-board/profiles";
+import { profileCommunity } from "@/lib/job-board/profile-community";
 import { visibleCreatorSpace } from "@/lib/job-board/spaces";
 import { creatorProfileData } from "@/lib/seo/creator-profile";
 import { jsonLd } from "@/lib/seo/job-posting";
@@ -34,14 +35,15 @@ export default async function CreatorPage({ params }: { params: Promise<{ slug: 
   const creator = await loadCreator((await params).slug);
   if (!creator) notFound();
   const db = (await boardBindings()).JOB_BOARD;
-  const [space, calendar] = await Promise.all([visibleCreatorSpace(db, creator.userId), profileCalendar(db, creator.userId)]);
+  const [space, calendar, community] = await Promise.all([visibleCreatorSpace(db, creator.userId), profileCalendar(db, creator.userId), profileCommunity(db, creator.userId, creator.profile, "public")]);
   const first = firstName(creator.profile.name);
   return <RailPage><main className="pt-2">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(creatorProfileData(creator.profile, creator.slug, creator.updatedAt)) }} />
     <a href="/ugc-creators" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />All UGC creators</a>
-    <CreatorProfilePage calendar={calendar} profile={creator.profile} space={space} reportTarget={{ source: "public", id: creator.slug }} contact={<>
+    <CreatorProfilePage calendar={calendar} profile={creator.profile} community={community} space={space} reportTarget={{ source: "public", id: creator.slug }} contact={<>
       <p className="text-[15px] text-warm-gray-600">Post your brief for free. Once it’s reviewed and live, {first} and other creators can find it on the job board and apply.</p>
       <a href="/post-job" className="primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold">Post a free job</a>
+      <a href={`/ugc-creators/${creator.slug}/kit`} className="inline-flex h-11 items-center justify-center rounded-[8px] border border-field-line bg-surface px-[18px] text-[15px] font-semibold text-warm-gray-900 hover:bg-peach-100">Media kit</a>
     </>} />
   </main></RailPage>;
 }

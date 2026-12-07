@@ -6,6 +6,7 @@ import type { ReportTarget } from "@/lib/job-board/space-report-reasons";
 import { CustomSpaceFrame } from "./custom-space-frame";
 import { ReportSpace } from "./report-space";
 import { creatorInitials, creatorLinks, firstName, nicheList } from "./creator-display";
+import { CommunityBadges, CommunityMain, RatesCard, type ProfileCommunity } from "@/components/community/profile-sections";
 import { brandSwatch } from "@/lib/job-board/showcase-display";
 import type { CSSProperties } from "react";
 
@@ -18,7 +19,7 @@ const label = "mb-2.5 text-sm font-medium text-warm-gray-600";
  * reader can do next depends on how they got here. Smaller places (editor preview, application form,
  * admin) keep the compact CreatorProfileView card.
  */
-export function CreatorProfilePage({ profile, space, reportTarget, contact, eyebrowText = "UGC creator", calendar }: {
+export function CreatorProfilePage({ profile, space, reportTarget, contact, eyebrowText = "UGC creator", calendar, community, lead }: {
   profile: CreatorProfile;
   space?: PublicSpace | null;
   reportTarget?: ReportTarget;
@@ -26,6 +27,10 @@ export function CreatorProfilePage({ profile, space, reportTarget, contact, eyeb
   eyebrowText?: string;
   /** Their shared calendar: the next-opening chip and where it lives. */
   calendar?: { chip: string | null; href: string } | null;
+  /** Portfolio, verified work and rates; each part shows only when it has something. */
+  community?: ProfileCommunity;
+  /** Shown above About (the applicant page puts the creator's message here). */
+  lead?: ReactNode;
 }) {
   const first = firstName(profile.name);
   const links = creatorLinks(profile);
@@ -39,10 +44,13 @@ export function CreatorProfilePage({ profile, space, reportTarget, contact, eyeb
         <p className="mb-1.5 mt-4 text-sm text-warm-gray-600">{eyebrowText}</p>
         <h1 className="mb-2 text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] tracking-[-0.045em]">{profile.name}</h1>
         <p className="mb-5 max-w-[620px] text-lg leading-snug text-warm-gray-700">{profile.headline}</p>
+        {community && <CommunityBadges community={community} />}
         {(links.length > 0 || profile.location) && <ul aria-label="Links and location" className="mb-10 flex flex-wrap gap-2">
           {links.map(link => <li key={link.label}><a href={link.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-field-line bg-surface px-3 text-sm font-medium text-warm-gray-900 hover:bg-peach-100">{link.label}<ArrowUpRight size={14} aria-hidden="true" className="text-warm-gray-500" /></a></li>)}
           {profile.location && <li className="inline-flex h-9 items-center rounded-[8px] bg-peach-100 px-3 text-sm text-warm-gray-700">{profile.location}</li>}
         </ul>}
+        {lead}
+        {community && <CommunityMain community={community} name={profile.name} first={first} />}
         {profile.bio && <section className="mb-10"><h2 className={label}>About</h2><p className="max-w-[680px] whitespace-pre-line text-[17px] leading-relaxed text-warm-gray-800">{profile.bio}</p></section>}
         {space && <section className="min-w-0"><h2 className={label}>{first}’s space</h2><CustomSpaceFrame title={`${profile.name}’s space`} html={space.html} css={space.css} videos={space.videos} />{reportTarget && <div className="mt-2"><ReportSpace target={reportTarget} name={first} /></div>}</section>}
       </div>
@@ -56,11 +64,12 @@ export function CreatorProfilePage({ profile, space, reportTarget, contact, eyeb
           <h2 className="text-[22px] tracking-[-0.02em]">Work with {first}</h2>
           {contact}
         </div>
+        {community && <RatesCard community={community} />}
         {niches.length > 0 && <div className="rounded-[12px] border border-field-line bg-warm-white p-5">
           <h2 className={label}>Good fit for</h2>
           <ul className="flex flex-wrap gap-1.5">{niches.map((niche, index) => <li key={`${niche}-${index}`} className="rounded-full bg-peach-100 px-2.5 py-1 text-[13px] capitalize text-warm-gray-800">{niche}</li>)}</ul>
         </div>}
-        <p className="px-1 text-xs text-warm-gray-600">Profile written by the creator. ugc.community doesn’t verify follower counts or past work.</p>
+        <p className="px-1 text-xs text-warm-gray-600">Profile written by the creator. ugc.community doesn’t verify follower counts{community?.collabs.length ? "; only jobs marked verified were confirmed by the brand." : " or past work."}</p>
       </aside>
     </div>
   </>;

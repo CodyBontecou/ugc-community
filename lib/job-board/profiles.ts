@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { safeLink } from "./model";
+import { RATE_VISIBILITY, ratesInputSchema, ratesSchema } from "./rates";
+import { ApplicationError } from "./applications";
 const short = (max: number) => z.string().trim().max(max);
 const link = short(2000).refine(value => !value || Boolean(safeLink(value)), "Use a full HTTP or HTTPS link");
 export const creatorProfileSchema = z.object({
@@ -9,6 +11,8 @@ export const creatorProfileSchema = z.object({
   bio: short(2000).min(20, "Tell brands a little about your work (at least 20 characters)"),
   location: short(160), niches: short(300), availability: short(300),
   instagram: link, tiktok: link, youtube: link, portfolio: link,
+  // Starting rates (lib/job-board/rates.ts). Saved from the portfolio page; the profile editor leaves them as they are.
+  rates: ratesSchema.optional(), ratesVisibility: z.enum(RATE_VISIBILITY).optional(),
 }).refine(value => Boolean(value.instagram || value.tiktok || value.youtube || value.portfolio), "Add at least one social or portfolio link");
 export type CreatorProfile = z.infer<typeof creatorProfileSchema>;
 export function generateProfile(input: { name: string; brief: string; niches: string; location: string }): Pick<CreatorProfile, "headline" | "bio"> {
@@ -38,6 +42,10 @@ export async function saveCreatorProfile(db: D1Database, userId: string, input: 
   const profile = creatorProfileSchema.parse(input);
   const { searchable } = searchableInput.parse(input);
   const now = new Date().toISOString();
+  if (profile.rates === undefined) {
+    const previous = await getCreatorProfile(db, userId);
+    if (previous?.profile.rates) { profile.rates = previous.profile.rates; profile.ratesVisibility = previous.profile.ratesVisibility; }
+  }
   await db.prepare(`INSERT INTO board_creator_profiles (user_id, share_id, profile_json, updated_at) VALUES (?, ?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET profile_json=excluded.profile_json, updated_at=excluded.updated_at`)
     .bind(userId, crypto.randomUUID(), JSON.stringify(profile), now).run();
@@ -62,7 +70,25 @@ export async function publicCreator(db: D1Database, slug: string) {
 }
 
 export async function listPublicCreators(db: D1Database, limit = 500) {
-  const rows = await db.prepare(`SELECT p.profile_json, p.public_slug, p.updated_at ${PUBLIC_CREATOR} ORDER BY p.updated_at DESC LIMIT ?`).bind(limit)
-    .all<{ profile_json: string; public_slug: string; updated_at: string }>();
-  return rows.results.map(row => ({ profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), slug: row.public_slug, updatedAt: row.updated_at }));
+  const rows = await db.prepare(`SELECT p.user_id, p.profile_json, p.public_slug, p.updated_at ${PUBLIC_CREATOR} ORDER BY p.updated_at DESC LIMIT ?`).bind(limit)
+    .all<{ user_id: string; profile_json: string; public_slug: string; updated_at: string }>();
+  return rows.results.map(row => ({ profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), slug: row.public_slug, updatedAt: row.updated_at, userId: row.user_id }));
+}
+
+/** Saves the creator's rates and who sees them into their saved profile. Applications already sent keep theirs. */
+export async function saveCreatorRates(db: D1Database, userId: string, input: unknown) {
+  const { rates, visibility } = ratesInputSchema.parse(input);
+  const saved = await getCreatorProfile(db, userId);
+  if (!saved) throw new ApplicationError("Save your creator profile before adding rates", 409);
+  const profile = { ...saved.profile, rates, ratesVisibility: visibility };
+  await db.prepare("UPDATE board_creator_profiles SET profile_json=?, updated_at=? WHERE user_id=?").bind(JSON.stringify(profile), new Date().toISOString(), userId).run();
+  return { rates, visibility };
+}
+
+/** The rates a reader may see: public ones on public pages; on an application, unless the creator hid them. */
+export function visibleRates(profile: CreatorProfile, context: "public" | "application") {
+  const visibility = profile.ratesVisibility ?? "applications";
+  if (visibility === "hidden") return null;
+  if (context === "public" && visibility !== "public") return null;
+  return profile.rates ?? null;
 }

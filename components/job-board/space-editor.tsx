@@ -6,8 +6,6 @@ import type { SpaceUpload } from "@/lib/job-board/space-media";
 import { VIDEO_PLATFORMS, parseVideoUrl } from "@/lib/job-board/space-video";
 import { CustomSpaceFrame } from "./custom-space-frame";
 
-/** Mirrors MEDIA_LIMITS.maxUploads in lib/job-board/space-media.ts, which is server-only. */
-const MEDIA_MAX_UPLOADS = 30;
 const SITE = (process.env.NEXT_PUBLIC_APP_URL || "https://ugc.community").replace(/\/$/, "");
 export const SKILL_PATH = "/skills/ugc-profile-space/SKILL.md";
 const INSTALL = `mkdir -p ~/.claude/skills/ugc-profile-space && curl -fsSL ${SITE}${SKILL_PATH} -o ~/.claude/skills/ugc-profile-space/SKILL.md`;
@@ -19,7 +17,7 @@ const INSTALL = `mkdir -p ~/.claude/skills/ugc-profile-space && curl -fsSL ${SIT
 export function SpaceEditor({ initial, initialUploads, name }: { initial: CreatorSpace | null; initialUploads: SpaceUpload[]; name: string }) {
   const [saved, setSaved] = useState(initial);
   const [uploads, setUploads] = useState(initialUploads);
-  const [uploading, setUploading] = useState(""), [videoUrl, setVideoUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
   const code = useRef<HTMLTextAreaElement>(null);
   const [html, setHtml] = useState(initial?.html ?? SPACE_STARTER.html);
   const [css, setCss] = useState(initial?.css ?? SPACE_STARTER.css);
@@ -70,23 +68,6 @@ export function SpaceEditor({ initial, initialUploads, name }: { initial: Creato
     const at = tab === "html" && area ? area.selectionStart : html.length;
     setHtml(current => `${current.slice(0, at)}${at && current[at - 1] !== "\n" ? "\n" : ""}${snippet}\n${current.slice(at)}`);
     setTab("html");
-  }
-  async function uploadImages(event: ChangeEvent<HTMLInputElement>) {
-    const files = [...(event.target.files ?? [])];
-    event.target.value = "";
-    setError(""); setNotice("");
-    for (const file of files) {
-      setUploading(`Uploading ${file.name}…`);
-      const form = new FormData();
-      form.append("file", file);
-      try {
-        const response = await fetch("/api/job-board/space/images", { method: "POST", body: form });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || `Could not upload ${file.name}`);
-        setUploads(result.uploads);
-      } catch (error) { setError(error instanceof Error ? error.message : `Could not upload ${file.name}`); break; }
-    }
-    setUploading("");
   }
   async function deleteImage(upload: SpaceUpload) {
     setError("");
@@ -141,15 +122,14 @@ export function SpaceEditor({ initial, initialUploads, name }: { initial: Creato
         <label className="sr-only" htmlFor="space-code">{tab === "html" ? "HTML for your space" : "CSS for your space"}</label>
         <textarea ref={code} id="space-code" spellCheck={false} value={tab === "html" ? html : css} onChange={e => (tab === "html" ? setHtml : setCss)(e.target.value)}
           className="block h-96 w-full resize-y bg-[#1A1614] px-5 py-4 font-mono text-sm leading-relaxed text-[#FFE8E3] focus:outline-none" />
-        <p className="border-t border-[#453D37] px-5 py-3 text-xs leading-relaxed text-[#D4CBC4]"><strong className="text-white">HTML and CSS only.</strong> Scripts, forms, buttons and embeds are removed, and nothing loads from other sites: upload your images below and use them by name. Links open in a new tab. Your space grows to fit its content and is as wide as your profile, from phone width up to {SPACE_LIMITS.maxWidth}px.</p>
+        <p className="border-t border-[#453D37] px-5 py-3 text-xs leading-relaxed text-[#D4CBC4]"><strong className="text-white">HTML and CSS only.</strong> Scripts, forms, buttons and embeds are removed, and nothing loads from other sites. Image uploads are paused; images you uploaded before still work by name. Links open in a new tab. Your space grows to fit its content and is as wide as your profile, from phone width up to {SPACE_LIMITS.maxWidth}px.</p>
       </div>
 
       <div className="space-y-3 rounded-[22px] border border-peach-200 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-semibold text-warm-gray-900">Images <span className="font-normal text-warm-gray-600">· {uploads.length} of {MEDIA_MAX_UPLOADS}</span></p>
-          <label className={fileButton}>{uploading || "Upload images"}<input type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp" disabled={Boolean(uploading)} className="sr-only" onChange={uploadImages} /></label>
-        </div>
-        <p className="text-sm text-warm-gray-600">PNG, JPEG, GIF or WebP, up to 5 MB each. Location data is removed from photos. In your code, use the inserted tag, or <code className="rounded bg-warm-gray-100 px-1">upload:file-name.jpg</code> as the image address.</p>
+        <p className="font-semibold text-warm-gray-900">Images {uploads.length > 0 && <span className="font-normal text-warm-gray-600">· {uploads.length}</span>}</p>
+        <p className="text-sm text-warm-gray-600">{uploads.length > 0
+          ? <>New image uploads are paused. Images you uploaded before still work: use the inserted tag, or <code className="rounded bg-warm-gray-100 px-1">upload:file-name.jpg</code> as the image address.</>
+          : "Image uploads are paused for now. Add a video card below to show your work."}</p>
         {uploads.length > 0 && <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">{uploads.map(upload => <li key={upload.id} className="overflow-hidden rounded-2xl border border-peach-200">
           {/* eslint-disable-next-line @next/next/no-img-element -- our own uploaded file, already sized and stripped */}
           <img src={`/space-media/${upload.file}`} alt={upload.originalName} className="aspect-[4/3] w-full bg-warm-gray-100 object-cover" />
