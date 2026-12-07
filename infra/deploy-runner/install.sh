@@ -34,6 +34,9 @@ cat > "$PLIST" <<EOF
   <key>ProgramArguments</key><array><string>$DEST/supervisor.sh</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
+  <!-- The qemu VM inherits this job's priority (see supervisor.sh); at
+       background priority macOS keeps it on the efficiency cores. -->
+  <key>ProcessType</key><string>Interactive</string>
   <key>ThrottleInterval</key><integer>30</integer>
   <key>ExitTimeOut</key><integer>40</integer>
   <key>StandardOutPath</key><string>$LOG</string>
