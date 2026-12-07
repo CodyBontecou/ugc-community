@@ -111,7 +111,7 @@ function Strip({ pool, label, bottom }: { pool: RailPool; label: string; bottom?
       </a>
       : <a href={item.href} tabIndex={hidden ? -1 : undefined} className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-dashed border-field-line-strong px-3 text-[13px] font-medium text-warm-gray-600">{PLUS}{item.name}</a>}
   </li>; });
-  return <nav aria-label={label} className={`fixed inset-x-0 z-30 overflow-hidden bg-warm-white/95 backdrop-blur-sm lg:hidden ${bottom ? "bottom-0 pb-[env(safe-area-inset-bottom)]" : "top-0"}`}>
+  return <nav aria-label={label} className={`fixed inset-x-0 z-30 overflow-hidden bg-warm-white/95 backdrop-blur-sm lg:hidden ${bottom ? "bottom-0 pb-[env(safe-area-inset-bottom)]" : "top-0 pt-[env(safe-area-inset-top)]"}`}>
     <ul data-rail-strip className={`flex w-max gap-2 p-2 hover:[animation-play-state:paused] motion-reduce:animate-none ${bottom ? "animate-[rail-marquee-reverse_linear_infinite]" : "animate-[rail-marquee_linear_infinite]"}`} style={duration}>{chips()}{chips(true)}</ul>
   </nav>;
 }
