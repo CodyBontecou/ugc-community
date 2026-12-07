@@ -7,9 +7,10 @@ import { reviewJob, submitDirectJob, type ReviewInput } from "./store";
 import { listBoardJobs, boardFilterSnapshot } from "./search";
 import { applyAgentDecision } from "./agent-review";
 import { applyJobBoardMigrations } from "./test-migrations";
+import { featuredJobs } from "./showcase";
 import {
   activeFeaturedCount, createFeaturedCheckout, currentFeaturedPrice, featurableJob, FeatureUnavailable, FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS,
-  FEATURED_STEP_CENTS, featuredPriceCents, featuredQuote, featuredSpotPrices, priceLabel, recordFeaturedPayment,
+  FEATURED_STEP_CENTS, featuredPriceCents, markAddedSpotsRefunded, featuredQuote, featuredSpotPrices, priceLabel, recordFeaturedPayment,
   refundRejectedFeatured, verifyStripeSignature, type CheckoutSession,
 } from "./featured";
 
@@ -258,4 +259,60 @@ test("checkout for several spots names the count and charges the total", async (
   assert.equal(sent?.get("metadata[spots]"), "3");
   assert.equal(sent?.get("line_items[0][price_data][unit_amount]"), "34800");
   assert.match(sent?.get("line_items[0][price_data][product_data][name]") || "", /3 spots/);
+});
+
+test("a live featured listing can add spots; each purchase holds its own 14 days", async () => {
+  const id = await submit("adder");
+  await assert.rejects(featurableJob(db, id, "adder", undefined, "add"), /live featured/, "not featured yet");
+  await recordFeaturedPayment(db, paid(id));
+  await assert.rejects(featurableJob(db, id, "adder", undefined, "add"), /once the listing is live/, "paid but still in review");
+  await review(id, "publish");
+  await assert.rejects(featurableJob(db, id, "adder"), /already featured/, "a second first feature is still refused");
+  assert.equal((await featurableJob(db, id, "adder", undefined, "add")).id, id);
+  await assert.rejects(featurableJob(db, id, "someone-else", undefined, "add"), /not found/);
+
+  const before = await activeFeaturedCount(db);
+  const add: CheckoutSession = { ...paid(id, `cs_add_${id}`, `pi_add_${id}`), amount_total: 34800, metadata: { kind: "featured_listing", job_id: id, mode: "add", spots: "2" } };
+  const result = await recordFeaturedPayment(db, add);
+  assert.ok(result.handled && result.refund === null, "kept");
+  await recordFeaturedPayment(db, add); // Stripe retry: no second row
+  assert.equal(await activeFeaturedCount(db), before + 2);
+  const first = await row(id);
+  assert.ok(first?.featured_until, "first feature unchanged");
+  const extra = await db.prepare("SELECT spots, until FROM board_featured_spots WHERE job_id=?").bind(id).all<{ spots: number; until: string }>();
+  assert.equal(extra.results.length, 1);
+  assert.equal(extra.results[0].spots, 2);
+  assert.ok(Math.abs((Date.parse(extra.results[0].until) - Date.now()) / 86400_000 - FEATURED_DAYS) < 0.01, "14 days from payment");
+
+  // The rail shows 3 cards (1 + 2) now, and 2 once the first feature ends while the extra spots still run.
+  const now = new Date().toISOString();
+  assert.equal((await featuredJobs(db, 50, now)).find(job => job.id === id)?.featured_spots, 3);
+  const later = new Date(Date.parse(first!.featured_until!) + 60_000).toISOString();
+  if (later < extra.results[0].until) assert.equal((await featuredJobs(db, 50, later)).find(job => job.id === id)?.featured_spots, 2);
+  const afterAll = new Date(Date.parse(extra.results[0].until) + 60_000).toISOString();
+  assert.equal((await featuredJobs(db, 50, afterAll)).find(job => job.id === id), undefined);
+});
+
+test("extra spots paid for a listing that closed meanwhile are refunded and stop counting", async () => {
+  const id = await submit("closer");
+  await recordFeaturedPayment(db, paid(id));
+  await review(id, "publish");
+  await db.prepare("UPDATE board_jobs SET closing_at=? WHERE id=?").bind(new Date(Date.now() - 1000).toISOString(), id).run();
+  const before = await activeFeaturedCount(db);
+  const add: CheckoutSession = { ...paid(id, `cs_add_${id}`, `pi_add_${id}`), metadata: { kind: "featured_listing", job_id: id, mode: "add", spots: "1" } };
+  const result = await recordFeaturedPayment(db, add);
+  assert.ok(result.handled && result.refund === `pi_add_${id}`);
+  assert.ok(result.handled && "added" in result && result.added === `cs_add_${id}`);
+  await markAddedSpotsRefunded(db, `cs_add_${id}`);
+  assert.equal(await activeFeaturedCount(db), before, "a refunded extra spot no longer holds a place");
+  assert.equal((await row(id))?.featured_refunded_at, null, "the first feature is not refunded");
+});
+
+test("add-spot checkout is labelled, carries the mode and returns to the added note", async () => {
+  let sent: URLSearchParams | undefined;
+  const fetcher = (async (_url: string, init?: RequestInit) => { sent = init?.body as URLSearchParams; return Response.json({ id: "cs_y", url: "https://checkout.stripe.com/y" }); }) as typeof fetch;
+  await createFeaturedCheckout("sk_test_x", { job: { id: "job-y", title: "T", company: "C", status: "published", submitter_user_id: "u", closing_at: null, featured_paid_at: "x", featured_refunded_at: null }, email: "b@example.com", origin: "https://ugc.community", priceCents: 12400, spots: 1, mode: "add" }, fetcher);
+  assert.equal(sent?.get("metadata[mode]"), "add");
+  assert.match(sent?.get("line_items[0][price_data][product_data][name]") || "", /1 more featured spot/);
+  assert.match(sent?.get("success_url") || "", /featured=added/);
 });
