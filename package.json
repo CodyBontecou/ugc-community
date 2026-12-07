@@ -35,6 +35,8 @@
     "db:jobs:clarification-report": "wrangler d1 execute JOB_BOARD --remote --file scripts/clarification-report.sql",
     "db:jobs:decision-report": "wrangler d1 execute JOB_BOARD --remote --file scripts/decision-shadow-report.sql",
     "jobs:review": "tsx scripts/review-job-board.ts",
+    "live": "node scripts/live/main.mjs --watch",
+    "test:live": "node --test scripts/live/core.test.mjs",
     "test:analytics": "node --import tsx --experimental-test-module-mocks --test lib/analytics/*.test.ts",
     "test:experiments": "node --import tsx --experimental-test-module-mocks --test lib/experiments/*.test.ts",
     "test:agent-content": "node --import tsx --test lib/agent-content/*.test.ts",

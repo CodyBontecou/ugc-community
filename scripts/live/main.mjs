@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+/**
+ * ugc live: ugc.community's analytics, postings and applications, live. Read-only: it only SELECTs from prod D1.
+ *
+ *   node scripts/live/main.mjs              print it once
+ *   node scripts/live/main.mjs --json       the snapshot as JSON (for scripts and scripts/live/ugc.lua)
+ *   node scripts/live/main.mjs --watch [s]  interactive full-screen view, re-read every s seconds (default 15)
+ *
+ * In the view: ↑/↓ (j/k) select, ⏎/space/click open or close a row's details, ←/→ close/open, Tab or 1–5 jump to a
+ * section, o opens the row on the site (a: in admin) on the device running Rex, r re-reads, c clears changes, q quits.
+ * Rex: scripts/live/ugc.lua adds "ugc: Live" (this view in a tab) and "ugc: Postings…" to the palette.
+ */
+import { execFile } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  apply, buildSnapshot, dropSeen, initialState, markSeen, parseInput, queries, render, sectionStarts, tabStatus,
+  trackChanges, urlFor, viewLines,
+} from "./core.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const WRANGLER = join(ROOT, "node_modules/.bin/wrangler");
+
+function run(cmd, args, timeout) {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { cwd: ROOT, timeout, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (err) reject(new Error((stderr || stdout || err.message).trim().split("\n").filter(Boolean).slice(-2).join(" ")));
+      else resolve(stdout);
+    });
+  });
+}
+
+/** One wrangler call for every query (~1.5 s from the mini, measured 2026-12-07). */
+export async function readSnapshot(now = new Date()) {
+  const started = Date.now();
+  const out = await run(WRANGLER, ["d1", "execute", "ugc-job-board", "--remote", "--json", "--command", queries(now).join(";\n")], 45_000);
+  const results = JSON.parse(out.slice(out.indexOf("[")));
+  const snap = buildSnapshot(results.map(r => r.results ?? []), now);
+  snap.readMs = Date.now() - started;
+  return snap;
+}
+
+function openUrl(url) {
+  // In Rex, `rex open` opens it on the device whose app shows the tab (MacBook, phone); elsewhere, on this Mac.
+  const viaRex = process.env.REX_BLOCK ? run("rex", ["open", url], 15_000) : Promise.reject(new Error("no rex"));
+  return viaRex.catch(() => run("/usr/bin/open", [url], 15_000));
+}
+
+async function watch(seconds) {
+  const out = process.stdout;
+  const input = process.stdin;
+  let state = initialState();
+  let snap = null;
+  let error = null;
+  let changes = [];
+  let focused = null;
+  let reading = false;
+  let layout = { rows: [], hits: [], page: 10, sections: {} };
+  let status;
+  let statusTimer;
+  const footer = `↑↓ select · ⏎/click details · tab/1–5 sections · o open · a admin · r refresh · c clear ✦ · q quit · every ${seconds}s`;
+  const say = line => {
+    status = line;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { status = undefined; draw(); }, 8000);
+    draw();
+  };
+
+  const draw = () => {
+    const width = out.columns ?? 120;
+    const height = out.rows ?? 40;
+    if (!snap) {
+      out.write(`\x1b[H\x1b[2J${error ? `couldn't read ugc.community: ${error}` : "reading ugc.community…"}`);
+      return;
+    }
+    const tail = error ? `read failed (showing ${new Date(snap.at).toLocaleTimeString()}): ${error}` : status;
+    const screen = render(snap, state, { width, height, changes, footer: `${footer} · read ${snap.readMs} ms`, status: tail });
+    state = screen.state;
+    layout = { rows: screen.rows, hits: screen.hits, page: Math.max(1, height - 6), sections: sectionStarts(snap, screen.rows) };
+    out.write(`\x1b[H${screen.lines.map(l => `${l}\x1b[K`).join("\r\n")}\x1b[J${tabStatus(snap, changes)}`);
+  };
+  const refresh = async () => {
+    if (reading) return;
+    reading = true;
+    try {
+      const next = await readSnapshot();
+      changes = trackChanges(snap, next, changes);
+      if (focused) changes = markSeen(changes);
+      snap = next;
+      error = null;
+    } catch (e) {
+      error = e.message;
+    } finally {
+      reading = false;
+    }
+    draw();
+  };
+
+  out.write("\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b[?1004h");
+  let timer;
+  await new Promise(resolve => {
+    const quit = () => {
+      clearInterval(timer);
+      out.write("\x1b]7501;state=clear\x1b\\\x1b[?1004l\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l");
+      if (input.isTTY) input.setRawMode(false);
+      input.pause();
+      resolve();
+    };
+    if (input.isTTY) {
+      input.setRawMode(true);
+      input.resume();
+      input.on("data", chunk => {
+        for (const event of parseInput(chunk.toString())) {
+          if (event.type === "focus") {
+            focused = event.in;
+            if (!event.in) changes = dropSeen(changes);
+            continue;
+          }
+          if (!snap) { if (event.key === "quit") return quit(); continue; }
+          changes = markSeen(changes);
+          const result = apply(state, event, layout);
+          state = result.state;
+          const effect = result.effect;
+          if (effect === "quit") return quit();
+          if (effect === "refresh") { say("reading…"); void refresh(); }
+          if (effect === "clear") changes = [];
+          if (effect && typeof effect === "object") {
+            const key = effect.open ?? effect.admin;
+            const url = urlFor(snap, key, Boolean(effect.admin));
+            if (!url) say("nothing to open for this row");
+            else { say(`opening ${url}`); openUrl(url).catch(e => say(`couldn't open it: ${e.message}`)); }
+          }
+        }
+        draw();
+      });
+    }
+    process.once("SIGINT", quit);
+    process.once("SIGTERM", quit);
+    out.on("resize", draw);
+    draw();
+    void refresh();
+    timer = setInterval(() => void refresh(), seconds * 1000);
+  });
+}
+
+async function main(args) {
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log("usage: node scripts/live/main.mjs [--json | --watch [seconds]]");
+    return;
+  }
+  const w = args.indexOf("--watch");
+  if (w !== -1) {
+    const seconds = args[w + 1] && !args[w + 1].startsWith("-") ? Number(args[w + 1]) : 15;
+    if (!(seconds >= 5 && seconds <= 600)) throw new Error("usage: --watch [seconds, 5-600]");
+    if (!process.stdout.isTTY) throw new Error("--watch needs a terminal");
+    return watch(seconds);
+  }
+  const snap = await readSnapshot();
+  if (args.includes("--json")) {
+    process.stdout.write(`${JSON.stringify(snap, null, 2)}\n`);
+    return;
+  }
+  const color = Boolean(process.stdout.isTTY);
+  const { header, body } = viewLines(snap, initialState(), { width: process.stdout.columns ?? 120, color });
+  console.log([header, ...body.map(l => l.text)].join("\n"));
+}
+
+main(process.argv.slice(2)).catch(e => {
+  console.error(`ugc live: ${e.message}`);
+  process.exit(1);
+});

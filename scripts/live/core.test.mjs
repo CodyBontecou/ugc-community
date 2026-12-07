@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  apply, buildSnapshot, changedKeys, cut, dayBounds, initialState, markSeen, parseInput, render, sectionStarts, sparkline,
+  tabStatus, trackChanges, urlFor, visibleWidth,
+} from "./core.mjs";
+
+const now = new Date(2026, 11, 7, 15, 0, 0); // local 15:00
+const at = (h, m = 0, dayOffset = 0) => new Date(2026, 11, 7 + dayOffset, h, m).toISOString();
+const ev = (s, name, when, extra = {}) => ({ at: when, s, n: name, p: extra.p ?? "/", src: extra.src ?? "direct", d: extra.d ?? "desktop", props: JSON.stringify(extra.props ?? {}) });
+
+function fixture() {
+  const events = [
+    ev("y1", "page_view", at(10, 0, -1)),
+    ev("y2", "page_view", at(16, 0, -1)), // after the same time yesterday: not compared
+    ev("a", "page_view", at(9), { src: "chatgpt", p: "/jobs/:id", d: "mobile" }),
+    ev("a", "job_impression", at(9, 1), { props: { jobId: "j1" }, src: "internal" }),
+    ev("a", "job_impression", at(9, 1), { props: { jobId: "j1" }, src: "internal" }),
+    ev("a", "job_brief_open", at(9, 2), { props: { jobId: "j1" }, src: "internal" }),
+    ev("a", "apply_click", at(9, 3), { props: { jobId: "j1", destination: "email" }, src: "internal", d: "mobile" }),
+    ev("a", "page_engagement", at(9, 4), { props: { seconds: 40 } }),
+    ev("b", "page_view", at(11), { src: "google" }),
+    ev("b", "email_subscribed", at(11, 1), { props: { placement: "job" } }),
+  ];
+  const jobs = [
+    { id: "j1", status: "published", company: "Acme", title: "Videos", created_at: at(8, 0, -3), updated_at: at(8, 0, -3), published_at: at(8, 0, -3), review_flags: "[]", review_notes: "", featured_until: at(0, 0, 5), pay_per_video_usd: 50 },
+    { id: "j2", status: "pending_review", company: "Beta", title: "Reels", created_at: at(12), updated_at: at(12), review_flags: '["no pay"]', review_notes: "", submitter_email: "b@x.co" },
+  ];
+  const clicks = [{ job_id: "j1", day: now.toISOString().slice(0, 10), clicks: 2 }];
+  const users = [{ id: "u1", email: "c@x.co", created_at: new Date(at(10)).getTime() }];
+  return [events, jobs, clicks, [], users];
+}
+
+test("snapshot counts today against yesterday up to the same time", () => {
+  const snap = buildSnapshot(fixture(), now);
+  assert.equal(snap.today.visitors, 2);
+  assert.equal(snap.yday.visitors, 1);
+  assert.equal(snap.today.views, 2);
+  assert.equal(snap.today.applyClicks, 1);
+  assert.equal(snap.today.subscribes, 1);
+  assert.equal(snap.today.signups, 1);
+  assert.equal(snap.today.newJobs, 1);
+  // A session keeps where it came from, not "internal" from later events.
+  assert.deepEqual(snap.sources.map(s => s.key).sort(), ["chatgpt", "google"]);
+  assert.equal(snap.hourly[9], 1);
+});
+
+test("applications, postings and review", () => {
+  const snap = buildSnapshot(fixture(), now);
+  assert.equal(snap.applications.length, 1);
+  assert.equal(snap.applications[0].job, "Acme — Videos");
+  assert.equal(snap.applications[0].source, "chatgpt");
+  assert.deepEqual(snap.postings[0].today, { impressions: 2, opens: 1, clicks: 1 });
+  assert.equal(snap.postings[0].featured, true);
+  assert.equal(snap.postings[0].clicks7d, 2);
+  assert.deepEqual(snap.review.map(j => j.id), ["j2"]);
+  assert.deepEqual(snap.review[0].review_flags, ["no pay"]);
+  const a = snap.visitors.find(v => v.id === "a");
+  assert.deepEqual(a.did, ["applied"]);
+  assert.equal(a.engaged, 40);
+  assert.ok(a.trail.some(t => t.text === "saw 2 listings"));
+});
+
+test("changes mark new rows until seen", () => {
+  const [events, jobs, clicks, apps, users] = fixture();
+  const before = buildSnapshot([events.slice(0, 2), jobs.slice(0, 1), clicks, apps, []], now);
+  const after = buildSnapshot([events, jobs, clicks, apps, users], now);
+  const changes = trackChanges(before, after, []);
+  assert.ok(changes.some(c => c.key === "review:j2"));
+  assert.ok(changes.some(c => c.key.startsWith("click:a:")));
+  assert.ok(changes.some(c => c.key === "user:u1"));
+  assert.ok(changedKeys(changes).has("job:j2"));
+  assert.equal(trackChanges(null, after, []).length, 0, "the first read isn't a change");
+  assert.ok(markSeen(changes).every(c => c.seen));
+});
+
+test("render selects, expands and lays out rows", () => {
+  const snap = buildSnapshot(fixture(), now);
+  let screen = render(snap, initialState(), { width: 100, height: 40, color: false });
+  assert.equal(screen.lines.length, 40);
+  assert.equal(screen.state.selected, "job:j2", "the first row is the posting to review");
+  const layout = { rows: screen.rows, hits: screen.hits, page: 10, sections: sectionStarts(snap, screen.rows) };
+  let { state } = apply(screen.state, { type: "key", key: "toggle" }, layout);
+  screen = render(snap, state, { width: 100, height: 40, color: false });
+  assert.ok(screen.lines.some(l => l.includes("submitted") && l.includes("b@x.co")));
+  ({ state } = apply(state, { type: "key", key: "section:visitors" }, layout));
+  assert.ok(state.selected.startsWith("visit:"));
+  ({ state } = apply(state, { type: "key", key: "next-section" }, layout));
+  assert.equal(state.selected, "user:u1");
+  const { effect } = apply({ ...state, selected: "job:j1" }, { type: "key", key: "open" }, layout);
+  assert.equal(urlFor(snap, effect.open), "https://ugc.community/jobs/j1");
+  assert.equal(urlFor(snap, "job:j2"), "https://ugc.community/dashboard/admin/jobs/j2");
+  // Every line fits.
+  assert.ok(screen.lines.every(l => visibleWidth(l) <= 100));
+});
+
+test("input parsing", () => {
+  assert.deepEqual(parseInput("j\x1b[A\r"), [{ type: "key", key: "down" }, { type: "key", key: "up" }, { type: "key", key: "toggle" }]);
+  assert.deepEqual(parseInput("\x1b[<0;5;7M"), [{ type: "click", row: 6 }]);
+  assert.deepEqual(parseInput("\x1b[<65;5;7M"), [{ type: "wheel", delta: 3 }]);
+  assert.deepEqual(parseInput("\x1b[I"), [{ type: "focus", in: true }]);
+});
+
+test("text helpers", () => {
+  assert.equal(visibleWidth("\x1b[1mab\x1b[0m"), 2);
+  assert.equal(visibleWidth(cut("\x1b[1mabcdef\x1b[0m", 4)), 4);
+  assert.equal(sparkline([0, 1, 4], 2), "·▃ ");
+  assert.equal(dayBounds(now).today.getHours(), 0);
+});
+
+test("tab status asks for review first", () => {
+  const snap = buildSnapshot(fixture(), now);
+  assert.match(tabStatus(snap, []), /state=blocked/);
+  assert.match(tabStatus({ ...snap, review: [] }, []), /state=idle/);
+});
