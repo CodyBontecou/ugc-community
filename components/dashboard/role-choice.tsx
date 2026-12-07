@@ -36,7 +36,7 @@ const OPTIONS: { role: DashboardRole; title: string; body: string; points: strin
 function CreatorArt({ initial }: { initial: string }) {
   return <div className="w-full max-w-[260px] rounded-[10px] border border-field-line bg-surface p-3.5 shadow-[0_12px_30px_-18px_rgba(122,52,18,0.4)]">
     <div className="mb-3 flex items-center gap-2.5">
-      <span className="flex size-8 items-center justify-center rounded-full sunset-fill text-[13px] font-semibold text-[#1A1614]">{initial}</span>
+      <span className="flex size-8 items-center justify-center rounded-full sunset-fill text-[13px] font-semibold text-on-ink">{initial}</span>
       <span><span className="block text-[13px] font-semibold text-warm-gray-900">Your profile</span><span className="block text-xs text-warm-gray-500">Niches · Work links</span></span>
     </div>
     <div className="grid grid-cols-3 gap-1.5"><span className="h-11 rounded-[6px] bg-[#FFE7A3]" /><span className="h-11 rounded-[6px] bg-[#FFD0B8]" /><span className="h-11 rounded-[6px] bg-[#FFC2D2]" /></div>

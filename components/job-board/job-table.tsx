@@ -29,7 +29,7 @@ export function JobTable({ jobs, sort = "", sortUrl, offset, lockAfter, lockedTo
           const featured = isFeatured(job, now), highlighted = !featured && isHighlighted(job, now), fresh = isNew(job.published_at);
           return (
             <li key={job.id} data-analytics-job-id={job.id} data-analytics-position={offset === undefined ? undefined : offset + index + 1} data-featured={featured || undefined} data-highlighted={highlighted || undefined} inert={hidden || undefined} aria-hidden={hidden || undefined} className={`border-b border-field-line ${hidden ? "pointer-events-none select-none blur-[5px]" : ""}`}>
-              <a href={`/jobs/${job.id}`} className={`group flex flex-wrap items-start gap-x-6 gap-y-2 px-4 py-4 text-warm-gray-900 transition-colors hover:bg-warm-white sm:px-5 ${featured ? "bg-gradient-to-r from-butter/25 to-transparent dark:bg-none dark:bg-butter/20" : highlighted ? "bg-butter/20 shadow-[inset_3px_0_0_var(--color-sun)]" : ""}`}>
+              <a href={`/jobs/${job.id}`} className={`group flex flex-wrap items-start gap-x-6 gap-y-2 px-4 py-4 text-warm-gray-900 transition-colors hover:bg-warm-white sm:px-5 ${featured ? "bg-butter/25 dark:bg-butter/20" : highlighted ? "bg-butter/20 shadow-[inset_3px_0_0_var(--color-sun)]" : ""}`}>
                 <span className="flex min-w-0 flex-[1_1_320px] items-start gap-3">
                 <CompanyLogo company={job.company} file={job.company_logo} size={32} className="mt-0.5" />
                 <span className="min-w-0 flex-1">

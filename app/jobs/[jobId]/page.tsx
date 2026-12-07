@@ -190,7 +190,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     <ShellFooter total={stats?.openJobs} />
   </div>
   {applyPanel && <dialog id="apply-dialog" data-backdrop-close="" aria-label={`Apply to ${job.title}`} className="m-auto w-[min(720px,calc(100vw-24px))] max-w-none rounded-[22px] bg-transparent p-0 text-warm-gray-900 backdrop:bg-[rgba(26,22,20,0.5)] backdrop:backdrop-blur-[2px] dark:backdrop:bg-black/65 max-sm:mb-0 max-sm:w-full">
-    <div className="sunset-fill rounded-[22px] p-[2px] max-sm:rounded-b-none max-sm:pb-0"><div data-analytics-job-id={job.id} className="relative max-h-[min(90vh,860px)] overflow-y-auto rounded-[20px] bg-surface p-5 pt-12 sm:p-8 sm:pt-12 max-sm:rounded-b-none">
+    <div className="bg-field-line-strong rounded-[22px] p-px max-sm:rounded-b-none max-sm:pb-0"><div data-analytics-job-id={job.id} className="relative max-h-[min(90vh,860px)] overflow-y-auto rounded-[20px] bg-surface p-5 pt-12 sm:p-8 sm:pt-12 max-sm:rounded-b-none">
       <form method="dialog" className="absolute right-2.5 top-2.5"><button aria-label="Close" className="grid size-11 place-items-center rounded-full text-warm-gray-600 hover:bg-peach-100 hover:text-warm-gray-900"><X size={20} aria-hidden="true" /></button></form>
       {applyPanel}
     </div></div>

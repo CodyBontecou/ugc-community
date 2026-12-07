@@ -32,17 +32,3 @@ export function creatorLinks(profile: CreatorProfile) {
   ];
 }
 
-// Cover washes for directory cards; dark mode keeps them deep so white initials and text stay readable.
-const COVERS = [
-  "from-butter to-apricot",
-  "from-coral to-rose",
-  "from-sun to-coral",
-  "from-blush to-butter",
-  "from-coral-dark to-sun",
-  "from-rose-soft to-coral",
-];
-export function coverFor(key: string) {
-  let hash = 0;
-  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return COVERS[hash % COVERS.length];
-}

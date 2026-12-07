@@ -1,3 +1,4 @@
+import { FormPage } from "@/components/showcase/form-page";
 import Link from "next/link";
 import { ShieldAlert, Mail } from "lucide-react";
 import type { Metadata } from "next";
@@ -17,13 +18,13 @@ export default async function AccountSuspendedPage({
   const isBanned = status === "banned";
 
   return (
-    <div className="min-h-screen bg-warm-gray-50 flex items-center justify-center px-4">
+    <FormPage><div className="flex items-center justify-center px-4 pt-10">
       <div className="max-w-md w-full text-center">
         <div className="w-20 h-20 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-6">
           <ShieldAlert size={40} className="text-red-600" />
         </div>
 
-        <h1 className="text-2xl font-[family-name:var(--font-display)] text-warm-gray-900 mb-3">
+        <h1 className="text-2xl font-bold text-warm-gray-900 mb-3">
           {isBanned ? "Account Banned" : "Account Suspended"}
         </h1>
 
@@ -47,19 +48,19 @@ export default async function AccountSuspendedPage({
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <a
             href="mailto:cody@isolated.tech"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium rounded-full primary-action"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium primary-action rounded-[8px] transition-opacity"
           >
             <Mail size={16} />
             Contact Support
           </a>
           <Link
             href="/"
-            className="inline-flex items-center justify-center px-5 py-2.5 text-sm font-medium text-warm-gray-700 bg-warm-gray-100 hover:bg-warm-gray-200 rounded-full transition-colors"
+            className="inline-flex items-center justify-center px-5 py-2.5 text-sm font-medium text-warm-gray-700 bg-warm-gray-100 hover:bg-warm-gray-200 rounded-[8px] transition-colors"
           >
             Go to Homepage
           </Link>
         </div>
       </div>
-    </div>
+    </div></FormPage>
   );
 }

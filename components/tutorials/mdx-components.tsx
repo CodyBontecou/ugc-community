@@ -120,7 +120,7 @@ export function Step({
       {/* connector line */}
       <div className="absolute left-[18px] top-10 bottom-0 w-px bg-warm-gray-200 last:hidden" />
       {/* number badge */}
-      <div className="absolute left-0 top-0 w-9 h-9 rounded-full bg-gradient-to-br from-coral to-rose flex items-center justify-center text-white text-sm font-bold shadow-sm">
+      <div className="absolute left-0 top-0 w-9 h-9 rounded-full bg-ink flex items-center justify-center text-on-ink text-sm font-bold">
         {number}
       </div>
       <h3 className="text-lg font-semibold text-warm-gray-900 mb-2 !mt-0.5 font-[family-name:var(--font-body)]">
@@ -174,7 +174,7 @@ export function Highlight({
   children: ReactNode;
 }) {
   return (
-    <div className="bg-gradient-to-br from-coral/5 to-rose/5 border border-coral/15 rounded-[8px] p-4 my-4">
+    <div className="bg-warm-gray-50 border border-field-line rounded-[8px] p-4 my-4">
       <div className="flex items-center gap-2 mb-1">
         {emoji && <span className="text-lg">{emoji}</span>}
         <span className="text-sm font-semibold text-warm-gray-900">
