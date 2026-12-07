@@ -1,4 +1,4 @@
-/** Report reasons for community content (portfolio videos, testimonials, confirmation requests). Client-safe. */
+/** Report reasons for community content (portfolio videos, testimonials, confirmation requests, profile images). Client-safe. */
 
 export const COMMUNITY_REPORT_REASONS = {
   portfolio_item: {
@@ -15,6 +15,13 @@ export const COMMUNITY_REPORT_REASONS = {
   },
   collab_request: {
     unknown_creator: "We don’t know this creator",
+    other: "Something else",
+  },
+  profile_images: {
+    not_them: "It isn’t them, or it impersonates someone",
+    unsafe: "Nudity, violence or other unsafe content",
+    offensive: "Hateful or offensive",
+    spam: "Spam or an ad",
     other: "Something else",
   },
 } as const;

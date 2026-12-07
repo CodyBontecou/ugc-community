@@ -8,7 +8,7 @@ import { reasonLabel } from "@/lib/job-board/community-reports-shared";
 import { anonymousReporterKey } from "@/lib/job-board/space-moderation";
 import { notifyAdminsOfCommunityReport } from "@/lib/job-board/space-report-email";
 
-/** Report a portfolio video, a testimonial or a confirmation request. Anyone can; counted once per reporter. */
+/** Report a portfolio video, a testimonial, a confirmation request or profile images. Anyone can; counted once per reporter. */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
   try {

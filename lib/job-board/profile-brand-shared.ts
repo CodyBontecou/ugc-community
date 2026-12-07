@@ -1,0 +1,41 @@
+/**
+ * A creator's brand kit (branding options canvas, option C): profile photo, header image and accent color.
+ * Client-safe: limits, presets and types only.
+ *
+ * Accents are presets, never free colors: each pair passes 4.5:1 as text on the light page (#FFFFFF, #FDF9F7) and on
+ * the dark one (#0A0A0A, #1A1A1A), so whatever a creator picks stays readable.
+ */
+
+export const ACCENTS = {
+  rose: { label: "Rose", light: "#B42A57", dark: "#FF8FB0" },
+  clay: { label: "Clay", light: "#A83B2D", dark: "#FF9A8B" },
+  amber: { label: "Amber", light: "#7A4B0A", dark: "#FFC65C" },
+  green: { label: "Green", light: "#1F6B4F", dark: "#6EE7B7" },
+  teal: { label: "Teal", light: "#0E6371", dark: "#67D4E4" },
+  blue: { label: "Blue", light: "#2F4FC4", dark: "#9DB2FF" },
+  violet: { label: "Violet", light: "#6B3FB8", dark: "#C4A8FF" },
+  ink: { label: "Ink", light: "#1A1614", dark: "#EDEDED" },
+} as const;
+export type AccentId = keyof typeof ACCENTS;
+export const ACCENT_IDS = Object.keys(ACCENTS) as [AccentId, ...AccentId[]];
+export const isAccent = (value: unknown): value is AccentId => typeof value === "string" && value in ACCENTS;
+
+export type ProfileImageKind = "photo" | "header";
+/** The editor crops and scales before uploading; the server only enforces bytes. */
+export const PROFILE_IMAGE = {
+  photo: { width: 512, height: 512, maxBytes: 2 * 1024 * 1024, label: "Profile photo" },
+  header: { width: 1500, height: 500, maxBytes: 3 * 1024 * 1024, label: "Header image" },
+} as const satisfies Record<ProfileImageKind, { width: number; height: number; maxBytes: number; label: string }>;
+
+/** What a public page shows: image URLs (null when unset or hidden by moderation) and the accent. */
+export interface PublicBrand { photo: string | null; header: string | null; accent: AccentId | null }
+/** What the owner sees in the editor: also whether an image was hidden after a report. */
+export interface OwnBrand extends PublicBrand { photoHidden: boolean; headerHidden: boolean }
+
+export const NO_BRAND: PublicBrand = { photo: null, header: null, accent: null };
+
+/** CSS custom properties a profile wrapper sets so children can use the accent (see accentVars users). */
+export function accentVars(accent: AccentId | null): Record<string, string> | undefined {
+  if (!accent) return undefined;
+  return { "--accent": ACCENTS[accent].light, "--accent-dark": ACCENTS[accent].dark };
+}

@@ -4,17 +4,18 @@ import { CustomSpaceFrame } from "./custom-space-frame";
 import type { PublicSpace } from "@/lib/job-board/spaces";
 import type { ReportTarget } from "@/lib/job-board/space-report-reasons";
 import { ReportSpace } from "./report-space";
-import { creatorInitials as initials } from "./creator-display";
+import { accentVars, type PublicBrand } from "@/lib/job-board/profile-brand-shared";
+import { CreatorAvatar, CreatorCover } from "./creator-identity";
 
 /** The profile card, and under it the creator's own HTML/CSS space when they have one switched on. */
-export function CreatorProfileView({ profile, headingLevel = 2, space, reportTarget }: { profile: CreatorProfile; headingLevel?: 1 | 2; space?: PublicSpace | null; reportTarget?: ReportTarget }) {
+export function CreatorProfileView({ profile, headingLevel = 2, space, reportTarget, brand }: { profile: CreatorProfile; headingLevel?: 1 | 2; space?: PublicSpace | null; reportTarget?: ReportTarget; brand?: PublicBrand | null }) {
   const Name = headingLevel === 1 ? "h1" : "h2";
   const links = [["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]].filter(([, url]) => url);
   const tags = [profile.location, ...profile.niches.split(",")].map(value => value?.trim()).filter(Boolean);
-  return <><article className="min-w-0 overflow-hidden rounded-[12px] border border-field-line bg-surface [overflow-wrap:anywhere]">
-    <div aria-hidden="true" className="h-20 bg-[linear-gradient(120deg,#FFE7A3_0%,#FFB48A_45%,#FF8FAE_100%)] dark:bg-none dark:bg-warm-gray-100" />
+  return <><article style={accentVars(brand?.accent ?? null)} className="min-w-0 overflow-hidden rounded-[12px] border border-field-line bg-surface [overflow-wrap:anywhere]">
+    <CreatorCover brand={brand} className="h-20 sm:h-28" />
     <div className="space-y-5 px-5 pb-6 sm:px-8 sm:pb-8">
-      <div className="-mt-9 flex size-[72px] items-center justify-center rounded-full border-4 border-surface bg-[#FFE7A3] text-2xl font-semibold text-[#7A3412]" aria-hidden="true">{initials(profile.name)}</div>
+      <CreatorAvatar name={profile.name} brand={brand} className="relative -mt-9 size-[72px] border-4 border-surface text-2xl" />
       <div>
         <p className="mb-1 text-sm text-warm-gray-600">Creator profile</p>
         <Name className="mb-1.5 text-[clamp(1.75rem,4vw,2.25rem)] leading-[1.05] tracking-[-0.04em]">{profile.name}</Name>

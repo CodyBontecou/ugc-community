@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import { Search } from "lucide-react";
 import { Navbar, Footer } from "@/components/landing";
 import { openChipsBySlug } from "@/lib/job-board/availability";
-import { creatorInitials, creatorPlatforms, coverFor, nicheList } from "@/components/job-board/creator-display";
+import { creatorPlatforms, coverFor, nicheList } from "@/components/job-board/creator-display";
 import { boardBindings } from "@/lib/job-board/access";
 import { BadgeCheck } from "lucide-react";
 import { communityFilters, directoryFilters, filterCreators, publicStartingRate, refineCreators, DIRECTORY_PLATFORMS, DIRECTORY_SORTS, MAX_RATE_OPTIONS, type CommunityFilters, type DirectoryPlatform } from "@/lib/job-board/creator-directory";
 import { verifiedCounts } from "@/lib/job-board/collabs";
 import { portfolioSummaries } from "@/lib/job-board/portfolio";
+import { publicBrands } from "@/lib/job-board/profile-brand";
+import { accentVars } from "@/lib/job-board/profile-brand-shared";
+import { CreatorAvatar } from "@/components/job-board/creator-identity";
 import { PORTFOLIO_FORMATS } from "@/lib/job-board/portfolio-shared";
 import { formatRate } from "@/lib/job-board/rates";
 import { listPublicCreators } from "@/lib/job-board/profiles";
@@ -56,13 +59,14 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
   const community = communityFilters(params);
   // Portfolio and verified counts are extras: if they can't load, the directory still lists everyone.
   const ids = all.map(creator => creator.userId);
-  const [summaries, verified] = await Promise.all([
+  const [summaries, verified, brands] = await Promise.all([
     portfolioSummaries(db, ids).catch(error => { console.error("Directory portfolios unavailable", error); return new Map() as Awaited<ReturnType<typeof portfolioSummaries>>; }),
     verifiedCounts(db, ids).catch(error => { console.error("Directory verified counts unavailable", error); return new Map<string, number>(); }),
+    publicBrands(db, ids),
   ]);
   const enriched = all.map(creator => {
     const summary = summaries.get(creator.userId);
-    return { ...creator, extras: { verified: verified.get(creator.userId) ?? 0, videos: summary?.count ?? 0, formats: summary?.formats ?? [], thumbnails: summary?.thumbnails ?? [], publicRate: publicStartingRate(creator.profile) } };
+    return { ...creator, brand: brands.get(creator.userId) ?? null, extras: { verified: verified.get(creator.userId) ?? 0, videos: summary?.count ?? 0, formats: summary?.formats ?? [], thumbnails: summary?.thumbnails ?? [], publicRate: publicStartingRate(creator.profile) } };
   });
   const creators = refineCreators(filterCreators(enriched, filters), community);
   const withoutVerified = community.verified ? refineCreators(filterCreators(enriched, filters), { ...community, verified: false }).length : 0;
@@ -131,12 +135,15 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
               <p className="mt-2 text-sm text-warm-gray-600">{community.verified && withoutVerified ? `Try removing “Has verified work”. ${withoutVerified} ${withoutVerified === 1 ? "creator matches" : "creators match"} without it.` : <>Try another niche, format or rate, or <a href="/post-job" className="font-medium text-warm-gray-900 underline underline-offset-4">post your brief</a> and let creators come to you.</>}</p>
               <p className="mt-3 flex flex-wrap gap-2">{community.verified && withoutVerified > 0 && <a href={filterHref(filters.q, filters.platform, { ...community, verified: false })} className="inline-flex h-10 items-center rounded-[8px] border border-field-line px-3.5 text-sm font-medium">Remove “Has verified work”</a>}
                 <a href="/ugc-creators#creators" className="inline-flex h-10 items-center rounded-[8px] border border-field-line px-3.5 text-sm font-medium">Clear all filters</a></p></div>
-            : <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">{creators.map(({ profile, slug, extras }) => {
+            : <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">{creators.map(({ profile, slug, extras, brand }) => {
               const platform = creatorPlatforms(profile)[0];
               const niche = nicheList(profile.niches)[0];
-              return <li key={slug}><a href={`/ugc-creators/${slug}`} className="group flex h-full flex-col overflow-hidden rounded-[12px] border border-field-line bg-surface [overflow-wrap:anywhere] hover:border-field-line-strong">
-                <div aria-hidden="true" className={`relative h-24 bg-gradient-to-br ${coverFor(slug)} dark:opacity-80`}>
-                  <span className="absolute -bottom-6 left-[18px] flex size-[52px] items-center justify-center rounded-full border-[3px] border-surface bg-[#FFE7A3] text-[15px] font-semibold text-[#7A3412]">{creatorInitials(profile.name)}</span>
+              const cover = brand?.header ? "" : brand?.accent ? "bg-[color-mix(in_srgb,var(--accent)_14%,#FFFFFF)] dark:bg-[color-mix(in_srgb,var(--accent-dark)_14%,#0A0A0A)]" : `bg-gradient-to-br ${coverFor(slug)} dark:opacity-80`;
+              return <li key={slug}><a href={`/ugc-creators/${slug}`} style={accentVars(brand?.accent ?? null)} className="group flex h-full flex-col overflow-hidden rounded-[12px] border border-field-line bg-surface [overflow-wrap:anywhere] hover:border-field-line-strong">
+                <div aria-hidden="true" className={`relative h-24 ${cover} ${brand?.accent ? "border-b-[3px] border-b-[var(--accent)] dark:border-b-[var(--accent-dark)]" : ""}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- From R2; the Worker has no image optimizer. */}
+                  {brand?.header && <img src={brand.header} alt="" loading="lazy" className="absolute inset-0 size-full !h-full object-cover" />}
+                  <CreatorAvatar name={profile.name} brand={brand} className="absolute -bottom-6 left-[18px] size-[52px] border-[3px] border-surface text-[15px]" />
                 </div>
                 <div className="flex flex-1 flex-col gap-2 px-[18px] pt-8 pb-[18px]">
                   <h2 className="text-[17px] font-semibold leading-snug tracking-[-0.01em] group-hover:underline">{profile.name}</h2>

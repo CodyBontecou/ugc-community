@@ -6,14 +6,16 @@ import {
   addMonths, dateKey, dayLabel, monthGrid, monthName, parseKey, rangeLabel, shiftRange, shortRange, todayIn, zoneAbbr, zoneCity, zoneGap,
   type PublicAvailability, type Range,
 } from "@/lib/job-board/availability";
-import { creatorInitials, firstName } from "./creator-display";
+import { firstName } from "./creator-display";
+import { CreatorAvatar } from "./creator-identity";
+import { accentVars, type PublicBrand } from "@/lib/job-board/profile-brand-shared";
 
 const card = "rounded-[12px] border border-field-line bg-surface";
 const secondary = "inline-flex h-11 items-center justify-center gap-1.5 rounded-[8px] border border-field-line bg-surface px-4 text-sm font-medium text-warm-gray-900 hover:bg-peach-100";
 const primary = "primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold";
 
 /** A creator's shared calendar, read-only (redesign: AvailabilityShared). Booked and away arrive already merged into "unavailable". */
-export function AvailabilityCalendar({ name, headline, availability, profileHref }: { name: string; headline: string; availability: PublicAvailability; profileHref: string }) {
+export function AvailabilityCalendar({ name, headline, availability, profileHref, brand }: { name: string; headline: string; availability: PublicAvailability; profileHref: string; brand?: PublicBrand | null }) {
   const theirZone = availability.timezone;
   const first = firstName(name);
   // The viewer's zone is only known in the browser; until then, and when it matches, everything reads in the creator's.
@@ -41,7 +43,7 @@ export function AvailabilityCalendar({ name, headline, availability, profileHref
   return <div className="flex flex-wrap items-start gap-7">
     <section className="flex w-full min-w-0 flex-[1_1_320px] flex-col gap-4 md:max-w-[380px]">
       <div className="flex items-center gap-3.5">
-        <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#FFE7A3] text-xl font-semibold text-[#7A3412]">{creatorInitials(name)}</span>
+        <span style={accentVars(brand?.accent ?? null)}><CreatorAvatar name={name} brand={brand} className="size-14 text-xl" /></span>
         <span className="min-w-0 [overflow-wrap:anywhere]"><Link href={profileHref} className="block text-lg font-semibold hover:underline">{name}</Link><span className="block text-sm text-warm-gray-600">{headline}</span></span>
       </div>
       <div className={`${card} bg-[linear-gradient(160deg,var(--color-surface)_45%,#FFF1EA_100%)] p-[22px] dark:bg-none`}>

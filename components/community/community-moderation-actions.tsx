@@ -7,9 +7,10 @@ const ACTIONS: Record<CommunitySubject, { action: string; label: string; danger:
   portfolio_item: [{ action: "hide", label: "Hide video", danger: true }, { action: "keep", label: "Keep", danger: false }],
   testimonial: [{ action: "revoke", label: "Revoke confirmation", danger: true }, { action: "remove_text", label: "Remove text only", danger: true }, { action: "keep", label: "Keep", danger: false }],
   collab_request: [{ action: "cancel", label: "Cancel request", danger: true }, { action: "keep", label: "Keep", danger: false }],
+  profile_images: [{ action: "hide_photo", label: "Hide photo", danger: true }, { action: "hide_header", label: "Hide header", danger: true }, { action: "hide_both", label: "Hide both", danger: true }, { action: "keep", label: "Keep", danger: false }],
 };
 
-/** An admin's decision on a reported video, testimonial or confirmation request. Every action but Keep emails the creator. */
+/** An admin's decision on a reported video, testimonial, confirmation request or profile image. Every action but Keep emails the creator. */
 export function CommunityModerationActions({ subjectType, subjectId }: { subjectType: CommunitySubject; subjectId: string }) {
   const router = useRouter();
   const [note, setNote] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");

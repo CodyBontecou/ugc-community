@@ -5,6 +5,8 @@ import { boardBindings } from "@/lib/job-board/access";
 import { getCreatorProfile, type CreatorProfile } from "@/lib/job-board/profiles";
 import { ProfileEditor } from "@/components/job-board/profile-editor";
 import { SpaceEditor } from "@/components/job-board/space-editor";
+import { BrandKitEditor } from "@/components/job-board/brand-kit-editor";
+import { ownBrand } from "@/lib/job-board/profile-brand";
 import { getCreatorSpace } from "@/lib/job-board/spaces";
 import { listSpaceUploads } from "@/lib/job-board/space-media";
 import { authDb as db } from "@/lib/auth/db";
@@ -23,6 +25,8 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
   const saved = await getCreatorProfile(board, user.id);
   // The custom space needs a saved profile to sit under. undefined: unavailable, so the section is left out.
   const space = saved && user.emailVerified ? await getCreatorSpace(board, user.id).catch(() => undefined) : undefined;
+  // The brand kit also needs a saved profile; undefined (no profile, or before migration 0026) leaves it out.
+  const brand = saved && user.emailVerified ? await ownBrand(board, user.id).catch(() => undefined) : undefined;
   const uploads = space !== undefined ? await listSpaceUploads(board, user.id).catch(() => []) : [];
   const account = await db.query.users.findFirst({ where: eq(users.id, user.id) });
   const initial: CreatorProfile = saved?.profile || {
@@ -43,6 +47,7 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
         <a href="/dashboard#applications" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900">Your applications →</a>
       </div>
       <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialPublicSlug={saved?.publicSlug} returnTo={returnTo} calendar={calendar} />
+      {brand && <div className="mt-10"><BrandKitEditor initial={brand} name={saved?.profile.name ?? ""} /></div>}
       {space !== undefined && <div className="mt-10"><SpaceEditor initial={space} initialUploads={uploads} name={saved?.profile.name ?? ""} /></div>}
     </main><Footer /></div>;
 }

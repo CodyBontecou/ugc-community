@@ -17,9 +17,9 @@ export async function notifyAdminsOfSpaceReport(input: { name: string; reason: R
     .catch(error => console.error("Space report email failed", error))));
 }
 
-const SUBJECT_NAMES = { portfolio_item: "A portfolio video", testimonial: "A testimonial", collab_request: "A verification request" } as const;
+const SUBJECT_NAMES = { portfolio_item: "A portfolio video", testimonial: "A testimonial", collab_request: "A verification request", profile_images: "A creator’s profile photo or header" } as const;
 
-/** Tells admins about the first open report on a portfolio video, testimonial or verification request. */
+/** Tells admins about the first open report on a portfolio video, testimonial, verification request or profile image. */
 export async function notifyAdminsOfCommunityReport(input: { subject: keyof typeof SUBJECT_NAMES; reason: string }) {
   const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map(email => email.trim()).filter(Boolean);
   if (!admins.length) return;
