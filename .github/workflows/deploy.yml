@@ -8,6 +8,10 @@
 # each happen once. The build comes before the migrations, so a failed check or
 # build never touches the databases.
 #
+# If uploading the Workers or any live check fails, both Workers roll back to
+# the versions that were live before (scripts/deploy-guard.mjs) and the run
+# fails. Migrations are not undone.
+#
 # Migrations run before the new code, while the previous code is still live,
 # so each one must work with both (add columns and tables; drop or rename only
 # after the code that uses them is gone). A failed migration stops the deploy.
