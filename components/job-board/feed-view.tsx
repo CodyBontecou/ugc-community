@@ -113,7 +113,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
               <Link prefetch={false} href="/jobs#jobs" className="inline-flex h-10 items-center rounded-[6px] border border-field-line bg-surface px-3.5 text-sm hover:bg-peach-100">Browse All Jobs</Link>
               <a href="#alerts" className="inline-flex h-10 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Email Me New Jobs</a>
             </div>
-          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} sort={sort} sortUrl={value => url({ ...current, sort: value, page: undefined })} />}
+          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} offset={(result.page - 1) * result.pageSize} sort={sort} sortUrl={value => url({ ...current, sort: value, page: undefined })} />}
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px] text-warm-gray-600 sm:px-5">
             <span>Free to browse · Reviewed before publication · Quick apply by email where accepted</span>
