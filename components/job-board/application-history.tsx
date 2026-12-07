@@ -39,7 +39,7 @@ export function ApplicationHistory({ applications, collabs }: { applications: Ap
       </div>
       <ul>{applications.map(application => {
         const pay = application.compensation_type ? compensationSummary(application.compensation_text || "", application.compensation_type) : null;
-        return <li key={application.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#F4EAE5] px-[22px] py-3.5 last:border-b-0 dark:border-field-line [overflow-wrap:anywhere]">
+        return <li key={application.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-field-line px-[22px] py-3.5 last:border-b-0 dark:border-field-line [overflow-wrap:anywhere]">
           <span className="min-w-0 flex-[1_1_260px]">
             <Link href={`/jobs/${application.job_id}/apply`} className="text-[15px] font-medium text-warm-gray-900 hover:underline">{application.job_title}</Link>
             <span className="block text-[13px] text-warm-gray-500">{application.company}{pay && <> · <span className="font-mono">{pay}</span></>}</span>

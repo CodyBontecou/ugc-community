@@ -70,7 +70,7 @@ export function EmailSignup({ source, list = "jobs", variant = "band", id, alert
     </div>
     <div className="min-w-0 max-w-[460px] flex-[1_1_380px]">{form}{done}</div>
   </section>;
-  if (variant === "guide") return <section id={id} aria-labelledby={heading} className="relative mt-10 overflow-hidden rounded-[12px] border border-field-line bg-[linear-gradient(130deg,#FFF3E4_0%,#FFE4DC_100%)] p-6 dark:bg-none dark:bg-surface">
+  if (variant === "guide") return <section id={id} aria-labelledby={heading} className="relative mt-10 overflow-hidden rounded-[12px] border border-field-line bg-surface p-6 dark:bg-none dark:bg-surface">
     <p className="mb-2.5 font-mono text-xs text-[#7A3412] dark:text-warm-gray-600">{copy.eyebrow}</p>
     <h2 id={heading} className="mb-1.5 text-xl tracking-[-0.02em]">{copy.title}</h2>
     <p className="mb-4 text-sm text-warm-gray-700">{copy.body}</p>
