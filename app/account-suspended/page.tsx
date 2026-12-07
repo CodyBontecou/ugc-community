@@ -47,7 +47,7 @@ export default async function AccountSuspendedPage({
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <a
             href="mailto:cody@isolated.tech"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-gradient-to-r from-coral to-rose hover:opacity-90 rounded-full transition-opacity"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium rounded-full primary-action"
           >
             <Mail size={16} />
             Contact Support
