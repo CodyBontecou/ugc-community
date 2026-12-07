@@ -10,6 +10,7 @@ import { PayType } from "./pay-type";
 import { FeatureButton } from "./feature-button";
 import { UpgradeButton } from "./upgrade-button";
 import { MAX_NICHES, NICHES, TAG_INFO } from "@/lib/job-board/tags";
+import { cadenceMismatch } from "@/lib/job-board/cadence";
 import { Spinner } from "./apply-panels";
 import { AccountOptIn } from "@/components/email/account-opt-in";
 
@@ -109,7 +110,7 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
   const [state, setState] = useState<Submit>("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
-  const [preview, setPreview] = useState({ company: "", title: "", payAmount: "", payUpTo: "", commissionPercent: "", payUnit: "per_video", currency: "USD", description: "", videos: "", minSeconds: "", maxSeconds: "" });
+  const [preview, setPreview] = useState({ company: "", title: "", payAmount: "", payUpTo: "", commissionPercent: "", payUnit: "per_video", currency: "USD", description: "", videos: "", videosPer: "campaign", minSeconds: "", maxSeconds: "" });
   const [worldwide, setWorldwide] = useState(false);
   const [problems, setProblems] = useState<Problem[]>([]), [showSummary, setShowSummary] = useState(false);
   const [parts, setParts] = useState<Record<string, boolean>>({});
@@ -121,6 +122,8 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
   const closing = useRef<HTMLInputElement>(null);
   const cashRequired = ["cash", "mixed"].includes(payType);
   const hasUnit = ["cash", "mixed", "performance_only"].includes(payType);
+  // The brief's posting rate ("1-2 TikToks a day") against the deliverables, so per-video pay isn't overstated.
+  const cadence = cadenceMismatch(preview.description, Number(preview.videos), preview.videosPer as (typeof VIDEO_PERIODS)[number]);
   const errorFor = (name: string) => problems.find(problem => problem.name === name)?.message;
 
   // Bring back a draft saved on this device (for example after signing in again).
@@ -282,14 +285,14 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
         })}
       </ol>
 
-      {showSummary && problems.length > 0 && <section ref={summaryRef} tabIndex={-1} role="alert" aria-labelledby="form-problems" className="mb-6 scroll-mt-24 rounded-[12px] border border-[#F5C2C4] bg-[#FFF5F5] px-5 py-[18px] outline-none focus-visible:outline-none dark:border-[#5A2A2D] dark:bg-[#2A1517]">
+      {showSummary && problems.length > 0 && <section ref={summaryRef} tabIndex={-1} role="alert" data-analytics-form="post-job-form" aria-labelledby="form-problems" className="mb-6 scroll-mt-24 rounded-[12px] border border-[#F5C2C4] bg-[#FFF5F5] px-5 py-[18px] outline-none focus-visible:outline-none dark:border-[#5A2A2D] dark:bg-[#2A1517]">
         <h2 id="form-problems" className="mb-2.5 flex items-center gap-2 text-base font-semibold tracking-normal text-[#A51D26] dark:text-[#FF8A8F]"><AlertCircle size={18} aria-hidden="true" />{problems.length === 1 ? "1 thing to fix" : `${problems.length} things to fix`} before you {step === STEPS.length - 1 ? "submit" : "continue"}</h2>
         <ul className="flex list-disc flex-col gap-1.5 pl-[26px] text-sm text-[#A51D26] dark:text-[#FF8A8F]">
           {problems.map(problem => <li key={problem.name}><button type="button" onClick={() => focusField(problem.name)} className="text-left underline underline-offset-[3px]">{problem.message}</button></li>)}
         </ul>
       </section>}
 
-      <form ref={formRef} noValidate onSubmit={submit}
+      <form id="post-job-form" ref={formRef} noValidate onSubmit={submit}
         onKeyDown={event => { if (event.key === "Enter" && step < STEPS.length - 1 && (event.target as HTMLElement).tagName === "INPUT") { event.preventDefault(); next(); } }}
         onChange={event => { const target = event.target as unknown as HTMLSelectElement; if (target.tagName === "SELECT" && target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); saveDraft(); refreshParts(); recheck(target); }}
         onInput={event => { const target = event.target as HTMLInputElement; if (target.name in preview) setPreview(value => ({ ...value, [target.name]: target.value })); saveDraft(); refreshParts(); recheck(target); }}
@@ -347,6 +350,7 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
                 <label className={label}>Shortest (sec)<input name="minSeconds" required type="number" inputMode="numeric" min="1" max="600" step="1" placeholder="15" aria-describedby={describe("minSeconds")} className={`${input} font-mono`} />{err("minSeconds")}</label>
                 <label className={label}>Longest (sec)<input name="maxSeconds" required type="number" inputMode="numeric" min="1" max="600" step="1" placeholder="45" aria-describedby={describe("maxSeconds")} className={`${input} font-mono`} />{err("maxSeconds")}</label>
               </div>
+              {cadence && <p id="cadence-hint" role="status" className="-mt-2 flex items-start gap-2 rounded-[8px] border border-[#F6DDA8] bg-[#FFF8EC] px-3 py-2.5 text-[13px] text-[#7A4A00] dark:border-[#4A3A14] dark:bg-[#2A2210] dark:text-[#FCD34D]"><AlertCircle size={14} aria-hidden="true" className="mt-0.5 shrink-0" /><span>{cadence} Creators compare pay per video, so enter the full count, for example per day or per month.</span></p>}
               <fieldset aria-describedby={describe("platforms")}><legend className={`${label} mb-2`}>Platforms</legend><div className="flex flex-wrap gap-2">{PLATFORMS.map(platform => <label key={platform} className={check}><input type="checkbox" name="platforms" value={platform} className="size-4 accent-[#E0457B]" />{PLATFORM_LABELS[platform]}</label>)}</div>{err("platforms")}</fieldset>
               <label className={label}>Who posts the videos?<select name="postedFrom" required defaultValue="" aria-describedby={describe("postedFrom")} className={input}><option value="" disabled>Choose one</option>{POSTED_FROM.map(option => <option key={option} value={option}>{POSTED_FROM_LABELS[option]}</option>)}</select>{err("postedFrom")}</label>
               <div className="grid gap-4 sm:grid-cols-2">
