@@ -42,7 +42,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
     .sort((a, b) => (PLATFORM_TAGS.includes(a as never) ? 0 : 1) - (PLATFORM_TAGS.includes(b as never) ? 0 : 1) || (counts?.tags?.[b] || 0) - (counts?.tags?.[a] || 0)).slice(0, 10);
   // With a search or filter on, the sign-up band offers an alert for exactly that search.
   const searched = Boolean(filters.q || filters.pay || tag || payRanged);
-  const alert = searched ? { q: filters.q, pay: filters.pay, tag, minPay: filters.minPay ?? null, label: describeAlert({ q: filters.q, pay: filters.pay, tag, minPay: filters.minPay }) } : undefined;
+  const alert = searched ? { q: filters.q, pay: filters.pay, tag, minPay: filters.minPay ?? null, maxPay: filters.maxPay ?? null, label: describeAlert({ q: filters.q, pay: filters.pay, tag, minPay: filters.minPay, maxPay: filters.maxPay }) } : undefined;
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
   const sort = sortValue(filters.sort);
   // Category chips filter in place (/jobs?tag=tiktok) and keep the search, pay filters and sort, so the page doesn't

@@ -5,7 +5,7 @@ import { PAY_TYPES } from "./display";
 import { describeAlert, FREQUENCIES, SITE, type Frequency } from "./alert-terms";
 export { describeAlert, filterQuery, FREQUENCIES, SITE, type Frequency } from "./alert-terms";
 import type { BoardJob } from "./model";
-import { minPayValue } from "./pay";
+import { maxPayValue, minPayValue } from "./pay";
 import { filterClauses, PUBLIC_FIELDS } from "./search";
 import { TAGS } from "./tags";
 
@@ -29,12 +29,13 @@ export const alertInputSchema = z.object({
   pay: z.union([z.enum(PAY_TYPES), z.literal("")]).default(""),
   tag: z.union([z.enum(TAGS), z.literal("")]).default(""),
   minPay: z.preprocess(value => minPayValue(value), z.number().nullable()),
+  maxPay: z.preprocess(value => maxPayValue(value), z.number().nullable()),
   frequency: z.enum(FREQUENCIES).default("daily"),
 });
 export type AlertInput = z.infer<typeof alertInputSchema>;
 
 export interface Alert {
-  id: string; email: string; user_id: string | null; q: string; pay: string; tag: string; min_pay: number | null;
+  id: string; email: string; user_id: string | null; q: string; pay: string; tag: string; min_pay: number | null; max_pay: number | null;
   frequency: Frequency; created_at: string; confirmed_at: string | null; unsubscribed_at: string | null; last_run_at: string | null; sent_count: number;
   confirm_sent_at: string | null; confirmations_sent: number;
 }
@@ -75,8 +76,8 @@ export type CreateResult =
  */
 export async function createAlert(db: D1Database, input: AlertInput, viewer: { userId: string; email: string } | null, now = new Date().toISOString()): Promise<CreateResult> {
   const own = Boolean(viewer && viewer.email.trim().toLowerCase() === input.email);
-  const existing = await db.prepare(`SELECT * FROM board_alerts WHERE email=? AND q=? AND pay=? AND tag=? AND min_pay IS ? AND unsubscribed_at IS NULL`)
-    .bind(input.email, input.q, input.pay, input.tag, input.minPay).first<Alert>();
+  const existing = await db.prepare(`SELECT * FROM board_alerts WHERE email=? AND q=? AND pay=? AND tag=? AND min_pay IS ? AND max_pay IS ? AND unsubscribed_at IS NULL`)
+    .bind(input.email, input.q, input.pay, input.tag, input.minPay, input.maxPay).first<Alert>();
   if (existing) {
     // Confirming a signed-in person's own alert counts toward their quota like confirming by email.
     if (own && !existing.confirmed_at && await confirmedCount(db, input.email) >= MAX_ALERTS_PER_EMAIL) return { status: "limited" };
@@ -92,9 +93,9 @@ export async function createAlert(db: D1Database, input: AlertInput, viewer: { u
   if (await confirmedCount(db, input.email) >= MAX_ALERTS_PER_EMAIL) return { status: "limited" };
   if (!own && await confirmationsToday(db, input.email, now) >= MAX_CONFIRMATIONS_PER_DAY) return { status: "limited" };
   const id = crypto.randomUUID();
-  await db.prepare(`INSERT INTO board_alerts (id, email, user_id, q, pay, tag, min_pay, frequency, created_at, confirmed_at, last_run_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(id, input.email, own ? viewer!.userId : null, input.q, input.pay, input.tag, input.minPay, input.frequency, now, own ? now : null, own ? now : null).run();
+  await db.prepare(`INSERT INTO board_alerts (id, email, user_id, q, pay, tag, min_pay, max_pay, frequency, created_at, confirmed_at, last_run_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(id, input.email, own ? viewer!.userId : null, input.q, input.pay, input.tag, input.minPay, input.maxPay, input.frequency, now, own ? now : null, own ? now : null).run();
   const alert = (await db.prepare("SELECT * FROM board_alerts WHERE id=?").bind(id).first<Alert>())!;
   return { status: own ? "active" : "confirm", alert };
 }
@@ -154,8 +155,8 @@ export async function manageAlerts(db: D1Database, secret: string, token: string
 }
 
 /** Jobs published since the alert last ran that match it, newest first. */
-export async function alertMatches(db: D1Database, alert: Pick<Alert, "q" | "pay" | "tag" | "min_pay">, since: string, now: string) {
-  const { where, values } = filterClauses({ q: alert.q, pay: alert.pay, tag: alert.tag, minPay: alert.min_pay }, now);
+export async function alertMatches(db: D1Database, alert: Pick<Alert, "q" | "pay" | "tag" | "min_pay"> & Partial<Pick<Alert, "max_pay">>, since: string, now: string) {
+  const { where, values } = filterClauses({ q: alert.q, pay: alert.pay, tag: alert.tag, minPay: alert.min_pay, maxPay: alert.max_pay }, now);
   const rows = await db.prepare(`SELECT ${PUBLIC_FIELDS} FROM board_jobs WHERE ${where} AND published_at>? ORDER BY published_at DESC, id LIMIT ?`)
     .bind(...values, since, MAX_JOBS_PER_EMAIL + 1).all<BoardJob>();
   return rows.results;

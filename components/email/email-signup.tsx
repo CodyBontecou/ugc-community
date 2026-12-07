@@ -9,7 +9,7 @@ import type { EmailList, EmailSource } from "@/lib/email-list/lists";
  * sends it with fetch and swaps in the "Check your inbox" panel below, so nobody leaves the page.
  */
 /** A search to turn into a job alert (lib/job-board/alerts.ts) instead of the Monday email. */
-export type AlertSearch = { q: string; pay: string; tag: string; minPay: number | null; label: string };
+export type AlertSearch = { q: string; pay: string; tag: string; minPay: number | null; maxPay?: number | null; label: string };
 
 /**
  * `instance` keeps field ids unique when one page renders the same source twice (the job page shows the card under
@@ -32,6 +32,7 @@ export function EmailSignup({ source, list = "jobs", variant = "band", id, alert
       {alert.pay && <input type="hidden" name="pay" value={alert.pay} />}
       {alert.tag && <input type="hidden" name="tag" value={alert.tag} />}
       {alert.minPay ? <input type="hidden" name="minPay" value={String(alert.minPay)} /> : null}
+      {alert.maxPay ? <input type="hidden" name="maxPay" value={String(alert.maxPay)} /> : null}
     </> : <>
       <input type="hidden" name="list" value={list} />
       <input type="hidden" name="source" value={source} />
