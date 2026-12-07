@@ -3,7 +3,7 @@ import type { BoardJob } from "./model";
 import { PUBLIC_FIELDS, RECENCY, VISIBLE, visibleBindings } from "./search";
 import { clickDay } from "./apply-clicks";
 import { currentFeaturedPrice } from "./featured";
-import { isFeatured } from "./featured-terms";
+import { FEATURED_SPOTS, isFeatured } from "./featured-terms";
 
 /**
  * Data for the v3 public pages (redesign canvas "v3": Home, Job, Browse, Rail): the rotating featured rail, the
@@ -93,11 +93,11 @@ export async function jobStats(db: D1Database, job: { id: string; pay_per_video_
 }
 
 /**
- * What the rail needs: live featured jobs (up to the 20 spots), the best-paying open jobs to pad a thin pool, the
+ * What the rail needs: live featured jobs (up to FEATURED_SPOTS), the best-paying open jobs to pad a thin pool, the
  * spots held (paid listings in review count too) and the current price. The earliest feature end bounds the page cache.
  */
 export async function railSource(db: D1Database, now = new Date().toISOString()) {
-  const [featured, price] = await Promise.all([featuredJobs(db, 20, now), currentFeaturedPrice(db, now)]);
+  const [featured, price] = await Promise.all([featuredJobs(db, FEATURED_SPOTS, now), currentFeaturedPrice(db, now)]);
   const ends = featured.map(job => Date.parse(job.featured_until || "")).filter(Number.isFinite);
   return { featured, held: price.activeFeatured, priceCents: price.cents, validUntil: ends.length ? Math.min(...ends) : Infinity };
 }
