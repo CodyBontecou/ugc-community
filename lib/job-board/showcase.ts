@@ -11,12 +11,12 @@ import { isFeatured } from "./featured-terms";
  */
 
 /** A listing plus the video count its brand gave in the structured form (null on older, free-text listings). */
-export type ShowcaseJob = BoardJob & { videos: number | null; video_period: string | null };
+export type ShowcaseJob = BoardJob & { videos: number | null; video_period: string | null; featured_spots?: number | null };
 export const SHOWCASE_FIELDS = `${PUBLIC_FIELDS}, json_extract(submission_terms,'$.deliverables.videos') AS videos, json_extract(submission_terms,'$.deliverables.per') AS video_period`;
 
-/** Live featured listings, newest payment first. The rail shows at most FEATURED_SPOTS of them. */
+/** Live featured listings, newest payment first, with the rail spots each one bought. */
 export async function featuredJobs(db: D1Database, limit: number, now = new Date().toISOString()) {
-  const rows = await db.prepare(`SELECT ${SHOWCASE_FIELDS} FROM board_jobs WHERE ${VISIBLE} AND featured_until>? ORDER BY featured_paid_at DESC, id LIMIT ?`)
+  const rows = await db.prepare(`SELECT ${SHOWCASE_FIELDS}, featured_spots FROM board_jobs WHERE ${VISIBLE} AND featured_until>? ORDER BY featured_paid_at DESC, id LIMIT ?`)
     .bind(...visibleBindings(now), now, limit).all<ShowcaseJob>();
   return rows.results;
 }
