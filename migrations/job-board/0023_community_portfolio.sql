@@ -57,12 +57,11 @@ CREATE TABLE IF NOT EXISTS board_collabs (
 CREATE INDEX IF NOT EXISTS board_collabs_user ON board_collabs(user_id, status);
 CREATE INDEX IF NOT EXISTS board_collabs_open ON board_collabs(status, created_at);
 
--- Reports on community content: a portfolio item, a testimonial (a confirmed collab), a confirmation request, or a
--- creator's profile photo and header (profile_images, subject_id = the creator's user id; see 0026).
+-- Reports on community content: a portfolio item, a testimonial (a confirmed collab) or a confirmation request.
 -- reporter_key works as in creator_space_reports. resolved_by is the admin's email.
 CREATE TABLE IF NOT EXISTS community_reports (
   id TEXT PRIMARY KEY,
-  subject_type TEXT NOT NULL CHECK (subject_type IN ('portfolio_item', 'testimonial', 'collab_request', 'profile_images')),
+  subject_type TEXT NOT NULL CHECK (subject_type IN ('portfolio_item', 'testimonial', 'collab_request')),
   subject_id TEXT NOT NULL,
   owner_user_id TEXT NOT NULL,
   reporter_key TEXT NOT NULL,
