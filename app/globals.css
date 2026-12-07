@@ -701,3 +701,7 @@ button.avail-day { cursor: pointer; transition: transform .12s; }
 .pay-range-input::-moz-range-track { background: transparent; }
 .pay-range-input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-ink, #1A1614); outline-offset: 2px; }
 .pay-range-input:focus-visible::-moz-range-thumb { outline: 2px solid var(--color-ink, #1A1614); outline-offset: 2px; }
+
+/* v3 rotating rail (components/showcase/rail.tsx): the narrow-screen logo strips scroll as a loop of two copies. */
+@keyframes rail-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes rail-marquee-reverse { from { transform: translateX(-50%); } to { transform: translateX(0); } }

@@ -3,6 +3,9 @@ import { boardFilterSnapshot, facetCounts, listBoardJobs, type JobFilters } from
 import { PAY_TYPES } from "@/lib/job-board/display";
 import { isTag } from "@/lib/job-board/tags";
 import { payRange, sortValue } from "@/lib/job-board/pay";
+import { homeShowcase, railSource } from "@/lib/job-board/showcase";
+import { railPool } from "@/components/showcase/rail";
+import { priceLabel } from "@/lib/job-board/featured-terms";
 /** Feed filters from a query string. A tag page passes its own tag, which a ?tag= parameter can't override. */
 export function feedFilters(params: Record<string, string | string[] | undefined>, fixedTag?: string): JobFilters {
   const one = (key: string) => typeof params[key] === "string" ? params[key] as string : "";
@@ -18,4 +21,14 @@ export async function publicFeed(db: D1Database, filters: JobFilters) {
   const filtered = Boolean(filters.q || filters.pay || filters.tag || filters.minPay || filters.maxPay !== null && filters.maxPay !== undefined);
   const [result, snapshot, facets] = await Promise.all([listBoardJobs(db, filters, now), boardFilterSnapshot(db, now), filtered ? facetCounts(db, filters, now) : null]);
   return { result, counts: facets || snapshot.counts, validUntil: snapshot.validUntil };
+}
+
+/** A better-auth session cookie is present. Only a hint (the Worker never reads the session): it unlocks the filters. */
+export const hasSessionCookie = (request: Request) => (request.headers.get("cookie") || "").split(";").some(c => /^(?:__Secure-)?better-auth\.session_token=/.test(c.trim()));
+
+/** The rail (every v3 page) and, on the homepage, the card rows and ranked table. */
+export async function showcaseData(db: D1Database, home: boolean) {
+  const now = new Date().toISOString();
+  const [rail, showcase] = await Promise.all([railSource(db, now), home ? homeShowcase(db, now) : null]);
+  return { pool: railPool(rail.featured, rail.fillers, priceLabel(rail.priceCents), rail.held), home: showcase, validUntil: rail.validUntil };
 }

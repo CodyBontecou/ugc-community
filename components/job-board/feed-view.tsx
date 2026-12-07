@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import Link from "@/components/public/link";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Lock, Search, X } from "lucide-react";
 import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-board/search";
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { JobTable } from "./job-table";
@@ -14,7 +14,12 @@ type Query = { q?: string; pay?: string; tag?: string; minPay?: number | null; m
 
 // Rendered as static HTML by the public Worker: every control works as a plain link or form submit.
 // basePath is the page the filters stay on: "/", "/jobs", or a tag page ("/ugc-jobs/tiktok"), whose tag is fixed.
-export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string }) {
+/** Signed-out visitors on /jobs (v3 "Browse"): the filters are locked and the list blurs after LOCK_AFTER jobs, behind a
+ *  free-account prompt. Search, job pages, the homepage and the tag pages stay open to everyone. */
+export const LOCK_AFTER = 5;
+export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag, locked = false }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string; locked?: boolean }) {
+  const signIn = `/sign-in?callbackUrl=${encodeURIComponent(basePath)}`;
+  const lockedControls = locked ? "pointer-events-none select-none opacity-45" : "";
   const tag = isTag(filters.tag) ? filters.tag : "";
   const current: Query = { q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, minPay: filters.minPay, maxPay: filters.maxPay, sort: filters.sort };
   const payRanged = Boolean(filters.minPay) || (filters.maxPay !== null && filters.maxPay !== undefined);
@@ -77,7 +82,8 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
             {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
             <button type="submit" className="sr-only">Search jobs</button>
           </form>
-          <div className="flex w-full gap-2 sm:contents">
+          {locked && <a href={signIn} className="order-last inline-flex h-10 items-center gap-1.5 rounded-[8px] border border-dashed border-field-line-strong px-3 text-sm font-medium text-warm-gray-900 hover:bg-peach-100 max-sm:h-11 max-sm:w-full max-sm:justify-center"><Lock size={14} aria-hidden="true" />Sign in to filter</a>}
+          <div inert={locked || undefined} aria-hidden={locked || undefined} className={`flex w-full gap-2 sm:contents ${lockedControls}`}>
           <Menu label="Pay type" value={filters.pay ? PAY_LABELS[filters.pay] : ""} placeholder="Any pay type" items={[{ label: "Any pay type", href: url({ ...current, pay: "", page: undefined }), active: !filters.pay, count: counts?.total },
             ...PAY_TYPES.filter(type => type !== "unspecified").map(type => ({ label: PAY_LABELS[type], href: url({ ...current, pay: type, page: undefined }), active: filters.pay === type, count: counts?.pay?.[type] ?? 0 }))]} />
           <PayRange key={`${filters.minPay}-${filters.maxPay}`} action={`${basePath}#jobs`} minPay={filters.minPay ?? null} maxPay={filters.maxPay ?? null} clearHref={url({ ...current, minPay: null, maxPay: null, page: undefined })}
@@ -86,7 +92,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
           </div>
         </div>
 
-        {tagChips.length > 0 && <nav data-feed-nav aria-label="Platforms and niches" className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0">
+        {tagChips.length > 0 && <nav data-feed-nav inert={locked || undefined} aria-hidden={locked || undefined} aria-label="Platforms and niches" className={`${lockedControls} -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0`}>
           <Link prefetch={false} href={chipUrl("")} aria-current={!(fixedTag || tag) ? "page" : undefined} className={`${pill} ${!(fixedTag || tag) ? pillOn : pillOff}`}>All categories</Link>
           {tagChips.map(item => { const active = item === (fixedTag || tag); return <Link prefetch={false} key={item} href={chipUrl(item)} aria-current={active ? "page" : undefined} className={`${pill} ${active ? pillOn : pillOff}`}>{TAG_INFO[item].label}<span className={`tabular-nums text-xs ${active ? "opacity-70" : "text-warm-gray-500"}`}>{counts?.tags?.[item] ?? ""}</span></Link>; })}
         </nav>}
@@ -113,11 +119,11 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
               <Link prefetch={false} href="/jobs#jobs" className="inline-flex h-10 items-center rounded-[6px] border border-field-line bg-surface px-3.5 text-sm hover:bg-peach-100">Browse All Jobs</Link>
               <a href="#alerts" className="inline-flex h-10 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Email Me New Jobs</a>
             </div>
-          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} offset={(result.page - 1) * result.pageSize} sort={sort} sortUrl={value => url({ ...current, sort: value, page: undefined })} />}
+          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} offset={(result.page - 1) * result.pageSize} sort={sort} sortUrl={locked ? undefined : value => url({ ...current, sort: value, page: undefined })} lockAfter={locked ? LOCK_AFTER : undefined} lockedTotal={result.total} signInHref={signIn} />}
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px] text-warm-gray-600 sm:px-5">
             <span>Free to browse · Reviewed before publication · Quick apply by email where accepted</span>
-            {result && result.total > result.pageSize && <nav data-feed-nav aria-label="Job pagination" className="flex items-center gap-2">
+            {result && !locked && result.total > result.pageSize && <nav data-feed-nav aria-label="Job pagination" className="flex items-center gap-2">
               {result.page > 1 ? <Link prefetch={false} href={filterUrl(undefined, result.page - 1)} className={pageLink}><ArrowLeft size={14} aria-hidden="true" />Previous</Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400"><ArrowLeft size={14} aria-hidden="true" />Previous</span>}
               <span className="font-mono text-xs">{result.page} / {pages}</span>
               {result.page * result.pageSize < result.total ? <Link prefetch={false} href={filterUrl(undefined, result.page + 1)} className={pageLink}>Next<ArrowRight size={14} aria-hidden="true" /></Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400">Next<ArrowRight size={14} aria-hidden="true" /></span>}

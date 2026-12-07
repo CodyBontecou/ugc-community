@@ -2,6 +2,7 @@ import type { D1Database } from "@/cloudflare-env";
 import type { BoardJob } from "./model";
 import { PUBLIC_FIELDS, RECENCY, VISIBLE, visibleBindings } from "./search";
 import { clickDay } from "./apply-clicks";
+import { currentFeaturedPrice } from "./featured";
 
 /**
  * Data for the v3 public pages (redesign canvas "v3": Home, Job, Browse, Rail): the rotating featured rail, the
@@ -51,7 +52,7 @@ export interface JobStats {
 }
 
 /** Public interest in one listing. Shown on its page (owner decision 2026-12-07: always, even when small). */
-export async function jobStats(db: D1Database, job: Pick<BoardJob, "id" | "pay_per_video_usd">, now = new Date()): Promise<JobStats> {
+export async function jobStats(db: D1Database, job: { id: string; pay_per_video_usd?: number | null }, now = new Date()): Promise<JobStats> {
   const iso = now.toISOString(), start = new Date(now.getTime() - 29 * 86400_000);
   const days = Array.from({ length: 30 }, (_, i) => clickDay(new Date(start.getTime() + i * 86400_000)));
   const [views, viewDays, clicks, clickDays, sent, rank] = await Promise.all([
@@ -72,4 +73,18 @@ export async function jobStats(db: D1Database, job: Pick<BoardJob, "id" | "pay_p
     openJobs: Number(rank?.open || 0),
     daily: days.map(day => ({ day, views: viewMap.get(day) || 0, applies: clickMap.get(day) || 0 })),
   };
+}
+
+/**
+ * What the rail needs: live featured jobs (up to the 20 spots), the best-paying open jobs to pad a thin pool, the
+ * spots held (paid listings in review count too) and the current price. The earliest feature end bounds the page cache.
+ */
+export async function railSource(db: D1Database, now = new Date().toISOString()) {
+  const [featured, fillers, price] = await Promise.all([
+    featuredJobs(db, 20, now),
+    db.prepare(`SELECT ${SHOWCASE_FIELDS} FROM board_jobs WHERE ${VISIBLE} AND pay_per_video_usd IS NOT NULL ORDER BY pay_per_video_usd DESC, id LIMIT 12`).bind(...visibleBindings(now)).all<ShowcaseJob>().then(r => r.results),
+    currentFeaturedPrice(db, now),
+  ]);
+  const ends = featured.map(job => Date.parse(job.featured_until || "")).filter(Number.isFinite);
+  return { featured, fillers, held: price.activeFeatured, priceCents: price.cents, validUntil: ends.length ? Math.min(...ends) : Infinity };
 }
