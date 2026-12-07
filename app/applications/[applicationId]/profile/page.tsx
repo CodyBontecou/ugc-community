@@ -1,4 +1,4 @@
-import { BrandLink } from "@/components/brand-link";
+import { FormPage } from "@/components/showcase/form-page";
 import { notFound } from "next/navigation";
 import { boardBindings } from "@/lib/job-board/access";
 import { profileCalendar } from "@/lib/job-board/availability-links";
@@ -14,10 +14,10 @@ export default async function ApplicantProfilePage({ params }: { params: Promise
   if (!application) notFound();
   // The space is the creator's current one, not a snapshot: switching it off takes it off every page.
   const [space, calendar] = await Promise.all([visibleCreatorSpace(db, application.user_id), profileCalendar(db, application.user_id)]);
-  return <div className="min-h-screen bg-warm-white"><main className="mx-auto max-w-[1200px] space-y-6 px-4 py-8 sm:px-6 sm:py-10"><BrandLink href="/jobs" />
+  return <FormPage wide><main className="mx-auto max-w-[1200px] space-y-6 px-4 pt-2 sm:px-6">
     <div><CreatorProfilePage calendar={calendar} profile={creatorProfileSchema.parse(JSON.parse(application.profile_json))} space={space} reportTarget={{ source: "application", id: applicationId }} eyebrowText="Applicant profile" contact={<>
       <p className="text-[15px] text-warm-gray-600">This is the profile sent with their application. Reply to the application email to contact them.</p>
       <a href="/post-job" className="inline-flex min-h-11 items-center text-sm font-medium text-warm-gray-900 underline underline-offset-4">Hiring again? Post your next job free →</a>
     </>} /></div>
-  </main></div>;
+  </main></FormPage>;
 }

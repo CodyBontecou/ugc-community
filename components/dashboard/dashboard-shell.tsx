@@ -56,7 +56,7 @@ function GetReady() {
       <ol className="flex flex-col gap-2.5">
         {steps.map(([title, body, href], index) => {
           const done = index === 0, next = index === 1;
-          return <li key={title} className={`flex gap-3 rounded-[10px] border p-4 ${done ? "border-field-line bg-warm-white" : next ? "border-[#FFC2D2]" : "border-field-line"}`}>
+          return <li key={title} className={`flex gap-3 rounded-[10px] border p-4 ${done ? "border-field-line bg-warm-white" : next ? "border-ink" : "border-field-line"}`}>
             <span aria-hidden="true" className={`flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs ${done ? "bg-[#E9F8EE] text-[#0F6B33]" : next ? "sunset-badge" : "bg-peach-100 text-warm-gray-600"}`}>{done ? <Check size={13} strokeWidth={3} /> : index + 1}</span>
             <span className="flex min-w-0 flex-col gap-2.5">
               <span>
@@ -97,9 +97,9 @@ function ProfileCard({ profile, initial }: { profile: DashboardProfile | null | 
   const niches = details.niches.split(",").map(niche => niche.trim()).filter(Boolean).slice(0, 3);
   return (
     <section aria-labelledby="profile-heading" className={`${dashCard} w-full min-w-0 flex-[1_1_320px] overflow-hidden md:max-w-[380px]`}>
-      <div aria-hidden="true" className="h-[72px] sunset-fill dark:bg-warm-gray-100!" />
+      <div aria-hidden="true" className="h-[72px] bg-warm-gray-100" />
       <div className="px-[22px] pb-[22px]">
-        <span aria-hidden="true" className="-mt-7 flex size-14 items-center justify-center rounded-full border-4 border-surface bg-[#FFE7A3] text-lg font-semibold text-[#7A3412]">{(details.name.charAt(0) || initial).toUpperCase()}</span>
+        <span aria-hidden="true" className="-mt-7 flex size-14 items-center justify-center rounded-full border-4 border-surface bg-ink text-lg font-semibold text-on-ink">{(details.name.charAt(0) || initial).toUpperCase()}</span>
         <h2 id="profile-heading" className="mb-0.5 mt-2.5 text-[19px]">Your profile is ready</h2>
         <p className="mb-3.5 text-sm text-warm-gray-600">{[...niches, `${links} work ${links === 1 ? "link" : "links"}`].join(" · ")}</p>
         <div className="mb-4 flex items-center justify-between gap-3 rounded-[8px] border border-field-line bg-warm-white px-3.5 py-3">

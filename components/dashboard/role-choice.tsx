@@ -34,20 +34,20 @@ const OPTIONS: { role: DashboardRole; title: string; body: string; points: strin
 
 // Small, decorative previews of what each dashboard holds.
 function CreatorArt({ initial }: { initial: string }) {
-  return <div className="w-full max-w-[260px] rounded-[10px] border border-field-line bg-surface p-3.5 shadow-[0_12px_30px_-18px_rgba(122,52,18,0.4)]">
+  return <div className="w-full max-w-[260px] rounded-[10px] border border-field-line bg-surface p-3.5 shadow-[0_12px_30px_-18px_rgba(0,0,0,0.25)] dark:shadow-none">
     <div className="mb-3 flex items-center gap-2.5">
-      <span className="flex size-8 items-center justify-center rounded-full sunset-fill text-[13px] font-semibold text-[#1A1614]">{initial}</span>
+      <span className="flex size-8 items-center justify-center rounded-full sunset-fill text-[13px] font-semibold text-on-ink">{initial}</span>
       <span><span className="block text-[13px] font-semibold text-warm-gray-900">Your profile</span><span className="block text-xs text-warm-gray-500">Niches · Work links</span></span>
     </div>
-    <div className="grid grid-cols-3 gap-1.5"><span className="h-11 rounded-[6px] bg-[#FFE7A3]" /><span className="h-11 rounded-[6px] bg-[#FFD0B8]" /><span className="h-11 rounded-[6px] bg-[#FFC2D2]" /></div>
+    <div className="grid grid-cols-3 gap-1.5"><span className="h-11 rounded-[6px] bg-warm-gray-100" /><span className="h-11 rounded-[6px] bg-warm-gray-200" /><span className="h-11 rounded-[6px] bg-warm-gray-300" /></div>
   </div>;
 }
 function PosterArt() {
-  return <div className="w-full max-w-[260px] rounded-[10px] border border-field-line bg-surface p-3.5 shadow-[0_12px_30px_-18px_rgba(122,52,18,0.4)]">
+  return <div className="w-full max-w-[260px] rounded-[10px] border border-field-line bg-surface p-3.5 shadow-[0_12px_30px_-18px_rgba(0,0,0,0.25)] dark:shadow-none">
     <span className="mb-0.5 block text-[13px] font-semibold text-warm-gray-900">Your listing</span>
     <span className="mb-3 block text-xs text-warm-gray-500">Your brand</span>
     <div className="flex items-end justify-between">
-      <span className="flex h-[34px] items-end gap-1">{[12, 18, 15, 26, 34].map((height, index) => <span key={index} style={{ height }} className={`w-2.5 rounded-[2px] ${["bg-[#FFD0B8]", "bg-[#FFB59E]", "bg-[#FF9A8B]", "bg-[#FF7F96]", "bg-[#FF6B95]"][index]}`} />)}</span>
+      <span className="flex h-[34px] items-end gap-1">{[12, 18, 15, 26, 34].map((height, index) => <span key={index} style={{ height }} className={`w-2.5 rounded-[2px] ${["bg-warm-gray-200", "bg-warm-gray-300", "bg-warm-gray-400", "bg-warm-gray-500", "bg-ink"][index]}`} />)}</span>
       <span className="inline-flex h-6 items-center rounded-full bg-[#E9F8EE] px-2 text-xs font-medium text-[#0F6B33]">Live</span>
     </div>
   </div>;
@@ -63,8 +63,8 @@ export function RoleChooser({ firstName }: { firstName: string }) {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,400px),1fr))] gap-5">
         {OPTIONS.map(option => (
           <button key={option.role} type="button" disabled={busy} onClick={() => choose(option.role)} data-testid={`choose-role-${option.role}`}
-            className="group flex flex-col overflow-hidden rounded-[12px] border border-field-line bg-surface text-left transition-[border-color,box-shadow] hover:border-[#FF9A8B] hover:shadow-[0_1px_2px_rgba(122,52,18,0.06),0_24px_48px_-20px_rgba(255,122,104,0.35)] dark:hover:shadow-md disabled:opacity-60">
-            <span aria-hidden="true" className={`flex h-[180px] items-center justify-center border-b border-field-line px-6 ${option.role === "creator" ? "bg-[linear-gradient(130deg,#FFE7A3_0%,#FFCEC4_55%,#FFB8CC_100%)] dark:bg-none dark:bg-peach-200" : "bg-warm-white"}`}>
+            className="group flex flex-col overflow-hidden rounded-[12px] border border-field-line bg-surface text-left transition-[border-color,box-shadow] hover:border-field-line-strong hover:shadow-[0_1px_2px_rgba(0,0,0,0.04),0_24px_48px_-20px_rgba(0,0,0,0.18)] dark:hover:shadow-none disabled:opacity-60">
+            <span aria-hidden="true" className={`flex h-[180px] items-center justify-center border-b border-field-line px-6 ${option.role === "creator" ? "bg-warm-gray-100" : "bg-warm-white"}`}>
               {option.role === "creator" ? <CreatorArt initial={firstName === "there" ? "Y" : firstName.charAt(0).toUpperCase()} /> : <PosterArt />}
             </span>
             <span className="flex flex-1 flex-col px-[26px] pb-[26px] pt-6">

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Check } from "lucide-react";
-import { Navbar, Footer } from "@/components/landing";
+import { FormPage } from "@/components/showcase/page-shell";
 import { boardBindings } from "@/lib/job-board/bindings";
 import { currentFeaturedPrice } from "@/lib/job-board/featured";
 import { FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS, FEATURED_SPOTS, FEATURED_STEP_CENTS, priceLabel, spotsLeft } from "@/lib/job-board/featured-terms";
@@ -24,8 +24,8 @@ export default async function AdvertisePage() {
     "Your listing’s views and apply clicks, live on its page",
     "Reviewed like every job. Refunded in full if we reject it",
   ];
-  return <div className="min-h-screen bg-warm-white"><Navbar />
-    <main className="mx-auto max-w-[960px] px-4 pb-24 pt-28 sm:px-6 sm:pt-32">
+  return <FormPage>
+    <main className="mx-auto max-w-[960px] px-4 pt-8 sm:px-6 sm:pt-12">
       <div className="text-center">
         <p className="mb-4 inline-flex h-7 items-center gap-2 rounded-full border border-field-line bg-surface px-3 font-mono text-[13px] text-warm-gray-700"><span aria-hidden="true" className="size-2 rounded-full sunset-fill" />{held} of {FEATURED_SPOTS} spots taken</p>
         <h1 className="mx-auto max-w-[680px] text-[clamp(2.25rem,5.5vw,3.5rem)] leading-[1.04] tracking-[-0.045em]">Put your job <span className="gradient-text">in front of every creator</span></h1>
@@ -61,5 +61,5 @@ export default async function AdvertisePage() {
         <a href="/contact" className="mt-5 inline-flex h-11 items-center rounded-[10px] border border-ink px-5 text-[15px] font-semibold hover:bg-peach-100">Get in touch</a>
       </section>
     </main>
-    <Footer /></div>;
+  </FormPage>;
 }

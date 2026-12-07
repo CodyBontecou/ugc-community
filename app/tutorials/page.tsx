@@ -9,7 +9,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { getAllTutorials, type TutorialMeta } from "@/lib/tutorials";
-import { Navbar, Footer } from "@/components/landing";
+import { RailPage } from "@/components/showcase/page-shell";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -106,19 +106,17 @@ export default function TutorialsPage() {
     .filter((g) => g.tutorials.length > 0);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-warm-white">
-      <Navbar />
-      <div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
+    <RailPage>
       <main>
 
       {/* Hero section */}
-      <section className="pt-10 pb-16 sm:pt-14 sm:pb-20">
-        <div className="container">
+      <section className="pt-6">
+        <div>
           <div className="mx-auto mb-10 max-w-3xl">
-            <h1 className="text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] tracking-[-0.045em] text-warm-gray-900 mb-3">
+            <h1 className="text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em] text-warm-gray-900 mb-3">
               Creator tutorials
             </h1>
-            <p className="text-lg text-warm-gray-600 max-w-xl">
+            <p className="text-[15px] leading-[1.6] text-warm-gray-600 max-w-xl">
               Everything you need to build a successful UGC career — from your
               first video to viral content strategies. Completely free.
             </p>
@@ -128,7 +126,7 @@ export default function TutorialsPage() {
           {tutorials.length > 0 && (
             <Link
               href={`/tutorials/${tutorials[0].slug}`}
-              className="group flex items-center gap-4 bg-gradient-to-r from-coral/5 to-rose/5 rounded-[12px] border border-coral/20 p-5 mb-12 max-w-3xl mx-auto hover:border-coral/40 transition-colors"
+              className="group flex items-center gap-4 bg-surface rounded-[12px] border border-field-line p-5 mb-12 max-w-3xl mx-auto hover:border-field-line-strong transition-colors"
             >
               <div className="w-10 h-10 rounded-full bg-coral/10 flex items-center justify-center flex-shrink-0 max-sm:hidden">
                 <Sparkles size={20} className="text-coral" />
@@ -199,8 +197,6 @@ export default function TutorialsPage() {
       </section>
 
       </main>
-
-      <Footer />
-    </div>
+    </RailPage>
   );
 }

@@ -63,7 +63,7 @@ export function PosterDashboard({ firstName, summary, stats = null }: { firstNam
                 </tr></thead>
                 <tbody>{summary.jobs.map(job => {
                   const status = posterJobStatus(job, now), row = stats?.byJob[job.id];
-                  return <tr key={job.id} className="border-t border-[#F4EAE5] hover:bg-warm-white dark:border-field-line">
+                  return <tr key={job.id} className="border-t border-field-line hover:bg-warm-white">
                     <td className="px-[22px] py-3.5 [overflow-wrap:anywhere]"><Link href={`/dashboard/postings?job=${encodeURIComponent(job.id)}`} className="font-medium text-warm-gray-900 hover:underline">{job.title}</Link><span className="block text-[13px] text-warm-gray-500">{job.company}</span></td>
                     <td className="whitespace-nowrap px-3 py-3.5 font-mono text-warm-gray-600"><time dateTime={job.created_at}>{shortDate(job.created_at)}</time></td>
                     <td className="px-3 py-3.5 text-right font-mono">{status === "Awaiting review" || status === "Needs changes" || status === "Not approved" ? "—" : count(row?.views)}</td>
@@ -124,9 +124,9 @@ function FirstJob() {
         <Link href="/post-job" className={dashPrimary}>Write a job post<ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
       {/* What their listing will look like in the feed. */}
-      <div aria-hidden="true" className="flex items-center justify-center border-field-line bg-[linear-gradient(130deg,#FFE7A3_0%,#FFCEC4_55%,#FFB8CC_100%)] p-8 dark:bg-none dark:bg-warm-white">
+      <div aria-hidden="true" className="flex items-center justify-center border-field-line bg-warm-gray-100 p-8 dark:bg-warm-white">
         <div className="flex w-full max-w-[340px] flex-col gap-2.5">
-          <div className="rounded-[12px] border border-field-line bg-surface px-[18px] py-4 shadow-[0_12px_30px_-18px_rgba(122,52,18,0.4)]">
+          <div className="rounded-[12px] border border-field-line bg-surface px-[18px] py-4 shadow-[0_12px_30px_-18px_rgba(0,0,0,0.25)] dark:shadow-none">
             <span className="mb-0.5 block text-sm font-semibold text-warm-gray-900">Your job title</span>
             <span className="mb-3.5 block text-xs text-warm-gray-500">Your brand · Deliverables</span>
             <div className="flex items-center justify-between"><span className="font-mono text-[13px] font-medium text-warm-gray-900">$ pay</span><span className={`${pill} ${LIVE}`}>Live</span></div>

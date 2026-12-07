@@ -213,7 +213,7 @@ export function AvailabilityEditor({ initial, savedAt, shareUrl, previewHref }: 
       </section>
 
       <aside className="flex w-full min-w-0 flex-[1_1_340px] flex-col gap-4 md:max-w-[420px]">
-        <section aria-label="Next opening" className={`${card} bg-[linear-gradient(160deg,var(--color-surface)_50%,#FFF1EA_100%)] px-[22px] py-5 dark:bg-none`}>
+        <section aria-label="Next opening" className={`${card} px-[22px] py-5`}>
           <p className="text-[13px] text-warm-gray-600">Next opening</p>
           <p className="mb-0.5 mt-1 text-[28px] font-semibold tracking-[-0.03em]">{next ? dayLabel(next.key) : "Nothing open yet"}</p>
           {next && <p className="mb-1.5 font-mono text-sm">{next.ranges.map(rangeLabel).join(", ")} {zoneAbbr(value.timezone)}</p>}
@@ -261,14 +261,14 @@ export function AvailabilityEditor({ initial, savedAt, shareUrl, previewHref }: 
           </div>
           <div className="flex items-center justify-between gap-3 border-t border-field-line pt-3.5">
             <span><span className="block text-sm font-medium">Share my calendar</span><span className="block text-[13px] text-warm-gray-600">On your profile, at its own link, and in our weekly email to brands when you’re in the directory</span></span>
-            <button type="button" role="switch" aria-checked={value.shared} aria-label="Share my calendar" onClick={() => edit(current => ({ ...current, shared: !current.shared }))} className={`relative h-6 w-10 shrink-0 rounded-full ${value.shared ? "bg-[#E0457B]" : "bg-[#D9CFC9] dark:bg-[#404040]"}`}><span className={`absolute top-[3px] size-[18px] rounded-full bg-white transition-[left] ${value.shared ? "left-[19px]" : "left-[3px]"}`} /></button>
+            <button type="button" role="switch" aria-checked={value.shared} aria-label="Share my calendar" onClick={() => edit(current => ({ ...current, shared: !current.shared }))} className={`relative h-6 w-10 shrink-0 rounded-full ${value.shared ? "bg-ink" : "bg-warm-gray-300"}`}><span className={`absolute top-[3px] size-[18px] rounded-full transition-[left] ${value.shared ? "bg-on-ink" : "bg-white"} ${value.shared ? "left-[19px]" : "left-[3px]"}`} /></button>
           </div>
           {value.shared && <>
             <div className="flex items-center gap-2">
               <span className="flex h-10 min-w-0 flex-1 items-center overflow-hidden text-ellipsis whitespace-nowrap rounded-[6px] border border-field-line bg-warm-white px-2.5 font-mono text-xs">{shareUrl.replace(/^https?:\/\//, "")}</span>
               <button type="button" className={`${secondary} h-10`} onClick={() => navigator.clipboard?.writeText(shareUrl).then(() => setCopied(true), () => {})}>{copied ? <><Check size={14} aria-hidden="true" />Copied</> : <><Copy size={14} aria-hidden="true" />Copy</>}</button>
             </div>
-            {saved.shared ? <Link href={previewHref} className="text-sm text-[#C4265F] underline underline-offset-4 dark:text-[#FF8FB0]">Preview what brands see</Link>
+            {saved.shared ? <Link href={previewHref} className="text-sm text-warm-gray-900 underline underline-offset-4">Preview what brands see</Link>
               : <p className="text-[13px] text-warm-gray-600">The link works once you save.</p>}
           </>}
         </section>

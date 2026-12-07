@@ -44,7 +44,7 @@ export function AvailabilityCalendar({ name, headline, availability, profileHref
         <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#FFE7A3] text-xl font-semibold text-[#7A3412]">{creatorInitials(name)}</span>
         <span className="min-w-0 [overflow-wrap:anywhere]"><Link href={profileHref} className="block text-lg font-semibold hover:underline">{name}</Link><span className="block text-sm text-warm-gray-600">{headline}</span></span>
       </div>
-      <div className={`${card} bg-[linear-gradient(160deg,var(--color-surface)_45%,#FFF1EA_100%)] p-[22px] dark:bg-none`}>
+      <div className={`${card} p-[22px] dark:bg-none`}>
         <p className="text-[13px] text-warm-gray-600">Next opening</p>
         <h1 className="mb-1.5 mt-1 text-[clamp(2.25rem,5vw,2.75rem)] leading-none tracking-[-0.035em]">{next ? dayLabel(next.key) : "Fully booked"}</h1>
         {next ? <>

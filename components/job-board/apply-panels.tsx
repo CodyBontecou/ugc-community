@@ -14,7 +14,7 @@ export function shortDate(iso: string) {
 
 /** A card shown in place of the form: one heading, one sentence, the one step that unblocks it. */
 export function ApplyNotice({ title, children, actions, tone = "plain", role }: { title: ReactNode; children: ReactNode; actions: ReactNode; tone?: "plain" | "invite"; role?: "status" | "alert" }) {
-  return <section className={`${applyCard} p-6 sm:p-7 ${tone === "invite" ? "bg-gradient-to-br from-surface from-55% to-chosen-to" : ""}`}>
+  return <section data-tone={tone} className={`${applyCard} p-6 sm:p-7`}>
     <h2 role={role} className="mb-2 font-[family-name:var(--font-body)] text-xl font-semibold tracking-[-0.02em] text-warm-gray-900">{title}</h2>
     <p className="mb-5 text-sm leading-relaxed text-warm-gray-600">{children}</p>
     <div className="flex flex-wrap gap-2">{actions}</div>
@@ -22,7 +22,7 @@ export function ApplyNotice({ title, children, actions, tone = "plain", role }: 
 }
 
 const icons = {
-  sent: <span aria-hidden="true" className="mb-4 flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-sun to-rose text-warm-gray-900 dark:text-[#0A0A0A]"><Check size={22} strokeWidth={2.4} /></span>,
+  sent: <span aria-hidden="true" className="mb-4 flex size-11 items-center justify-center rounded-full bg-success-soft text-success"><Check size={22} strokeWidth={2.4} /></span>,
   retry: <span aria-hidden="true" className="mb-4 flex size-11 items-center justify-center rounded-full bg-error-soft text-error"><MailX size={22} /></span>,
   uncertain: <span aria-hidden="true" className="mb-4 flex size-11 items-center justify-center rounded-full bg-butter-soft text-amber-deep"><Clock size={22} /></span>,
 };
