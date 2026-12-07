@@ -86,7 +86,7 @@ export interface ReviewInput {
   tags?: string[];
   /** For listings without structured pay terms. Omitted: keep the stored figure. Null: clear it. */
   payPerVideoUsd?: number | null;
-  /** Takes the logo off the listing (it stays stored: the brand's other listings may use it). */
+  /** Takes the logo off the listing. The caller then withdraws the file everywhere (withdrawCompanyLogo). */
   removeLogo?: boolean;
 }
 export async function reviewJob(db: D1Database, input: ReviewInput) {
@@ -129,4 +129,5 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
   if (input.tags !== undefined) await setJobTags(db, job.id, input.tags);
   // Paid highlight and auto-bump windows start at publication, like the featured window.
   if (status === "published") await activateUpgrades(db, job.id, now);
+  return { removedLogo: input.removeLogo ? job.company_logo ?? null : null };
 }

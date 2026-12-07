@@ -5,6 +5,8 @@ import { refundRejectedFeatured } from "@/lib/job-board/featured";
 import { refundUnusableUpgrades } from "@/lib/job-board/upgrades";
 import { resolveJobReports } from "@/lib/job-board/job-reports";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
+import { spaceMediaBucket } from "@/lib/job-board/bindings";
+import { withdrawCompanyLogo } from "@/lib/job-board/company-logos";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
@@ -15,7 +17,9 @@ export async function POST(request: Request) {
   if (!result.success) return Response.json({ error: "Invalid review fields" }, { status: 400 });
   try {
     const { JOB_BOARD } = await boardBindings();
-    await reviewJob(JOB_BOARD, result.data);
+    const { removedLogo } = await reviewJob(JOB_BOARD, result.data);
+    // A removed logo comes off every listing and stops being served: it was judged wrong for the brand or the site.
+    if (removedLogo) await withdrawCompanyLogo(JOB_BOARD, await spaceMediaBucket(), removedLogo);
     // A review settles the listing's open reports: publishing it again dismisses them, rejecting or closing acts on them.
     await resolveJobReports(JOB_BOARD, result.data.id, result.data.action === "publish" ? "dismissed" : "actioned");
     // A rejected listing, or one closed before it was ever published, gets its payments back right away; the cron sweep retries failures.

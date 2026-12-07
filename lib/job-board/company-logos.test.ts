@@ -8,7 +8,7 @@ import { companyPage } from "./companies";
 import { publicJob } from "./job-page";
 import { listBoardJobs } from "./search";
 import { relistDraft } from "./listing-actions";
-import { LOGO_FILE, LOGO_LIMITS, companyLogoPath, lastCompanyLogo, ownsCompanyLogo, serveCompanyLogo, uploadCompanyLogo } from "./company-logos";
+import { LOGO_FILE, LOGO_LIMITS, companyLogoPath, lastCompanyLogo, ownsCompanyLogo, serveCompanyLogo, uploadCompanyLogo, withdrawCompanyLogo } from "./company-logos";
 import { jobPostingData } from "@/lib/seo/job-posting";
 import type { BoardJob } from "./model";
 import { applyJobBoardMigrations } from "./test-migrations";
@@ -100,6 +100,25 @@ test("published listings show the logo; the company page uses the latest one; re
   await publish(b, { removeLogo: true });
   assert.equal((await job(b))?.company_logo, null);
   assert.equal((await companyPage(db, "sunny-logo-co"))?.logo, older);
+});
+
+test("a logo an admin removes comes off every listing, can't be reattached and is no longer served", async () => {
+  const file = await uploadCompanyLogo(db, bucket, "u-withdraw", PNG);
+  const a = await submit("u-withdraw", { company: "Withdrawn Co", companyLogo: file });
+  await publish(a);
+  const b = await submit("u-withdraw", { company: "Withdrawn Co", companyLogo: file });
+  const row = (await job(b))!;
+  const { removedLogo } = await reviewJob(db, { id: b, expectedUpdatedAt: row.updated_at, action: "publish", company: row.company, title: row.title,
+    description: row.description, compensationType: row.compensation_type, compensationText: row.compensation_text, cashAmount: row.cash_amount,
+    deliverables: row.deliverables, eligibility: row.eligibility, usageRights: row.usage_rights, applicationUrl: row.application_url, closingAt: future,
+    campaignKey: `campaign-${b}`, notes: "", verified: true, removeLogo: true });
+  assert.equal(removedLogo, file);
+  await withdrawCompanyLogo(db, bucket, file);
+  assert.equal((await job(a))?.company_logo, null);
+  assert.equal((await job(b))?.company_logo, null);
+  assert.equal(await ownsCompanyLogo(db, "u-withdraw", file), false);
+  assert.equal(await lastCompanyLogo(db, "u-withdraw", "Withdrawn Co"), null);
+  assert.equal((await serveCompanyLogo(bucket, file)).status, 404);
 });
 
 test("JobPosting markup names the brand's logo as an absolute URL", async () => {

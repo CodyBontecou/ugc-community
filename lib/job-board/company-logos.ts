@@ -49,6 +49,19 @@ export async function lastCompanyLogo(db: D1Database, userId: string, company: s
   return row && LOGO_FILE.test(row.company_logo) ? row.company_logo : null;
 }
 
+/**
+ * An admin removed this logo from a listing (wrong brand, offensive or unreadable). Takes it off every listing that
+ * uses it, forgets the upload so no listing can attach it again, and deletes the file, so its URL stops working.
+ */
+export async function withdrawCompanyLogo(db: D1Database, bucket: R2Bucket, file: string) {
+  if (!LOGO_FILE.test(file)) return;
+  await db.batch([
+    db.prepare("UPDATE board_jobs SET company_logo=NULL WHERE company_logo=?").bind(file),
+    db.prepare("DELETE FROM board_company_logos WHERE file=?").bind(file),
+  ]);
+  await bucket.delete(`company-logos/${file}`);
+}
+
 /** Serves one logo. File names are random and never reused, so the response can be cached for a week. */
 export async function serveCompanyLogo(bucket: R2Bucket, file: string) {
   if (!LOGO_FILE.test(file)) return new Response("Not found", { status: 404 });
