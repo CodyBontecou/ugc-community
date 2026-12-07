@@ -9,10 +9,15 @@ export * from "./featured-terms";
 
 // Spots held now (a listing can hold several): live features plus paid listings still in review: live features plus paid listings still in review.
 const HOLDING_SPOT = `featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL
-    AND (featured_until>? OR (featured_until IS NULL AND status='pending_review'))`;
+    AND (featured_until>?1 OR (featured_until IS NULL AND status='pending_review'))`;
 async function heldSpots(db: D1Database, now: string) {
-  const row = await db.prepare(`SELECT COALESCE(SUM(MAX(1, featured_spots)), 0) AS n, COALESCE(MAX(featured_amount_cents / MAX(1, featured_spots)), 0) AS highest FROM board_jobs WHERE ${HOLDING_SPOT}`)
-    .bind(now).first<{ n: number; highest: number }>();
+  // First features on board_jobs, plus extra spots bought later (board_featured_spots), each live until its own end.
+  const row = await db.prepare(`SELECT
+      (SELECT COALESCE(SUM(MAX(1, featured_spots)), 0) FROM board_jobs WHERE ${HOLDING_SPOT})
+        + (SELECT COALESCE(SUM(spots), 0) FROM board_featured_spots WHERE refunded_at IS NULL AND until>?2) AS n,
+      MAX((SELECT COALESCE(MAX(featured_amount_cents / MAX(1, featured_spots)), 0) FROM board_jobs WHERE ${HOLDING_SPOT}),
+        (SELECT COALESCE(MAX(amount_cents / spots), 0) FROM board_featured_spots WHERE refunded_at IS NULL AND until>?2)) AS highest`)
+    .bind(now, now).first<{ n: number; highest: number }>();
   return { activeFeatured: row?.n || 0, highestHeldCents: row?.highest || 0 };
 }
 export async function activeFeaturedCount(db: D1Database, now = new Date().toISOString()) {
@@ -31,20 +36,34 @@ export async function featuredQuote(db: D1Database, count: number, now = new Dat
 
 export interface FeaturableJob {
   id: string; title: string; company: string; status: string; submitter_user_id: string | null;
-  closing_at: string | null; featured_paid_at: string | null; featured_refunded_at: string | null;
+  closing_at: string | null; featured_paid_at: string | null; featured_refunded_at: string | null; featured_until?: string | null;
 }
 export class FeatureUnavailable extends Error {}
 
-/** Returns the job when its owner may buy the upgrade, otherwise throws FeatureUnavailable. */
-export async function featurableJob(db: D1Database, jobId: string, userId: string, now = new Date().toISOString()) {
-  const job = await db.prepare(`SELECT id, title, company, status, submitter_user_id, closing_at, featured_paid_at, featured_refunded_at
+/**
+ * Returns the job when its owner may buy the upgrade, otherwise throws FeatureUnavailable. `add` buys extra rail spots
+ * for a listing that is already featured and live; each purchase runs its own FEATURED_DAYS.
+ */
+export async function featurableJob(db: D1Database, jobId: string, userId: string, now = new Date().toISOString(), mode: FeatureMode = "feature") {
+  const job = await db.prepare(`SELECT id, title, company, status, submitter_user_id, closing_at, featured_paid_at, featured_refunded_at, featured_until
     FROM board_jobs WHERE id=?`).bind(jobId).first<FeaturableJob>();
   if (!job || job.submitter_user_id !== userId) throw new FeatureUnavailable("Listing not found");
-  if (job.featured_paid_at && !job.featured_refunded_at) throw new FeatureUnavailable("This listing is already featured");
   if (job.featured_refunded_at) throw new FeatureUnavailable("This listing can no longer be featured");
-  if (!["pending_review", "published"].includes(job.status)) throw new FeatureUnavailable("Only listings that are awaiting review or published can be featured");
   if (job.closing_at && job.closing_at <= now) throw new FeatureUnavailable("This listing has closed");
+  if (mode === "add") {
+    if (!canAddSpots(job, now)) throw new FeatureUnavailable(job.featured_paid_at && job.status === "pending_review"
+      ? "Extra spots can be added once the listing is live" : "Only a live featured listing can add spots");
+    return job;
+  }
+  if (job.featured_paid_at) throw new FeatureUnavailable("This listing is already featured");
+  if (!["pending_review", "published"].includes(job.status)) throw new FeatureUnavailable("Only listings that are awaiting review or published can be featured");
   return job;
+}
+export type FeatureMode = "feature" | "add";
+/** Extra spots go to a published listing whose feature is running (paid, not refunded, window not over). */
+export function canAddSpots(job: Pick<FeaturableJob, "status" | "closing_at" | "featured_paid_at" | "featured_refunded_at" | "featured_until">, now = new Date().toISOString()) {
+  return job.status === "published" && Boolean(job.featured_paid_at) && !job.featured_refunded_at
+    && Boolean(job.featured_until && job.featured_until > now) && !(job.closing_at && job.closing_at <= now);
 }
 
 export type StripeFetch = typeof fetch;
@@ -63,8 +82,8 @@ export async function stripe<T>(secretKey: string, path: string, params: URLSear
   return body;
 }
 
-export async function createFeaturedCheckout(secretKey: string, input: { job: FeaturableJob; email: string; origin: string; priceCents: number; spots?: number }, fetcher?: StripeFetch) {
-  const { job, origin, priceCents } = input, spots = Math.max(1, Math.floor(input.spots || 1));
+export async function createFeaturedCheckout(secretKey: string, input: { job: FeaturableJob; email: string; origin: string; priceCents: number; spots?: number; mode?: FeatureMode }, fetcher?: StripeFetch) {
+  const { job, origin, priceCents } = input, spots = Math.max(1, Math.floor(input.spots || 1)), add = input.mode === "add";
   const params = new URLSearchParams({
     mode: "payment",
     client_reference_id: job.id,
@@ -73,19 +92,21 @@ export async function createFeaturedCheckout(secretKey: string, input: { job: Fe
     "metadata[job_id]": job.id,
     "metadata[price_cents]": String(priceCents),
     "metadata[spots]": String(spots),
+    ...(add ? { "metadata[mode]": "add" } : {}),
     "payment_intent_data[metadata][kind]": FEATURED_KIND,
     "payment_intent_data[metadata][job_id]": job.id,
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": FEATURED_CURRENCY,
     "line_items[0][price_data][unit_amount]": String(priceCents),
-    "line_items[0][price_data][product_data][name]": spots > 1 ? `Featured listing, ${spots} spots (${FEATURED_DAYS} days)` : `Featured listing (${FEATURED_DAYS} days)`,
+    "line_items[0][price_data][product_data][name]": add ? `${spots} more featured ${spots === 1 ? "spot" : "spots"} (${FEATURED_DAYS} days)`
+      : spots > 1 ? `Featured listing, ${spots} spots (${FEATURED_DAYS} days)` : `Featured listing (${FEATURED_DAYS} days)`,
     "line_items[0][price_data][product_data][description]": `${job.title} at ${job.company}`.slice(0, 500),
-    success_url: `${origin}/dashboard/postings?featured=success`,
+    success_url: `${origin}/dashboard/postings?featured=${add ? "added" : "success"}`,
     cancel_url: `${origin}/dashboard/postings?featured=cancelled`,
   });
   // Double clicks reuse the same session; a price change opens a new one at the new price.
   const session = await stripe<{ id: string; url: string }>(secretKey, "checkout/sessions", params,
-    { idempotencyKey: `featured-checkout-${job.id}-${priceCents}-${spots}-${Math.floor(Date.now() / 3600_000)}`, fetcher });
+    { idempotencyKey: `featured-checkout-${job.id}-${priceCents}-${spots}${add ? "-add" : ""}-${Math.floor(Date.now() / 3600_000)}`, fetcher });
   return session;
 }
 
@@ -125,6 +146,7 @@ export interface CheckoutSession {
 export async function recordFeaturedPayment(db: D1Database, session: CheckoutSession, now = new Date().toISOString()) {
   const jobId = session.metadata?.job_id || session.client_reference_id;
   if (session.metadata?.kind !== FEATURED_KIND || !jobId || session.payment_status !== "paid" || !session.payment_intent) return { handled: false as const };
+  if (session.metadata?.mode === "add") return recordAddedSpots(db, session, jobId, now);
   // The feature window starts at publication, so a listing still in review
   // keeps its full 14 days. Payment does not bump updated_at, so an admin
   // review that is open at the same time is not invalidated.
@@ -141,6 +163,26 @@ export async function recordFeaturedPayment(db: D1Database, session: CheckoutSes
   if (job.featured_checkout_id !== session.id) return { handled: true as const, jobId, refund: session.payment_intent, duplicate: true };
   const unavailable = !["pending_review", "published"].includes(job.status) || Boolean(job.closing_at && job.closing_at <= now);
   return { handled: true as const, jobId, refund: unavailable && !job.featured_refunded_at ? job.featured_payment_intent : null };
+}
+
+/**
+ * Extra spots for a featured listing: one row per checkout (Stripe retries are no-ops), live FEATURED_DAYS from payment.
+ * Refunded when the listing can't use them any more (closed, unpublished or its feature refunded meanwhile).
+ */
+async function recordAddedSpots(db: D1Database, session: CheckoutSession, jobId: string, now: string) {
+  const spots = Math.max(1, Math.min(FEATURED_SPOTS, Math.floor(Number(session.metadata?.spots)) || 1));
+  await db.prepare(`INSERT OR IGNORE INTO board_featured_spots (checkout_id, job_id, spots, amount_cents, payment_intent, paid_at, until)
+    SELECT ?1, id, ?2, ?3, ?4, ?5, ?6 FROM board_jobs WHERE id=?7`)
+    .bind(session.id, spots, session.amount_total ?? null, session.payment_intent, now, featuredUntil(now), jobId).run();
+  const job = await db.prepare("SELECT status, closing_at, featured_paid_at, featured_refunded_at, featured_until FROM board_jobs WHERE id=?")
+    .bind(jobId).first<{ status: string; closing_at: string | null; featured_paid_at: string | null; featured_refunded_at: string | null; featured_until: string | null }>();
+  const row = await db.prepare("SELECT refunded_at FROM board_featured_spots WHERE checkout_id=?").bind(session.id).first<{ refunded_at: string | null }>();
+  // The listing went away between checkout and payment: give the money back. The spot row is closed only after Stripe refunds.
+  const usable = job && canAddSpots(job, now);
+  return { handled: true as const, jobId, refund: !usable && !row?.refunded_at ? session.payment_intent ?? null : null, added: session.id, duplicate: false };
+}
+export async function markAddedSpotsRefunded(db: D1Database, checkoutId: string, now = new Date().toISOString()) {
+  await db.prepare("UPDATE board_featured_spots SET refunded_at=? WHERE checkout_id=? AND refunded_at IS NULL").bind(now, checkoutId).run();
 }
 
 export async function markFeaturedRefunded(db: D1Database, jobId: string, now = new Date().toISOString()) {

@@ -28,9 +28,11 @@ export async function POST(request: Request) {
   const jobId = typeof input === "object" && input && "jobId" in input && typeof input.jobId === "string" ? input.jobId.slice(0, 100) : "";
   if (!jobId) return Response.json({ error: "Missing listing" }, { status: 400 });
   const wanted = typeof input === "object" && input && "spots" in input ? Number(input.spots) : 1;
+  // "add": more spots for a listing that is already featured and live.
+  const mode = typeof input === "object" && input && "mode" in input && input.mode === "add" ? "add" as const : "feature" as const;
   try {
     const { JOB_BOARD } = await boardBindings();
-    const job = await featurableJob(JOB_BOARD, jobId, session.user.id);
+    const job = await featurableJob(JOB_BOARD, jobId, session.user.id, undefined, mode);
     const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
     // The price is set here, on the server, and locked into this checkout: each spot at its own ladder step.
     const { activeFeatured } = await featuredQuote(JOB_BOARD, 1);
@@ -39,7 +41,7 @@ export async function POST(request: Request) {
     if (Number.isFinite(wanted) && Math.floor(wanted) > left) throw new FeatureUnavailable(`Only ${left} featured ${left === 1 ? "spot is" : "spots are"} left.`);
     const spots = clampSpots(wanted, left);
     const { total } = await featuredQuote(JOB_BOARD, spots);
-    const checkout = await createFeaturedCheckout(secretKey, { job, email: session.user.email, origin, priceCents: total, spots });
+    const checkout = await createFeaturedCheckout(secretKey, { job, email: session.user.email, origin, priceCents: total, spots, mode });
     return Response.json({ url: checkout.url, cents: total, spots });
   } catch (error) {
     if (error instanceof FeatureUnavailable) return Response.json({ error: error.message }, { status: error.message === "Listing not found" ? 404 : 409 });
