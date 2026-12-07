@@ -91,7 +91,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
                 <div className="flex flex-1 flex-col gap-2 px-[18px] pt-8 pb-[18px]">
                   <h2 className="text-[15px] font-bold leading-snug group-hover:underline">{profile.name}</h2>
                   <p className="text-sm leading-[1.45] text-warm-gray-600">{profile.headline}</p>
-                  {chips.get(slug) && <span className="inline-flex h-[26px] w-fit items-center gap-1.5 rounded-full bg-[#FFF1EA] px-2.5 text-xs font-medium dark:bg-[#2A1C18]"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#FF6B95]" />{chips.get(slug)}</span>}
+                  {chips.get(slug) && <span className="inline-flex h-[26px] w-fit items-center gap-1.5 rounded-full bg-warm-gray-100 px-2.5 text-xs font-medium"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-ink" />{chips.get(slug)}</span>}
                   {profile.availability && <p className="flex items-center gap-2 text-[13px] text-[#0F6B33] dark:text-[#8FE0B5]"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#2F9E68]" />{profile.availability}</p>}
                   {(platform || niche || profile.location) && <p className="mt-auto flex flex-wrap gap-1.5 pt-1 text-xs font-medium">
                     {platform && <span className="rounded-full border border-field-line px-2.5 py-1 text-warm-gray-800">{platform.label}</span>}

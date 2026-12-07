@@ -78,11 +78,11 @@ function Daily({ report }: { report: FeaturedReport }) {
   const max = Math.max(1, ...values.map(v => Math.max(v.f || 0, v.u)));
   return <section className={`${card} px-[22px] py-5`}>
     <h2 className="mb-0.5 text-[17px]">Impressions per live listing, by day</h2>
-    <p className="mb-4 flex flex-wrap gap-x-4 text-xs text-warm-gray-600"><span><span aria-hidden="true" className="mr-1 inline-block size-2 rounded-[2px] bg-[#FF6B95]" />Featured</span><span><span aria-hidden="true" className="mr-1 inline-block size-2 rounded-[2px] bg-[#E4CFC6] dark:bg-[#525252]" />Unfeatured</span></p>
+    <p className="mb-4 flex flex-wrap gap-x-4 text-xs text-warm-gray-600"><span><span aria-hidden="true" className="mr-1 inline-block size-2 rounded-[2px] bg-ink" />Featured</span><span><span aria-hidden="true" className="mr-1 inline-block size-2 rounded-[2px] bg-warm-gray-300 dark:bg-[#525252]" />Unfeatured</span></p>
     <div role="img" aria-label={`Daily impressions per live listing over ${report.days} days, featured beside unfeatured.`} className="flex h-[160px] items-end gap-[3px] border-b border-field-line">
       {values.map(v => <span key={v.day} title={`${day(v.day)}: featured ${v.f === null ? "none live" : number(v.f, 1)}, unfeatured ${number(v.u, 1)}`} className="flex h-full flex-1 items-end gap-px">
-        <span className="flex-1 rounded-t-[2px] bg-[#FF6B95]" style={{ height: `${(v.f || 0) / max * 100}%` }} />
-        <span className="flex-1 rounded-t-[2px] bg-[#E4CFC6] dark:bg-[#525252]" style={{ height: `${v.u / max * 100}%` }} />
+        <span className="flex-1 rounded-t-[2px] bg-ink" style={{ height: `${(v.f || 0) / max * 100}%` }} />
+        <span className="flex-1 rounded-t-[2px] bg-warm-gray-300 dark:bg-[#525252]" style={{ height: `${v.u / max * 100}%` }} />
       </span>)}
     </div>
     <p className="mt-1.5 flex justify-between font-mono text-xs text-warm-gray-600"><span>{values[0] && day(values[0].day)}</span><span>{values.at(-1) && `${day(values.at(-1)!.day)} (partial)`}</span></p>

@@ -29,10 +29,10 @@ export function CreatorProfilePage({ profile, space, reportTarget, contact, eyeb
   const links = creatorLinks(profile);
   const niches = nicheList(profile.niches);
   return <>
-    <div aria-hidden="true" className="h-28 rounded-[12px] bg-[linear-gradient(120deg,#FFE7A3_0%,#FFB48A_45%,#FF8FAE_100%)] dark:bg-none dark:bg-warm-gray-100 sm:h-40" />
+    <div aria-hidden="true" className="h-28 rounded-[12px] bg-warm-gray-100 sm:h-40" />
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
       <div className="min-w-0 [overflow-wrap:anywhere] sm:pl-6">
-        <div aria-hidden="true" className="-mt-11 flex size-[88px] items-center justify-center rounded-full border-[5px] border-warm-white bg-[#FFE7A3] text-[28px] font-semibold text-[#7A3412] sm:-mt-14 sm:size-28 sm:text-4xl">{creatorInitials(profile.name)}</div>
+        <div aria-hidden="true" className="-mt-11 flex size-[88px] items-center justify-center rounded-full border-[5px] border-warm-white bg-ink text-[28px] font-semibold text-on-ink sm:-mt-14 sm:size-28 sm:text-4xl">{creatorInitials(profile.name)}</div>
         <p className="mb-1.5 mt-4 text-sm text-warm-gray-600">{eyebrowText}</p>
         <h1 className="mb-2 text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] tracking-[-0.045em]">{profile.name}</h1>
         <p className="mb-5 max-w-[620px] text-lg leading-snug text-warm-gray-700">{profile.headline}</p>
@@ -47,7 +47,7 @@ export function CreatorProfilePage({ profile, space, reportTarget, contact, eyeb
         <div className="flex flex-col gap-3.5 rounded-[12px] border border-field-line bg-surface p-6">
           {profile.availability && <p className="flex items-center gap-2 rounded-[8px] bg-[#E9F8EE] px-3 py-2.5 text-sm text-[#0F5C2E] dark:bg-[#12291D] dark:text-[#8FE0B5]"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#2F9E68]" /><span><span className="sr-only">Availability: </span>{profile.availability}</span></p>}
           {calendar && <a href={calendar.href} className="flex items-center justify-between gap-3 rounded-[8px] border border-field-line bg-warm-white px-3 py-2.5 text-sm hover:border-field-line-strong">
-            <span className="flex items-center gap-2"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#FF6B95]" />{calendar.chip || "Fully booked for now"}</span>
+            <span className="flex items-center gap-2"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-ink" />{calendar.chip || "Fully booked for now"}</span>
             <span className="font-medium underline underline-offset-4">See calendar</span>
           </a>}
           <h2 className="text-[22px] tracking-[-0.02em]">Work with {first}</h2>
