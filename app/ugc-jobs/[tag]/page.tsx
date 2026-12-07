@@ -56,7 +56,7 @@ export default async function TagPage({ params, searchParams }: Props) {
         <h2 className="mb-3 text-[14px] font-bold">{info.group === "platform" ? "Browse by niche" : "Browse by platform"}</h2>
         <ul className="flex flex-wrap gap-2">{related.map(other => <li key={other}><a href={tagPath(other)} className="inline-flex min-h-10 items-center rounded-[8px] border border-field-line bg-surface px-3 text-[13px] text-warm-gray-800 hover:border-field-line-strong">{TAG_INFO[other].heading}</a></li>)}</ul>
       </nav>}
-      <ShellFooter total={data?.counts.total} />
+      <ShellFooter />
     </div>
     <ShowcaseScript />
   </Shell>;

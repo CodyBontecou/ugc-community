@@ -157,7 +157,7 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
       // A listing being posted again becomes this device's draft, so "Draft saved" is true and a reload keeps it.
       if (initialDraft) saveDraft(); else setSaved(true);
       // Mark the fields the reviewer asked about.
-      for (const question of changes?.questions || []) for (const field of form.querySelectorAll<Field>(`[name="${question.field}"]`)) { field.style.outline = "2px solid #FF9A8B"; field.style.outlineOffset = "2px"; field.dataset.asked = "true"; }
+      for (const question of changes?.questions || []) for (const field of form.querySelectorAll<Field>(`[name="${question.field}"]`)) { field.style.outline = "2px solid #D9A24A"; field.style.outlineOffset = "2px"; field.dataset.asked = "true"; }
       refreshParts();
       // Unlock every step the draft already completes, so the brand can jump straight to where they left off.
       let done = 0;
@@ -337,7 +337,7 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
             <fieldset>
               <legend className={`${label} mb-2.5`}>Compensation type</legend>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2">
-                {SUBMIT_PAY_TYPES.map(type => <label key={type} className="flex cursor-pointer items-start gap-2.5 rounded-[6px] border border-field-line bg-surface p-3 hover:border-field-line-strong has-[:checked]:border-[#FF9A8B] has-[:checked]:bg-peach-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose-deep">
+                {SUBMIT_PAY_TYPES.map(type => <label key={type} className="flex cursor-pointer items-start gap-2.5 rounded-[6px] border border-field-line bg-surface p-3 hover:border-field-line-strong has-[:checked]:border-ink has-[:checked]:bg-peach-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose-deep">
                   <input type="radio" name="compensationType" value={type} checked={payType === type} onChange={() => setPayType(type)} className="mt-0.5 size-4 shrink-0 accent-[#E0457B]" />
                   <span className="min-w-0"><span className="block text-sm font-medium text-warm-gray-900">{PAY_LABELS[type]}</span><span className="block text-xs text-warm-gray-600">{PAY_HINTS[type]}</span></span>
                 </label>)}
@@ -471,7 +471,7 @@ function Submitted({ jobId, submittedAt, title, company, deliverables, pay }: { 
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   const timeline: [string, string, string][] = [
     ["Submitted", submittedAt, "bg-[#0F6B33]"],
-    ["Review", "We check pay, deliverables and usage rights", "border-2 border-[#FF9A8B]"],
+    ["Review", "We check pay, deliverables and usage rights", "border-2 border-ink"],
     ["Live in the job feed", "", "border-2 border-field-line-strong"],
     ["Applications arrive", "By email or on your site", "border-2 border-field-line-strong"],
   ];

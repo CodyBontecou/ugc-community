@@ -57,6 +57,11 @@ export function featureLabel(job: ListingFacts, now = new Date().toISOString()) 
   }
 }
 
+/** A live listing whose feature is running can buy extra rail spots (each runs its own 14 days). */
+export function canAddSpots(job: ListingFacts, now = new Date().toISOString()) {
+  return ["live", "closing"].includes(listingPhase(job, now)) && featurePhase(job, now) === "active";
+}
+
 /** A listing can be featured while it is waiting for review or live, and not already paid for. */
 export function canFeature(job: ListingFacts, now = new Date().toISOString()) {
   const phase = listingPhase(job, now);

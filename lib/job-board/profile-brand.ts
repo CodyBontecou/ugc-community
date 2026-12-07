@@ -4,7 +4,7 @@ import { IMAGE_TYPES, detectImage, stripImageMetadata } from "./space-media";
 import { NO_BRAND, PROFILE_IMAGE, isAccent, type AccentId, type OwnBrand, type ProfileImageKind, type PublicBrand } from "./profile-brand-shared";
 
 /**
- * Creator brand kit storage (migration 0026). Photo and header live in CREATOR_MEDIA under profile-media/ and go live
+ * Creator brand kit storage (migration 0029). Photo and header live in CREATOR_MEDIA under profile-media/ and go live
  * at once; anyone can report them (community_reports 'profile_images') and an admin can hide either one, after which
  * pages fall back to initials or the default cover. Uploading a new image replaces the old file and clears its hide.
  */
@@ -27,7 +27,7 @@ async function row(db: D1Database, userId: string) {
   return db.prepare(`SELECT ${COLUMNS} FROM board_creator_profiles WHERE user_id=?`).bind(userId).first<Row>();
 }
 
-/** The kit public pages show. A creator without a profile, or a failed lookup (before migration 0026), gets none. */
+/** The kit public pages show. A creator without a profile, or a failed lookup (before migration 0029), gets none. */
 export async function publicBrand(db: D1Database, userId: string): Promise<PublicBrand> {
   try { return toPublic(await row(db, userId)); }
   catch (error) { console.error("Profile brand unavailable", error); return NO_BRAND; }

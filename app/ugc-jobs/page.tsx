@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 };
 
 export default async function TagIndexPage() {
-  let counts: Record<string, number> = {}, total: number | undefined;
-  try { const all = await boardFilterCounts((await boardBindings()).JOB_BOARD); counts = all.tags; total = all.total; } catch { /* Show the categories without counts. */ }
+  let counts: Record<string, number> = {};
+  try { counts = (await boardFilterCounts((await boardBindings()).JOB_BOARD)).tags; } catch { /* Show the categories without counts. */ }
   const group = (title: string, tags: readonly Tag[]) => <section className="mb-10">
     <h2 className="mb-3 text-[14px] font-bold">{title}</h2>
     <ul className="grid gap-2.5 @lg:grid-cols-2 @3xl:grid-cols-3">{tags.map(tag => <li key={tag}>
@@ -22,7 +22,7 @@ export default async function TagIndexPage() {
         <span className="shrink-0 font-mono text-xs tabular-nums text-warm-gray-600">{counts[tag] || 0} open</span>
       </a></li>)}</ul>
   </section>;
-  return <RailPage total={total}>
+  return <RailPage>
     <main className="pt-6">
       <h1 className="mb-2 text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">Browse UGC jobs</h1>
       <p className="mb-10 max-w-2xl text-[15px] leading-[1.6] text-warm-gray-600">Find briefs for the platform you create on and the niche you know. Every listing is reviewed and shows the pay up front.</p>

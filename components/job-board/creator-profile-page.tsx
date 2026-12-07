@@ -40,12 +40,12 @@ export function CreatorProfilePage({ profile, space, reportTarget, contact, eyeb
   const niches = nicheList(profile.niches);
   const reportFile = (brand?.photo ?? brand?.header)?.split("/").pop();
   return <div style={accentVars(brand?.accent ?? null)}>
-    <CreatorCover brand={brand} className="h-28 rounded-[12px] sm:h-40 lg:h-52" />
+    <CreatorCover brand={brand} seed={profile.name} className="h-28 rounded-[12px] sm:h-40 lg:h-52" />
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
       <div className="min-w-0 [overflow-wrap:anywhere] sm:pl-6">
-        <CreatorAvatar name={profile.name} brand={brand} className="relative -mt-11 size-[88px] border-[5px] border-warm-white text-[28px] sm:-mt-14 sm:size-28 sm:text-4xl" />
+        <CreatorAvatar name={profile.name} brand={brand} seed={profile.name} className="relative -mt-11 size-[88px] border-[5px] border-warm-white text-[28px] sm:-mt-14 sm:size-28 sm:text-4xl" />
         <p className={`mb-1.5 mt-4 text-sm ${brand?.accent ? "font-medium text-[var(--accent)] dark:text-[var(--accent-dark)]" : "text-warm-gray-600"}`}>{eyebrowText}</p>
-        <h1 className="mb-2 text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">{profile.name}</h1>
+        <h1 className="mb-2 text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] tracking-[-0.045em]">{profile.name}</h1>
         <p className="mb-5 max-w-[620px] text-lg leading-snug text-warm-gray-700">{profile.headline}</p>
         {community && <CommunityBadges community={community} />}
         {community && <VerifiedBrands community={community} />}

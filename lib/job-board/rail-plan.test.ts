@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PAID_ORDER, RAIL_SLOTS, railSlots, type RailItem } from "./rail-plan";
+import { dealSpots, PAID_ORDER, RAIL_SLOTS, railSlots, STRIP_MIN_CHIPS, stripItems, type RailItem } from "./rail-plan";
 
 const item = (name: string, featured: boolean): RailItem => ({ href: `/${name}`, name, initial: name[0], line: "", featured, swatch: { solid: "", tint: "", tintDark: "", edge: "", edgeDark: "" } });
 const paid = (n: number) => Array.from({ length: n }, (_, i) => item(`brand${i}`, true));
@@ -39,4 +39,34 @@ test("more than nine paid listings rotate through every slot, never twice on scr
     slots.forEach(s => seen.add(s!.name));
   }
   assert.equal(seen.size, 14);
+});
+
+test("a listing gets one card per spot it bought, dealt round-robin and capped", () => {
+  assert.deepEqual(dealSpots(["a", "b", "c"], [1, 3, 2], 20), ["a", "b", "c", "b", "c", "b"]);
+  assert.deepEqual(dealSpots(["a", "b"], [5, 5], 3), ["a", "b", "a"]);
+  assert.deepEqual(dealSpots([], [], 20), []);
+});
+
+test("strips show each paid spot once, split top/bottom, and fill the rest with Advertise", () => {
+  for (const n of [0, 1, 2, 3, 9, 20]) {
+    const pool = { featured: paid(n), ctas };
+    const top = stripItems(pool), bottom = stripItems(pool, true);
+    for (const strip of [top, bottom]) {
+      assert.ok(strip.length >= STRIP_MIN_CHIPS, `${n} paid: strip is full`);
+      assert.ok(strip.some(s => s === cta), `${n} paid: an Advertise chip is always there`);
+    }
+    const shown = [...top, ...bottom].filter(s => s.featured).map(s => s.name);
+    assert.deepEqual(shown.sort(), paid(n).map(p => p.name).sort(), `${n} paid: every paid spot exactly once across both strips`);
+  }
+  // One paid spot: on the top strip only, not repeated.
+  assert.equal(stripItems({ featured: paid(1), ctas }).filter(s => s.featured).length, 1);
+  assert.equal(stripItems({ featured: paid(1), ctas }, true).filter(s => s.featured).length, 0);
+});
+
+test("a brand with two spots shows on both rails, and in both strips", () => {
+  const nexa = item("Nexa", true), pool = { featured: dealSpots([nexa], [2], 20), ctas };
+  assert.deepEqual([railSlots(pool)[PAID_ORDER[0]], railSlots(pool)[PAID_ORDER[1]]], [nexa, nexa]);
+  assert.equal(railSlots(pool).filter(s => s === nexa).length, 2);
+  assert.equal(stripItems(pool).filter(s => s === nexa).length, 1);
+  assert.equal(stripItems(pool, true).filter(s => s === nexa).length, 1);
 });

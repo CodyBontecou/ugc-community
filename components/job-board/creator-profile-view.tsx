@@ -13,9 +13,9 @@ export function CreatorProfileView({ profile, headingLevel = 2, space, reportTar
   const links = [["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]].filter(([, url]) => url);
   const tags = [profile.location, ...profile.niches.split(",")].map(value => value?.trim()).filter(Boolean);
   return <><article style={accentVars(brand?.accent ?? null)} className="min-w-0 overflow-hidden rounded-[12px] border border-field-line bg-surface [overflow-wrap:anywhere]">
-    <CreatorCover brand={brand} className="h-20 sm:h-28" />
+    <CreatorCover brand={brand} seed={profile.name} className="h-20 sm:h-28" />
     <div className="space-y-5 px-5 pb-6 sm:px-8 sm:pb-8">
-      <CreatorAvatar name={profile.name} brand={brand} className="relative -mt-9 size-[72px] border-4 border-surface text-2xl" />
+      <CreatorAvatar name={profile.name} brand={brand} seed={profile.name} className="relative -mt-9 size-[72px] border-4 border-surface text-2xl" />
       <div>
         <p className="mb-1 text-sm text-warm-gray-600">Creator profile</p>
         <Name className="mb-1.5 text-[clamp(1.75rem,4vw,2.25rem)] font-bold leading-[1.08] tracking-[-0.03em]">{profile.name}</Name>

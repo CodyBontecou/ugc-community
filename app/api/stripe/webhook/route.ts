@@ -1,5 +1,5 @@
 import { boardBindings } from "@/lib/job-board/access";
-import { markFeaturedRefunded, recordFeaturedPayment, refundFeatured, verifyStripeSignature, type CheckoutSession } from "@/lib/job-board/featured";
+import { markAddedSpotsRefunded, markFeaturedRefunded, recordFeaturedPayment, refundFeatured, verifyStripeSignature, type CheckoutSession } from "@/lib/job-board/featured";
 import { markUpgradeRefunded, recordUpgradePayment, refundUpgrade, UPGRADE_KIND } from "@/lib/job-board/upgrades";
 
 // Stripe webhook. Configure it in the Stripe dashboard for
@@ -28,7 +28,8 @@ export async function POST(request: Request) {
   if (result.handled && result.refund) {
     // Paid for a listing that was rejected, closed, or already featured meanwhile.
     await refundFeatured(secretKey, result.refund, result.jobId);
-    if (!result.duplicate) await markFeaturedRefunded(JOB_BOARD, result.jobId);
+    if ("added" in result) await markAddedSpotsRefunded(JOB_BOARD, result.added);
+    else if (!result.duplicate) await markFeaturedRefunded(JOB_BOARD, result.jobId);
   }
   return Response.json({ received: true });
 }

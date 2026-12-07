@@ -11,14 +11,25 @@ export const FEATURED_MAX_CENTS = 29900;
 export const FEATURED_CURRENCY = "usd";
 export const FEATURED_DAYS = 14;
 export const FEATURED_KIND = "featured_listing";
-/** Featured spots in the rotation (owner decision 2026-12-07, after TrustMRR's 20 sponsor slots). Checkout closes when all are held. */
-export const FEATURED_SPOTS = 20;
+/** Featured spots in the rotation (owner decision 2026-12-07: 10, down from TrustMRR's 20). Checkout closes when all are held. */
+export const FEATURED_SPOTS = 10;
 export const spotsLeft = (held: number) => Math.max(0, FEATURED_SPOTS - Math.max(0, Math.floor(held)));
 
 export function featuredPriceCents(activeFeatured: number, highestHeldCents = 0) {
   const ladder = Math.min(FEATURED_MAX_CENTS, FEATURED_BASE_CENTS + FEATURED_STEP_CENTS * Math.max(0, Math.floor(activeFeatured)));
   return Math.max(ladder, Math.floor(Number(highestHeldCents) || 0));
 }
+/**
+ * The price of `count` more spots bought together: each one is priced at the step it takes on the ladder, so buying
+ * three at once costs the same as three brands buying one after another. Returns each spot's price and the total.
+ */
+export function featuredSpotPrices(activeFeatured: number, count: number, highestHeldCents = 0) {
+  const n = Math.max(1, Math.floor(count) || 1), held = Math.max(0, Math.floor(activeFeatured));
+  const each = Array.from({ length: n }, (_, k) => featuredPriceCents(held + k, highestHeldCents));
+  return { each, total: each.reduce((sum, cents) => sum + cents, 0) };
+}
+/** How many spots one checkout may buy: at least one, at most the spots left. */
+export const clampSpots = (count: unknown, left: number) => Math.max(1, Math.min(Math.max(1, left), Math.floor(Number(count)) || 1));
 export function priceLabel(cents: number) {
   return `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
 }
