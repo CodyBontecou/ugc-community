@@ -30,7 +30,7 @@ export const hasSessionCookie = (request: Request) => (request.headers.get("cook
 export async function showcaseData(db: D1Database, home: boolean, top: TopOptions = {}) {
   const now = new Date().toISOString();
   const [rail, showcase] = await Promise.all([railSource(db, now), home ? homeShowcase(db, now, top) : null]);
-  return { pool: railPool(rail.featured, rail.fillers, priceLabel(rail.priceCents), rail.held), home: showcase, validUntil: rail.validUntil };
+  return { pool: railPool(rail.featured, priceLabel(rail.priceCents), rail.held), home: showcase, validUntil: rail.validUntil };
 }
 
 /** No search, filter, sort or page: the homepage shows the v3 showcase. Tracking parameters (utm_*, fbclid) don't count. */

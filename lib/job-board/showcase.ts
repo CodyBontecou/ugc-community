@@ -93,13 +93,9 @@ export async function jobStats(db: D1Database, job: { id: string; pay_per_video_
  * spots held (paid listings in review count too) and the current price. The earliest feature end bounds the page cache.
  */
 export async function railSource(db: D1Database, now = new Date().toISOString()) {
-  const [featured, fillers, price] = await Promise.all([
-    featuredJobs(db, 20, now),
-    db.prepare(`SELECT ${SHOWCASE_FIELDS} FROM board_jobs WHERE ${VISIBLE} AND pay_per_video_usd IS NOT NULL ORDER BY pay_per_video_usd DESC, id LIMIT 12`).bind(...visibleBindings(now)).all<ShowcaseJob>().then(r => r.results),
-    currentFeaturedPrice(db, now),
-  ]);
+  const [featured, price] = await Promise.all([featuredJobs(db, 20, now), currentFeaturedPrice(db, now)]);
   const ends = featured.map(job => Date.parse(job.featured_until || "")).filter(Number.isFinite);
-  return { featured, fillers, held: price.activeFeatured, priceCents: price.cents, validUntil: ends.length ? Math.min(...ends) : Infinity };
+  return { featured, held: price.activeFeatured, priceCents: price.cents, validUntil: ends.length ? Math.min(...ends) : Infinity };
 }
 
 /** "More jobs" under a job page (TrustMRR's "More startups for sale"): featured first, then best paid, never this job. */

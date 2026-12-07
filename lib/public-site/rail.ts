@@ -1,13 +1,10 @@
 // Browser-only. Flips the v3 rail cards (components/showcase/rail.tsx) to the next items of the pool every 10 seconds,
 // one card after another down each column, like TrustMRR's sponsor sidebars. Installed by lib/public-site/browser.ts on
 // the Worker's pages and by components/showcase/rail-script.tsx in the Next app.
-type Item = { href: string; name: string; initial: string; line: string; featured?: boolean; swatch: { solid: string; tint: string; tintDark: string; edge: string; edgeDark: string } };
+import { railSlots, type RailItem as Item, type RailPool } from "../job-board/rail-plan";
 
 export const RAIL_INTERVAL = 10_000;
 const STAGGER = 90;
-
-/** Which pool item a card shows at a given turn: each turn moves every card on by the number of cards. */
-export const railItemIndex = (slot: number, turn: number, cards: number, pool: number) => (slot + turn * cards) % pool;
 
 function fill(face: HTMLAnchorElement, item: Item, doc: Document) {
   face.href = item.href;
@@ -29,9 +26,11 @@ export function installRails(doc: Document = document, win: Window = window) {
   const data = doc.getElementById("rail-pool");
   const cards = [...doc.querySelectorAll<HTMLElement>("[data-rail-card]")];
   if (!data || !cards.length || timer) return;
-  let pool: Item[];
-  try { pool = JSON.parse(data.textContent || "[]"); } catch { return; }
-  if (pool.length <= 1 || win.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  let pool: Pick<RailPool, "featured" | "ctas">;
+  try { pool = JSON.parse(data.textContent || "{}"); } catch { return; }
+  if (!Array.isArray(pool.featured) || !Array.isArray(pool.ctas) || win.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  // Paid cards keep their slot (up to nine); only cards whose item changes flip.
+  let current = railSlots(pool, 0);
   const toggle = doc.querySelector<HTMLButtonElement>("[data-rail-toggle]");
   let turn = 0, paused = false, hovered = false;
   const rails = cards.map(card => card.closest("aside")).filter((el, i, all): el is HTMLElement => Boolean(el) && all.indexOf(el) === i);
@@ -50,18 +49,26 @@ export function installRails(doc: Document = document, win: Window = window) {
     // Only flip what someone can see: not in a background tab, not while they point at or tab through the rail.
     // The rails are position: fixed, so check for layout boxes rather than offsetParent (null for fixed elements).
     if (paused || hovered || doc.hidden || !cards[0].getClientRects().length) return;
+    const next = railSlots(pool, turn + 1);
+    if (next.every((item, slot) => item === current[slot])) return;
     turn++;
-    cards.forEach((card, i) => {
-      const slot = Number(card.dataset.railCard);
+    let order = 0;
+    cards.forEach(card => {
+      const slot = Number(card.dataset.railCard), item = next[slot];
+      if (!item || item === current[slot]) return;
+      const i = order++;
       const inner = card.querySelector<HTMLElement>("[data-rail-inner]");
       const faces = card.querySelectorAll<HTMLAnchorElement>("[data-rail-face]");
       if (!inner || faces.length !== 2) return;
-      // Odd turns show the back face, even turns the front: fill the face that is about to turn into view.
-      const showing = faces[turn % 2 ? 1 : 0], hiding = faces[turn % 2 ? 0 : 1];
+      // Each card counts its own flips: fill the face that is about to turn into view.
+      const flips = Number(card.dataset.railFlips || 0) + 1;
+      card.dataset.railFlips = String(flips);
+      const showing = faces[flips % 2 ? 1 : 0], hiding = faces[flips % 2 ? 0 : 1];
       showing.dataset.railFace = "front"; hiding.dataset.railFace = "back";
-      fill(showing, pool[railItemIndex(slot, turn, cards.length, pool.length)], doc);
+      fill(showing, item, doc);
       hiding.setAttribute("aria-hidden", "true"); hiding.tabIndex = -1;
-      setTimeout(() => { inner.style.transform = `rotateY(${turn * 180}deg)`; }, i * STAGGER);
+      setTimeout(() => { inner.style.transform = `rotateY(${flips * 180}deg)`; }, i * STAGGER);
     });
+    current = next;
   }, RAIL_INTERVAL);
 }
