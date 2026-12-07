@@ -23,7 +23,7 @@ export function SearchBar({ big = false }: { big?: boolean }) {
   </div>;
 }
 
-export function ShellFooter({ total }: { total?: number }) {
+export function ShellFooter() {
   return <footer className="mt-16 border-t border-field-line pb-10 pt-12">
     <div className="flex flex-col items-center gap-5 text-center">
       <a href="/" className="inline-flex items-center gap-2 rounded-[8px] border border-field-line bg-surface px-3 py-1.5 text-[15px] font-bold">
@@ -32,7 +32,7 @@ export function ShellFooter({ total }: { total?: number }) {
       </a>
       <h2 className="text-[clamp(1.5rem,3vw,2rem)] font-bold leading-tight tracking-[-0.03em]">The database of paid UGC jobs</h2>
       <SearchBar />
-      <a href="/jobs" className="text-[14px] text-warm-gray-600 underline underline-offset-4 hover:text-warm-gray-900">Browse {total ? `${total} ` : ""}open jobs</a>
+      <a href="/jobs" className="text-[14px] text-warm-gray-600 underline underline-offset-4 hover:text-warm-gray-900">Browse jobs</a>
     </div>
     <nav aria-label="Site" className="mt-12 grid grid-cols-2 gap-8 text-[13px] sm:grid-cols-4">
       {COLUMNS.map(([title, links]) => <div key={title}>
