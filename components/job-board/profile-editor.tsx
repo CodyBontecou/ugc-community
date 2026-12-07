@@ -10,7 +10,7 @@ const LABEL: Partial<Record<Key, string>> = { name: "Name", headline: "Headline"
 const LINKS = [["instagram", "Instagram", "https://instagram.com/…"], ["tiktok", "TikTok", "https://tiktok.com/@…"], ["youtube", "YouTube", "https://youtube.com/@…"], ["portfolio", "Portfolio", "https://…"]] as const;
 
 const card = "rounded-[12px] border border-field-line bg-surface";
-const field = "mt-1.5 block w-full min-w-0 rounded-[6px] border border-field-line bg-surface px-3 py-2.5 text-[15px] text-warm-gray-900 placeholder:text-[#857A70] hover:border-field-line-strong focus:border-[#E0457B] focus:outline-none focus:ring-4 focus:ring-[#FF6B95]/15 aria-[invalid=true]:border-[#E5484D] aria-[invalid=true]:bg-[#FFF5F5] dark:aria-[invalid=true]:bg-[#2A1517]";
+const field = "mt-1.5 block w-full min-w-0 rounded-[6px] border border-field-line bg-surface px-3 py-2.5 text-[15px] text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong focus:border-ink focus:outline-none focus:ring-4 focus:ring-ink/10 aria-[invalid=true]:border-[#E5484D] aria-[invalid=true]:bg-[#FFF5F5] dark:aria-[invalid=true]:bg-[#2A1517]";
 const label = "block text-sm font-medium text-warm-gray-900";
 const optional = "font-normal text-warm-gray-500";
 const secondary = "inline-flex h-10 items-center justify-center gap-2 rounded-[8px] border border-field-line bg-surface px-3.5 text-sm font-medium text-warm-gray-900 hover:bg-peach-100 disabled:opacity-60";
@@ -39,11 +39,11 @@ function PreviewCard({ profile, shadow = false }: { profile: CreatorProfile; sha
   return <div className={`${card} overflow-hidden ${shadow ? "shadow-[0_16px_40px_-22px_rgba(122,52,18,0.45)]" : ""}`}>
     <div aria-hidden="true" className="h-16 bg-warm-gray-100" />
     <div className="px-5 pb-5 [overflow-wrap:anywhere]">
-      <span aria-hidden="true" className="-mt-[26px] flex size-[52px] items-center justify-center rounded-full border-[3px] border-surface bg-[#FFE7A3] text-[19px] font-semibold text-[#7A3412]">{(profile.name.trim().charAt(0) || "?").toUpperCase()}</span>
-      <p className="mb-0.5 mt-2.5 text-lg font-semibold">{profile.name.trim() || <span className="font-normal italic text-[#857A70]">Your name</span>}</p>
-      <p className="mb-3 text-sm text-warm-gray-600">{profile.headline.trim() || <span className="italic text-[#857A70]">Your headline</span>}</p>
-      {profile.availability.trim() && <span className="mb-3 inline-flex min-h-[26px] items-center gap-1.5 rounded-full bg-[#FFF1EA] px-2.5 text-xs font-medium dark:bg-[#2A1C18]"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#FF6B95]" />{profile.availability.trim()}</span>}
-      <p className={`mb-3.5 whitespace-pre-line text-sm leading-[1.55] ${profile.bio.trim() ? "" : "italic text-[#857A70]"}`}>{profile.bio.trim() || "About you will show here."}</p>
+      <span aria-hidden="true" className="-mt-[26px] flex size-[52px] items-center justify-center rounded-full border-[3px] border-surface bg-ink text-[19px] font-semibold text-on-ink">{(profile.name.trim().charAt(0) || "?").toUpperCase()}</span>
+      <p className="mb-0.5 mt-2.5 text-lg font-semibold">{profile.name.trim() || <span className="font-normal italic text-warm-gray-500">Your name</span>}</p>
+      <p className="mb-3 text-sm text-warm-gray-600">{profile.headline.trim() || <span className="italic text-warm-gray-500">Your headline</span>}</p>
+      {profile.availability.trim() && <span className="mb-3 inline-flex min-h-[26px] items-center gap-1.5 rounded-full bg-warm-gray-100 px-2.5 text-xs font-medium"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-ink" />{profile.availability.trim()}</span>}
+      <p className={`mb-3.5 whitespace-pre-line text-sm leading-[1.55] ${profile.bio.trim() ? "" : "italic text-warm-gray-500"}`}>{profile.bio.trim() || "About you will show here."}</p>
       {niches.length > 0 && <div className="mb-3.5 flex flex-wrap gap-1.5">{niches.map(niche => <span key={niche} className="inline-flex h-[26px] items-center rounded-full bg-peach-100 px-2.5 text-xs capitalize">{niche}</span>)}</div>}
       {links.length > 0 && <p className="text-[13px] text-warm-gray-600">{links.join(" · ")}</p>}
     </div>
@@ -52,7 +52,7 @@ function PreviewCard({ profile, shadow = false }: { profile: CreatorProfile; sha
 
 /** The calendar card's data: two weeks of painted days from this Monday, the next opening and a summary. */
 export type CalendarCard = { strip: ("open" | "limited" | "booked" | "away" | "past" | null)[]; next: string | null; summary: string } | null;
-const STRIP: Record<string, string> = { open: "bg-[#FF9A8B]", limited: "bg-[#FFE1B0]", booked: "bg-[#3A302B] dark:bg-[#E5E5E5]", away: "bg-[#EAE1DB] dark:bg-[#333333]", past: "bg-transparent", none: "bg-[#F4EFEC] dark:bg-[#262626]" };
+const STRIP: Record<string, string> = { open: "bg-warm-gray-500", limited: "bg-[#FFE1B0]", booked: "bg-[#3A302B] dark:bg-[#E5E5E5]", away: "bg-[#EAE1DB] dark:bg-[#333333]", past: "bg-transparent", none: "bg-warm-gray-100 dark:bg-[#262626]" };
 
 export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialPublicSlug, returnTo, calendar }: {
   initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialPublicSlug?: string | null;
@@ -121,10 +121,10 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
           <div className={`flex items-center justify-between gap-3 rounded-[10px] border px-3.5 py-3 ${savedSearchable ? "border-[#FFC2D2] bg-[#FFF7F4] dark:border-[#5A2A3A] dark:bg-[#2A1C18]" : "border-field-line"}`}>
             <span className="min-w-0">
               <span className="block text-sm font-medium">{savedSearchable ? "Listed in the creator directory" : "Not listed in the creator directory"}</span>
-              {savedSearchable && publicSlug ? <a href={`/ugc-creators/${publicSlug}`} className="block truncate font-mono text-[13px] text-[#C4265F] underline underline-offset-[3px] dark:text-[#FF8FB0]">ugc.community/ugc-creators/{publicSlug}</a>
+              {savedSearchable && publicSlug ? <a href={`/ugc-creators/${publicSlug}`} className="block truncate font-mono text-[13px] text-warm-gray-900 underline underline-offset-[3px]">ugc.community/ugc-creators/{publicSlug}</a>
                 : <span className="block text-[13px] text-warm-gray-600">Only brands you apply to see it. Turn it on any time.</span>}
             </span>
-            <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full ${savedSearchable ? "bg-[#E0457B]" : "bg-[#E4CFC6]"}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white ${savedSearchable ? "right-0.5" : "left-0.5"}`} /></span>
+            <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full ${savedSearchable ? "bg-[#E0457B]" : "bg-warm-gray-300"}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white ${savedSearchable ? "right-0.5" : "left-0.5"}`} /></span>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -132,7 +132,7 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
           <button type="button" className={secondary} onClick={() => setState("editing")}>Keep editing</button>
         </div>
       </div>
-      <div className="flex items-center justify-center border-field-line bg-[linear-gradient(160deg,#FFF3E4_0%,#FFE4DC_100%)] p-6 sm:p-9 dark:bg-none dark:bg-warm-white min-[920px]:border-l">
+      <div className="flex items-center justify-center border-field-line bg-warm-gray-100 p-6 sm:p-9 dark:bg-none dark:bg-warm-white min-[920px]:border-l">
         <div className="w-full max-w-[360px]"><PreviewCard profile={profile} shadow /></div>
       </div>
     </section>;

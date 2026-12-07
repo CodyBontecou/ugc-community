@@ -503,7 +503,7 @@ function Submitted({ jobId, submittedAt, title, company, deliverables, pay }: { 
       </ol>
       <div className="flex flex-wrap gap-2"><a href="/dashboard/postings" className={secondary}>Go to your postings</a><a href="/post-job" className={secondary}>Post another job</a></div>
     </div>
-    <div className="flex flex-col gap-4 border-field-line bg-[linear-gradient(130deg,#FFE7A3_0%,#FFCEC4_55%,#FFB8CC_100%)] p-6 sm:p-9 dark:bg-none dark:bg-warm-white">
+    <div className="flex flex-col gap-4 border-field-line bg-warm-gray-100 p-6 sm:p-9 dark:bg-none dark:bg-warm-white">
       <div className="rounded-[12px] border border-field-line bg-surface px-[18px] py-4 shadow-[0_12px_30px_-18px_rgba(122,52,18,0.4)]">
         <div className="flex items-start justify-between gap-3"><span className="break-words text-[15px] font-semibold text-warm-gray-900">{title || "Your job"}</span><span className="inline-flex h-6 shrink-0 items-center rounded-full bg-[#FFF4E0] px-2 text-xs font-medium text-[#8A4B00]">Awaiting review</span></div>
         <span className="mt-0.5 block text-[13px] text-warm-gray-500">{company} · {deliverables}</span>
