@@ -20,15 +20,12 @@ export function EmailModal() {
     <input id={id} type="email" name="email" required maxLength={254} autoComplete="email" inputMode="email" placeholder="you@example.com" className={input} /></label>;
   return (
     <dialog data-email-modal="" aria-labelledby="email-modal-title" className="email-card mono-shell fixed inset-auto bottom-4 right-4 z-40 m-0 w-[min(440px,calc(100vw-32px))] bg-transparent p-0 text-warm-gray-900 max-sm:inset-x-0 max-sm:bottom-0 max-sm:w-full">
-      <div className="sunset-fill rounded-[18px] p-[1.5px] shadow-[0_24px_60px_rgba(0,0,0,0.35)] max-sm:rounded-b-none max-sm:pb-0">
-        <div className="relative rounded-[16.5px] bg-surface p-5 sm:p-6 max-sm:rounded-b-none max-sm:pb-[calc(20px+env(safe-area-inset-bottom))]">
+      <div className="rounded-[16px] border border-field-line bg-surface shadow-[0_16px_40px_rgba(0,0,0,0.12)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.5)] max-sm:rounded-b-none max-sm:border-b-0">
+        <div data-email-card="" tabIndex={-1} className="relative p-5 outline-none sm:p-6 max-sm:pb-[calc(20px+env(safe-area-inset-bottom))]">
           <button type="button" aria-label="Close" data-email-modal-close="" className="absolute right-2 top-2 grid size-10 place-items-center rounded-full text-warm-gray-600 hover:bg-peach-100 hover:text-warm-gray-900"><X size={18} aria-hidden="true" /></button>
-          <div className="mb-4 flex gap-3.5 pr-6">
-            <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-[12px] sunset-fill text-[#1A1614]"><Mail size={22} /></span>
-            <div>
-              <h2 id="email-modal-title" className="text-[18px] font-bold leading-tight"><span className="gradient-text">Get paid UGC jobs first</span></h2>
-              <p className="mt-1.5 text-[13px] leading-[1.6] text-warm-gray-600">Every Monday: the week’s best-paying jobs, new brands hiring, and one job closing soon.</p>
-            </div>
+          <div className="mb-4 pr-8">
+            <h2 id="email-modal-title" className="text-[18px] font-bold leading-tight"><span className="gradient-text">Get paid UGC jobs first</span></h2>
+            <p className="mt-1.5 text-[13px] leading-[1.6] text-warm-gray-600">Every Monday: the week’s best-paying jobs, new brands hiring, and one job closing soon.</p>
           </div>
           <div data-email-tab="digest">
             <form data-email-signup="" data-email-kind="list" method="post" action="/api/email/subscribe" className="m-0 flex flex-col gap-2.5">

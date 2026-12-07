@@ -33,6 +33,9 @@ export function installEmailModal(doc: Document = document, win: Window = window
     if (dialog.open || doc.querySelector("dialog[open]")) return;
     storage?.setItem(EMAIL_MODAL_KEY, String(Date.now()));
     dialog.show();
+    // show() focuses the first control, the close button, and lights its focus ring before anyone touched the card.
+    // Focus the card itself instead: keyboard users still Tab straight to the close button and the email field.
+    dialog.querySelector<HTMLElement>("[data-email-card]")?.focus({ preventScroll: true });
   };
   dialog.querySelector("[data-email-modal-close]")?.addEventListener("click", () => dialog.close());
   dialog.addEventListener("keydown", event => { if (event.key === "Escape") dialog.close(); });
