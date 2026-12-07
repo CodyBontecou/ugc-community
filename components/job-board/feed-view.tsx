@@ -75,7 +75,8 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
         <div className="mt-8 flex w-full justify-center"><SearchBar big /></div>
       </header>
       <div className="@3xl:grid @3xl:grid-cols-[220px_minmax(0,1fr)] @3xl:gap-6">
-        <aside aria-label="Filters" className="mb-6 @3xl:mb-0">
+        {/* The full filter column needs @3xl; narrower, the same filters sit in one row of dropdowns above the list. */}
+        <aside aria-label="Filters" className="hidden @3xl:block">
           <h2 className="mb-3 text-[12px] font-medium tracking-[0.06em] text-warm-gray-600">FILTERS</h2>
           <div className="rounded-[12px] border border-field-line bg-surface p-4">
             <div data-feed-nav className="grid gap-5 @lg:grid-cols-2 @3xl:flex @3xl:flex-col">
@@ -109,11 +110,17 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
           </div>
         </aside>
         <div data-email-modal-trigger="" className="min-w-0">
-          <div data-feed-nav className="mb-3 flex min-h-10 flex-wrap items-center justify-between gap-3">
-            <span aria-live="polite" className="text-[13px] text-warm-gray-600">{result ? <><span className="font-bold tabular-nums text-warm-gray-900">{result.total}</span> {result.total === 1 ? "job" : "jobs"} found</> : null}</span>
-            <div>
-              <Menu label="Sort" value={SORT_LABELS[sort]} align="right" items={SORTS.map(value => ({ label: SORT_LABELS[value], href: url({ ...current, sort: value, page: undefined }), active: sort === value }))} />
+          <div data-feed-nav className="mb-3 flex min-h-10 flex-wrap items-center gap-2">
+            <span aria-live="polite" className="mr-auto text-[13px] text-warm-gray-600 @max-3xl:order-last @max-3xl:w-full">{result ? <><span className="font-bold tabular-nums text-warm-gray-900">{result.total}</span> {result.total === 1 ? "job" : "jobs"} found</> : null}</span>
+            <div className="flex w-full flex-wrap gap-2 @lg:contents @3xl:hidden">
+              <Menu label="Pay type" value={filters.pay ? PAY_LABELS[filters.pay] : ""} placeholder="Any pay type" items={[{ label: "Any pay type", href: url({ ...current, pay: "", page: undefined }), active: !filters.pay, count: counts?.total },
+                ...PAY_TYPES.filter(type => type !== "unspecified").map(type => ({ label: PAY_LABELS[type], href: url({ ...current, pay: type, page: undefined }), active: filters.pay === type, count: counts?.pay?.[type] ?? 0 }))]} />
+              <PayRange key={`${filters.minPay}-${filters.maxPay}`} action={`${basePath}#jobs`} minPay={filters.minPay ?? null} maxPay={filters.maxPay ?? null} clearHref={url({ ...current, minPay: null, maxPay: null, page: undefined })}
+                hidden={{ q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, sort: filters.sort }} />
+              {tagChips.length > 0 && <Menu label="Category" value={tag ? TAG_INFO[tag].label : ""} placeholder="All categories" items={[{ label: "All categories", href: chipUrl(""), active: !tag, count: counts?.total },
+                ...tagChips.map(item => ({ label: TAG_INFO[item].label, href: chipUrl(item), active: item === tag, count: counts?.tags?.[item] ?? 0 }))]} />}
             </div>
+            <Menu label="Sort" value={SORT_LABELS[sort]} align="right" className="@lg:ml-auto" items={SORTS.map(value => ({ label: SORT_LABELS[value], href: url({ ...current, sort: value, page: undefined }), active: sort === value }))} />
           </div>
           {activeFilters.length > 0 && <div data-feed-nav className="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
             {activeFilters.map(filter => <Link prefetch={false} key={filter.key} href={filterUrl(filter.key)} aria-label={`Remove ${filter.label} filter`} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-peach-100 pl-2.5 pr-2 text-warm-gray-900 hover:bg-peach-200"><span className="truncate">{filter.label}</span><X size={12} aria-hidden="true" className="shrink-0 opacity-60" /></Link>)}
