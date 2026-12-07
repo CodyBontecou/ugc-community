@@ -15,8 +15,14 @@ repository also requires approval before workflows from any outside contributor 
 - `supervisor.sh` runs as the launchd agent `com.codybontecou.ugc-deploy-runner` in the
   owner's account and keeps one runner waiting.
 - Each runner is a fresh container (`Dockerfile`: GitHub's `actions-runner` image plus
-  zstd/xz) in the Colima VM `ugc-deploy` (6 CPUs, 8 GiB, started with `--mount none`, so
-  no macOS folder is visible to jobs).
+  zstd, xz and libatomic) in the Colima VM `ugc-deploy` (6 CPUs, 8 GiB, started with
+  `--mount none`, so no macOS folder is visible to jobs).
+- The VM type is `qemu`, not Colima's default `vz`, and the supervisor (launchd
+  `ProcessType` Interactive) starts it. A `vz` VM runs in Apple's Virtualization service at
+  background priority, which keeps it on the efficiency cores: tests took 35s and a cold
+  build 64s there, against 9s and 15s with `qemu`. Don't start the VM from a background
+  shell (such as an agent's): it inherits that priority. Restart it with
+  `colima stop -p ugc-deploy` and let the supervisor start it again.
 - The supervisor asks GitHub for a single-use JIT config with the owner's `gh` login and
   passes only that to the container. The runner takes one job, then the container is
   removed and a new one starts. Offline leftovers are deleted from the repository.
@@ -34,6 +40,9 @@ rather than wait if the mini is unavailable.
 
 ## Operating it
 
+- After changing the Dockerfile: `infra/deploy-runner/preflight.sh` runs the deploy's
+  install, lint, tests and `cf:build` in the image (no Cloudflare access), before the
+  runner takes real deploys.
 - Install or update after changing these files: `infra/deploy-runner/install.sh`
 - Remove: `infra/deploy-runner/install.sh --remove` (then `colima delete -p ugc-deploy`)
 - Log: `~/Library/Logs/ugc-deploy-runner.log`

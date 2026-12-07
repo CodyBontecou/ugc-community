@@ -21,7 +21,10 @@ ensure_vm() {
   colima status -p "$PROFILE" >/dev/null 2>&1 && return 0
   log "starting Colima profile $PROFILE"
   # --mount none: the VM, and so every job, sees no macOS folders.
-  colima start -p "$PROFILE" --cpus 6 --memory 8 --disk 40 --mount none --vm-type vz >/dev/null 2>&1
+  # --vm-type qemu (HVF-accelerated): it runs in-process and inherits this job's
+  # priority. A vz VM runs in Apple's Virtualization XPC service at background
+  # priority, on the efficiency cores: tests took 35s there, 9s with qemu.
+  colima start -p "$PROFILE" --cpus 6 --memory 8 --disk 40 --mount none --vm-type qemu >/dev/null 2>&1
   # colima start makes its profile the default Docker context; put the owner's back.
   docker context use colima >/dev/null 2>&1 || true
   colima status -p "$PROFILE" >/dev/null 2>&1
@@ -58,7 +61,7 @@ while [ "$stopping" = 0 ]; do
   # --cpus/--memory leave room in the VM; the JIT config goes in by env, not argv.
   JIT="$jit" docker run --rm --name "$name" --label ugc-deploy-runner \
     --cpus 6 --memory 7g -e JIT \
-    "$IMAGE" bash -c './run.sh --jitconfig "$JIT"' 2>&1 | grep --line-buffered -vE '^\s*$|^\[RUNNER ' &
+    "$IMAGE" bash -c './run.sh --jitconfig "$JIT"' 2>&1 | grep --line-buffered -vE '^\s*$|^\[(RUNNER|WORKER) ' &
   wait $!
   log "runner $name exited ($?)"
   sleep 2
