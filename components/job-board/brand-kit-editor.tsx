@@ -87,7 +87,7 @@ export function BrandKitEditor({ initial, name }: { initial: OwnBrand; name: str
       <div className="flex flex-col gap-3">
         <div><p className="text-sm font-medium text-warm-gray-900">{PROFILE_IMAGE[kind].label}</p><p className="text-[13px] text-warm-gray-600">{hint}</p></div>
         <div className="flex flex-wrap gap-2">
-          <label aria-disabled={busy !== null} className={`${secondary} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#FF6B95] aria-disabled:pointer-events-none aria-disabled:opacity-60`}>
+          <label aria-disabled={busy !== null} className={`${secondary} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink aria-disabled:pointer-events-none aria-disabled:opacity-60`}>
             <input ref={inputs[kind]} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/avif" className="sr-only" onChange={event => upload(kind, event.target.files?.[0])} />
             {busy === kind ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <ImagePlus size={16} aria-hidden="true" />}{has ? "Replace" : "Upload"}</label>
           {has && <button type="button" disabled={busy !== null} onClick={() => remove(kind)} className={secondary}><Trash2 size={16} aria-hidden="true" />Remove<span className="sr-only"> {PROFILE_IMAGE[kind].label.toLowerCase()}</span></button>}
@@ -98,15 +98,15 @@ export function BrandKitEditor({ initial, name }: { initial: OwnBrand; name: str
   };
 
   return <section aria-labelledby="brand-kit-heading" className={`${card} p-5 sm:p-7`}>
-    <h2 id="brand-kit-heading" className="text-[22px] tracking-[-0.02em]">Your look</h2>
+    <h2 id="brand-kit-heading" className="text-[22px] font-bold tracking-[-0.02em]">Your look</h2>
     <p className="mb-5 mt-1 text-[15px] text-warm-gray-600">A photo, header and accent color for your profile, directory card and media kit. Each one is optional. Images show right away; anyone can report one that breaks the rules.</p>
     <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div style={accentVars(brand.accent)} aria-label="Preview" role="img" className="overflow-hidden rounded-[12px] border border-field-line bg-warm-white">
-        <CreatorCover brand={preview} className="aspect-[3/1] h-auto" />
+        <CreatorCover brand={preview} seed={name || "Your name"} className="aspect-[3/1] h-auto" />
         <div className="px-5 pb-5">
           <CreatorAvatar name={name || "Your name"} brand={preview} className="relative -mt-9 size-[72px] border-4 border-warm-white text-2xl" />
           <p className={`mt-3 text-sm ${brand.accent ? "font-medium text-[var(--accent)] dark:text-[var(--accent-dark)]" : "text-warm-gray-600"}`}>UGC creator</p>
-          <p className="text-2xl font-semibold tracking-[-0.03em]">{name || "Your name"}</p>
+          <p className="text-2xl font-bold tracking-[-0.03em]">{name || "Your name"}</p>
         </div>
       </div>
       <div className="flex flex-col gap-6">
@@ -118,13 +118,13 @@ export function BrandKitEditor({ initial, name }: { initial: OwnBrand; name: str
           <div className="flex flex-wrap gap-2">
             {ACCENT_IDS.map(id => <label key={id} className="relative inline-flex">
               <input type="radio" name="accent" value={id} checked={brand.accent === id} disabled={busy !== null && busy !== "accent"} onChange={() => pick(id)} className="peer sr-only" />
-              <span className="flex size-11 cursor-pointer items-center justify-center rounded-full border-2 border-transparent peer-checked:border-warm-gray-900 peer-focus-visible:ring-2 peer-focus-visible:ring-[#FF6B95] dark:peer-checked:border-[#EDEDED]">
+              <span className="flex size-11 cursor-pointer items-center justify-center rounded-full border-2 border-transparent peer-checked:border-warm-gray-900 peer-focus-visible:ring-2 peer-focus-visible:ring-ink dark:peer-checked:border-[#EDEDED]">
                 <span className="flex size-8 items-center justify-center rounded-full bg-[var(--swatch)] dark:bg-[var(--swatch-dark)]" style={{ "--swatch": ACCENTS[id].light, "--swatch-dark": ACCENTS[id].dark } as CSSProperties}>
                   {brand.accent === id && <Check size={16} strokeWidth={3} className="text-white dark:text-[#0A0A0A]" aria-hidden="true" />}</span>
               </span><span className="sr-only">{ACCENTS[id].label}</span></label>)}
             <label className="relative inline-flex">
               <input type="radio" name="accent" value="" checked={brand.accent === null} disabled={busy !== null && busy !== "accent"} onChange={() => pick(null)} className="peer sr-only" />
-              <span className="inline-flex h-11 cursor-pointer items-center rounded-full border border-field-line px-4 text-sm font-medium text-warm-gray-800 peer-checked:border-2 peer-checked:border-warm-gray-900 peer-focus-visible:ring-2 peer-focus-visible:ring-[#FF6B95] dark:peer-checked:border-[#EDEDED]">None</span>
+              <span className="inline-flex h-11 cursor-pointer items-center rounded-full border border-field-line px-4 text-sm font-medium text-warm-gray-800 peer-checked:border-2 peer-checked:border-warm-gray-900 peer-focus-visible:ring-2 peer-focus-visible:ring-ink dark:peer-checked:border-[#EDEDED]">None</span>
             </label>
           </div>
         </fieldset>

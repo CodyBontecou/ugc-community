@@ -7,7 +7,7 @@ import {
   getAdjacentTutorials,
   extractHeadings,
 } from "@/lib/tutorials";
-import { Navbar, Footer } from "@/components/landing";
+import { RailPage } from "@/components/showcase/page-shell";
 import { TableOfContents } from "@/components/tutorials/table-of-contents";
 import { CodeCopyButtons } from "@/components/tutorials/code-copy-buttons";
 import type { Metadata } from "next";
@@ -77,14 +77,12 @@ export default async function TutorialPage({ params }: PageProps) {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-warm-white">
+    <RailPage>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(article).replace(/</g, "\\u003c") }} />
-      <Navbar />
-      <div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
       <main>
 
-      <section className="pt-6 pb-16 sm:pt-8 sm:pb-20">
-        <div className="container">
+      <section className="pt-2">
+        <div>
           <div className="max-w-5xl mx-auto">
             {/* Back link */}
             <Link
@@ -169,7 +167,7 @@ export default async function TutorialPage({ params }: PageProps) {
               </article>
 
               {/* Table of contents sidebar (desktop) */}
-              <aside className="hidden lg:block w-56 flex-shrink-0">
+              <aside className="hidden @4xl:block w-56 flex-shrink-0">
                 <div className="sticky top-32">
                   <TableOfContents headings={headings} />
                 </div>
@@ -180,8 +178,6 @@ export default async function TutorialPage({ params }: PageProps) {
       </section>
 
       </main>
-
-      <Footer />
-    </div>
+    </RailPage>
   );
 }

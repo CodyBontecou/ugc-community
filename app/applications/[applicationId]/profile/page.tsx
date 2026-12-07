@@ -1,4 +1,4 @@
-import { BrandLink } from "@/components/brand-link";
+import { FormPage } from "@/components/showcase/form-page";
 import { notFound } from "next/navigation";
 import { boardBindings } from "@/lib/job-board/access";
 import { profileCalendar } from "@/lib/job-board/availability-links";
@@ -22,11 +22,11 @@ export default async function ApplicantProfilePage({ params }: { params: Promise
     profileCommunity(db, application.user_id, profile, "application", application.created_at), publicBrand(db, application.user_id)]);
   const first = profile.name.trim().split(/\s+/)[0] || profile.name;
   const applied = new Date(application.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  return <div className="min-h-screen bg-warm-white"><main className="mx-auto max-w-[1200px] space-y-6 px-4 py-8 sm:px-6 sm:py-10"><BrandLink href="/jobs" />
+  return <FormPage wide><main className="mx-auto max-w-[1200px] space-y-6 px-4 pt-2 sm:px-6">
     <div><p className="mb-4 text-sm text-warm-gray-600">Applied to <strong className="font-medium text-warm-gray-900">{application.job_title}</strong> · {application.company} · {applied}</p>
       <CreatorProfilePage brand={brand} calendar={calendar} profile={profile} community={community} space={space} lead={<section className="mb-10 rounded-[12px] border border-field-line bg-surface p-5"><h2 className="mb-2 text-sm font-medium text-warm-gray-600">{first}’s message</h2><p className="whitespace-pre-line text-[15px] leading-relaxed text-warm-gray-800">{application.message}</p></section>} reportTarget={{ source: "application", id: applicationId }} eyebrowText="Applicant profile" contact={<>
       <p className="text-[15px] text-warm-gray-600">This is the profile sent with their application. Reply to the application email to contact them.</p>
       <a href="/post-job" className="inline-flex min-h-11 items-center text-sm font-medium text-warm-gray-900 underline underline-offset-4">Hiring again? Post your next job free →</a>
     </>} /></div>
-  </main></div>;
+  </main></FormPage>;
 }

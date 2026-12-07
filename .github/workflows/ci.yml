@@ -1,10 +1,16 @@
-# Lint, unit tests and a production build. Runs on every pull request, and
-# before every production deploy (deploy.yml calls it).
+# Lint, unit tests and the Cloudflare build (Next + OpenNext bundle, as
+# deployed). Runs on every pull request; deploy.yml runs the same checks in its
+# own job before it deploys, so keep the two in step.
+#
+# Pull requests from branches of this repository run on the Mac mini's
+# ephemeral runner (vars.DEPLOY_RUNNER, infra/deploy-runner), like deploys: it
+# is faster and shares the deploy's Linux ARM64 Next build cache. Pull requests
+# from forks always run on GitHub's runners, so outside code never runs on the
+# mini. Without the variable, everything runs on GitHub's runners.
 name: CI
 
 on:
   pull_request:
-  workflow_call:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -15,7 +21,7 @@ permissions:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && vars.DEPLOY_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -23,21 +29,22 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 26
-          cache: pnpm
+          # The mini's runner is a fresh container per job: saving a pnpm cache
+          # there costs more than it saves (see deploy.yml).
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+          package-manager-cache: ${{ runner.environment == 'github-hosted' }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - name: Unit tests
-        run: |
-          pnpm run test:auth
-          pnpm run test:email-list
-          pnpm run test:job-board
-          pnpm run test:analytics
-          pnpm run test:experiments
-          pnpm run test:agent-content
-          pnpm run test:public-api
-          pnpm run test:performance
-          pnpm run test:i18n
-          pnpm run test:seo
-          pnpm run test:creator-database
+        run: pnpm test
+      # Restore the Next build cache that the last deploy saved; PRs don't save
+      # their own, so they can't fill the repository's cache quota.
+      - uses: actions/cache/restore@v6
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            nextjs-${{ runner.os }}-${{ runner.arch }}-
       - name: Build
-        run: pnpm build
+        run: pnpm cf:build

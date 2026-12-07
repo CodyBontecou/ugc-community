@@ -11,7 +11,7 @@ function Ladder({ cents }: { cents: number }) {
   return <>
     <div aria-hidden="true" className="mb-2 flex h-[72px] items-end gap-1.5">
       {Array.from({ length: STEPS }, (_, index) => <span key={index} style={{ height: `${Math.round(33 + 67 * index / (STEPS - 1))}%` }}
-        className={`flex-1 rounded-t-[4px] ${index < current ? "bg-[#FFD0B8] dark:bg-[#5A3A30]" : index === current ? "sunset-fill" : "bg-[#F4EFEC] dark:bg-[#262626]"}`} />)}
+        className={`flex-1 rounded-t-[4px] ${index < current ? "bg-warm-gray-300" : index === current ? "sunset-fill" : "bg-warm-gray-100"}`} />)}
     </div>
     <p className="mb-4 flex justify-between font-mono text-xs text-warm-gray-600">
       <span>{priceLabel(FEATURED_BASE_CENTS)}</span><span className="text-warm-gray-900">today {priceLabel(cents)}</span><span>up to {priceLabel(FEATURED_MAX_CENTS)}</span>

@@ -2,8 +2,24 @@
 // without this. With it, a filter, sort, page link or search on the same page fetches that URL and swaps in the new
 // #jobs section instead of reloading, so the header doesn't flash and the scroll position stays put.
 
+import { PAY_STOPS } from "../job-board/pay";
+
 let installed = false;
 let controller: AbortController | undefined;
+
+/** The feed URL for a pay slider form: its slider stops become dollars (min, max), and the ends mean no limit. */
+export function payFormUrl(url: URL, form: FormData) {
+  const top = PAY_STOPS.length - 1;
+  let lo = Number(form.get("minStep")), hi = Number(form.get("maxStep"));
+  if (!(lo >= 0 && lo <= top)) lo = 0;
+  if (!(hi >= 0 && hi <= top)) hi = top;
+  if (lo > hi) [lo, hi] = [hi, lo];
+  url.search = "";
+  for (const [key, value] of form) if (typeof value === "string" && value.trim() && key !== "minStep" && key !== "maxStep") url.searchParams.append(key, value.trim());
+  if (lo > 0) url.searchParams.set("min", String(PAY_STOPS[lo]));
+  if (hi < top && hi > 0) url.searchParams.set("max", String(PAY_STOPS[hi]));
+  return url;
+}
 
 /** The URL a click or submit would load, when it stays on this page's feed (same path). Null otherwise. */
 export function feedTarget(href: string, here: { origin: string; pathname: string }) {
@@ -66,12 +82,16 @@ export function installFeedFiltering(onSwap: () => void = () => {}) {
   });
   document.addEventListener("submit", event => {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement) || !form.matches("#jobs form[role='search']") || form.method.toLowerCase() !== "get") return;
+    if (!(form instanceof HTMLFormElement) || !form.matches("#jobs form[role='search'], #jobs form[data-feed-form]") || form.method.toLowerCase() !== "get") return;
     const url = feedTarget(form.getAttribute("action") || location.pathname, location);
     if (!url) return;
     event.preventDefault();
-    url.search = "";
-    for (const [key, value] of new FormData(form)) if (typeof value === "string" && value.trim()) url.searchParams.append(key, value.trim());
+    form.closest("details")?.removeAttribute("open");
+    if (form.matches("[data-feed-form]")) payFormUrl(url, new FormData(form));
+    else {
+      url.search = "";
+      for (const [key, value] of new FormData(form)) if (typeof value === "string" && value.trim()) url.searchParams.append(key, value.trim());
+    }
     void load(url, true, onSwap);
   });
   window.addEventListener("popstate", () => {

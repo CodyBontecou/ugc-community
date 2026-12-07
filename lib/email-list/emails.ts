@@ -116,8 +116,9 @@ function spotlightBlock(spotlight: DigestSpotlight, origin: string) {
 
 export function digestEmail({ jobs, spotlight = null, edition, now, unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress, origin = "https://ugc.community" }: { jobs: (DigestJob & { cash_amount?: number | null })[]; spotlight?: DigestSpotlight | null; edition: string; now: Date; origin?: string } & FooterOptions) {
   const date = editionDate(edition);
-  const url = (id: string) => `${origin}/jobs/${encodeURIComponent(id)}?utm_source=email&utm_medium=email&utm_campaign=monday-jobs`;
-  const row = (job: DigestJob, featured: boolean) => jobRowHtml(job, featured, now, url(job.id));
+  // utm_content says which slot the row was in, so the job page can count featured email clicks (lib/analytics/observe-page.ts).
+  const url = (id: string, featured: boolean) => `${origin}/jobs/${encodeURIComponent(id)}?utm_source=email&utm_medium=email&utm_campaign=monday-jobs&utm_content=${featured ? "featured" : "listing"}`;
+  const row = (job: DigestJob, featured: boolean) => jobRowHtml(job, featured, now, url(job.id, featured));
   const featured = jobs.filter(job => job.featured_until && Date.parse(job.featured_until) > now.getTime());
   const rest = jobs.filter(job => !featured.includes(job));
   const footer = listFooter({ unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress });
@@ -129,7 +130,7 @@ ${header(date)}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${featured.map(job => row(job, true)).join("")}${rest.map(job => row(job, false)).join("")}</table>
 <p style="margin:0;padding:20px 0 28px;border-top:1px solid #F4EAE5"><a href="${origin}/jobs?utm_source=email&amp;utm_medium=email&amp;utm_campaign=monday-jobs" style="${buttonStyle}">See All Open Jobs</a></p>
 </td></tr>${spot ? spot.html : ""}`, footer.html);
-  const lines = [...featured, ...rest].map(job => jobRowText(job, featured.includes(job), now, url(job.id)));
+  const lines = [...featured, ...rest].map(job => jobRowText(job, featured.includes(job), now, url(job.id, featured.includes(job))));
   const text = `This week’s jobs (${date})\n\nEvery brief below was reviewed before it went live.\n\n${lines.join("\n\n")}\n\nSee all open jobs: ${origin}/jobs${spot ? `\n\n${spot.text}` : ""}\n\n${footer.text}`;
   return { subject: digestSubject(jobs), html, text };
 }

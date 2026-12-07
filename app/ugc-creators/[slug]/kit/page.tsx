@@ -10,6 +10,7 @@ import { CreatorAvatar } from "@/components/job-board/creator-identity";
 import { creatorLinks, nicheList } from "@/components/job-board/creator-display";
 import { rateLines } from "@/lib/job-board/rates";
 import { PrintButton } from "@/components/community/print-button";
+import { FormPage } from "@/components/showcase/form-page";
 export const dynamic = "force-dynamic";
 
 /**
@@ -32,7 +33,7 @@ export default async function MediaKitPage({ params }: { params: Promise<{ slug:
   const rates = rateLines(community.rates);
   const profileUrl = `https://ugc.community/ugc-creators/${creator.slug}`;
   const label = "mb-1.5 text-xs font-semibold uppercase tracking-wide text-warm-gray-500";
-  return <div className="min-h-screen bg-warm-white print:bg-white"><main className="mx-auto max-w-[820px] px-4 py-8 print:max-w-none print:p-0 sm:py-12">
+  return <FormPage><main className="mx-auto max-w-[820px] px-4 pt-2 print:max-w-none print:p-0 sm:px-6">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
       <a href={`/ugc-creators/${creator.slug}`} className="text-sm text-warm-gray-700 underline underline-offset-4">← Back to profile</a>
       <PrintButton />
@@ -40,7 +41,7 @@ export default async function MediaKitPage({ params }: { params: Promise<{ slug:
     <article className="rounded-[14px] border border-field-line bg-surface p-7 [overflow-wrap:anywhere] print:border-0 print:p-0 sm:p-10">
       <header className="mb-7 flex flex-wrap items-start justify-between gap-4 border-b border-field-line pb-6">
         <div style={accentVars(brand.accent)} className="flex items-start gap-4"><CreatorAvatar name={profile.name} brand={brand} className="size-[72px] text-2xl print:[print-color-adjust:exact]" /><div><p className="text-sm text-warm-gray-600">UGC creator · media kit</p>
-          <h1 className="text-[34px] leading-tight tracking-[-0.035em]">{profile.name}</h1>
+          <h1 className="text-[34px] font-bold leading-tight tracking-[-0.03em]">{profile.name}</h1>
           <p className="mt-1 text-lg text-warm-gray-700">{profile.headline}</p>
           {community.collabs.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-[#0F5C2E] dark:text-[#8FE0B5] print:text-[#0F5C2E]"><BadgeCheck size={16} aria-hidden="true" />{community.collabs.length} verified {community.collabs.length === 1 ? "job" : "jobs"} through ugc.community</p>}</div></div>
         <dl className="text-sm"><dt className="sr-only">Profile</dt><dd className="font-mono text-warm-gray-700">{profileUrl.replace("https://", "")}</dd>
@@ -65,5 +66,5 @@ export default async function MediaKitPage({ params }: { params: Promise<{ slug:
       </div>
       <p className="mt-8 border-t border-field-line pt-4 text-xs text-warm-gray-600">Written by the creator. Verified jobs were confirmed by the brand that received the creator’s application through ugc.community.</p>
     </article>
-  </main></div>;
+  </main></FormPage>;
 }

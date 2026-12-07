@@ -12,6 +12,8 @@ export const propertiesSchema = z.object({
   jobId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
   destination: z.enum(["external", "email", "profile", "jobs", "post-job", "sign-in", "sign-up", "other"]).optional(),
   form: z.enum(["search", "profile", "application", "job", "sign-in", "sign-up", "contact", "email"]).optional(),
+  // form_error: the names of the fields that were invalid (field names only, never what was typed).
+  fields: z.array(z.string().regex(/^[a-zA-Z0-9_.-]{1,60}$/)).max(20).optional(),
   // Which sign-up spot an email list sign-up came from (never the address).
   placement: z.enum(EMAIL_SOURCES).optional(),
   depth: z.union([z.literal(25), z.literal(50), z.literal(75), z.literal(100)]).optional(),
@@ -21,6 +23,10 @@ export const propertiesSchema = z.object({
   // No longer sent (listings have no source filter since December 2026); accepted so pages cached before then still record.
   source: z.enum(["external", "direct", "all"]).optional(),
   page: z.number().int().min(1).max(10000).optional(),
+  // Listing events from a feed row or the Monday email: whether the listing showed as Featured there, and its
+  // 1-based rank in the feed across pages (feed rows only). Says nothing about the visitor.
+  featured: z.boolean().optional(),
+  position: z.number().int().min(1).max(200000).optional(),
 }).strict();
 export type EventProperties = z.infer<typeof propertiesSchema>;
 export const eventSchema = z.object({

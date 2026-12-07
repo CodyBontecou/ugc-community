@@ -2,7 +2,7 @@ import { ExternalLink, CalendarDays } from "lucide-react";
 import { APPLY_LINK_REL, PAY_LABELS, applyLink, goPath } from "@/lib/job-board/display";
 import type { BoardJob } from "@/lib/job-board/model";
 import { companyPath } from "@/lib/job-board/company-path";
-import { JobStats, JobTags, SaveJobButton } from "./job-meta";
+import { JobTags, SaveJobButton } from "./job-meta";
 
 export function JobCard({ job }: { job: BoardJob }) {
   return <article className="rounded-3xl border border-peach-200 bg-surface p-5 sm:p-7">
@@ -19,7 +19,6 @@ export function JobCard({ job }: { job: BoardJob }) {
         <span>Posted {job.published_at?.slice(0, 10)}</span>
         <a href={`/jobs/${job.id}`} className="font-medium text-warm-gray-800 underline underline-offset-4">Full job page</a>
         {job.company_slug && <a href={companyPath(job.company_slug)} className="font-medium text-warm-gray-800 underline underline-offset-4">More from {job.company}</a>}
-        <JobStats job={job} />
         <span>Terms provided by the brand, employer not independently verified</span>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3">

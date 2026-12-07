@@ -1,6 +1,7 @@
 import Link from "@/components/public/link";
-export function JobsHeading() { return (
-  <div className="relative z-[1] border-b border-field-line bg-cream pt-14 md:pt-16">
+/** `underNav` false when a wrapper (the v3 rail layout) already starts the page below the fixed navbar. */
+export function JobsHeading({ underNav = true }: { underNav?: boolean } = {}) { return (
+  <div className={`relative z-[1] border-b border-field-line bg-cream ${underNav ? "pt-14 md:pt-16" : ""}`}>
     <div aria-hidden="true" className="h-0.5 sunset-fill" />
     <div className="mx-auto flex max-w-[1200px] flex-wrap items-end justify-between gap-5 px-4 pb-8 pt-10 sm:px-6 sm:pt-14">
       <div>
