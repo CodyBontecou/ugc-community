@@ -22,8 +22,8 @@ export const PUBLIC_FIELDS = `id, company, title, description, compensation_type
 /**
  * Admin only: interest in a listing from consented analytics (lib/analytics): distinct sessions that opened its brief or
  * page, and that clicked apply or sent a quick application. Analytics keep 90 days, so these are recent counts and
- * undercount visitors who declined analytics. Uses the analytics_events_job_time expression index. Never shown publicly:
- * view counts are for the site admin (and the poster's own dashboard, lib/analytics/postings.ts).
+ * undercount visitors who declined analytics. Uses the analytics_events_job_time expression index. A job's own page shows
+ * its views and apply clicks publicly since v3 (owner decision 2026-12-07; lib/job-board/showcase.ts jobStats).
  */
 export const STATS_FIELDS = `(SELECT COUNT(DISTINCT e.session_id) FROM analytics_events e WHERE json_extract(e.properties,'$.jobId')=board_jobs.id AND e.name='job_brief_open') AS view_count,
   (SELECT COUNT(DISTINCT e.session_id) FROM analytics_events e WHERE json_extract(e.properties,'$.jobId')=board_jobs.id AND (e.name='apply_click' OR (e.name='application_sent' AND e.origin='server'))) AS apply_count`;

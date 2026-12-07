@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
-import { Navbar, BackgroundBlobs, Hero, FAQ, Footer, AudienceCards } from "@/components/landing";
 import { JobFeed } from "@/components/job-board/feed";
 import { listingRobotsMetadata } from "@/lib/seo/listing-robots";
+import { boardBindings, markPublicFeedReady } from "@/lib/job-board/bindings";
+import { feedFilters, showcaseData, unfiltered } from "@/lib/public-site/feed";
+import { topOptions } from "@/lib/job-board/showcase";
+import { HomeShowcase } from "@/components/showcase/home";
+import { Shell } from "@/components/showcase/rail";
+import { ShellFooter } from "@/components/showcase/shell-footer";
+import { EmailModal } from "@/components/showcase/email-modal";
+import { ShowcaseScript } from "@/components/showcase/rail-script";
 
 export const dynamic = "force-dynamic";
 
@@ -13,18 +20,19 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return robots ? { robots } : {};
 }
 
+// Mirrors the public Worker's homepage (lib/public-site/response.tsx): the v3 showcase, or the feed for an old filtered link.
 export default async function HomePage({ searchParams }: Props) {
+  const params = await searchParams;
+  const showcase = unfiltered(feedFilters(params));
+  let shown: Awaited<ReturnType<typeof showcaseData>> | null = null;
+  try {
+    shown = await showcaseData((await boardBindings()).JOB_BOARD, showcase, topOptions(params));
+    if (showcase) await markPublicFeedReady(shown.validUntil);
+  } catch { /* Show a truthful unavailable state. */ }
   return (
-    <div className="relative overflow-hidden">
-      <BackgroundBlobs />
-      <Navbar />
-      <main>
-        <Hero />
-        <JobFeed params={await searchParams} basePath="/" />
-        <AudienceCards />
-        <FAQ />
-      </main>
-      <Footer />
-    </div>
+    <Shell pool={shown?.pool || null}>
+      {showcase ? <HomeShowcase data={shown?.home || null} /> : <><JobFeed params={params} basePath="/" browse /><div className="mx-auto max-w-5xl px-4"><ShellFooter /></div></>}
+      <EmailModal /><ShowcaseScript />
+    </Shell>
   );
 }
