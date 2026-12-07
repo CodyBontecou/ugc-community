@@ -47,7 +47,9 @@ export function PortfolioEditor({ initialItems, publicHref, initialRates, initia
     setItems((await call<{ items: PortfolioItem[] }>("/api/job-board/portfolio/order", "PUT", { ids: next.map(item => item.id) })).items);
   });
 
-  return <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+  // Rates sit outside the grid: a sticky child sticks for its whole containing block, and the add-video card
+  // would otherwise slide over the rates form as you scroll down.
+  return <div className="space-y-6"><div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
     <div className="min-w-0 space-y-6">
       <section aria-labelledby="videos-heading" className={card}>
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-field-line px-5 py-3.5">
@@ -78,7 +80,8 @@ export function PortfolioEditor({ initialItems, publicHref, initialRates, initia
       <AddVideo full={items.length >= PORTFOLIO_LIMITS.maxItems} onAdded={item => setItems(current => [...current, item])} />
       {publicHref && <a href={publicHref} className={`${ghostButton} w-full`}>View public profile</a>}
     </div>
-    <div className="min-w-0 lg:col-span-2"><RatesForm initialRates={initialRates} initialVisibility={initialVisibility} hasProfile={hasProfile} /></div>
+    </div>
+    <RatesForm initialRates={initialRates} initialVisibility={initialVisibility} hasProfile={hasProfile} />
   </div>;
 }
 
