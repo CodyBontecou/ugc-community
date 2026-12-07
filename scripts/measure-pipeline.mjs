@@ -15,13 +15,11 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import os from "node:os";
 
-const tests = ["auth", "email-list", "job-board", "analytics", "experiments", "agent-content", "public-api", "performance", "i18n", "seo", "creator-database"];
-
 const steps = [
   { id: "install", cmd: "pnpm install --frozen-lockfile --config.confirmModulesPurge=false" },
   { id: "lint", cmd: "pnpm lint" },
   { id: "typecheck", cmd: "pnpm exec tsc --noEmit --incremental false -p tsconfig.json", note: "full check; not a separate CI step: next build also typechecks" },
-  ...tests.map(t => ({ id: `test:${t}`, cmd: `pnpm run test:${t}`, group: "tests" })),
+  { id: "tests", cmd: "pnpm test", note: "every lib/**/*.test.ts and CLI test, files in parallel" },
   { id: "build:cold", cmd: "pnpm build", clean: [".next"], note: "next build alone" },
   { id: "build:warm", cmd: "pnpm build", note: "same, reusing .next/cache" },
   { id: "cf:build:cold", cmd: "pnpm cf:build", clean: [".next", ".open-next"], note: "CI and Deploy build step" },
@@ -114,9 +112,6 @@ for (const step of selected) {
   if (r.code) console.log(r.tail.split("\n").slice(-15).join("\n"));
   results.push({ id: step.id, cmd: step.cmd ?? "next dev", seconds: +r.seconds.toFixed(2), ok: r.code === 0, ...(r.hits && { hits: r.hits }) });
 }
-
-const testTotal = results.filter(r => r.id.startsWith("test:")).reduce((s, r) => s + r.seconds, 0);
-if (testTotal) console.log(`${"tests (sum)".padEnd(22)}   ${testTotal.toFixed(1)}s`);
 
 let ci;
 if (ciRuns !== undefined) {
