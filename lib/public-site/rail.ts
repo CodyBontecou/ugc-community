@@ -1,7 +1,7 @@
 // Browser-only. Flips the v3 rail cards (components/showcase/rail.tsx) to the next items of the pool every 10 seconds,
 // one card after another down each column, like TrustMRR's sponsor sidebars. Installed by lib/public-site/browser.ts on
 // the Worker's pages and by components/showcase/rail-script.tsx in the Next app.
-import { railSlots, type RailItem as Item, type RailPool } from "../job-board/rail-plan";
+import { railFaceClass, railSlots, type RailItem as Item, type RailPool } from "../job-board/rail-plan";
 
 export const RAIL_INTERVAL = 10_000;
 const STAGGER = 90;
@@ -14,10 +14,22 @@ function fill(face: HTMLAnchorElement, item: Item, doc: Document) {
   const add = (tag: string, cls: string, text: string, attr?: string) => {
     const el = doc.createElement(tag); el.className = cls; el.textContent = text; if (attr) el.setAttribute(attr, ""); face.append(el); return el;
   };
-  const initial = add("span", "mb-1 grid size-6 shrink-0 place-items-center rounded-[6px] text-[12px] font-bold text-white", item.initial, "data-rail-initial");
-  initial.setAttribute("aria-hidden", "true"); initial.style.background = item.swatch.solid;
-  add("strong", "line-clamp-1 text-[14px] font-bold", item.name, "data-rail-name");
-  add("span", "line-clamp-2 text-[12px] leading-[1.45] text-warm-gray-600", item.line, "data-rail-line");
+  // A face's own rotation never changes (the card turns), only which one is labelled front.
+  const turned = face.className.includes("[transform:rotateY(180deg)]");
+  face.className = `${railFaceClass(item)} ${turned ? "[transform:rotateY(180deg)]" : ""}`;
+  if (!item.featured) for (const key of ["--tint", "--tint-dark", "--edge", "--edge-dark"]) face.style.removeProperty(key);
+  if (item.featured) {
+    const initial = add("span", "mb-1 grid size-6 shrink-0 place-items-center rounded-[6px] text-[12px] font-bold text-white", item.initial, "data-rail-initial");
+    initial.setAttribute("aria-hidden", "true"); initial.style.background = item.swatch.solid;
+    add("strong", "line-clamp-1 text-[14px] font-bold", item.name, "data-rail-name");
+    add("span", "line-clamp-2 text-[12px] leading-[1.45] text-warm-gray-600", item.line, "data-rail-line");
+  } else {
+    const plus = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    plus.setAttribute("width", "16"); plus.setAttribute("height", "16"); plus.setAttribute("viewBox", "0 0 24 24"); plus.setAttribute("fill", "none");
+    plus.setAttribute("stroke", "currentColor"); plus.setAttribute("stroke-width", "2"); plus.setAttribute("stroke-linecap", "round"); plus.setAttribute("aria-hidden", "true");
+    const path = doc.createElementNS("http://www.w3.org/2000/svg", "path"); path.setAttribute("d", "M12 5v14M5 12h14"); plus.append(path); face.append(plus);
+    add("span", "text-[13px] font-medium text-warm-gray-700", item.name, "data-rail-name");
+  }
   if (front) { face.removeAttribute("aria-hidden"); face.removeAttribute("tabindex"); } else { face.setAttribute("aria-hidden", "true"); face.tabIndex = -1; }
 }
 

@@ -6,6 +6,13 @@ export type RailItem = { href: string; name: string; initial: string; line: stri
 /** Paid listings and the calls to advertise that fill every slot they don't. */
 export type RailPool = { featured: RailItem[]; ctas: RailItem[]; open: number };
 
+const FACE = "absolute inset-0 flex flex-col items-center justify-center gap-1 overflow-hidden rounded-[10px] p-3 text-center transition-[border-color,box-shadow,color] [backface-visibility:hidden]";
+/** Paid: the brand's tint, a solid edge and a lift, so it is the card that stands out. */
+export const RAIL_PAID = `${FACE} border border-[var(--edge)] bg-[var(--tint)] text-warm-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.05),0_4px_14px_-6px_rgba(0,0,0,0.12)] hover:border-warm-gray-400 hover:shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_22px_-8px_rgba(0,0,0,0.2)] dark:border-[var(--edge-dark)] dark:bg-[var(--tint-dark)] dark:shadow-none`;
+/** Open slot: dashed outline, a plus, "Advertise". Quiet on purpose. */
+export const RAIL_OPEN = `${FACE} border border-dashed border-field-line-strong text-warm-gray-500 hover:border-warm-gray-500 hover:text-warm-gray-900`;
+export const railFaceClass = (item?: RailItem) => (item && !item.featured ? RAIL_OPEN : RAIL_PAID);
+
 /** 5 cards on the left rail (slots 0-4), 4 on the right (5-8); the right rail's last place is the static Advertise card. */
 export const RAIL_SLOTS = 9;
 /** Paid listings take slots in this order: the top of each rail first, alternating sides, working down. */
@@ -14,7 +21,7 @@ export const PAID_ORDER = [0, 5, 1, 6, 2, 7, 3, 8, 4];
 /**
  * The card in every slot at a given turn (turn 0 is the server render). Each paid listing has exactly one slot and is
  * never on screen twice: up to nine stay put; with more, all nine slots rotate through them. The remaining slots show
- * calls to advertise, rotating so no two on screen are the same (when there are enough of them).
+ * the call to advertise (one card today, so they don't flip).
  */
 export function railSlots(pool: Pick<RailPool, "featured" | "ctas">, turn = 0): (RailItem | undefined)[] {
   const slots: (RailItem | undefined)[] = Array(RAIL_SLOTS).fill(undefined);
