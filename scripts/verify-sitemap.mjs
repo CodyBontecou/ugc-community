@@ -12,8 +12,9 @@ for (const path of ["/sitemap.xml", "/jobs/sitemap.xml", "/ugc-creators/sitemap.
   urls.push(...[...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]));
 }
 if (!urls.length) throw new Error("sitemap.xml lists no URLs");
-const failures = [];
-for (const url of urls) {
+// A few requests at a time: one by one took ~5s for ~60 URLs, and this stays
+// gentle on production. Results print in sitemap order.
+async function checkUrl(url) {
   const target = base + new URL(url).pathname;
   const response = await fetch(target, { redirect: "manual", headers: { "User-Agent": userAgent, Accept: "text/html" } });
   const html = await response.text();
@@ -23,7 +24,16 @@ for (const url of urls) {
   if (/<meta[^>]+name="robots"[^>]+content="[^"]*noindex/i.test(html)) problems.push("meta robots noindex");
   const canonical = html.match(/<link[^>]+rel="canonical"[^>]+href="([^"]+)"/i)?.[1];
   if (canonical && canonical.replace(/\/$/, "") !== url.replace(/\/$/, "")) problems.push(`canonical ${canonical}`);
-  console.log(`${problems.length ? "FAIL" : "PASS"} ${response.status} ${url}${problems.length ? ` (${problems.join(", ")})` : ""}`);
+  return { url, status: response.status, problems };
+}
+const results = new Array(urls.length);
+let next = 0;
+await Promise.all(Array.from({ length: 6 }, async () => {
+  while (next < urls.length) { const i = next++; results[i] = await checkUrl(urls[i]); }
+}));
+const failures = [];
+for (const { url, status, problems } of results) {
+  console.log(`${problems.length ? "FAIL" : "PASS"} ${status} ${url}${problems.length ? ` (${problems.join(", ")})` : ""}`);
   if (problems.length) failures.push(url);
 }
 if (failures.length) {
