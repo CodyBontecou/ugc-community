@@ -7,6 +7,7 @@ import { ProfileEditor } from "@/components/job-board/profile-editor";
 import { SpaceEditor } from "@/components/job-board/space-editor";
 import { BrandKitEditor } from "@/components/job-board/brand-kit-editor";
 import { ownBrand } from "@/lib/job-board/profile-brand";
+import { shownBrand } from "@/lib/job-board/profile-brand-shared";
 import { getCreatorSpace } from "@/lib/job-board/spaces";
 import { listSpaceUploads } from "@/lib/job-board/space-media";
 import { authDb as db } from "@/lib/auth/db";
@@ -46,7 +47,7 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
         </div>
         <a href="/dashboard#applications" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900">Your applications →</a>
       </div>
-      <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialPublicSlug={saved?.publicSlug} returnTo={returnTo} calendar={calendar} />
+      <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialPublicSlug={saved?.publicSlug} returnTo={returnTo} calendar={calendar} initialBrand={brand ? shownBrand(brand) : null} />
       {brand && <div className="mt-10"><BrandKitEditor initial={brand} name={saved?.profile.name ?? ""} /></div>}
       {space !== undefined && <div className="mt-10"><SpaceEditor initial={space} initialUploads={uploads} name={saved?.profile.name ?? ""} /></div>}
     </main></FormPage>;

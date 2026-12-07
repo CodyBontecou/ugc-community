@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AlertCircle, Check, ImagePlus, LoaderCircle, Trash2 } from "lucide-react";
-import { ACCENTS, ACCENT_IDS, PROFILE_IMAGE, accentVars, type AccentId, type OwnBrand, type ProfileImageKind } from "@/lib/job-board/profile-brand-shared";
+import { ACCENTS, ACCENT_IDS, BRAND_KIT_EVENT, PROFILE_IMAGE, accentVars, shownBrand, type AccentId, type OwnBrand, type ProfileImageKind } from "@/lib/job-board/profile-brand-shared";
 import { CreatorAvatar, CreatorCover } from "./creator-identity";
 
 const card = "rounded-[12px] border border-field-line bg-surface";
@@ -40,7 +40,8 @@ export function BrandKitEditor({ initial, name }: { initial: OwnBrand; name: str
   const inputs = { photo: useRef<HTMLInputElement>(null), header: useRef<HTMLInputElement>(null) };
   const accentTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(accentTimer.current), []);
-  const preview = { ...brand, photo: brand.photoHidden ? null : brand.photo, header: brand.headerHidden ? null : brand.header };
+  const preview = shownBrand(brand);
+  useEffect(() => { window.dispatchEvent(new CustomEvent(BRAND_KIT_EVENT, { detail: shownBrand(brand) })); }, [brand]);
 
   async function call(kind: ProfileImageKind | "accent", run: () => Promise<Response>, done: string) {
     setBusy(kind); setError(""); setNotice("");

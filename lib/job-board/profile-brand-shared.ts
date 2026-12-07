@@ -32,6 +32,12 @@ export interface PublicBrand { photo: string | null; header: string | null; acce
 /** What the owner sees in the editor: also whether an image was hidden after a report. */
 export interface OwnBrand extends PublicBrand { photoHidden: boolean; headerHidden: boolean }
 
+/** What the profile shows of the creator's own kit: hidden images fall back to the defaults. */
+export const shownBrand = (brand: OwnBrand): PublicBrand => ({ photo: brand.photoHidden ? null : brand.photo, header: brand.headerHidden ? null : brand.header, accent: brand.accent });
+
+/** Window event the kit editor sends on each change, so the profile form's live preview on the same page follows it. */
+export const BRAND_KIT_EVENT = "ugc:brand-kit";
+
 export const NO_BRAND: PublicBrand = { photo: null, header: null, accent: null };
 
 /** CSS custom properties a profile wrapper sets so children can use the accent (see accentVars users). */
