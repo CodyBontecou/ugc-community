@@ -17,6 +17,7 @@ import { companyPath } from "@/lib/job-board/company-path";
 import { isSaved } from "@/lib/job-board/saved";
 import { JobStats, JobTags, SaveJobButton } from "@/components/job-board/job-meta";
 import { ReportJob } from "@/components/job-board/report-job";
+import { CompanyLogo } from "@/components/job-board/company-logo";
 
 // Public and indexable: anyone, signed in or not, reads the full brief here. Closed or expired jobs 404,
 // which is how Google expects a job posting to be taken down.
@@ -74,8 +75,11 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           <PayType type={job.compensation_type} />
           {reviewed && <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-field-line bg-surface px-2 text-xs font-medium text-warm-gray-700"><Check size={12} strokeWidth={2.5} aria-hidden="true" />Reviewed {reviewed}</span>}
         </div>
-        <h1 className="mb-2 break-words text-[clamp(2rem,4.5vw,2.5rem)] leading-[1.1] tracking-[-0.04em]">{job.title}</h1>
-        <p className="mb-4 text-base text-warm-gray-600">{job.company_slug ? <a href={companyPath(job.company_slug)} className="underline-offset-4 hover:text-warm-gray-900 hover:underline">{job.company}</a> : job.company}{countries.length > 0 && <> · Remote, {remoteStatement(countries).replace(/\.$/, "")}</>}</p>
+        <div className="mb-3 flex min-w-0 items-center gap-3">
+          <CompanyLogo company={job.company} file={job.company_logo} size={48} eager />
+          <p className="min-w-0 text-base text-warm-gray-600 [overflow-wrap:anywhere]">{job.company_slug ? <a href={companyPath(job.company_slug)} className="underline-offset-4 hover:text-warm-gray-900 hover:underline">{job.company}</a> : job.company}{countries.length > 0 && <> · Remote, {remoteStatement(countries).replace(/\.$/, "")}</>}</p>
+        </div>
+        <h1 className="mb-4 break-words text-[clamp(2rem,4.5vw,2.5rem)] leading-[1.1] tracking-[-0.04em]">{job.title}</h1>
 
         <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2"><JobTags job={job} /><JobStats job={job} className="text-[13px] text-warm-gray-600" /></div>
 

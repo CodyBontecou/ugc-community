@@ -1,5 +1,6 @@
 import { applicantCountries } from "@/lib/job-board/model";
 import type { PublicJob } from "@/lib/job-board/job-page";
+import { companyLogoPath } from "@/lib/job-board/company-logo-path";
 
 // Google JobPosting structured data for one job page:
 // https://developers.google.com/search/docs/appearance/structured-data/job-posting
@@ -38,6 +39,7 @@ export function jobDescriptionHtml(job: PublicJob, countries: string[]) {
 /** JobPosting structured data for an open job, or null when the job doesn't qualify for it. */
 export function jobPostingData(job: PublicJob, now = new Date()) {
   const countries = applicantCountries(job.applicant_countries);
+  const logo = companyLogoPath(job.company_logo);
   if (!countries.length || !MARKUP_PAY_TYPES.has(job.compensation_type) || !job.published_at) return null;
   if (job.closing_at && Date.parse(job.closing_at) <= now.getTime()) return null;
   const unit = job.pay_unit ? SALARY_UNITS[job.pay_unit] : undefined;
@@ -52,7 +54,7 @@ export function jobPostingData(job: PublicJob, now = new Date()) {
     datePosted: job.published_at,
     ...(job.closing_at && { validThrough: job.closing_at }),
     employmentType: "CONTRACTOR",
-    hiringOrganization: { "@type": "Organization", name: job.company, ...(job.company_website && { sameAs: job.company_website }) },
+    hiringOrganization: { "@type": "Organization", name: job.company, ...(job.company_website && { sameAs: job.company_website }), ...(logo && { logo: `https://ugc.community${logo}` }) },
     jobLocationType: "TELECOMMUTE",
     applicantLocationRequirements: countries.map(code => ({ "@type": "Country", name: countryName(code) })),
     ...(salary && { baseSalary: salary }),
