@@ -9,7 +9,9 @@ import { ArrowDown } from "lucide-react";
 
 /** The feed as one hairline table: brief and pay (with its type). Each row opens the full job page.
  *  The Pay header is a sort link; the feed's sort menu offers every order. */
-export function JobTable({ jobs, sort = "", sortUrl }: { jobs: BoardJob[]; sort?: Sort; sortUrl?: (sort: Sort) => string }) {
+/** In the main feed, `offset` is the number of listings on earlier pages, so `data-analytics-position` is the listing's rank in
+ *  the whole feed. Other lists (a company's jobs) pass no offset and record no rank. */
+export function JobTable({ jobs, sort = "", sortUrl, offset }: { jobs: BoardJob[]; sort?: Sort; sortUrl?: (sort: Sort) => string; offset?: number }) {
   const now = new Date().toISOString();
   const header = (label: string, value: Sort, className = "") => sortUrl
     ? <a href={sortUrl(sort === value ? "" : value)} aria-label={sort === value ? `Sorted by ${SORT_LABELS[value].toLowerCase()}. Sort by featured first` : `Sort by ${SORT_LABELS[value].toLowerCase()}`} className={`inline-flex items-center gap-1 hover:text-warm-gray-900 ${sort === value ? "font-medium text-warm-gray-900" : ""} ${className}`}>{label}<ArrowDown size={12} aria-hidden="true" className={sort === value ? "" : "opacity-0"} /></a>
@@ -20,10 +22,10 @@ export function JobTable({ jobs, sort = "", sortUrl }: { jobs: BoardJob[]; sort?
         <span className="flex-1">Brief</span><span className="w-[260px]">{header("Pay", "pay")}</span>
       </div>
       <ul aria-label={`UGC opportunities, ${SORT_LABELS[sort].toLowerCase()}`}>
-        {jobs.map(job => {
+        {jobs.map((job, index) => {
           const featured = isFeatured(job, now), highlighted = !featured && isHighlighted(job, now), fresh = isNew(job.published_at);
           return (
-            <li key={job.id} data-analytics-job-id={job.id} data-featured={featured || undefined} data-highlighted={highlighted || undefined} className="border-b border-field-line">
+            <li key={job.id} data-analytics-job-id={job.id} data-analytics-position={offset === undefined ? undefined : offset + index + 1} data-featured={featured || undefined} data-highlighted={highlighted || undefined} className="border-b border-field-line">
               <a href={`/jobs/${job.id}`} className={`group flex flex-wrap items-start gap-x-6 gap-y-2 px-4 py-4 text-warm-gray-900 transition-colors hover:bg-warm-white sm:px-5 ${featured ? "bg-gradient-to-r from-butter/25 to-transparent dark:bg-none dark:bg-butter/20" : highlighted ? "bg-butter/20 shadow-[inset_3px_0_0_var(--color-sun)]" : ""}`}>
                 <span className="min-w-0 flex-[1_1_320px]">
                   <span role="heading" aria-level={2} className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-medium tracking-[-0.01em] [overflow-wrap:anywhere]">
