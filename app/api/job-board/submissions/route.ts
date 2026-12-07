@@ -19,7 +19,9 @@ export async function POST(request: Request) {
       return Response.json({ error: issue?.message || "Complete all required fields", field: issue?.path.join(".") }, { status: 400 });
     }
     const { JOB_BOARD } = await boardBindings();
-    const id = await submitStructuredJob(JOB_BOARD, parsed.data, { id: session.user.id, email: parsed.data.contactEmail });
+    // Answering a "needs changes" request saves onto that listing instead of creating a new one.
+    const resubmit = typeof (input as { resubmitJobId?: unknown })?.resubmitJobId === "string" ? (input as { resubmitJobId: string }).resubmitJobId.slice(0, 100) : undefined;
+    const id = await submitStructuredJob(JOB_BOARD, parsed.data, { id: session.user.id, email: parsed.data.contactEmail }, undefined, resubmit);
     await recordOutcome(request, "job_submitted", "/post-job", {}, id);
     await shadowScore("job", id);
     return Response.json({ id, status: "pending_review" }, { status: 201 });
