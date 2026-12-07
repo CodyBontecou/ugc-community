@@ -23,6 +23,8 @@ const PAY_HINTS: Record<string, string> = {
   gifted_or_unpaid: "Product only, no cash",
 };
 const DATE_CHIPS = [["2 weeks", 14], ["30 days", 30], ["60 days", 60]] as const;
+// Brands kept missing the empty closing date and had to submit twice, so it starts 30 days out.
+const DEFAULT_CLOSING_DAYS = 30;
 const DRAFT_KEY = "ugc.post-job.draft";
 
 // Canvas controls: 40px fields, 6px corners, hairline borders, a red ring when invalid.
@@ -47,6 +49,7 @@ const PARTS: [string, RegExp][] = [
 const num = (form: FormData, key: string) => { const value = String(form.get(key) || "").trim(); return value ? Number(value) : null; };
 const words = (value: string) => value.split(",").map(item => item.trim()).filter(Boolean);
 const today = () => new Date().toISOString().slice(0, 10);
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 // Which step holds a server-reported field, so the brand lands where the fix is.
 const STEP_OF = (field: string) => /^(applicationUrl|applicationEmail|closingAt)/.test(field) ? 2 : /^(pay|deliverables|eligibility|usage)/.test(field) ? 1 : 0;
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -132,7 +135,8 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
     let draft: [string, string][] | null = null;
     if (initialDraft) draft = initialDraft;
     else try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { /* no draft */ }
-    if (!form || !Array.isArray(draft)) return;
+    // Without a draft, still tick the parts that start filled in (the default closing date).
+    if (!form || !Array.isArray(draft)) { refreshParts(); return; }
     const values = new Map<string, string[]>();
     for (const [name, value] of draft) values.set(name, [...(values.get(name) || []), value]);
     const type = values.get("compensationType")?.[0];
@@ -143,6 +147,8 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
       for (const field of form.querySelectorAll<Field>("input[name], textarea[name], select[name]")) {
         const saved = values.get(field.name);
         if (!saved || field.name === "compensationType" || field.name === "worldwide") continue;
+        // An empty closing date in an older draft would wipe the default.
+        if (field.name === "closingDate" && !saved[0]) continue;
         if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) field.checked = saved.includes(field.value);
         else field.value = saved[0];
       }
@@ -230,7 +236,7 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
   }
   function setClosingIn(days: number) {
     if (!closing.current) return;
-    closing.current.value = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    closing.current.value = inDays(days);
     closing.current.setCustomValidity("");
     closing.current.setAttribute("aria-invalid", "false");
     setProblems(current => current.filter(problem => problem.name !== "closingDate"));
@@ -388,7 +394,7 @@ export function SubmissionForm({ initialDraft }: { initialDraft?: [string, strin
             <div className="grid gap-5 sm:grid-cols-2">
               <label className={label}>Application destination<input name="applicationUrl" type="url" inputMode="url" required maxLength={2000} placeholder="https://acmeskincare.com/apply" aria-describedby={describe("applicationUrl")} className={input} />{err("applicationUrl")}</label>
               <div>
-                <label className={label}>Closing date (end of day, UTC)<input ref={closing} name="closingDate" type="date" required min={today()} aria-describedby={describe("closingDate")} className={`${input} font-mono`} />{err("closingDate")}</label>
+                <label className={label}>Closing date (end of day, UTC)<input ref={closing} name="closingDate" type="date" required min={today()} defaultValue={inDays(DEFAULT_CLOSING_DAYS)} suppressHydrationWarning aria-describedby={describe("closingDate")} className={`${input} font-mono`} />{err("closingDate")}</label>
                 <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Closing date shortcuts">{DATE_CHIPS.map(([text, days]) => <button key={text} type="button" onClick={() => setClosingIn(days)} className="inline-flex h-8 items-center rounded-[6px] border border-field-line bg-surface px-2.5 text-[13px] text-warm-gray-900 hover:bg-peach-100">{text}</button>)}</div>
               </div>
             </div>
