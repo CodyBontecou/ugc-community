@@ -9,7 +9,7 @@ import { applyAgentDecision } from "./agent-review";
 import { applyJobBoardMigrations } from "./test-migrations";
 import {
   activeFeaturedCount, createFeaturedCheckout, currentFeaturedPrice, featurableJob, FeatureUnavailable, FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS,
-  FEATURED_STEP_CENTS, featuredPriceCents, priceLabel, recordFeaturedPayment,
+  FEATURED_STEP_CENTS, featuredPriceCents, featuredQuote, featuredSpotPrices, priceLabel, recordFeaturedPayment,
   refundRejectedFeatured, verifyStripeSignature, type CheckoutSession,
 } from "./featured";
 
@@ -225,4 +225,37 @@ test("the review agent can't reject or close a paid Featured listing: a person d
   assert.equal(calls.length, 0, "and nothing is refunded");
   await applyAgentDecision(db, decision("defer"));
   assert.equal((await row(id))?.featured_refunded_at, null, "the agent may still leave it pending");
+});
+
+test("several spots bought together are priced one ladder step each", () => {
+  assert.deepEqual(featuredSpotPrices(0, 3), { each: [FEATURED_BASE_CENTS, FEATURED_BASE_CENTS + FEATURED_STEP_CENTS, FEATURED_BASE_CENTS + 2 * FEATURED_STEP_CENTS], total: 3 * FEATURED_BASE_CENTS + 3 * FEATURED_STEP_CENTS });
+  assert.deepEqual(featuredSpotPrices(0, 1).each, [featuredPriceCents(0)]);
+  assert.ok(featuredSpotPrices(30, 2).each.every(cents => cents === FEATURED_MAX_CENTS), "capped");
+});
+
+test("a multi-spot payment holds that many spots and raises the price by that many steps", async () => {
+  const before = await currentFeaturedPrice(db);
+  const id = await submit();
+  await review(id, "publish");
+  const session = paid(id, `cs_multi_${id}`, `pi_multi_${id}`);
+  session.metadata = { ...session.metadata, spots: "3" };
+  session.amount_total = featuredSpotPrices(before.activeFeatured, 3).total;
+  await recordFeaturedPayment(db, session);
+  const stored = await db.prepare("SELECT featured_spots FROM board_jobs WHERE id=?").bind(id).first<{ featured_spots: number }>();
+  assert.equal(stored?.featured_spots, 3);
+  const after = await currentFeaturedPrice(db);
+  assert.equal(after.activeFeatured, before.activeFeatured + 3);
+  assert.equal(await activeFeaturedCount(db), before.activeFeatured + 3);
+  // The floor is the most one spot cost, not the whole multi-spot payment.
+  assert.ok(after.cents <= FEATURED_MAX_CENTS);
+  assert.equal((await featuredQuote(db, 1)).each[0], after.cents);
+});
+
+test("checkout for several spots names the count and charges the total", async () => {
+  let sent: URLSearchParams | undefined;
+  const fetcher = (async (_url: string, init?: RequestInit) => { sent = init?.body as URLSearchParams; return Response.json({ id: "cs_x", url: "https://checkout.stripe.com/x" }); }) as typeof fetch;
+  await createFeaturedCheckout("sk_test_x", { job: { id: "job-x", title: "T", company: "C", status: "published", submitter_user_id: "u", closing_at: null, featured_paid_at: null, featured_refunded_at: null }, email: "b@example.com", origin: "https://ugc.community", priceCents: 34800, spots: 3 }, fetcher);
+  assert.equal(sent?.get("metadata[spots]"), "3");
+  assert.equal(sent?.get("line_items[0][price_data][unit_amount]"), "34800");
+  assert.match(sent?.get("line_items[0][price_data][product_data][name]") || "", /3 spots/);
 });
