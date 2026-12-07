@@ -55,5 +55,5 @@ export async function posterSummary(db: D1Database, userId: string, limit = 5, n
 
 export function posterJobStatus(job: Pick<PosterJob, "status" | "closing_at">, now = new Date().toISOString()) {
   if (job.status === "published" && job.closing_at && job.closing_at <= now) return "Closed";
-  return ({ pending_review: "Awaiting review", published: "Live", rejected: "Not approved", closed: "Closed" } as Record<string, string>)[job.status] || "Unavailable";
+  return ({ pending_review: "Awaiting review", needs_changes: "Needs changes", published: "Live", rejected: "Not approved", closed: "Closed" } as Record<string, string>)[job.status] || "Unavailable";
 }

@@ -43,7 +43,6 @@ export default async function DashboardLayout({
           <DashboardNav user={session.user} isAdmin={userIsAdmin} role={navRole} />
         </div>
       </header>
-      <div aria-hidden="true" className="h-0.5 sunset-fill" />
       <main className="mx-auto max-w-[1200px] px-4 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] pt-8 sm:px-6 sm:pt-10">
         {children}
       </main>

@@ -11,6 +11,8 @@ interface ScheduledEnv extends CloudflareEnv {
   EMAIL_POSTAL_ADDRESS?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
+  /** Where replies to "needs changes" emails go: a ugc.community address routed in Cloudflare Email Routing. Defaults to jobs@ugc.community. */
+  CLARIFICATION_REPLY_TO?: string;
   // Social channels (lib/job-board/social.ts): each is on when its secrets are set.
   DISCORD_JOBS_WEBHOOK_URL?: string;
   TELEGRAM_BOT_TOKEN?: string;
@@ -71,6 +73,14 @@ const worker = {
       // Tags and per-video pay for listings saved without structured terms, read from their text.
       const { fillInferredTerms } = await import("./lib/job-board/infer");
       await fillInferredTerms(env.JOB_BOARD).catch(error => console.error("Inferred terms backfill failed", error));
+      // "Needs changes": email the brand for questions not sent yet, and close listings nobody answered within 14 days.
+      const { expireNeedsChanges, sendPendingClarifications } = await import("./lib/job-board/clarifications");
+      await expireNeedsChanges(env.JOB_BOARD).catch(error => console.error("Needs-changes expiry sweep failed", error));
+      if (env.EMAIL) {
+        const { deliverEmail } = await import("./lib/email/delivery");
+        await sendPendingClarifications(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO })
+          .catch(error => console.error("Clarification email sweep failed", error));
+      }
       // Daily and weekly job alert emails. Like the Monday email, they don't send until EMAIL_POSTAL_ADDRESS is set.
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
         const [{ sendDueAlerts }, { deliverEmail }] = await Promise.all([import("./lib/job-board/alerts"), import("./lib/email/delivery")]);

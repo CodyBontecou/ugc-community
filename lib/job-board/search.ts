@@ -2,7 +2,7 @@ import type { D1Database } from "@/cloudflare-env";
 import type { BoardJob } from "./model";
 import { PAY_TYPES } from "./display";
 import { isTag } from "./tags";
-import { minPayValue } from "./pay";
+import { maxPayValue, minPayValue } from "./pay";
 
 export interface JobFilters {
   q: string; pay: string; page: number;
@@ -10,6 +10,8 @@ export interface JobFilters {
   tag?: string;
   /** Minimum guaranteed pay per video in approximate USD (lib/job-board/pay.ts), or null. */
   minPay?: number | null;
+  /** Maximum guaranteed pay per video in approximate USD, or null for no upper limit. */
+  maxPay?: number | null;
   /** "pay": highest guaranteed pay per video first. "new": newest first. "closing": soonest closing date first,
    *  open-ended listings last. Empty: featured first, then newest. */
   sort?: string;
@@ -18,9 +20,10 @@ export interface JobFilters {
 export const PUBLIC_FIELDS = `id, company, title, description, compensation_type, compensation_text, cash_amount, deliverables, eligibility, usage_rights, application_url, CASE WHEN application_email IS NOT NULL THEN 1 ELSE 0 END AS email_apply_enabled, closing_at, verified_at, published_at, featured_until,
   highlight_until, pay_per_video_usd, company_slug, (SELECT group_concat(tag) FROM board_job_tags t WHERE t.job_id=board_jobs.id) AS tags`;
 /**
- * Public interest in a listing from consented analytics (lib/analytics): distinct sessions that opened its brief or
+ * Admin only: interest in a listing from consented analytics (lib/analytics): distinct sessions that opened its brief or
  * page, and that clicked apply or sent a quick application. Analytics keep 90 days, so these are recent counts and
- * undercount visitors who declined analytics. Uses the analytics_events_job_time expression index.
+ * undercount visitors who declined analytics. Uses the analytics_events_job_time expression index. A job's own page shows
+ * its views and apply clicks publicly since v3 (owner decision 2026-12-07; lib/job-board/showcase.ts jobStats).
  */
 export const STATS_FIELDS = `(SELECT COUNT(DISTINCT e.session_id) FROM analytics_events e WHERE json_extract(e.properties,'$.jobId')=board_jobs.id AND e.name='job_brief_open') AS view_count,
   (SELECT COUNT(DISTINCT e.session_id) FROM analytics_events e WHERE json_extract(e.properties,'$.jobId')=board_jobs.id AND (e.name='apply_click' OR (e.name='application_sent' AND e.origin='server'))) AS apply_count`;
@@ -41,6 +44,8 @@ export function filterClauses(filters: Partial<JobFilters>, now: string) {
   if (isTag(filters.tag)) { clauses.push("id IN (SELECT job_id FROM board_job_tags WHERE tag=?)"); values.push(filters.tag); }
   const minPay = minPayValue(filters.minPay);
   if (minPay !== null) { clauses.push("pay_per_video_usd>=?"); values.push(minPay); }
+  const maxPay = maxPayValue(filters.maxPay);
+  if (maxPay !== null) { clauses.push("pay_per_video_usd<=?"); values.push(maxPay); }
   return { where: clauses.join(" AND "), values };
 }
 
@@ -52,7 +57,7 @@ export async function listBoardJobs(db: D1Database, filters: JobFilters, now = n
     : filters.sort === "new" ? { sql: `${RECENCY} DESC, id`, values: [] as string[] }
     : filters.sort === "closing" ? { sql: `closing_at IS NULL, closing_at, ${RECENCY} DESC, id`, values: [] as string[] }
     : { sql: `CASE WHEN featured_until>? THEN 0 ELSE 1 END, CASE WHEN featured_until>? THEN featured_paid_at END DESC, ${RECENCY} DESC, id`, values: [now, now] };
-  const selectPage = (page: number) => db.prepare(`SELECT ${PUBLIC_FIELDS}, ${STATS_FIELDS} FROM board_jobs WHERE ${where} ORDER BY ${order.sql} LIMIT ? OFFSET ?`)
+  const selectPage = (page: number) => db.prepare(`SELECT ${PUBLIC_FIELDS} FROM board_jobs WHERE ${where} ORDER BY ${order.sql} LIMIT ? OFFSET ?`)
     .bind(...values, ...order.values, pageSize, Math.min(Number.MAX_SAFE_INTEGER, (page - 1) * pageSize)).all<BoardJob>();
   // The normal page does not depend on the count. Start both reads together
   // instead of adding a second database round trip to every public page load.

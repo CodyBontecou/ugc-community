@@ -8,36 +8,37 @@
    ===================================================== */
 
 @theme {
-  /* Primary Palette - Sunset: sun yellow, peach, coral and rose */
-  --color-peach-100: #FFF5F3;
-  --color-peach-200: #FFE8E3;
-  --color-peach-300: #FFCEC4;
-  --color-coral: #FF9A8B;
-  --color-coral-dark: #FF7A68;
-  --color-rose: #FF6B95;
-  --color-rose-soft: #FFE4EC;
-  --color-sun: #FFC65C;
+  /* Neutral site (TrustMRR, 2026-12-07): the old sunset accents map to ink and greys, so every page reads the same.
+     Butter stays as the one highlight, for Featured rows; brand colour comes only from listing swatches. */
+  --color-peach-100: #F5F5F5;
+  --color-peach-200: #EDEDED;
+  --color-peach-300: #E0E0E0;
+  --color-coral: #404040;
+  --color-coral-dark: #262626;
+  --color-rose: #171717;
+  --color-rose-soft: #F5F5F5;
+  --color-sun: #737373;
   --color-butter: #FFE7A3;
   --color-butter-soft: #FFF1D1;
-  --color-apricot: #FFB48A;
+  --color-apricot: #A3A3A3;
   /* Accessible text accents on white/cream (>= 4.5:1). */
   --color-clay: #A83B2D;
-  --color-rose-deep: #B42A57;
+  --color-rose-deep: #171717;
   --color-amber-deep: #7A4B0A;
 
   /* Neutrals - Warm tinted */
-  --color-cream: #FFFBF9;
-  --color-warm-white: #FDF9F7;
-  --color-warm-gray-50: #FAF7F5;
-  --color-warm-gray-100: #F3EFEC;
-  --color-warm-gray-200: #E8E2DD;
-  --color-warm-gray-300: #D4CBC4;
-  --color-warm-gray-400: #A69B91;
-  --color-warm-gray-500: #736860;
-  --color-warm-gray-600: #625850;
-  --color-warm-gray-700: #453D37;
-  --color-warm-gray-800: #2D2723;
-  --color-warm-gray-900: #1A1614;
+  --color-cream: #F5F5F5;
+  --color-warm-white: #F5F5F5;
+  --color-warm-gray-50: #FAFAFA;
+  --color-warm-gray-100: #F5F5F5;
+  --color-warm-gray-200: #E5E5E5;
+  --color-warm-gray-300: #D4D4D4;
+  --color-warm-gray-400: #A3A3A3;
+  --color-warm-gray-500: #737373;
+  --color-warm-gray-600: #5C5C5C;
+  --color-warm-gray-700: #404040;
+  --color-warm-gray-800: #262626;
+  --color-warm-gray-900: #0A0A0A;
 
   /* Accent */
   --color-mint: #6EE7B7;
@@ -46,17 +47,17 @@
   /* Semantic surfaces. Each one has a dark value in the dark-mode block below,
      so components use these instead of raw hex values. */
   --color-surface: #FFFFFF;
-  --color-field: #FFFCFB;
-  --color-field-line: #EFE2DB;
-  --color-field-line-strong: #E4CFC6;
-  --color-tint: #FFF8F5;
-  --color-peach-line: #F0C9BC;
-  --color-blush: #FFB8CC;
-  --color-ember-deep: #7A3412;
-  --color-glow-sun: #FFF1C9;
-  --color-glow-peach: #FFE1D6;
-  --color-chosen-from: #FFF8E6;
-  --color-chosen-to: #FFF0EC;
+  --color-field: #FFFFFF;
+  --color-field-line: #E5E5E5;
+  --color-field-line-strong: #D4D4D4;
+  --color-tint: #FAFAFA;
+  --color-peach-line: #E5E5E5;
+  --color-blush: #E5E5E5;
+  --color-ember-deep: #262626;
+  --color-glow-sun: #F5F5F5;
+  --color-glow-peach: #F5F5F5;
+  --color-chosen-from: #F5F5F5;
+  --color-chosen-to: #F5F5F5;
   --color-error: #B0213F;
   --color-error-soft: #FFF6F8;
   --color-error-line: #D63A5E;
@@ -65,21 +66,22 @@
 
   /* Ink: high-emphasis controls (selected chips, secondary CTAs, badges).
      Dark on light pages, cream on dark pages. */
-  --color-ink: #1A1614;
-  --color-ink-hover: #453D37;
-  --color-on-ink: #FFFFFF;
+  --color-ink: #171717;
+  --color-ink-hover: #404040;
+  --color-on-ink: #FAFAFA;
 
   /* Night: panels that stay dark in both modes (footer, phone tab bar, code). */
-  --color-night: #1A1614;
-  --color-night-fg: #D4CBC4;
-  --color-night-muted: #A69B91;
-  --color-night-line: #2D2723;
-  --color-night-bright: #F3EFEC;
+  --color-night: #171717;
+  --color-night-fg: #D4D4D4;
+  --color-night-muted: #A3A3A3;
+  --color-night-line: #262626;
+  --color-night-bright: #F5F5F5;
 
   /* Typography */
-  /* Geist everywhere (redesign 2026-12); display and body are the same family. */
-  --font-display: var(--font-geist), "Geist", system-ui, sans-serif;
-  --font-body: var(--font-geist), "Geist", system-ui, sans-serif;
+  /* Geist Mono everywhere (TrustMRR redesign, 2026-12-07); Geist stays loaded for the few sans-serif spots. */
+  --font-display: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-body: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans-text: var(--font-geist), "Geist", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Border Radius */
@@ -112,13 +114,13 @@
 
 :root {
   color-scheme: light;
-  --ugc-shadow-sm: 0 1px 2px rgba(122, 52, 18, 0.06);
-  --ugc-shadow-md: 0 1px 2px rgba(122, 52, 18, 0.06), 0 8px 24px -8px rgba(122, 52, 18, 0.16);
-  --ugc-shadow-lg: 0 1px 2px rgba(122, 52, 18, 0.06), 0 16px 32px -12px rgba(122, 52, 18, 0.22);
-  --ugc-shadow-xl: 0 1px 2px rgba(122, 52, 18, 0.06), 0 24px 48px -16px rgba(122, 52, 18, 0.25);
-  --ugc-shadow-glow: 0 1px 2px rgba(122, 52, 18, 0.08), 0 6px 16px -4px rgba(255, 107, 149, 0.35);
-  --ugc-shadow-warm: 0 1px 2px rgba(122, 52, 18, 0.06), 0 24px 48px -12px rgba(255, 122, 104, 0.28);
-  --ugc-shadow-glow-hover: 0 1px 2px rgba(122, 52, 18, 0.08), 0 10px 24px -6px rgba(255, 107, 149, 0.4);
+  --ugc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --ugc-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px -8px rgba(0, 0, 0, 0.1);
+  --ugc-shadow-lg: 0 1px 2px rgba(0, 0, 0, 0.05), 0 16px 32px -12px rgba(0, 0, 0, 0.14);
+  --ugc-shadow-xl: 0 1px 2px rgba(0, 0, 0, 0.05), 0 24px 48px -16px rgba(0, 0, 0, 0.16);
+  --ugc-shadow-glow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --ugc-shadow-warm: 0 1px 2px rgba(0, 0, 0, 0.05), 0 16px 32px -12px rgba(0, 0, 0, 0.12);
+  --ugc-shadow-glow-hover: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 20px -8px rgba(0, 0, 0, 0.16);
 }
 
 :root[data-theme="dark"] {
@@ -129,13 +131,18 @@
   --color-cream: #0A0A0A;
   --color-warm-white: #0A0A0A;
   --color-peach-100: #1A1A1A;
-  --color-peach-200: #2E1C18;
-  --color-peach-300: #4D2F28;
-  --color-rose-soft: #331824;
+  --color-peach-200: #222222;
+  --color-coral: #A3A3A3;
+  --color-coral-dark: #D4D4D4;
+  --color-rose: #EDEDED;
+  --color-sun: #8F8F8F;
+  --color-apricot: #737373;
+  --color-peach-300: #333333;
+  --color-rose-soft: #1A1A1A;
   --color-butter: #3D2F10;
   --color-butter-soft: #2B220E;
   --color-clay: #FF8E78;
-  --color-rose-deep: #FF85AA;
+  --color-rose-deep: #EDEDED;
   --color-amber-deep: #FFD27A;
 
   --color-warm-gray-50: #111111;
@@ -154,9 +161,9 @@
   --color-field-line: #262626;
   --color-field-line-strong: #3D3D3D;
   --color-tint: #161616;
-  --color-peach-line: #4D2F28;
-  --color-blush: #4A1F31;
-  --color-ember-deep: #FFC39A;
+  --color-peach-line: #262626;
+  --color-blush: #262626;
+  --color-ember-deep: #E5E5E5;
   --color-glow-sun: #2B220E;
   --color-glow-peach: #2B220E;
   --color-chosen-from: #2B220E;
@@ -217,11 +224,6 @@
 /* Dark mode drops the sunset gradients and glows (owner, 2026-12-06: they read
    as "AI" on black). Accents become one flat coral; the attribute selector
    outranks the base rules further down. */
-:root[data-theme="dark"] .gradient-text {
-  background: none;
-  color: #FF9A8B;
-  -webkit-text-fill-color: #FF9A8B;
-}
 :root[data-theme="dark"] .primary-action {
   /* White main action, like the header's Post a Job; coral stays for links
      and the headline accent. */
@@ -233,17 +235,6 @@
   :root[data-theme="dark"] .primary-action:hover { opacity: 1; color: #0A0A0A; background: #CCCCCC; }
 }
 :root[data-theme="dark"] .primary-action:focus-visible { outline-color: #EDEDED; }
-:root[data-theme="dark"] .sunset-ring {
-  background: var(--color-surface);
-  border-color: rgba(255, 154, 139, 0.45);
-}
-:root[data-theme="dark"] .sunset-badge {
-  background: #2E1C18;
-  color: #FFB4A3;
-}
-:root[data-theme="dark"] .sunset-wash {
-  background: var(--color-peach-200);
-}
 
 /* =====================================================
    Base Styles
@@ -376,11 +367,9 @@ img {
    ===================================================== */
 
 /* Gradient text */
+/* Was the sunset gradient; flat since the TrustMRR redesign (no gradients, 2026-12-07). */
 .gradient-text {
-  background: linear-gradient(120deg, #E0533F, #D63A73);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: inherit;
 }
 
 /* Force white text for buttons with dark backgrounds */
@@ -450,40 +439,39 @@ img {
 /* The sunset gradient as a fill (hairlines, dots, progress, checked toggles).
    A utility so variants like checked: work; flat coral in dark mode. */
 @utility sunset-fill {
-  background-image: linear-gradient(120deg, #FFC65C 0%, #FF9A8B 50%, #FF6B95 100%);
-  @variant dark {
-    background-image: none;
-    background-color: #FF9A8B;
-  }
+  /* Name kept for its many uses; a flat ink fill since the TrustMRR redesign (2026-12-07). */
+  background-color: var(--color-ink);
 }
 
 /* Decorative sunset gradients (never behind body text that needs contrast). */
+/* Flat since the TrustMRR redesign (2026-12-07): neutral fills and lines, no gradients. */
 .sunset-wash {
-  background: linear-gradient(130deg, var(--color-butter) 0%, var(--color-peach-300) 55%, var(--color-blush) 100%);
+  background: var(--color-warm-gray-100);
 }
 .sunset-ring {
-  background: linear-gradient(var(--color-surface), var(--color-surface)) padding-box, linear-gradient(130deg, var(--color-sun), var(--color-coral-dark), var(--color-rose)) border-box;
-  border: 2px solid transparent;
+  background: var(--color-surface);
+  border: 1px solid var(--color-field-line-strong);
 }
 .sunset-badge {
-  /* Fixed pastel in both modes so the badge stands out on dark pages too. */
-  background: linear-gradient(110deg, #FFE7A3, #FFD0B8);
-  color: #7A3412;
+  background: var(--color-warm-gray-100);
+  color: var(--color-warm-gray-800);
 }
+/* The decorative blobs behind the auth and older pages are off. */
+[data-background-blobs] { display: none; }
 
-/* Shared sunset gradient for the one main action per view. Ink text on the
-   gradient (white on coral fails contrast); approved by the owner 2026-12-05. */
+/* The one main action per view: flat ink, like the header's Post a Job.
+   Mirrors dark mode's white button; replaced the sunset gradient (owner, 2026-12-06). */
 .primary-action {
-  color: #1A1614;
-  background: linear-gradient(120deg, var(--color-sun) 0%, var(--color-coral) 50%, var(--color-rose) 100%);
-  box-shadow: var(--ugc-shadow-glow);
-  transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  color: #FFFFFF;
+  background: #171717;
+  box-shadow: none;
+  transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 @media (hover: hover) {
-  .primary-action:hover { opacity: 0.9; color: #1A1614; }
+  .primary-action:hover { color: #FFFFFF; background: #404040; }
 }
 .primary-action:active { transform: scale(0.98); }
-.primary-action:focus-visible { outline-color: var(--color-rose); }
+.primary-action:focus-visible { outline-color: #171717; }
 .primary-action:disabled { cursor: not-allowed; }
 
 /* Hide a resolved consent choice before React loads; preferences can reopen it. */
@@ -645,8 +633,8 @@ html[data-analytics-preference="set"] .analytics-consent-prompt:not([data-editin
   background: linear-gradient(var(--color-surface), var(--color-surface)) padding-box, var(--glaze) border-box;
 }
 
-/* Glaze primary action. Only the experiment arm sees it: AGENTS.md keeps the
-   pink gradient for everyone else (approved by the owner on 2026-12-04). */
+/* Glaze primary action. Only the experiment arm sees it: everyone else gets
+   the flat ink button (AGENTS.md; glaze approved by the owner on 2026-12-04). */
 :root[data-design="glaze"] .primary-action {
   color: #1A1411;
   background: var(--glaze);
@@ -688,4 +676,28 @@ button.avail-day { cursor: pointer; transition: transform .12s; }
 #jobs[aria-busy="true"] ul[aria-label^="UGC opportunities"] {
   opacity: 0.55;
   transition: opacity 120ms ease 80ms;
+}
+
+/* The feed's pay slider (PayRange in components/job-board/feed-view.tsx): two range inputs share one track, filled
+   between the thumbs (--lo, --hi). Only the thumbs take the pointer, so either one can be dragged. */
+.pay-range::before, .pay-range::after { content: ""; position: absolute; top: 50%; height: 4px; transform: translateY(-50%); border-radius: 999px; pointer-events: none; }
+.pay-range::before { left: 0; right: 0; background: var(--color-field-line, #E5DDD8); }
+.pay-range::after { left: var(--lo); right: calc(100% - var(--hi)); background: var(--color-ink, #1A1614); }
+.pay-range-input { pointer-events: none; z-index: 1; margin: 0; }
+.pay-range-input::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border-radius: 999px; background: var(--color-surface, #fff); border: 2px solid var(--color-ink, #1A1614); box-shadow: 0 1px 3px rgba(26, 22, 20, 0.2); cursor: grab; }
+.pay-range-input::-moz-range-thumb { pointer-events: auto; width: 18px; height: 18px; border-radius: 999px; background: var(--color-surface, #fff); border: 2px solid var(--color-ink, #1A1614); box-shadow: 0 1px 3px rgba(26, 22, 20, 0.2); cursor: grab; }
+.pay-range-input::-moz-range-track { background: transparent; }
+.pay-range-input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-ink, #1A1614); outline-offset: 2px; }
+.pay-range-input:focus-visible::-moz-range-thumb { outline: 2px solid var(--color-ink, #1A1614); outline-offset: 2px; }
+
+/* v3 rotating rail (components/showcase/rail.tsx): the narrow-screen logo strips scroll as a loop of two copies. */
+@keyframes rail-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes rail-marquee-reverse { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+
+/* TrustMRR's shell (components/showcase/rail.tsx Shell). The mono face and neutral palette are site-wide now; this keeps the tighter tracking. */
+.mono-shell {
+  --font-display: var(--font-mono);
+  --font-body: var(--font-mono);
+  font-family: var(--font-mono);
+  letter-spacing: -0.01em;
 }

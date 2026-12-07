@@ -57,9 +57,19 @@ export function clearTracking() {
   document.cookie = `${SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
   try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Optional storage. */ }
 }
+// crypto.randomUUID exists only in secure contexts (https, localhost) and
+// Safari 15.4+; plain-http LAN dev URLs like http://mac-mini:3000 lack it.
+function uuid(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 function context() {
   let id = document.cookie.split(";").map(v => v.trim()).find(v => v.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
-  if (!id || !/^[a-f0-9-]{36}$/i.test(id)) id = crypto.randomUUID();
+  if (!id || !/^[a-f0-9-]{36}$/i.test(id)) id = uuid();
   document.cookie = `${SESSION_COOKIE}=${id}; Path=/; Max-Age=${SESSION_SECONDS}; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
   let source = referralSource(document.referrer, location.origin, location.href);
   try {
@@ -75,7 +85,7 @@ export function track(name: BrowserEvent, properties: EventProperties = {}, path
   const path = analyticsPath(pathOverride || location.pathname);
   if (!path) return;
   context(); // Ensure the consented session cookie exists before business requests.
-  queue.push({ id: crypto.randomUUID(), occurredAt: new Date().toISOString(), name, path, properties });
+  queue.push({ id: uuid(), occurredAt: new Date().toISOString(), name, path, properties });
   queue = queue.slice(-100);
   if (queue.length >= 10) void flush();
 }
