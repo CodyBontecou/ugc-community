@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AlertCircle, Check, ImagePlus, LoaderCircle, Trash2 } from "lucide-react";
 import { ACCENTS, ACCENT_IDS, PROFILE_IMAGE, accentVars, type AccentId, type OwnBrand, type ProfileImageKind } from "@/lib/job-board/profile-brand-shared";
 import { CreatorAvatar, CreatorCover } from "./creator-identity";
@@ -38,6 +38,8 @@ export function BrandKitEditor({ initial, name }: { initial: OwnBrand; name: str
   const [busy, setBusy] = useState<ProfileImageKind | "accent" | null>(null);
   const [notice, setNotice] = useState(""), [error, setError] = useState("");
   const inputs = { photo: useRef<HTMLInputElement>(null), header: useRef<HTMLInputElement>(null) };
+  const accentTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(accentTimer.current), []);
   const preview = { ...brand, photo: brand.photoHidden ? null : brand.photo, header: brand.headerHidden ? null : brand.header };
 
   async function call(kind: ProfileImageKind | "accent", run: () => Promise<Response>, done: string) {
@@ -46,7 +48,8 @@ export function BrandKitEditor({ initial, name }: { initial: OwnBrand; name: str
       const response = await run();
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Something went wrong. Please try again.");
-      setBrand(result.brand); setNotice(done);
+      // The accent on screen is the creator's latest pick, which may still be waiting to save: a response doesn't undo it.
+      setBrand(current => ({ ...result.brand, accent: current.accent })); setNotice(done);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Something went wrong. Please try again."); }
     finally { setBusy(null); }
   }
@@ -63,18 +66,29 @@ export function BrandKitEditor({ initial, name }: { initial: OwnBrand; name: str
     if (input) input.value = "";
   }
 
-  const remove = (kind: ProfileImageKind) => call(kind, () => fetch(`/api/job-board/profile/brand?kind=${kind}`, { method: "DELETE" }), `${PROFILE_IMAGE[kind].label} removed.`);
-  const pick = (accent: AccentId | null) => call("accent", () => fetch("/api/job-board/profile/brand", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accent }) }), accent ? `Accent set to ${ACCENTS[accent].label.toLowerCase()}.` : "Accent removed.");
+  async function remove(kind: ProfileImageKind) {
+    await call(kind, () => fetch(`/api/job-board/profile/brand?kind=${kind}`, { method: "DELETE" }), `${PROFILE_IMAGE[kind].label} removed.`);
+    // The Remove button is gone now: keep keyboard focus on the row, on its Upload button.
+    inputs[kind].current?.focus();
+  }
+
+  // Arrow keys move through the swatches one at a time: show each choice at once, and save only the one the creator stops on.
+  function pick(accent: AccentId | null) {
+    setBrand(current => ({ ...current, accent })); setError(""); setNotice("");
+    clearTimeout(accentTimer.current);
+    accentTimer.current = setTimeout(() => call("accent", () => fetch("/api/job-board/profile/brand", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accent }) }),
+      accent ? `Accent set to ${ACCENTS[accent].label.toLowerCase()}.` : "Accent removed."), 600);
+  }
 
   const imageRow = (kind: ProfileImageKind, hint: string) => {
     const has = Boolean(brand[kind]);
     const hidden = kind === "photo" ? brand.photoHidden : brand.headerHidden;
     return <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3">
         <div><p className="text-sm font-medium text-warm-gray-900">{PROFILE_IMAGE[kind].label}</p><p className="text-[13px] text-warm-gray-600">{hint}</p></div>
         <div className="flex flex-wrap gap-2">
-          <input ref={inputs[kind]} id={`brand-${kind}`} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/avif" className="sr-only" onChange={event => upload(kind, event.target.files?.[0])} />
-          <label htmlFor={`brand-${kind}`} aria-disabled={busy !== null} className={`${secondary} cursor-pointer has-[:focus-visible]:ring-2 aria-disabled:pointer-events-none aria-disabled:opacity-60`}>
+          <label aria-disabled={busy !== null} className={`${secondary} cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#FF6B95] aria-disabled:pointer-events-none aria-disabled:opacity-60`}>
+            <input ref={inputs[kind]} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/avif" className="sr-only" onChange={event => upload(kind, event.target.files?.[0])} />
             {busy === kind ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <ImagePlus size={16} aria-hidden="true" />}{has ? "Replace" : "Upload"}</label>
           {has && <button type="button" disabled={busy !== null} onClick={() => remove(kind)} className={secondary}><Trash2 size={16} aria-hidden="true" />Remove<span className="sr-only"> {PROFILE_IMAGE[kind].label.toLowerCase()}</span></button>}
         </div>
@@ -103,13 +117,13 @@ export function BrandKitEditor({ initial, name }: { initial: OwnBrand; name: str
           <p className="mb-2.5 text-[13px] text-warm-gray-600">Used for the band under your header and a few details. Every option stays readable in light and dark mode.</p>
           <div className="flex flex-wrap gap-2">
             {ACCENT_IDS.map(id => <label key={id} className="relative inline-flex">
-              <input type="radio" name="accent" value={id} checked={brand.accent === id} disabled={busy !== null} onChange={() => pick(id)} className="peer sr-only" />
+              <input type="radio" name="accent" value={id} checked={brand.accent === id} disabled={busy !== null && busy !== "accent"} onChange={() => pick(id)} className="peer sr-only" />
               <span className="flex size-11 cursor-pointer items-center justify-center rounded-full border-2 border-transparent peer-checked:border-warm-gray-900 peer-focus-visible:ring-2 peer-focus-visible:ring-[#FF6B95] dark:peer-checked:border-[#EDEDED]">
                 <span className="flex size-8 items-center justify-center rounded-full bg-[var(--swatch)] dark:bg-[var(--swatch-dark)]" style={{ "--swatch": ACCENTS[id].light, "--swatch-dark": ACCENTS[id].dark } as CSSProperties}>
                   {brand.accent === id && <Check size={16} strokeWidth={3} className="text-white dark:text-[#0A0A0A]" aria-hidden="true" />}</span>
               </span><span className="sr-only">{ACCENTS[id].label}</span></label>)}
             <label className="relative inline-flex">
-              <input type="radio" name="accent" value="" checked={brand.accent === null} disabled={busy !== null} onChange={() => pick(null)} className="peer sr-only" />
+              <input type="radio" name="accent" value="" checked={brand.accent === null} disabled={busy !== null && busy !== "accent"} onChange={() => pick(null)} className="peer sr-only" />
               <span className="inline-flex h-11 cursor-pointer items-center rounded-full border border-field-line px-4 text-sm font-medium text-warm-gray-800 peer-checked:border-2 peer-checked:border-warm-gray-900 peer-focus-visible:ring-2 peer-focus-visible:ring-[#FF6B95] dark:peer-checked:border-[#EDEDED]">None</span>
             </label>
           </div>
