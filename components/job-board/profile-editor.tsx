@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, Check, Copy, LoaderCircle, Sparkles } from "lucide-react";
 import { track } from "@/lib/analytics/client";
 import { creatorProfileSchema, generateProfile, type CreatorProfile } from "@/lib/job-board/profiles";
+import { BRAND_KIT_EVENT, accentVars, type PublicBrand } from "@/lib/job-board/profile-brand-shared";
+import { CreatorAvatar, CreatorCover } from "./creator-identity";
 
 type Key = keyof CreatorProfile | "links" | "consent";
 const LABEL: Partial<Record<Key, string>> = { name: "Name", headline: "Headline", bio: "About you", links: "work links", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", portfolio: "Portfolio", consent: "sharing consent" };
@@ -33,13 +35,15 @@ function Err({ id, children }: { id: string; children: string }) {
 }
 
 /** The card brands see, kept in step with the form. */
-function PreviewCard({ profile, shadow = false }: { profile: CreatorProfile; shadow?: boolean }) {
+function PreviewCard({ profile, brand, shadow = false }: { profile: CreatorProfile; brand?: PublicBrand | null; shadow?: boolean }) {
   const niches = profile.niches.split(",").map(niche => niche.trim()).filter(Boolean).slice(0, 4);
   const links = LINKS.filter(([key]) => profile[key].trim()).map(([, name]) => name);
-  return <div className={`${card} overflow-hidden ${shadow ? "shadow-[0_16px_40px_-22px_rgba(122,52,18,0.45)]" : ""}`}>
-    <div aria-hidden="true" className="h-16 bg-warm-gray-100" />
+  // Their brand kit, else the creator's colour (as on the directory and their public page) once they type a name.
+  const seed = profile.name.trim() || undefined;
+  return <div style={accentVars(brand?.accent ?? null)} className={`${card} overflow-hidden ${shadow ? "shadow-[0_16px_40px_-22px_rgba(0,0,0,0.25)] dark:shadow-none" : ""}`}>
+    <CreatorCover brand={brand} seed={seed} className="h-16" />
     <div className="px-5 pb-5 [overflow-wrap:anywhere]">
-      <span aria-hidden="true" className="-mt-[26px] flex size-[52px] items-center justify-center rounded-full border-[3px] border-surface bg-ink text-[19px] font-semibold text-on-ink">{(profile.name.trim().charAt(0) || "?").toUpperCase()}</span>
+      <CreatorAvatar name={profile.name.trim() || "?"} brand={brand} seed={seed} className="relative -mt-[26px] size-[52px] border-[3px] border-surface text-[19px]" />
       <p className="mb-0.5 mt-2.5 text-lg font-semibold">{profile.name.trim() || <span className="font-normal italic text-warm-gray-500">Your name</span>}</p>
       <p className="mb-3 text-sm text-warm-gray-600">{profile.headline.trim() || <span className="italic text-warm-gray-500">Your headline</span>}</p>
       {profile.availability.trim() && <span className="mb-3 inline-flex min-h-[26px] items-center gap-1.5 rounded-full bg-warm-gray-100 px-2.5 text-xs font-medium"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-ink" />{profile.availability.trim()}</span>}
@@ -54,14 +58,22 @@ function PreviewCard({ profile, shadow = false }: { profile: CreatorProfile; sha
 export type CalendarCard = { strip: ("open" | "limited" | "booked" | "away" | "past" | null)[]; next: string | null; summary: string } | null;
 const STRIP: Record<string, string> = { open: "bg-warm-gray-500", limited: "bg-[#FFE1B0]", booked: "bg-[#3A302B] dark:bg-[#E5E5E5]", away: "bg-[#EAE1DB] dark:bg-[#333333]", past: "bg-transparent", none: "bg-warm-gray-100 dark:bg-[#262626]" };
 
-export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialPublicSlug, returnTo, calendar }: {
+export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialPublicSlug, returnTo, calendar, initialBrand = null }: {
   initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialPublicSlug?: string | null;
   /** The application to go back to after saving, when the creator came here from one. */
   returnTo?: string;
   /** undefined: no saved profile yet, so no calendar; null: none set up. */
   calendar?: CalendarCard;
+  /** Their saved brand kit; the kit editor below the form updates it live (BRAND_KIT_EVENT). */
+  initialBrand?: PublicBrand | null;
 }) {
   const [profile, setProfile] = useState(initial);
+  const [brand, setBrand] = useState(initialBrand);
+  useEffect(() => {
+    const follow = (event: Event) => setBrand((event as CustomEvent<PublicBrand>).detail);
+    window.addEventListener(BRAND_KIT_EVENT, follow);
+    return () => window.removeEventListener(BRAND_KIT_EVENT, follow);
+  }, []);
   const [brief, setBrief] = useState(initial.bio);
   const [shareId, setShareId] = useState(initialShareId);
   const [searchable, setSearchable] = useState(initialSearchable);
@@ -133,7 +145,7 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
         </div>
       </div>
       <div className="flex items-center justify-center border-field-line bg-warm-gray-100 p-6 sm:p-9 dark:bg-none dark:bg-warm-white min-[920px]:border-l">
-        <div className="w-full max-w-[360px]"><PreviewCard profile={profile} shadow /></div>
+        <div className="w-full max-w-[360px]"><PreviewCard profile={profile} brand={brand} shadow /></div>
       </div>
     </section>;
   }
@@ -216,7 +228,7 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
 
     <aside aria-label="Live preview" className="w-full min-w-0 flex-[1_1_320px] md:max-w-[380px] lg:sticky lg:top-24">
       <p className="mb-2.5 font-mono text-xs text-warm-gray-600">Live preview · what brands see</p>
-      <PreviewCard profile={profile} />
+      <PreviewCard profile={profile} brand={brand} />
       {shareId && <p className="mt-3 text-[13px]"><a href={`/creator-profile/${shareId}`} className="text-warm-gray-700 underline underline-offset-4">Open your saved profile</a>{savedSearchable && publicSlug && <> · <a href={`/ugc-creators/${publicSlug}`} className="text-warm-gray-700 underline underline-offset-4">directory page</a></>}</p>}
     </aside>
   </div>;

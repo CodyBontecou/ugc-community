@@ -1,7 +1,15 @@
 // Browser-only. Flips the v3 rail cards (components/showcase/rail.tsx) to the next items of the pool every 10 seconds,
 // one card after another down each column, like TrustMRR's sponsor sidebars. Installed by lib/public-site/browser.ts on
 // the Worker's pages and by components/showcase/rail-script.tsx in the Next app.
-import { RAIL_LOGO, RAIL_MARK, railFaceClass, railSlots, type RailItem as Item, type RailPool } from "../job-board/rail-plan";
+import { RAIL_LOGO, RAIL_MARK, railFaceClass, railSlots, STRIP_PX_PER_SECOND, type RailItem as Item, type RailPool } from "../job-board/rail-plan";
+
+/** The narrow-screen strips scroll one copy per cycle: time it from the copy's real width so the speed is fixed. */
+export function timeStrips(doc: Document = document) {
+  for (const strip of doc.querySelectorAll<HTMLElement>("[data-rail-strip]")) {
+    const copy = strip.scrollWidth / 2;
+    if (copy > 0) strip.style.animationDuration = `${(copy / STRIP_PX_PER_SECOND).toFixed(1)}s`;
+  }
+}
 
 export const RAIL_INTERVAL = 10_000;
 const STAGGER = 90;
@@ -41,6 +49,10 @@ function fill(face: HTMLAnchorElement, item: Item, doc: Document) {
 
 let timer: ReturnType<typeof setInterval> | undefined;
 export function installRails(doc: Document = document, win: Window = window) {
+  // Strips are display:none on wide screens (scrollWidth 0): time them when they show, and again once fonts load.
+  timeStrips(doc);
+  doc.fonts?.ready.then(() => timeStrips(doc)).catch(() => {});
+  win.matchMedia?.("(max-width: 1023.98px)").addEventListener?.("change", () => timeStrips(doc));
   const data = doc.getElementById("rail-pool");
   const cards = [...doc.querySelectorAll<HTMLElement>("[data-rail-card]")];
   if (!data || !cards.length || timer) return;

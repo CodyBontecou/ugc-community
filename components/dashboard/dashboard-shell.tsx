@@ -4,6 +4,11 @@ import { RoleSwitch } from "@/components/dashboard/role-choice";
 import { ApplicationHistory } from "@/components/job-board/application-history";
 import type { ApplicationHistoryEntry } from "@/lib/job-board/application-history";
 import type { CreatorProfile } from "@/lib/job-board/profiles";
+import type { CreatorCollab } from "@/lib/job-board/collabs";
+import { hasRates } from "@/lib/job-board/rates";
+import { StandOut } from "@/components/community/stand-out";
+import { accentVars, type PublicBrand } from "@/lib/job-board/profile-brand-shared";
+import { CreatorAvatar, CreatorCover } from "@/components/job-board/creator-identity";
 
 export type DashboardProfile = { profile: CreatorProfile; shareId: string; searchable: boolean; publicSlug: string | null };
 
@@ -12,12 +17,17 @@ export const dashSecondary = "inline-flex h-10 items-center justify-center gap-2
 export const dashPrimary = "primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold";
 
 /** The creator side of /dashboard: quick-apply profile and application history. */
-export function DashboardShell({ userName, profile, applications }: {
+export function DashboardShell({ userName, profile, applications, community, brand = null }: {
   userName: string;
   /** undefined: couldn't load; null: none saved yet. */
   profile: DashboardProfile | null | undefined;
   applications: ApplicationHistoryEntry[] | null;
+  /** Portfolio size and verified-work requests; undefined when they couldn't load. */
+  community?: { videos: number; collabs: CreatorCollab[] };
+  /** Their photo, header and accent, as their profile shows them. */
+  brand?: PublicBrand | null;
 }) {
+  const collabsByApplication = community ? Object.fromEntries(community.collabs.map(collab => [collab.applicationId, collab])) : undefined;
   const firstName = userName.trim().split(/\s+/)[0] || "there";
   const fresh = profile === null && applications !== null && applications.length === 0;
   return (
@@ -30,10 +40,12 @@ export function DashboardShell({ userName, profile, applications }: {
         {!fresh && <Link href="/jobs" className={dashPrimary}><Search size={16} aria-hidden="true" />Browse jobs</Link>}
       </div>
 
+      {!fresh && profile && community && <StandOut searchable={profile.searchable} videos={community.videos} hasRates={hasRates(profile.profile.rates)}
+        verified={community.collabs.filter(collab => collab.status === "confirmed").length} />}
       {fresh ? <GetReady /> : (
         <div className="flex flex-wrap items-start gap-6">
-          <ProfileCard profile={profile} initial={firstName.charAt(0).toUpperCase()} />
-          <div className="min-w-0 flex-[999_1_560px]"><ApplicationHistory applications={applications} /></div>
+          <ProfileCard profile={profile} brand={brand} initial={firstName.charAt(0).toUpperCase()} />
+          <div className="min-w-0 flex-[999_1_560px]"><ApplicationHistory applications={applications} collabs={collabsByApplication} /></div>
         </div>
       )}
 
@@ -73,7 +85,7 @@ function GetReady() {
   );
 }
 
-function ProfileCard({ profile, initial }: { profile: DashboardProfile | null | undefined; initial: string }) {
+function ProfileCard({ profile, brand, initial }: { profile: DashboardProfile | null | undefined; brand: PublicBrand | null; initial: string }) {
   if (profile === undefined) return (
     <section role="alert" aria-labelledby="profile-heading" className={`${dashCard} w-full min-w-0 flex-[1_1_320px] p-[22px] md:max-w-[380px]`}>
       <h2 id="profile-heading" className="mb-1.5 text-[19px]">Your creator profile</h2>
@@ -96,10 +108,10 @@ function ProfileCard({ profile, initial }: { profile: DashboardProfile | null | 
   const links = [details.instagram, details.tiktok, details.youtube, details.portfolio].filter(Boolean).length;
   const niches = details.niches.split(",").map(niche => niche.trim()).filter(Boolean).slice(0, 3);
   return (
-    <section aria-labelledby="profile-heading" className={`${dashCard} w-full min-w-0 flex-[1_1_320px] overflow-hidden md:max-w-[380px]`}>
-      <div aria-hidden="true" className="h-[72px] bg-warm-gray-100" />
+    <section aria-labelledby="profile-heading" style={accentVars(brand?.accent ?? null)} className={`${dashCard} w-full min-w-0 flex-[1_1_320px] overflow-hidden md:max-w-[380px]`}>
+      <CreatorCover brand={brand} seed={details.name || initial} className="h-[72px]" />
       <div className="px-[22px] pb-[22px]">
-        <span aria-hidden="true" className="-mt-7 flex size-14 items-center justify-center rounded-full border-4 border-surface bg-ink text-lg font-semibold text-on-ink">{(details.name.charAt(0) || initial).toUpperCase()}</span>
+        <CreatorAvatar name={details.name || initial} brand={brand} seed={details.name || initial} className="relative -mt-7 size-14 border-4 border-surface text-lg" />
         <h2 id="profile-heading" className="mb-0.5 mt-2.5 text-[19px]">Your profile is ready</h2>
         <p className="mb-3.5 text-sm text-warm-gray-600">{[...niches, `${links} work ${links === 1 ? "link" : "links"}`].join(" · ")}</p>
         <div className="mb-4 flex items-center justify-between gap-3 rounded-[8px] border border-field-line bg-warm-white px-3.5 py-3">

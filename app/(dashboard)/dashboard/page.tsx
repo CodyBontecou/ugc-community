@@ -8,6 +8,10 @@ import { getCreatorProfile } from "@/lib/job-board/profiles";
 import { listCreatorApplications, type ApplicationHistoryEntry } from "@/lib/job-board/application-history";
 import { dashboardRole, posterSummary, type DashboardRoleState, type PosterSummary } from "@/lib/job-board/dashboard-role";
 import type { Metadata } from "next";
+import { listCreatorCollabs } from "@/lib/job-board/collabs";
+import { listPortfolio } from "@/lib/job-board/portfolio";
+import { publicBrand } from "@/lib/job-board/profile-brand";
+import type { PublicBrand } from "@/lib/job-board/profile-brand-shared";
 
 export const metadata: Metadata = {
   title: "Dashboard — ugc.community",
@@ -52,13 +56,20 @@ export default async function DashboardPage() {
 
   let profile: Awaited<ReturnType<typeof getCreatorProfile>> | undefined;
   let applications: ApplicationHistoryEntry[] | null = null;
+  let community: { videos: number; collabs: Awaited<ReturnType<typeof listCreatorCollabs>> } | undefined;
+  let brand: PublicBrand | null = null;
   if (JOB_BOARD) {
-    const [profileResult, historyResult] = await Promise.allSettled([
+    const [profileResult, historyResult, portfolioResult, collabResult, brandResult] = await Promise.allSettled([
       getCreatorProfile(JOB_BOARD, session.user.id),
       listCreatorApplications(JOB_BOARD, session.user.id),
+      listPortfolio(JOB_BOARD, session.user.id),
+      listCreatorCollabs(JOB_BOARD, session.user.id),
+      publicBrand(JOB_BOARD, session.user.id),
     ]);
     if (profileResult.status === "fulfilled") profile = profileResult.value;
+    if (brandResult.status === "fulfilled") brand = brandResult.value;
     if (historyResult.status === "fulfilled") applications = historyResult.value;
+    if (portfolioResult.status === "fulfilled" && collabResult.status === "fulfilled") community = { videos: portfolioResult.value.length, collabs: collabResult.value };
   }
-  return <DashboardShell userName={session.user.name || ""} profile={profile} applications={applications} />;
+  return <DashboardShell userName={session.user.name || ""} profile={profile} applications={applications} community={community} brand={brand} />;
 }

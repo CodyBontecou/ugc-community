@@ -23,8 +23,8 @@ export const RAIL_SLOTS = 9;
 export const PAID_ORDER = [0, 5, 1, 6, 2, 7, 3, 8, 4];
 
 /**
- * The card in every slot at a given turn (turn 0 is the server render). Each paid listing has exactly one slot and is
- * never on screen twice: up to nine stay put; with more, all nine slots rotate through them. The remaining slots show
+ * The card in every slot at a given turn (turn 0 is the server render). Each paid spot (see dealSpots) has exactly one slot and is
+ * never on screen more often than the spots it bought: up to nine stay put; with more, all nine slots rotate through them. The remaining slots show
  * the call to advertise (one card today, so they don't flip).
  */
 export function railSlots(pool: Pick<RailPool, "featured" | "ctas">, turn = 0): (RailItem | undefined)[] {
@@ -42,3 +42,35 @@ export function railSlots(pool: Pick<RailPool, "featured" | "ctas">, turn = 0): 
   if (c) open.forEach((slot, j) => { slots[slot] = pool.ctas[(j + turn * step) % c]; });
   return slots;
 }
+
+/** Each listing's card once per spot it bought, dealt round-robin (every first spot, then every second...) so one
+ * brand's cards spread out instead of bunching up; at most `max` in all. */
+export function dealSpots<T>(cards: T[], spots: number[], max: number): T[] {
+  const out: T[] = [];
+  for (let round = 0; out.length < max && spots.some(n => n > round); round++)
+    cards.forEach((card, i) => { if (spots[i] > round && out.length < max) out.push(card); });
+  return out;
+}
+
+/** Chips per copy of a strip: 12 of the narrowest ("+ Advertise", ~118px) are wider than the 1024px where strips stop. */
+export const STRIP_MIN_CHIPS = 12;
+/** TrustMRR's strip speed (measured on trustmrr.com 2026-12-07: a ~1200px copy every 15s). lib/public-site/rail.ts sets
+ * the exact duration from the measured width; the server render estimates ~128px a chip. */
+export const STRIP_PX_PER_SECOND = 80;
+
+/**
+ * The chips of one strip. Paid spots alternate between the strips like the desktop rails (first spot on top, second at
+ * the bottom...), each shown once; "+ Advertise" chips fill the rest, spread between the paid ones, so the loop never
+ * shows a gap and never repeats a paid spot.
+ */
+export function stripItems(pool: Pick<RailPool, "featured" | "ctas">, bottom = false): RailItem[] {
+  const paid = pool.featured.filter((_, k) => k % 2 === (bottom ? 1 : 0)), cta = pool.ctas[0];
+  if (!cta) return paid;
+  const total = Math.max(STRIP_MIN_CHIPS, paid.length + 1), items: RailItem[] = [];
+  // Place paid chip k at the slot nearest k * total / paid.length; the rest are Advertise.
+  const at = new Set(paid.map((_, k) => Math.floor(k * total / paid.length)));
+  let next = 0;
+  for (let slot = 0; slot < total; slot++) items.push(at.has(slot) && next < paid.length ? paid[next++] : cta);
+  return items;
+}
+

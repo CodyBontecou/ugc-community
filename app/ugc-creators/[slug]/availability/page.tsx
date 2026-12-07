@@ -5,6 +5,7 @@ import { AvailabilityCalendar } from "@/components/job-board/availability-calend
 import { boardBindings } from "@/lib/job-board/access";
 import { publicCreator } from "@/lib/job-board/profiles";
 import { sharedAvailability } from "@/lib/job-board/availability";
+import { publicBrand } from "@/lib/job-board/profile-brand";
 
 export const dynamic = "force-dynamic";
 // The calendar changes often and repeats the profile, so the profile page is the one to index.
@@ -18,6 +19,6 @@ export default async function CreatorAvailabilityPage({ params }: { params: Prom
   return <RailPage>
     <main className="pt-2">
       <a href={`/ugc-creators/${creator.slug}`} className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />{creator.profile.name}’s profile</a>
-      <AvailabilityCalendar name={creator.profile.name} headline={creator.profile.headline} availability={availability} profileHref={`/ugc-creators/${creator.slug}`} />
+      <AvailabilityCalendar brand={await publicBrand(db, creator.userId)} name={creator.profile.name} headline={creator.profile.headline} availability={availability} profileHref={`/ugc-creators/${creator.slug}`} />
     </main></RailPage>;
 }

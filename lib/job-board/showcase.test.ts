@@ -83,9 +83,9 @@ test("job stats count views, clicks and sent applications, by day, and rank by p
   assert.equal((await jobStats(db, { id, pay_per_video_usd: null }, now)).payRank, null);
 });
 
-test("twenty featured spots, then checkout closes", () => {
-  assert.equal(FEATURED_SPOTS, 20);
-  assert.equal(spotsLeft(7), 13);
-  assert.equal(spotsLeft(20), 0);
-  assert.equal(spotsLeft(25), 0);
+test("ten featured spots, then checkout closes", () => {
+  assert.equal(FEATURED_SPOTS, 10);
+  assert.equal(spotsLeft(7), 3);
+  assert.equal(spotsLeft(10), 0);
+  assert.equal(spotsLeft(15), 0);
 });

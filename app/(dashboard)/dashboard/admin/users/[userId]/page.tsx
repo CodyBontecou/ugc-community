@@ -6,6 +6,7 @@ import { users } from "@/lib/auth/schema";
 import { boardAdmin, boardBindings } from "@/lib/job-board/access";
 import { getCreatorProfile } from "@/lib/job-board/profiles";
 import { CreatorProfileView } from "@/components/job-board/creator-profile-view";
+import { publicBrand } from "@/lib/job-board/profile-brand";
 
 export const dynamic = "force-dynamic";
 export default async function AdminUserPage({ params }: { params: Promise<{ userId: string }> }) {
@@ -23,6 +24,6 @@ export default async function AdminUserPage({ params }: { params: Promise<{ user
       <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2"><div><dt className="font-medium">Account status</dt><dd className="mt-1 capitalize">{user.status}</dd></div><div><dt className="font-medium">Joined</dt><dd className="mt-1">{user.createdAt.toISOString().slice(0, 10)}</dd></div></dl>
       <p className="mt-5 text-sm text-warm-gray-600">Manage account status from the community accounts table.</p>
     </section>
-    {profile ? <CreatorProfileView profile={profile.profile} /> : <p className="text-warm-gray-600">{profileAvailable ? "This account has not saved a quick-apply profile yet." : "The creator profile is temporarily unavailable."}</p>}
+    {profile ? <CreatorProfileView profile={profile.profile} brand={await publicBrand((await boardBindings()).JOB_BOARD, userId)} /> : <p className="text-warm-gray-600">{profileAvailable ? "This account has not saved a quick-apply profile yet." : "The creator profile is temporarily unavailable."}</p>}
   </div>;
 }
