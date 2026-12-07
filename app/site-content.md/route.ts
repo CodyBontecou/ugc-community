@@ -1,6 +1,7 @@
 import { boardBindings } from "@/lib/job-board/access";
 import { listBoardJobs } from "@/lib/job-board/search";
 import { PAY_LABELS, safeLink } from "@/lib/job-board/model";
+import { goPath } from "@/lib/job-board/display";
 import { informationMarkdown, informationPages } from "@/lib/agent-content/pages";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,8 @@ export async function GET(request: Request) {
         for (const [label, value] of [["Deliverables", job.deliverables], ["Eligibility", job.eligibility], ["Usage rights", job.usage_rights], ["Closes (UTC)", job.closing_at], ["Posted", job.published_at], ["Reviewed", job.verified_at]]) body += `${label}: ${escape(value || "Not stated")}\n\n`;
         const application = safeLink(job.application_url);
         if (job.email_apply_enabled) body += `[Quick apply by email](https://ugc.community/jobs/${encodeURIComponent(job.id)}/apply)\n\n`;
-        else if (application) body += `[Apply on the brand’s site](${application.replace(/\(/g, "%28").replace(/\)/g, "%29")})\n\n`;
+        // Through /go, like the site's own buttons, so clicks from AI answers are counted and the brand sees where they came from.
+        else if (application) body += `[Apply on the brand’s site](https://ugc.community${goPath(job.id)})\n\n`;
       }
       if (result.page * result.pageSize < result.total) {
         const next = new URLSearchParams(url.searchParams);

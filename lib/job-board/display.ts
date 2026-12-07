@@ -23,5 +23,8 @@ export function applyLink(value: string, jobId: string) {
   return url.href;
 }
 
+/** Outbound Apply buttons link here: app/go/[jobId] counts the click, then redirects to applyLink (lib/job-board/apply-clicks.ts). */
+export const goPath = (jobId: string) => `/go/${encodeURIComponent(jobId)}`;
+
 /** rel for outbound Apply links: no noreferrer, so the destination sees ugc.community as the referrer. */
 export const APPLY_LINK_REL = "noopener nofollow";

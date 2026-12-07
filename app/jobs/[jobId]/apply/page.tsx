@@ -11,7 +11,7 @@ import { ApplicationForm } from "@/components/job-board/application-form";
 import { ApplyNotice, ApplyOutcome, ExternalArrow, applyCard, primaryButton, secondaryButton, shortDate } from "@/components/job-board/apply-panels";
 import { Navbar, Footer } from "@/components/landing";
 import { compensationSummary } from "@/lib/job-board/presentation";
-import { APPLY_LINK_REL, applyLink } from "@/lib/job-board/display";
+import { APPLY_LINK_REL, applyLink, goPath } from "@/lib/job-board/display";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 export const dynamic = "force-dynamic";
@@ -77,7 +77,7 @@ function Notice({ state, jobId, company, email }: { state: Exclude<ApplyState, {
     case "uncertain": return <ApplyOutcome kind="uncertain" company={company} email={email} />;
     case "no-profile": return <ApplyNotice tone="invite" title="Set up your profile once, then apply in one click" actions={<a href={`/apply-profile?job=${jobId}`} className={primaryButton}>Set up profile</a>}>Brands get your details and work links with every application. It takes about two minutes.</ApplyNotice>;
     case "closed": return <ApplyNotice title={state.closedAt ? <>This job closed on <span className="tabular-nums">{shortDate(state.closedAt)}</span></> : "This job is no longer open"} actions={<a href="/jobs" className={primaryButton}>Browse open jobs</a>}>It’s no longer taking applications. Similar briefs are open now.</ApplyNotice>;
-    case "external": return <ApplyNotice title={`Apply on ${company}’s website`} actions={<a href={applyLink(state.url, jobId) ?? undefined} target="_blank" rel={APPLY_LINK_REL} className={primaryButton}>Continue to their site<ExternalArrow /></a>}>This brand takes applications on its own site, so quick apply isn’t available and it won’t show in your history.</ApplyNotice>;
+    case "external": return <ApplyNotice title={`Apply on ${company}’s website`} actions={<a href={applyLink(state.url, jobId) ? goPath(jobId) : undefined} target="_blank" rel={APPLY_LINK_REL} className={primaryButton}>Continue to their site<ExternalArrow /></a>}>This brand takes applications on its own site, so quick apply isn’t available and it won’t show in your history.</ApplyNotice>;
     // Sign-in links verify the address they were sent to.
     case "unverified": return <ApplyNotice title="Verify your email before applying" actions={<a href={`/sign-in?callbackUrl=${encodeURIComponent(`/jobs/${jobId}/apply`)}`} className={secondaryButton}>Send a sign-in link</a>}>Brands reply by email, so we need to know yours works. Sign in with a link sent to <span className="[overflow-wrap:anywhere] tabular-nums">{email}</span>.</ApplyNotice>;
     case "limit": return <ApplyNotice title={`You’ve sent ${DAILY_APPLICATION_LIMIT} applications today`} actions={<a href="/dashboard#applications" className={secondaryButton}>View today’s applications</a>}>That’s the daily limit, which keeps applications thoughtful. You can apply to this job tomorrow if it’s still open.</ApplyNotice>;

@@ -44,8 +44,20 @@ Browser event batches are strict allowlists, capped at 20 events / 24 KB. No arb
 
 Collection is best effort. A bounded in-memory queue flushes periodically and uses beacons on departures. Failures use backoff and do not affect navigation or business actions. Client occurrence times are clamped to the preceding five minutes to handle beacon arrival order without allowing arbitrary historical data. Server timestamps govern reporting windows and retention.
 
+## Server-counted apply clicks
+
+Outbound Apply buttons (job page, feed card, the apply page's "Continue to their site", and `site-content.md`) link to `/go/<jobId>`. That route (`app/go/[jobId]/route.ts`, `lib/job-board/apply-clicks.ts`) adds one to `board_apply_clicks` (job, local day, count; migration `0022_apply_clicks.sql`) and redirects with a 302 to the brand's link with our utm tags (`applyLink`). Listings that aren't live redirect to their `/jobs/<id>` page and aren't counted.
+
+- It stores nothing about the visitor: no cookie, IP, user agent or session. So it counts every person, including opt-in regions, privacy signals and blockers, where the browser `apply_click` event does not.
+- Not counted (the redirect still happens): HEAD requests, prefetch/prerender, empty user agents and known bots, unfurlers and HTTP libraries (`AUTOMATED` in `apply-clicks.ts`), and requests over the edge rate limit (`go:<ip>` key, not stored). `/go/` is disallowed in robots.txt and sends `X-Robots-Tag: noindex`.
+- Counts are per local day (UTC-4), so report windows cover whole days. Rows are aggregate and are kept; they are not pruned with the 90-day event retention.
+- Reports: "Sent to your site" on the poster analytics page, "Sent to brand sites" and a "Sent to site" column in the admin report. The poster dashboard's "Apply clicks" shows the larger of the browser and server counts, because email apply clicks only appear in the browser count.
+- `/api/v1` keeps returning the brand's own `applicationUrl`.
+
 ## Interpreting reports
 
+- Traffic sources are coarse labels from the first browser event: `direct`, `internal`, the AI assistants, `google`, `bing`, `social`, `email` and `other`. Our own links are labeled by their `utm_source` even when a referrer exists: `email` (Monday emails, job alerts; also `utm_medium=email`) and the social channels (`discord`, `telegram`, `bluesky`, `x`). Without that, email clicks read as `direct`, and Gmail on the web as `google`. Referrers from webmail hosts count as `email`; Discord, Telegram, Bluesky, Threads, Pinterest and `t.co` count as `social`. Sessions recorded before 2026-12-06 used the older rules.
+- A session is engaged when it has at least 10 seconds of visible time in total, or opens a brief, clicks apply, searches, follows an internal link, starts a form, drafts a profile or previews an application (`ENGAGEMENT_EVENTS` in `lib/analytics/report.ts`). Every visit sends a `page_engagement` ping on departure, so before 2026-12-06 "engaged" counted nearly every session, audits and script-running crawlers included. Traffic sources and devices show engaged sessions next to sessions.
 - Sessions count distinct anonymous IDs with browser events. They are not unique users. Server-only outcomes do not fabricate browser sessions or device/referral dimensions.
 - First browser event within the selected window determines referral/device attribution. Sessions beginning before the window may therefore have partial attribution. Daily session counts can include a session on multiple dates.
 - Funnels require each preceding stage in order in the same session. They cover overall session journeys across listings, rather than requiring every action to concern the same job. Direct apply clicks without brief opens remain in click totals but not the browse funnel's final stage.
