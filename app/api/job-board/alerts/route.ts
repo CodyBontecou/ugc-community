@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     if (env.PUBLIC_API_RATE_LIMITER && !(await env.PUBLIC_API_RATE_LIMITER.limit({ key: `job-alert:${ip}` })).success) return reply("busy", 429, "Too many requests. Try again in a minute.");
     const db = (await boardBindings()).JOB_BOARD;
     const input = parsed.data;
-    if (!input.q && !input.pay && !input.tag && !input.minPay) {
+    if (!input.q && !input.pay && !input.tag && !input.minPay && !input.maxPay) {
       const account = await accountOf();
       const result = await subscribe(db, { email: input.email, list: "jobs", source: "feed", account });
       await sendConfirmation(request, result);

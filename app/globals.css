@@ -689,3 +689,15 @@ button.avail-day { cursor: pointer; transition: transform .12s; }
   opacity: 0.55;
   transition: opacity 120ms ease 80ms;
 }
+
+/* The feed's pay slider (PayRange in components/job-board/feed-view.tsx): two range inputs share one track, filled
+   between the thumbs (--lo, --hi). Only the thumbs take the pointer, so either one can be dragged. */
+.pay-range::before, .pay-range::after { content: ""; position: absolute; top: 50%; height: 4px; transform: translateY(-50%); border-radius: 999px; pointer-events: none; }
+.pay-range::before { left: 0; right: 0; background: var(--color-field-line, #E5DDD8); }
+.pay-range::after { left: var(--lo); right: calc(100% - var(--hi)); background: var(--color-ink, #1A1614); }
+.pay-range-input { pointer-events: none; z-index: 1; margin: 0; }
+.pay-range-input::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border-radius: 999px; background: var(--color-surface, #fff); border: 2px solid var(--color-ink, #1A1614); box-shadow: 0 1px 3px rgba(26, 22, 20, 0.2); cursor: grab; }
+.pay-range-input::-moz-range-thumb { pointer-events: auto; width: 18px; height: 18px; border-radius: 999px; background: var(--color-surface, #fff); border: 2px solid var(--color-ink, #1A1614); box-shadow: 0 1px 3px rgba(26, 22, 20, 0.2); cursor: grab; }
+.pay-range-input::-moz-range-track { background: transparent; }
+.pay-range-input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-ink, #1A1614); outline-offset: 2px; }
+.pay-range-input:focus-visible::-moz-range-thumb { outline: 2px solid var(--color-ink, #1A1614); outline-offset: 2px; }
