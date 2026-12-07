@@ -1,5 +1,5 @@
 import { analyticsPath, type EventProperties } from "./browser";
-import { observeListingImpressions } from "./impressions";
+import { observeListingImpressions, rowPlacement } from "./impressions";
 import { track, flush } from "./client";
 function formType(path: string, form: HTMLFormElement): EventProperties["form"] {
   if (form.getAttribute("role") === "search") return "search";
@@ -22,9 +22,11 @@ export function observePage(pathname: string, query: string) {
     }
     // A job's own page is its full brief: count it as a brief view of that job.
     const jobPage = pathname.match(/^\/jobs\/([a-zA-Z0-9-]+)$/)?.[1];
-    if (jobPage) track("job_brief_open", { jobId: jobPage });
+    // Monday email rows link with utm_content=featured or utm_content=listing (lib/email-list/emails.ts).
+    const emailSlot = new URLSearchParams(query).get("utm_content");
+    if (jobPage) track("job_brief_open", { jobId: jobPage, ...(emailSlot === "featured" || emailSlot === "listing" ? { featured: emailSlot === "featured" } : {}) });
     const stopImpressions = ["/", "/jobs"].includes(pathname)
-      ? observeListingImpressions(jobId => track("job_impression", { jobId }, pathname))
+      ? observeListingImpressions((jobId, placement) => track("job_impression", { jobId, ...placement }, pathname))
       : () => {};
     let activeSeconds = 0;
     const depths = new Set<number>();
@@ -40,14 +42,15 @@ export function observePage(pathname: string, query: string) {
       }
       if (target instanceof HTMLAnchorElement) {
         const url = new URL(target.href, location.origin);
-        const jobId = target.closest("[data-analytics-job-id]")?.getAttribute("data-analytics-job-id")
+        const row = target.closest("[data-analytics-job-id]");
+        const jobId = row?.getAttribute("data-analytics-job-id")
           || pathname.match(/^\/jobs\/([^/]+)\/apply$/)?.[1];
         const emailApply = url.origin === location.origin && /^\/jobs\/[^/]+\/apply$/.test(url.pathname);
         // Outbound Apply buttons go through /go/<jobId> (counted on the server), then on to the brand's site.
         const outbound = url.origin !== location.origin || (url.origin === location.origin && url.pathname === `/go/${jobId}`);
         if (jobId && url.origin === location.origin && url.pathname === `/jobs/${jobId}`) {
-          // Feed rows open the full brief on its own page.
-          track("job_brief_open", { jobId });
+          // Feed rows open the full brief on its own page. The click carries the row's placement (Featured, rank).
+          track("job_brief_open", { jobId, ...rowPlacement(row) });
         } else if (jobId && (emailApply || outbound)) {
           track("apply_click", { jobId, destination: emailApply ? "email" : "external" });
         } else if (url.origin === location.origin) {

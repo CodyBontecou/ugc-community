@@ -1,0 +1,133 @@
+import type { D1Database } from "@/cloudflare-env";
+import { reportDays } from "./model";
+import { clickDay } from "../job-board/apply-clicks";
+import { FEATURED_DAYS } from "../job-board/featured-terms";
+
+/**
+ * Admin report: does a featured listing get more attention than an unfeatured one?
+ *
+ * Every listing that was live on a local day (America/Puerto_Rico, as in the other reports) counts as one
+ * listing-day, either featured (inside its paid window) or not. Rates are per listing-day, so a group with more
+ * listings live does not look better for that alone. Days are whole local days: a listing published or featured
+ * part way through a day counts for that whole day.
+ */
+export type Metrics = { impressions: number; briefs: number; clicks: number; sentToSite: number; sent: number };
+export type GroupStats = Metrics & { listingDays: number; listings: number };
+export type FeaturedPurchase = {
+  id: string; title: string; company: string; status: string; paidAt: string; featuredFrom: string | null; featuredUntil: string | null;
+  amountCents: number; refundedAt: string | null;
+  /** Inside the report window, split by whether the listing was featured that day. */
+  featured: GroupStats; unfeatured: GroupStats;
+};
+export type PlacementRow = { via: "feed" | "email"; featured: boolean; impressions: number; briefs: number; averagePosition: number | null };
+export type FeaturedReport = {
+  days: number; startsAt: string; endsAt: string;
+  revenue: { purchases: number; grossCents: number; refundedCents: number; netCents: number; activeNow: number };
+  featured: GroupStats; unfeatured: GroupStats;
+  purchases: FeaturedPurchase[];
+  /** From events that carry `featured` (feed and Monday email since this was added); empty for older data. */
+  placement: PlacementRow[];
+  daily: { day: string; featuredLive: number; unfeaturedLive: number; featuredImpressions: number; unfeaturedImpressions: number }[];
+};
+
+type JobRow = { id: string; title: string; company: string; status: string; published_at: string | null; closing_at: string | null; updated_at: string;
+  featured_paid_at: string | null; featured_until: string | null; featured_amount_cents: number | null; featured_refunded_at: string | null };
+const DAY = 86400_000;
+const empty = (): GroupStats => ({ impressions: 0, briefs: 0, clicks: 0, sentToSite: 0, sent: 0, listingDays: 0, listings: 0 });
+const localDay = (iso: string) => clickDay(new Date(iso));
+export const featuredFromIso = (until: string | null) => until ? new Date(Date.parse(until) - FEATURED_DAYS * DAY).toISOString() : null;
+
+/** The last local day a listing was live: its closing date, the day it was closed (its last update), or today. */
+function lastLiveDay(job: JobRow, today: string) {
+  const ends = [today];
+  if (job.closing_at) ends.push(localDay(job.closing_at));
+  if (job.status === "closed") ends.push(localDay(job.updated_at));
+  return ends.sort()[0];
+}
+
+export function perListingDay(stats: GroupStats, key: keyof Metrics) {
+  return stats.listingDays ? stats[key] / stats.listingDays : 0;
+}
+
+export async function featuredReport(db: D1Database, options: { days?: number } = {}, now = new Date()): Promise<FeaturedReport> {
+  const days = reportDays(String(options.days));
+  const end = now.toISOString(), start = new Date(now.getTime() - days * DAY).toISOString();
+  const firstDay = localDay(start), today = localDay(end);
+  const [jobs, events, clicks, placement, purchases] = await Promise.all([
+    db.prepare(`SELECT id,title,company,status,published_at,closing_at,updated_at,featured_paid_at,featured_until,featured_amount_cents,featured_refunded_at
+      FROM board_jobs WHERE status IN ('published','closed') AND published_at IS NOT NULL AND published_at<?`).bind(end).all<JobRow>(),
+    db.prepare(`SELECT json_extract(properties,'$.jobId') AS jobId,date(received_at,'-4 hours') AS day,
+        COUNT(DISTINCT CASE WHEN name='job_impression' AND origin='browser' THEN session_id END) AS impressions,
+        COALESCE(SUM(name='job_brief_open' AND origin='browser'),0) AS briefs,
+        COALESCE(SUM(name='apply_click' AND origin='browser'),0) AS clicks,
+        COALESCE(SUM(name='application_sent' AND origin='server'),0) AS sent
+      FROM analytics_events WHERE name IN ('job_impression','job_brief_open','apply_click','application_sent') AND received_at>=? AND received_at<?
+      GROUP BY jobId,day`).bind(start, end).all<{ jobId: string; day: string } & Omit<Metrics, "sentToSite">>(),
+    db.prepare("SELECT job_id AS jobId,day,clicks FROM board_apply_clicks WHERE day>=? AND day<=?").bind(firstDay, today).all<{ jobId: string; day: string; clicks: number }>(),
+    // Feed events carry a position; email-driven brief opens land on the job page and carry none.
+    db.prepare(`SELECT CASE WHEN json_extract(properties,'$.position') IS NULL THEN 'email' ELSE 'feed' END AS via,
+        json_extract(properties,'$.featured') AS featured,
+        COALESCE(SUM(name='job_impression'),0) AS impressions, COALESCE(SUM(name='job_brief_open'),0) AS briefs,
+        AVG(CASE WHEN name='job_impression' THEN json_extract(properties,'$.position') END) AS averagePosition
+      FROM analytics_events WHERE origin='browser' AND name IN ('job_impression','job_brief_open') AND json_extract(properties,'$.featured') IS NOT NULL
+        AND received_at>=? AND received_at<? GROUP BY via,featured ORDER BY via DESC,featured DESC`).bind(start, end).all<{ via: "feed" | "email"; featured: number; impressions: number; briefs: number; averagePosition: number | null }>(),
+    db.prepare(`SELECT COUNT(*) AS purchases,COALESCE(SUM(featured_amount_cents),0) AS grossCents,
+        COALESCE(SUM(CASE WHEN featured_refunded_at IS NOT NULL THEN featured_amount_cents END),0) AS refundedCents,
+        COALESCE(SUM(featured_refunded_at IS NULL AND featured_until>?),0) AS activeNow
+      FROM board_jobs WHERE featured_paid_at IS NOT NULL`).bind(end).first<{ purchases: number; grossCents: number; refundedCents: number; activeNow: number }>(),
+  ]);
+
+  const metrics = new Map<string, Metrics>();
+  const at = (jobId: string, day: string) => {
+    const key = `${jobId}|${day}`;
+    if (!metrics.has(key)) metrics.set(key, { impressions: 0, briefs: 0, clicks: 0, sentToSite: 0, sent: 0 });
+    return metrics.get(key)!;
+  };
+  for (const row of events.results) Object.assign(at(row.jobId, row.day), { impressions: Number(row.impressions), briefs: Number(row.briefs), clicks: Number(row.clicks), sent: Number(row.sent) });
+  for (const row of clicks.results) at(row.jobId, row.day).sentToSite = Number(row.clicks);
+
+  const dayList: string[] = [];
+  for (let t = Date.parse(`${firstDay}T12:00:00Z`); ; t += DAY) { const d = new Date(t).toISOString().slice(0, 10); if (d > today) break; dayList.push(d); }
+  const daily = new Map(dayList.map(day => [day, { day, featuredLive: 0, unfeaturedLive: 0, featuredImpressions: 0, unfeaturedImpressions: 0 }]));
+  const totals = { featured: empty(), unfeatured: empty() };
+  const seen = { featured: new Set<string>(), unfeatured: new Set<string>() };
+  const purchaseRows: FeaturedPurchase[] = [];
+
+  for (const job of jobs.results) {
+    const from = localDay(job.published_at!), last = lastLiveDay(job, today);
+    const featuredFrom = job.featured_refunded_at ? null : featuredFromIso(job.featured_until);
+    const fFrom = featuredFrom ? localDay(featuredFrom) : null, fUntil = job.featured_until && !job.featured_refunded_at ? localDay(job.featured_until) : null;
+    const own = { featured: empty(), unfeatured: empty() };
+    for (const day of dayList) {
+      if (day < from || day > last) continue;
+      const group = fFrom && fUntil && day >= fFrom && day <= fUntil ? "featured" : "unfeatured";
+      const m = metrics.get(`${job.id}|${day}`) || { impressions: 0, briefs: 0, clicks: 0, sentToSite: 0, sent: 0 };
+      for (const target of [totals[group], own[group]]) {
+        target.listingDays++;
+        for (const key of ["impressions", "briefs", "clicks", "sentToSite", "sent"] as const) target[key] += m[key];
+      }
+      seen[group].add(job.id); own[group].listings = 1;
+      const d = daily.get(day)!;
+      if (group === "featured") { d.featuredLive++; d.featuredImpressions += m.impressions; } else { d.unfeaturedLive++; d.unfeaturedImpressions += m.impressions; }
+    }
+    if (job.featured_paid_at) purchaseRows.push({ id: job.id, title: job.title, company: job.company, status: job.status, paidAt: job.featured_paid_at,
+      featuredFrom, featuredUntil: job.featured_refunded_at ? null : job.featured_until, amountCents: Number(job.featured_amount_cents || 0), refundedAt: job.featured_refunded_at, ...own });
+  }
+  totals.featured.listings = seen.featured.size; totals.unfeatured.listings = seen.unfeatured.size;
+  // Paid listings that never went live (still in review, or rejected and refunded) still belong in the revenue list.
+  const listed = new Set(purchaseRows.map(row => row.id));
+  const unpublished = await db.prepare(`SELECT id,title,company,status,featured_paid_at,featured_until,featured_amount_cents,featured_refunded_at FROM board_jobs
+    WHERE featured_paid_at IS NOT NULL AND status NOT IN ('published','closed')`).all<JobRow>();
+  for (const job of unpublished.results) if (!listed.has(job.id)) purchaseRows.push({ id: job.id, title: job.title, company: job.company, status: job.status, paidAt: job.featured_paid_at!,
+    featuredFrom: null, featuredUntil: null, amountCents: Number(job.featured_amount_cents || 0), refundedAt: job.featured_refunded_at, featured: empty(), unfeatured: empty() });
+  purchaseRows.sort((a, b) => b.paidAt.localeCompare(a.paidAt));
+
+  const gross = Number(purchases?.grossCents || 0), refunded = Number(purchases?.refundedCents || 0);
+  return {
+    days, startsAt: start, endsAt: end,
+    revenue: { purchases: Number(purchases?.purchases || 0), grossCents: gross, refundedCents: refunded, netCents: gross - refunded, activeNow: Number(purchases?.activeNow || 0) },
+    ...totals, purchases: purchaseRows,
+    placement: placement.results.map(row => ({ via: row.via, featured: Boolean(row.featured), impressions: Number(row.impressions), briefs: Number(row.briefs), averagePosition: row.averagePosition == null ? null : Number(row.averagePosition) })),
+    daily: [...daily.values()],
+  };
+}

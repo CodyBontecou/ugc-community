@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { impressionClock, observeListingImpressions, IMPRESSION_DURATION_MS } from "./impressions";
+import { impressionClock, observeListingImpressions, rowPlacement, IMPRESSION_DURATION_MS } from "./impressions";
 function setup() {
   let time = 0;
   const pending = new Map<number, { at: number; callback: () => void }>();
@@ -106,4 +106,15 @@ test("unsupported visibility observation does not fabricate impressions", () => 
   const fixture = browserFixture();
   const stop = observeListingImpressions(() => assert.fail("Must not emit without visibility observation"), fixture.doc, {} as typeof window);
   assert.equal(typeof stop, "function"); stop();
+});
+
+test("feed rows report whether they showed as Featured and their feed rank", () => {
+  const row = (attrs: Record<string, string>) => ({ hasAttribute: (name: string) => name in attrs, getAttribute: (name: string) => attrs[name] ?? null }) as unknown as Element;
+  assert.deepEqual(rowPlacement(row({ "data-analytics-position": "21", "data-featured": "true" })), { featured: true, position: 21 });
+  assert.deepEqual(rowPlacement(row({ "data-analytics-position": "3" })), { featured: false, position: 3 });
+  // Rows outside the main feed have no rank and report no placement, featured or not.
+  assert.deepEqual(rowPlacement(row({})), {});
+  assert.deepEqual(rowPlacement(row({ "data-featured": "true" })), {});
+  assert.deepEqual(rowPlacement(row({ "data-analytics-position": "0" })), {});
+  assert.deepEqual(rowPlacement(null), {});
 });
