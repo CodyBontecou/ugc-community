@@ -5,16 +5,19 @@ import type { PublicSpace } from "@/lib/job-board/spaces";
 import type { ReportTarget } from "@/lib/job-board/space-report-reasons";
 import { ReportSpace } from "./report-space";
 import { creatorInitials as initials } from "./creator-display";
+import { brandSwatch } from "@/lib/job-board/showcase-display";
+import type { CSSProperties } from "react";
 
 /** The profile card, and under it the creator's own HTML/CSS space when they have one switched on. */
 export function CreatorProfileView({ profile, headingLevel = 2, space, reportTarget }: { profile: CreatorProfile; headingLevel?: 1 | 2; space?: PublicSpace | null; reportTarget?: ReportTarget }) {
   const Name = headingLevel === 1 ? "h1" : "h2";
   const links = [["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]].filter(([, url]) => url);
   const tags = [profile.location, ...profile.niches.split(",")].map(value => value?.trim()).filter(Boolean);
+  const swatch = brandSwatch(profile.name);
   return <><article className="min-w-0 overflow-hidden rounded-[12px] border border-field-line bg-surface [overflow-wrap:anywhere]">
-    <div aria-hidden="true" className="h-20 bg-warm-gray-100" />
+    <div aria-hidden="true" style={{ "--tint": swatch.tint, "--tint-dark": swatch.tintDark } as CSSProperties} className="h-20 bg-[var(--tint)] dark:bg-[var(--tint-dark)]" />
     <div className="space-y-5 px-5 pb-6 sm:px-8 sm:pb-8">
-      <div className="-mt-9 flex size-[72px] items-center justify-center rounded-full border-4 border-surface bg-[#FFE7A3] text-2xl font-semibold text-[#7A3412]" aria-hidden="true">{initials(profile.name)}</div>
+      <div className="-mt-9 flex size-[72px] items-center justify-center rounded-[14px] border-4 border-surface text-2xl font-bold text-white" style={{ background: swatch.solid }} aria-hidden="true">{initials(profile.name)}</div>
       <div>
         <p className="mb-1 text-sm text-warm-gray-600">Creator profile</p>
         <Name className="mb-1.5 text-[clamp(1.75rem,4vw,2.25rem)] leading-[1.05] tracking-[-0.04em]">{profile.name}</Name>

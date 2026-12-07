@@ -5,7 +5,7 @@ import { clickDay } from "../job-board/apply-clicks";
 export class PostingNotFound extends Error {}
 /** `clicks` are consented browser apply clicks; `sentToSite` are clicks through /go to the brand's site, counted on the server for every visitor (whole local days). */
 export type PostingMetrics = { impressions: number; briefs: number; clicks: number; sent: number; sessions: number; sentToSite: number };
-export type PostingRow = PostingMetrics & { id: string; title: string; company: string; status: string; closingAt: string | null; createdAt: string; featuredPaidAt?: string | null; featuredUntil?: string | null; featuredRefundedAt?: string | null;
+export type PostingRow = PostingMetrics & { id: string; title: string; company: string; status: string; closingAt: string | null; createdAt: string; featuredPaidAt?: string | null; featuredUntil?: string | null; featuredRefundedAt?: string | null; extraSpots?: number;
   /** The open "needs changes" questions (JSON [{field,message}]) and when they lapse, for a listing in that status. */
   changesQuestions?: string | null; changesExpiresAt?: string | null;
   /** Paid add-ons (lib/job-board/upgrades.ts): active windows, and comma-separated kinds paid but waiting for publication. */
@@ -65,6 +65,7 @@ export async function postingReport(db: D1Database, userId: string, options: { d
     db.prepare(`SELECT ${METRICS} ${filtered}`).bind(...scopeValues, prior, start).first<PostingMetrics>(),
     // LEFT JOIN keeps submissions with zero activity visible in the owner's list.
     db.prepare(`SELECT j.id,j.title,j.company,j.status,j.closing_at AS closingAt,j.created_at AS createdAt,j.featured_paid_at AS featuredPaidAt,j.featured_until AS featuredUntil,j.featured_refunded_at AS featuredRefundedAt,
+      (SELECT COALESCE(SUM(s.spots), 0) FROM board_featured_spots s WHERE s.job_id=j.id AND s.refunded_at IS NULL AND s.until>strftime('%Y-%m-%dT%H:%M:%fZ','now')) AS extraSpots,
       j.highlight_until AS highlightUntil,(SELECT c.questions FROM board_job_clarifications c WHERE c.job_id=j.id AND c.answered_at IS NULL AND c.outcome IS NULL ORDER BY c.round DESC LIMIT 1) AS changesQuestions,(SELECT c.expires_at FROM board_job_clarifications c WHERE c.job_id=j.id AND c.answered_at IS NULL AND c.outcome IS NULL ORDER BY c.round DESC LIMIT 1) AS changesExpiresAt,j.bump_until AS bumpUntil,(SELECT group_concat(u.kind) FROM board_job_upgrades u WHERE u.job_id=j.id AND u.refunded_at IS NULL AND u.starts_at IS NULL) AS pendingUpgrades,${METRICS}
       FROM board_jobs j LEFT JOIN analytics_events e ON json_extract(e.properties,'$.jobId')=j.id AND ${events} AND e.received_at>=? AND e.received_at<?
       WHERE ${scope} GROUP BY j.id ORDER BY j.created_at DESC,j.id LIMIT ? OFFSET ?`)

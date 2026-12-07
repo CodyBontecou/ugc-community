@@ -19,7 +19,7 @@ export default async function AdvertisePage() {
   const ladder = Array.from({ length: 9 }, (_, i) => FEATURED_BASE_CENTS + i * FEATURED_STEP_CENTS).filter(c => c <= FEATURED_MAX_CENTS);
   const perks = [
     `Pinned first on the homepage and /jobs for ${FEATURED_DAYS} days`,
-    "A card in the rotating sidebar on every job page",
+    "A card in the rotating sidebar on every job page. Buy more spots for more cards",
     "Featured badge, and first in the Monday email to creators",
     "Your listing’s views and apply clicks, live on its page",
     "Reviewed like every job. Refunded in full if we reject it",
@@ -45,11 +45,11 @@ export default async function AdvertisePage() {
         </section>
         <section aria-labelledby="ladder-heading" className="rounded-[18px] border border-field-line bg-surface p-6 sm:p-8">
           <h2 id="ladder-heading" className="text-[15px] font-semibold">The price follows demand</h2>
-          <p className="mt-1 text-sm text-warm-gray-600">It starts at {priceLabel(FEATURED_BASE_CENTS)} and rises {priceLabel(FEATURED_STEP_CENTS)} for each job already featured, up to {priceLabel(FEATURED_MAX_CENTS)}. Your checkout locks the price it opened at.</p>
+          <p className="mt-1 text-sm text-warm-gray-600">It starts at {priceLabel(FEATURED_BASE_CENTS)} and rises {priceLabel(FEATURED_STEP_CENTS)} for each spot already taken, up to {priceLabel(FEATURED_MAX_CENTS)}. Several spots bought together are priced one step at a time. Your checkout locks the price it opened at.</p>
           <ol className="mt-5 flex flex-col gap-1.5">{ladder.map((cents, i) => {
             const now = price ? Math.min(held, ladder.length - 1) === i : false;
             return <li key={cents} className={`flex items-center justify-between rounded-[8px] px-3 py-2 text-sm ${now ? "bg-ink font-semibold text-on-ink" : "text-warm-gray-700"}`}>
-              <span>{i === ladder.length - 1 ? `${i}+ featured` : `${i} featured`}{now ? " · now" : ""}</span><span className="font-mono tabular-nums">{priceLabel(cents)}</span>
+              <span>{i === ladder.length - 1 ? `${i}+ spots taken` : `${i} ${i === 1 ? "spot" : "spots"} taken`}{now ? " · now" : ""}</span><span className="font-mono tabular-nums">{priceLabel(cents)}</span>
             </li>;
           })}</ol>
         </section>

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { ShowcaseJob } from "@/lib/job-board/showcase";
 import { brandInitial, brandSwatch, payFigure } from "@/lib/job-board/showcase-display";
-import { railFaceClass, railSlots, type RailItem, type RailPool } from "@/lib/job-board/rail-plan";
+import { dealSpots, railFaceClass, railSlots, STRIP_PX_PER_SECOND, stripItems, type RailItem, type RailPool } from "@/lib/job-board/rail-plan";
 import { FEATURED_SPOTS, spotsLeft } from "@/lib/job-board/featured-terms";
 
 /**
@@ -23,14 +23,19 @@ export function railCta(open: number): RailItem {
   return { href: "/advertise", name: "Advertise", initial: "+", line: open ? `${open}/${FEATURED_SPOTS} spots left` : "All spots taken", featured: false, swatch: NEUTRAL };
 }
 
-/** `held` counts every spot taken, paid listings still in review included, so the "spots left" count matches checkout. */
-export function railPool(featured: ShowcaseJob[], held = featured.length): RailPool {
-  const open = spotsLeft(Math.max(held, featured.length));
-  const items = featured.slice(0, FEATURED_SPOTS).map((job): RailItem => {
+/**
+ * One rail item per spot bought: a listing with three spots gets three cards, never more. Spots are dealt round-robin
+ * (every listing's first spot, then every second spot...) so one brand's cards spread out instead of bunching up.
+ * `held` counts every spot taken, paid listings still in review included, so the "spots left" count matches checkout.
+ */
+export function railPool(featured: ShowcaseJob[], held?: number): RailPool {
+  const spotsOf = (job: ShowcaseJob) => Math.max(1, Math.floor(Number(job.featured_spots)) || 1);
+  const open = spotsLeft(Math.max(held ?? 0, featured.reduce((sum, job) => sum + spotsOf(job), 0)));
+  const cards = featured.map((job): RailItem => {
     const pay = payFigure(job);
     return { href: `/jobs/${job.id}`, name: job.company, initial: brandInitial(job.company), line: `${pay.numeric ? `${pay.value}/video` : pay.value} · ${job.title}`, featured: true, swatch: brandSwatch(job.company) };
   });
-  return { featured: items, ctas: [railCta(open)], open };
+  return { featured: dealSpots(cards, featured.map(spotsOf), FEATURED_SPOTS), ctas: [railCta(open)], open };
 }
 
 const tints = (swatch: RailItem["swatch"]) => ({ "--tint": swatch.tint, "--tint-dark": swatch.tintDark, "--edge": swatch.edge, "--edge-dark": swatch.edgeDark }) as CSSProperties;
@@ -94,17 +99,19 @@ export function Shell({ pool, children }: { pool: RailPool | null; children: Rea
 
 /** Narrow screens: a scrolling strip of logo chips, at the top and pinned at the bottom, like TrustMRR's phone layout. */
 function Strip({ pool, label, bottom }: { pool: RailPool; label: string; bottom?: boolean }) {
-  // Each advertiser once per strip, then one "+ Advertise" chip.
-  const all = [...pool.featured, ...pool.ctas.slice(0, 1)];
-  const items = bottom ? [...all.slice(Math.ceil(all.length / 2)), ...all.slice(0, Math.ceil(all.length / 2))] : all;
-  const chips = (hidden?: boolean) => items.map((item, i) => <li key={`${hidden ? "h" : "v"}${i}`} aria-hidden={hidden || undefined}>
+  const items = stripItems(pool, bottom);
+  const duration = { animationDuration: `${Math.round(items.length * 128 / STRIP_PX_PER_SECOND)}s` };
+  // Only the paid chips and the first "+ Advertise" are read out and tabbable: the other Advertise chips and the copy
+  // that closes the loop are decoration.
+  const firstCta = items.findIndex(item => !item.featured);
+  const chips = (copy?: boolean) => items.map((item, i) => { const hidden = copy || (!item.featured && i !== firstCta); return <li key={`${copy ? "h" : "v"}${i}`} aria-hidden={hidden || undefined}>
     {item.featured
       ? <a href={item.href} tabIndex={hidden ? -1 : undefined} style={tints(item.swatch)} className="flex h-10 items-center gap-2 whitespace-nowrap rounded-[8px] border border-[var(--edge)] bg-[var(--tint)] px-3 text-[13px] font-bold text-warm-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:border-[var(--edge-dark)] dark:bg-[var(--tint-dark)] dark:shadow-none">
         <span aria-hidden="true" className="grid size-5 place-items-center rounded-[5px] text-[10px] font-bold text-white" style={{ background: item.swatch.solid }}>{item.initial}</span>{item.name}
       </a>
       : <a href={item.href} tabIndex={hidden ? -1 : undefined} className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-dashed border-field-line-strong px-3 text-[13px] font-medium text-warm-gray-600">{PLUS}{item.name}</a>}
-  </li>);
-  return <nav aria-label={label} className={`fixed inset-x-0 z-30 overflow-hidden bg-warm-white/95 backdrop-blur-sm lg:hidden ${bottom ? "bottom-0 pb-[env(safe-area-inset-bottom)]" : "top-0"}`}>
-    <ul className={`flex w-max gap-2 p-2 hover:[animation-play-state:paused] motion-reduce:animate-none ${bottom ? "animate-[rail-marquee-reverse_60s_linear_infinite]" : "animate-[rail-marquee_50s_linear_infinite]"}`}>{chips()}{chips(true)}</ul>
+  </li>; });
+  return <nav aria-label={label} className={`fixed inset-x-0 z-30 overflow-hidden bg-warm-white/95 backdrop-blur-sm lg:hidden ${bottom ? "bottom-0 pb-[env(safe-area-inset-bottom)]" : "top-0 pt-[env(safe-area-inset-top)]"}`}>
+    <ul data-rail-strip className={`flex w-max gap-2 p-2 hover:[animation-play-state:paused] motion-reduce:animate-none ${bottom ? "animate-[rail-marquee-reverse_linear_infinite]" : "animate-[rail-marquee_linear_infinite]"}`} style={duration}>{chips()}{chips(true)}</ul>
   </nav>;
 }

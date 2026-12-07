@@ -36,7 +36,7 @@ function Period({ report, href }: { report: PostingReport; href: (days: number) 
 }
 
 function Note({ tone, children }: { tone: "paid" | "cancelled"; children: React.ReactNode }) {
-  return <aside role="status" className={`mb-6 flex items-start gap-3 rounded-[12px] border px-[18px] py-3.5 text-sm ${tone === "paid" ? "border-[#FFD0B8] bg-[#FFF3EC] dark:border-[#5A3A30] dark:bg-[#2A1C18]" : "border-field-line bg-surface"}`}>
+  return <aside role="status" className={`mb-6 flex items-start gap-3 rounded-[12px] border px-[18px] py-3.5 text-sm ${tone === "paid" ? "border-butter bg-butter-soft" : "border-field-line bg-surface"}`}>
     {tone === "paid" ? <Check size={18} aria-hidden="true" className="mt-px shrink-0 text-warm-gray-900" /> : <CircleX size={18} aria-hidden="true" className="mt-px shrink-0 text-warm-gray-600" />}
     <span>{children}</span>
   </aside>;
@@ -53,9 +53,9 @@ function DailyChart({ daily }: { daily: PostingReport["daily"] }) {
   const label = `Daily impressions and email applications, ${daily.length} days. ${peak?.impressions ? `Most impressions on ${day(peak.day)}: ${number(peak.impressions)}.` : "No impressions recorded."} ${number(daily.reduce((sum, d) => sum + d.sent, 0))} applications in total.`;
   return <>
     <svg role="img" aria-label={label} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="block h-[220px] w-full">
-      <g className="stroke-[#F4EAE5] dark:stroke-[#262626]" strokeWidth="1"><path d={`M0 ${top + 20}H${w}M0 100H${w}M0 160H${w}`} /></g>
-      {daily.length > 1 && <><path d={`${line} L${w} ${base} L0 ${base} Z`} className="fill-[#FFF1EC] dark:fill-[#2A1C18]" />
-        <path d={line} fill="none" className="stroke-[#E4CFC6] dark:stroke-[#525252]" strokeWidth="2" vectorEffect="non-scaling-stroke" /></>}
+      <g className="stroke-warm-gray-100 dark:stroke-[#262626]" strokeWidth="1"><path d={`M0 ${top + 20}H${w}M0 100H${w}M0 160H${w}`} /></g>
+      {daily.length > 1 && <><path d={`${line} L${w} ${base} L0 ${base} Z`} className="fill-warm-gray-100 dark:fill-[#1F1F1F]" />
+        <path d={line} fill="none" className="stroke-warm-gray-300 dark:stroke-[#525252]" strokeWidth="2" vectorEffect="non-scaling-stroke" /></>}
       <g className="fill-ink">{daily.map((d, i) => d.sent ? <rect key={d.day} x={Math.min(w - bar, Math.max(0, x(i) - bar / 2))} y={base - Math.max(4, 60 * d.sent / maxSent)} width={bar} height={Math.max(4, 60 * d.sent / maxSent)} /> : null)}</g>
     </svg>
     <p className="mt-1.5 flex justify-between font-mono text-xs text-warm-gray-600"><span>{daily[0] && day(daily[0].day)}</span>{daily.length > 2 && <span>{day(daily[Math.floor(daily.length / 2)].day)}</span>}<span>{daily.at(-1) && `${day(daily.at(-1)!.day)} (partial)`}</span></p>
@@ -131,6 +131,7 @@ export function PostingReportView({ report, featured, upgrade }: { report: Posti
   const notes = <>
     {featured === "success" && <Note tone="paid">Payment received. Your listing will be featured for its first 14 days after it’s published, and refunded automatically if it isn’t approved. It can take a minute to show here.</Note>}
     {upgrade === "success" && <Note tone="paid">Payment received. Your add-on starts when the listing is published (right away if it already is), and is refunded automatically if it isn’t approved. It can take a minute to show here.</Note>}
+    {featured === "added" && <Note tone="paid">Payment received. Your extra rail spots are live for the next 14 days. It can take a minute to show here.</Note>}
     {(featured === "cancelled" || upgrade === "cancelled") && <Note tone="cancelled">Checkout cancelled. You weren’t charged, and your listing is unchanged.</Note>}
   </>;
   const selected = report.jobId ? report.jobs[0] : null;
@@ -243,7 +244,7 @@ function statusLine(job: PostingRow, now: string) {
 function featureLine(job: PostingRow, now: string) {
   switch (featurePhase(facts(job), now)) {
     case "pending": return "Featuring is paid. The 14 days start when it’s published.";
-    case "active": return <>Pinned to the top of the feed until <span className="font-mono">{day(job.featuredUntil!)}</span>.</>;
+    case "active": return <>Pinned to the top of the feed until <span className="font-mono">{day(job.featuredUntil!)}</span>.{job.extraSpots ? ` Plus ${job.extraSpots} extra rail ${job.extraSpots === 1 ? "spot" : "spots"}.` : ""}</>;
     case "ended": return "Featuring ended. It’s still in the feed, in date order.";
     case "refunded": return "It wasn’t approved, so the featuring payment went back to your card.";
     default: return null;
@@ -286,7 +287,7 @@ function ListingView({ report, job, url }: { report: PostingReport; job: Posting
       <section aria-label="From view to application" className={`${card} mb-4 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] overflow-hidden`}>
         {([["Impressions", m.impressions, <Change key="c" now={m.impressions} before={report.previous.impressions} days={report.days} />],
           ["Brief opens", m.briefs, rate(report.conversions.briefRate)], ["Apply clicks", m.clicks, rate(report.conversions.applyRate)], ["Emails sent", m.sent, rate(report.conversions.emailRate)]] as const).map(([label, value, sub], index) =>
-          <div key={label} className={`border-field-line px-5 py-[18px] [&:not(:first-child)]:border-l ${index === 3 ? "bg-[#FFF7F4] dark:bg-[#2A1C18]" : ""}`}>
+          <div key={label} className={`border-field-line px-5 py-[18px] [&:not(:first-child)]:border-l ${index === 3 ? "bg-warm-gray-50 dark:bg-[#171717]" : ""}`}>
             <h2 className="text-[13px] font-medium tracking-normal text-warm-gray-600">{label}</h2>
             <p className={`my-1.5 font-mono text-[30px] font-medium tracking-[-0.02em] ${index === 3 ? "text-warm-gray-900" : silent(m) ? "text-[#857A70]" : ""}`}>{number(value)}</p>
             {typeof sub === "string" ? <span className="font-mono text-xs text-warm-gray-600">{sub}</span> : sub}

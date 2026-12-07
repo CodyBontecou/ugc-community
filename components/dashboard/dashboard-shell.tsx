@@ -7,6 +7,8 @@ import type { CreatorProfile } from "@/lib/job-board/profiles";
 import type { CreatorCollab } from "@/lib/job-board/collabs";
 import { hasRates } from "@/lib/job-board/rates";
 import { StandOut } from "@/components/community/stand-out";
+import { brandSwatch } from "@/lib/job-board/showcase-display";
+import type { CSSProperties } from "react";
 
 export type DashboardProfile = { profile: CreatorProfile; shareId: string; searchable: boolean; publicSlug: string | null };
 
@@ -103,11 +105,12 @@ function ProfileCard({ profile, initial }: { profile: DashboardProfile | null | 
   const { profile: details } = profile;
   const links = [details.instagram, details.tiktok, details.youtube, details.portfolio].filter(Boolean).length;
   const niches = details.niches.split(",").map(niche => niche.trim()).filter(Boolean).slice(0, 3);
+  const swatch = brandSwatch(details.name);
   return (
     <section aria-labelledby="profile-heading" className={`${dashCard} w-full min-w-0 flex-[1_1_320px] overflow-hidden md:max-w-[380px]`}>
-      <div aria-hidden="true" className="h-[72px] bg-warm-gray-100" />
+      <div aria-hidden="true" style={{ "--tint": swatch.tint, "--tint-dark": swatch.tintDark } as CSSProperties} className="h-[72px] bg-[var(--tint)] dark:bg-[var(--tint-dark)]" />
       <div className="px-[22px] pb-[22px]">
-        <span aria-hidden="true" className="-mt-7 flex size-14 items-center justify-center rounded-full border-4 border-surface bg-ink text-lg font-semibold text-on-ink">{(details.name.charAt(0) || initial).toUpperCase()}</span>
+        <span aria-hidden="true" className="-mt-7 flex size-14 items-center justify-center rounded-[12px] border-4 border-surface text-lg font-bold text-white" style={{ background: swatch.solid }}>{(details.name.charAt(0) || initial).toUpperCase()}</span>
         <h2 id="profile-heading" className="mb-0.5 mt-2.5 text-[19px]">Your profile is ready</h2>
         <p className="mb-3.5 text-sm text-warm-gray-600">{[...niches, `${links} work ${links === 1 ? "link" : "links"}`].join(" · ")}</p>
         <div className="mb-4 flex items-center justify-between gap-3 rounded-[8px] border border-field-line bg-warm-white px-3.5 py-3">

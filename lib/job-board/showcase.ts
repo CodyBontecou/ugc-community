@@ -3,7 +3,7 @@ import type { BoardJob } from "./model";
 import { PUBLIC_FIELDS, RECENCY, VISIBLE, visibleBindings } from "./search";
 import { clickDay } from "./apply-clicks";
 import { currentFeaturedPrice } from "./featured";
-import { isFeatured } from "./featured-terms";
+import { FEATURED_SPOTS, isFeatured } from "./featured-terms";
 
 /**
  * Data for the v3 public pages (redesign canvas "v3": Home, Job, Browse, Rail): the rotating featured rail, the
@@ -11,13 +11,21 @@ import { isFeatured } from "./featured-terms";
  */
 
 /** A listing plus the video count its brand gave in the structured form (null on older, free-text listings). */
-export type ShowcaseJob = BoardJob & { videos: number | null; video_period: string | null };
+export type ShowcaseJob = BoardJob & { videos: number | null; video_period: string | null; featured_spots?: number | null };
 export const SHOWCASE_FIELDS = `${PUBLIC_FIELDS}, json_extract(submission_terms,'$.deliverables.videos') AS videos, json_extract(submission_terms,'$.deliverables.per') AS video_period`;
 
-/** Live featured listings, newest payment first. The rail shows at most FEATURED_SPOTS of them. */
+/**
+ * Live featured listings, newest payment first, with the rail spots each holds now: its first feature's spots while
+ * that runs, plus extra spots bought later that haven't ended. A listing whose first feature ended keeps its cards
+ * while extra spots are live.
+ */
+const EXTRA_SPOTS = `(SELECT COALESCE(SUM(s.spots), 0) FROM board_featured_spots s WHERE s.job_id=board_jobs.id AND s.refunded_at IS NULL AND s.until>?)`;
 export async function featuredJobs(db: D1Database, limit: number, now = new Date().toISOString()) {
-  const rows = await db.prepare(`SELECT ${SHOWCASE_FIELDS} FROM board_jobs WHERE ${VISIBLE} AND featured_until>? ORDER BY featured_paid_at DESC, id LIMIT ?`)
-    .bind(...visibleBindings(now), now, limit).all<ShowcaseJob>();
+  const rows = await db.prepare(`SELECT * FROM (SELECT ${SHOWCASE_FIELDS}, featured_paid_at,
+      CASE WHEN featured_until>? THEN MAX(1, featured_spots) ELSE 0 END + ${EXTRA_SPOTS} AS featured_spots
+    FROM board_jobs WHERE ${VISIBLE} AND featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL) WHERE featured_spots>0
+    ORDER BY featured_paid_at DESC, id LIMIT ?`)
+    .bind(now, now, ...visibleBindings(now), limit).all<ShowcaseJob>();
   return rows.results;
 }
 
@@ -93,12 +101,15 @@ export async function jobStats(db: D1Database, job: { id: string; pay_per_video_
 }
 
 /**
- * What the rail needs: live featured jobs (up to the 20 spots), the best-paying open jobs to pad a thin pool, the
+ * What the rail needs: live featured jobs (up to FEATURED_SPOTS), the best-paying open jobs to pad a thin pool, the
  * spots held (paid listings in review count too) and the current price. The earliest feature end bounds the page cache.
  */
 export async function railSource(db: D1Database, now = new Date().toISOString()) {
-  const [featured, price] = await Promise.all([featuredJobs(db, 20, now), currentFeaturedPrice(db, now)]);
-  const ends = featured.map(job => Date.parse(job.featured_until || "")).filter(Number.isFinite);
+  const [featured, price, extra] = await Promise.all([featuredJobs(db, FEATURED_SPOTS, now), currentFeaturedPrice(db, now),
+    db.prepare("SELECT MIN(until) AS next FROM board_featured_spots WHERE refunded_at IS NULL AND until>?").bind(now).first<{ next: string | null }>()]);
+  // The next time any spot ends (a first feature or an extra spot) changes the rail.
+  const t = Date.parse(now);
+  const ends = [...featured.map(job => job.featured_until), extra?.next].map(end => Date.parse(end || "")).filter(end => Number.isFinite(end) && end > t);
   return { featured, held: price.activeFeatured, priceCents: price.cents, validUntil: ends.length ? Math.min(...ends) : Infinity };
 }
 
