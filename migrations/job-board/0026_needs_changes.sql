@@ -71,7 +71,7 @@ CREATE INDEX board_jobs_company_slug ON board_jobs(company_slug, status);
 -- questions is JSON [{"field","message"}]. sent_at is set when the email went out, answered_at when the brand
 -- resubmitted, outcome says how the round ended (answered, expired, published, rejected, closed) and stays NULL while open.
 -- created_by is admin:<user id> or agent. No foreign key, so a later rebuild of board_jobs stays simple.
-CREATE TABLE board_job_clarifications (
+CREATE TABLE IF NOT EXISTS board_job_clarifications (
   id TEXT PRIMARY KEY,
   job_id TEXT NOT NULL,
   round INTEGER NOT NULL CHECK(round IN (1, 2)),
@@ -84,4 +84,4 @@ CREATE TABLE board_job_clarifications (
   created_by TEXT NOT NULL,
   UNIQUE(job_id, round)
 );
-CREATE INDEX board_job_clarifications_job ON board_job_clarifications(job_id, created_at);
+CREATE INDEX IF NOT EXISTS board_job_clarifications_job ON board_job_clarifications(job_id, created_at);
