@@ -15,13 +15,13 @@ import { showcaseData } from "@/lib/public-site/feed";
  */
 
 /** Browse and reading pages: rails plus the center column. `children` are the page's sections; the footer is added. */
-export async function RailPage({ children, total }: { children: ReactNode; total?: number }) {
+export async function RailPage({ children }: { children: ReactNode }) {
   const shown = await boardBindings().then(({ JOB_BOARD }) => showcaseData(JOB_BOARD, false)).catch(() => null);
   return <><Shell pool={shown?.pool || null}>
     <div className="mx-auto max-w-5xl @container px-4 pb-8">
       <PageHeader />
       {children}
-      <ShellFooter total={total} />
+      <ShellFooter />
     </div>
   </Shell><ShowcaseScript /></>;
 }

@@ -187,7 +187,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <ul className="grid gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">{more.map(other => <JobCard key={other.id} job={other} now={now} fluid />)}</ul>
     </section>}
     <div className="mt-12"><EmailSignup source="job" variant="card" copy={NEXT_JOB_COPY} /></div>
-    <ShellFooter total={stats?.openJobs} />
+    <ShellFooter />
   </div>
   {applyPanel && <dialog id="apply-dialog" data-backdrop-close="" aria-label={`Apply to ${job.title}`} className="m-auto w-[min(720px,calc(100vw-24px))] max-w-none rounded-[22px] bg-transparent p-0 text-warm-gray-900 backdrop:bg-[rgba(26,22,20,0.5)] backdrop:backdrop-blur-[2px] dark:backdrop:bg-black/65 max-sm:mb-0 max-sm:w-full">
     <div className="bg-field-line-strong rounded-[22px] p-px max-sm:rounded-b-none max-sm:pb-0"><div data-analytics-job-id={job.id} className="relative max-h-[min(90vh,860px)] overflow-y-auto rounded-[20px] bg-surface p-5 pt-12 sm:p-8 sm:pt-12 max-sm:rounded-b-none">

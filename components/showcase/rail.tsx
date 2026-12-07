@@ -95,21 +95,29 @@ export function Shell({ pool, children }: { pool: RailPool | null; children: Rea
   </div>;
 }
 
+/** Chips per copy of a strip: 12 of the narrowest ("+ Advertise", ~118px) are wider than the 1024px where strips stop. */
+const STRIP_MIN_CHIPS = 12;
+
 /** Narrow screens: a scrolling strip of logo chips, at the top and pinned at the bottom, like TrustMRR's phone layout. */
 function Strip({ pool, label, bottom }: { pool: RailPool; label: string; bottom?: boolean }) {
-  // Each advertiser once per strip, then one "+ Advertise" chip.
+  // Each advertiser once, then one "+ Advertise" chip; that round repeats until a copy is wider than any screen the
+  // strip shows on (under 1024px), so the loop never leaves a gap, even with no paid listing at all.
   const all = [...pool.featured, ...pool.ctas.slice(0, 1)];
-  const items = bottom ? [...all.slice(Math.ceil(all.length / 2)), ...all.slice(0, Math.ceil(all.length / 2))] : all;
-  const chips = (hidden?: boolean) => items.map((item, i) => <li key={`${hidden ? "h" : "v"}${i}`} aria-hidden={hidden || undefined}>
+  const round = bottom ? [...all.slice(Math.ceil(all.length / 2)), ...all.slice(0, Math.ceil(all.length / 2))] : all;
+  const items = Array.from({ length: Math.max(1, Math.ceil(STRIP_MIN_CHIPS / round.length)) }, () => round).flat();
+  // Same scroll speed whatever the chip count: the duration grows with the copy.
+  const duration = { animationDuration: `${items.length * (bottom ? 7 : 6)}s` };
+  // Only the first round is read out and tabbable; the repeats are decoration.
+  const chips = (hidden?: boolean) => items.map((item, i) => <li key={`${hidden ? "h" : "v"}${i}`} aria-hidden={hidden || i >= round.length || undefined}>
     {item.featured
-      ? <a href={item.href} tabIndex={hidden ? -1 : undefined} style={tints(item.swatch)} className="flex h-10 items-center gap-2 whitespace-nowrap rounded-[8px] border border-[var(--edge)] bg-[var(--tint)] px-3 text-[13px] font-bold text-warm-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:border-[var(--edge-dark)] dark:bg-[var(--tint-dark)] dark:shadow-none">
+      ? <a href={item.href} tabIndex={hidden || i >= round.length ? -1 : undefined} style={tints(item.swatch)} className="flex h-10 items-center gap-2 whitespace-nowrap rounded-[8px] border border-[var(--edge)] bg-[var(--tint)] px-3 text-[13px] font-bold text-warm-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:border-[var(--edge-dark)] dark:bg-[var(--tint-dark)] dark:shadow-none">
         {/* eslint-disable-next-line @next/next/no-img-element -- Our own bucket; the Worker has no image optimizer. */}
         {item.logo ? <span aria-hidden="true" className="grid size-5 place-items-center overflow-hidden rounded-[5px] border border-field-line bg-white"><img src={item.logo} alt="" width={20} height={20} loading="lazy" decoding="async" className="size-full object-contain" /></span>
           : <span aria-hidden="true" className="grid size-5 place-items-center rounded-[5px] text-[10px] font-bold text-white" style={{ background: item.swatch.solid }}>{item.initial}</span>}{item.name}
       </a>
-      : <a href={item.href} tabIndex={hidden ? -1 : undefined} className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-dashed border-field-line-strong px-3 text-[13px] font-medium text-warm-gray-600">{PLUS}{item.name}</a>}
+      : <a href={item.href} tabIndex={hidden || i >= round.length ? -1 : undefined} className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-dashed border-field-line-strong px-3 text-[13px] font-medium text-warm-gray-600">{PLUS}{item.name}</a>}
   </li>);
   return <nav aria-label={label} className={`fixed inset-x-0 z-30 overflow-hidden bg-warm-white/95 backdrop-blur-sm lg:hidden ${bottom ? "bottom-0 pb-[env(safe-area-inset-bottom)]" : "top-0"}`}>
-    <ul className={`flex w-max gap-2 p-2 hover:[animation-play-state:paused] motion-reduce:animate-none ${bottom ? "animate-[rail-marquee-reverse_60s_linear_infinite]" : "animate-[rail-marquee_50s_linear_infinite]"}`}>{chips()}{chips(true)}</ul>
+    <ul className={`flex w-max gap-2 p-2 hover:[animation-play-state:paused] motion-reduce:animate-none ${bottom ? "animate-[rail-marquee-reverse_linear_infinite]" : "animate-[rail-marquee_linear_infinite]"}`} style={duration}>{chips()}{chips(true)}</ul>
   </nav>;
 }

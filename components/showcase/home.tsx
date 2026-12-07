@@ -127,7 +127,7 @@ export function HomeShowcase({ data }: { data: Showcase | null }) {
         <img src="/brand/icon.svg" alt="" width={22} height={22} />ugc.community
       </a>
       <h1 className="max-w-[900px] text-[clamp(2rem,4.4vw,2.75rem)] font-bold leading-[1.08] tracking-[-0.03em]">The database of paid UGC jobs</h1>
-      <p className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">Brands post paid video work for creators: pay per video, how many videos and the deadline, reviewed before it’s listed.{data?.total ? <> <a href="/jobs" className="text-warm-gray-900 underline underline-offset-4">Browse {data.total} open jobs</a></> : null}</p>
+      <p className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">Brands post paid video work for creators: pay per video, how many videos and the deadline, reviewed before it’s listed.</p>
       <div className="mt-8 flex w-full justify-center"><SearchBar big /></div>
       <p className="mt-4 flex flex-wrap justify-center gap-x-3 text-[13px] text-warm-gray-600">
         <a href="/jobs" className="hover:text-warm-gray-900">Browse jobs</a><span aria-hidden="true">·</span>
@@ -147,6 +147,6 @@ export function HomeShowcase({ data }: { data: Showcase | null }) {
       </section>
     </>}
     <div className="mt-8 [&_#faq]:px-0 [&_#faq]:pb-0"><FAQ /></div>
-    <ShellFooter total={data?.total} />
+    <ShellFooter />
   </div>;
 }
