@@ -196,7 +196,7 @@ Emails stay light.
 
 Migrations are additive (see CLAUDE.md: deploy applies them before code).
 
-Built as one migration, `migrations/job-board/0022_community_portfolio.sql`, with three tables:
+Built as one migration, `migrations/job-board/0023_community_portfolio.sql`, with three tables:
 
 - `creator_portfolio_items`: video links (`kind` = `link`; the `upload` kind and Stream columns are unused while uploads are paused); link thumbnails are stored
   in CREATOR_MEDIA under `portfolio-media/` (not `space-media/`, whose cleanup deletes every file of a user).
