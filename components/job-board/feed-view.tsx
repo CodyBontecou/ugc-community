@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CSSProperties } from "react";
 import Link from "@/components/public/link";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Search, X } from "lucide-react";
@@ -19,7 +20,7 @@ type Query = { q?: string; pay?: string; tag?: string; minPay?: number | null; m
 /** Signed-out visitors on /jobs (v3 "Browse") can search, filter and sort, but each result list shows only LOCK_AFTER
  *  jobs (no pagination); the rest blur behind a free-account prompt. Job pages, the homepage and tag pages stay open. */
 export const LOCK_AFTER = 5;
-export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag, locked = false, browse = false }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string; locked?: boolean; browse?: boolean }) {
+export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag, locked = false, browse = false, title = "Browse paid UGC jobs", intro = "Every job reviewed by hand before it’s listed, with pay per video, deliverables and usage rights up front.", crumbs }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string; locked?: boolean; browse?: boolean; /** Browse layout heading, intro and an optional breadcrumb above them (category pages). */ title?: string; intro?: string; crumbs?: ReactNode }) {
   const signIn = `/sign-in?callbackUrl=${encodeURIComponent(basePath)}`;
   const tag = isTag(filters.tag) ? filters.tag : "";
   const current: Query = { q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, minPay: filters.minPay, maxPay: filters.maxPay, sort: filters.sort };
@@ -70,8 +71,9 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
           {/* eslint-disable-next-line @next/next/no-img-element -- Static public asset; the Worker HTML has no image optimizer. */}
           <img src="/brand/icon.svg" alt="" width={22} height={22} />ugc.community
         </a>
-        <h1 className="text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">Browse paid UGC jobs</h1>
-        <p className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">Every job reviewed by hand before it’s listed, with pay per video, deliverables and usage rights up front.</p>
+        {crumbs}
+        <h1 className="text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">{title}</h1>
+        <p className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">{intro}</p>
         <div className="mt-8 flex w-full justify-center"><SearchBar big /></div>
       </header>
       <div className="@3xl:grid @3xl:grid-cols-[220px_minmax(0,1fr)] @3xl:gap-6">
@@ -259,7 +261,7 @@ function PayRange({ action, minPay, maxPay, clearHref, hidden }: { action: strin
   return (
     <details data-menu className="group relative min-w-0 max-sm:flex-1 sm:shrink-0">
       <summary className={`flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-[8px] border px-3 text-sm max-sm:h-11 [&::-webkit-details-marker]:hidden ${set ? "border-ink bg-ink text-on-ink" : "border-field-line bg-surface text-warm-gray-900 hover:border-field-line-strong"}`}>
-        <span className={`whitespace-nowrap ${set ? "opacity-70 max-sm:hidden" : "text-warm-gray-500"}`}>{set ? "Pay" : "Pay per video"}</span>
+        <span className={`whitespace-nowrap ${set ? "opacity-70 max-sm:hidden" : "min-w-0 truncate text-warm-gray-500"}`}>{set ? "Pay" : "Pay per video"}</span>
         {set && <span className="min-w-0 flex-1 truncate font-medium">{payRangeLabel(minPay, maxPay).replace(/ per video$/, "")}</span>}
         <ChevronDown size={14} aria-hidden="true" className="ml-auto shrink-0 opacity-60 transition-transform group-open:rotate-180" />
       </summary>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/auth/session";
-import { Navbar, Footer } from "@/components/landing";
+import { FormPage } from "@/components/showcase/page-shell";
 import { SubmissionForm } from "@/components/job-board/submission-form";
 import { boardBindings } from "@/lib/job-board/access";
 import { openClarification } from "@/lib/job-board/clarifications";
@@ -25,8 +25,8 @@ export default async function PostJobPage({ searchParams }: { searchParams: Prom
     catch (error) { console.error("Loading listing questions failed", error); }
   }
   const title = draft?.find(([name]) => name === "title")?.[1];
-  return <div className="min-h-screen bg-warm-white"><Navbar /><div aria-hidden="true" className="mt-14 h-0.5 sunset-fill md:mt-16" />
-    <main className="mx-auto max-w-[1200px] px-4 pb-[88px] pt-10 sm:px-6">
+  return <FormPage wide>
+    <main className="mx-auto max-w-[1200px] px-4 pt-2 sm:px-6">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="mb-1.5 text-[32px] tracking-[-0.035em]">{changes ? "Update your listing" : draft ? "Post it again" : "Post a job"}</h1>
@@ -35,5 +35,5 @@ export default async function PostJobPage({ searchParams }: { searchParams: Prom
         <a href="/dashboard/postings" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900 max-sm:-mt-3 max-sm:min-h-8">Your postings and analytics →</a>
       </div>
       <SubmissionForm initialDraft={draft || undefined} changes={changes ? { jobId: from!, questions: changes.questions, expiresAt: changes.expires_at } : undefined} />
-    </main><Footer /></div>;
+    </main></FormPage>;
 }

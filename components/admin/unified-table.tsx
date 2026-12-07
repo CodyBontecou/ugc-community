@@ -353,7 +353,7 @@ export function UnifiedTable() {
           {record.image ? (
             <AvatarImage size={40} src={record.image} alt={record.name || ""} className="w-10 h-10 rounded-full" />
           ) : (
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-coral to-rose flex items-center justify-center text-white text-sm font-medium">
+            <div className="w-10 h-10 rounded-full bg-ink flex items-center justify-center text-on-ink text-sm font-medium">
               {record.name?.charAt(0) || "U"}
             </div>
           )}
