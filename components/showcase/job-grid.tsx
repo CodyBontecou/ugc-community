@@ -50,7 +50,7 @@ export function JobGrid({ jobs, offset, lockAfter, lockedTotal, signInHref = "/s
     {lockAfter !== undefined && jobs.length > lockAfter && <div className="absolute inset-x-0 bottom-0 flex items-start justify-center bg-gradient-to-b from-transparent via-warm-white/70 to-warm-white px-4 pb-10 pt-16" style={{ top: `${Math.min(100, (Math.ceil(lockAfter / 2) / Math.ceil(jobs.length / 2)) * 100)}%` }}>
       <div className="sticky top-24 w-full max-w-[420px] rounded-[14px] border border-field-line bg-surface p-6 text-center shadow-[0_20px_50px_rgba(0,0,0,0.25)]">
         <p className="mb-1.5 text-[20px] font-bold">Browse every open job</p>
-        <p className="mb-5 text-[13px] text-warm-gray-600">Create a free account to see {lockedTotal ? <span className="font-bold text-warm-gray-900 tabular-nums">{lockedTotal} reviewed jobs</span> : "every reviewed job"}, with filters for pay, platform and niche.</p>
+        <p className="mb-5 text-[13px] text-warm-gray-600">Create a free account to see {lockedTotal ? <span className="font-bold text-warm-gray-900 tabular-nums">all {lockedTotal} jobs</span> : "every reviewed job"}.</p>
         <a href={signInHref} className="primary-action flex h-11 items-center justify-center rounded-[8px] text-[15px] font-bold">Create free account</a>
         <a href={signInHref} className="mt-2 inline-flex min-h-10 items-center text-[13px] text-warm-gray-600 underline underline-offset-4 hover:text-warm-gray-900">I already have an account</a>
       </div>

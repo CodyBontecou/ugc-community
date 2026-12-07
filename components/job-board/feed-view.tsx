@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import Link from "@/components/public/link";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Lock, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Search, X } from "lucide-react";
 import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-board/search";
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { JobTable } from "./job-table";
@@ -16,12 +16,11 @@ type Query = { q?: string; pay?: string; tag?: string; minPay?: number | null; m
 
 // Rendered as static HTML by the public Worker: every control works as a plain link or form submit.
 // basePath is the page the filters stay on: "/", "/jobs", or a tag page ("/ugc-jobs/tiktok"), whose tag is fixed.
-/** Signed-out visitors on /jobs (v3 "Browse"): the filters are locked and the list blurs after LOCK_AFTER jobs, behind a
- *  free-account prompt. Search, job pages, the homepage and the tag pages stay open to everyone. */
+/** Signed-out visitors on /jobs (v3 "Browse") can search, filter and sort, but each result list shows only LOCK_AFTER
+ *  jobs (no pagination); the rest blur behind a free-account prompt. Job pages, the homepage and tag pages stay open. */
 export const LOCK_AFTER = 5;
 export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag, locked = false, browse = false }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string; locked?: boolean; browse?: boolean }) {
   const signIn = `/sign-in?callbackUrl=${encodeURIComponent(basePath)}`;
-  const lockedControls = locked ? "pointer-events-none select-none opacity-45" : "";
   const tag = isTag(filters.tag) ? filters.tag : "";
   const current: Query = { q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, minPay: filters.minPay, maxPay: filters.maxPay, sort: filters.sort };
   const payRanged = Boolean(filters.minPay) || (filters.maxPay !== null && filters.maxPay !== undefined);
@@ -78,8 +77,8 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
       <div className="@3xl:grid @3xl:grid-cols-[220px_minmax(0,1fr)] @3xl:gap-6">
         <aside aria-label="Filters" className="mb-6 @3xl:mb-0">
           <h2 className="mb-3 text-[12px] font-medium tracking-[0.06em] text-warm-gray-600">FILTERS</h2>
-          <div className="relative rounded-[12px] border border-field-line bg-surface p-4">
-            <div data-feed-nav inert={locked || undefined} aria-hidden={locked || undefined} className={`grid gap-5 @lg:grid-cols-2 @3xl:flex @3xl:flex-col ${locked ? "pointer-events-none select-none opacity-45" : ""}`}>
+          <div className="rounded-[12px] border border-field-line bg-surface p-4">
+            <div data-feed-nav className="grid gap-5 @lg:grid-cols-2 @3xl:flex @3xl:flex-col">
               <form key={JSON.stringify([filters.q, filters.pay, filters.minPay, filters.maxPay, tag, filters.sort])} action={`${basePath}#jobs`} role="search">
                 <label><span className={label}>Search</span>
                   <input type="search" enterKeyHint="search" name="q" defaultValue={filters.q} maxLength={100} autoComplete="off" placeholder="Brand, platform…" className="h-10 w-full rounded-[8px] border border-field-line bg-warm-white px-3 text-[13px] text-warm-gray-900 placeholder:text-warm-gray-500" />
@@ -107,13 +106,12 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
                 </ul>
               </div>}
             </div>
-            {locked && <a href={signIn} className="absolute inset-x-4 top-4 flex h-10 items-center justify-center gap-1.5 rounded-[8px] border border-field-line-strong bg-surface text-[13px] font-bold text-warm-gray-900 shadow-sm hover:bg-peach-100"><Lock size={14} aria-hidden="true" />Sign in to filter</a>}
           </div>
         </aside>
         <div data-email-modal-trigger="" className="min-w-0">
           <div data-feed-nav className="mb-3 flex min-h-10 flex-wrap items-center justify-between gap-3">
             <span aria-live="polite" className="text-[13px] text-warm-gray-600">{result ? <><span className="font-bold tabular-nums text-warm-gray-900">{result.total}</span> {result.total === 1 ? "job" : "jobs"} found</> : null}</span>
-            <div inert={locked || undefined} className={locked ? "pointer-events-none opacity-45" : ""}>
+            <div>
               <Menu label="Sort" value={SORT_LABELS[sort]} align="right" items={SORTS.map(value => ({ label: SORT_LABELS[value], href: url({ ...current, sort: value, page: undefined }), active: sort === value }))} />
             </div>
           </div>
@@ -159,8 +157,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
             {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
             <button type="submit" className="sr-only">Search jobs</button>
           </form>
-          {locked && <a href={signIn} className="order-last inline-flex h-10 items-center gap-1.5 rounded-[8px] border border-dashed border-field-line-strong px-3 text-sm font-medium text-warm-gray-900 hover:bg-peach-100 max-sm:h-11 max-sm:w-full max-sm:justify-center"><Lock size={14} aria-hidden="true" />Sign in to filter</a>}
-          <div inert={locked || undefined} aria-hidden={locked || undefined} className={`flex w-full gap-2 sm:contents ${locked ? "pointer-events-none select-none [&>*]:opacity-45" : ""}`}>
+          <div className="flex w-full gap-2 sm:contents">
           <Menu label="Pay type" value={filters.pay ? PAY_LABELS[filters.pay] : ""} placeholder="Any pay type" items={[{ label: "Any pay type", href: url({ ...current, pay: "", page: undefined }), active: !filters.pay, count: counts?.total },
             ...PAY_TYPES.filter(type => type !== "unspecified").map(type => ({ label: PAY_LABELS[type], href: url({ ...current, pay: type, page: undefined }), active: filters.pay === type, count: counts?.pay?.[type] ?? 0 }))]} />
           <PayRange key={`${filters.minPay}-${filters.maxPay}`} action={`${basePath}#jobs`} minPay={filters.minPay ?? null} maxPay={filters.maxPay ?? null} clearHref={url({ ...current, minPay: null, maxPay: null, page: undefined })}
@@ -169,7 +166,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
           </div>
         </div>
 
-        {tagChips.length > 0 && <nav data-feed-nav inert={locked || undefined} aria-hidden={locked || undefined} aria-label="Platforms and niches" className={`${lockedControls} -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0`}>
+        {tagChips.length > 0 && <nav data-feed-nav aria-label="Platforms and niches" className={`-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0`}>
           <Link prefetch={false} href={chipUrl("")} aria-current={!(fixedTag || tag) ? "page" : undefined} className={`${pill} ${!(fixedTag || tag) ? pillOn : pillOff}`}>All categories</Link>
           {tagChips.map(item => { const active = item === (fixedTag || tag); return <Link prefetch={false} key={item} href={chipUrl(item)} aria-current={active ? "page" : undefined} className={`${pill} ${active ? pillOn : pillOff}`}>{TAG_INFO[item].label}<span className={`tabular-nums text-xs ${active ? "opacity-70" : "text-warm-gray-500"}`}>{counts?.tags?.[item] ?? ""}</span></Link>; })}
         </nav>}
@@ -196,7 +193,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
               <Link prefetch={false} href="/jobs#jobs" className="inline-flex h-10 items-center rounded-[6px] border border-field-line bg-surface px-3.5 text-sm hover:bg-peach-100">Browse All Jobs</Link>
               <a href="#alerts" className="inline-flex h-10 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Email Me New Jobs</a>
             </div>
-          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} offset={(result.page - 1) * result.pageSize} sort={sort} sortUrl={locked ? undefined : value => url({ ...current, sort: value, page: undefined })} lockAfter={locked ? LOCK_AFTER : undefined} lockedTotal={result.total} signInHref={signIn} />}
+          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} offset={(result.page - 1) * result.pageSize} sort={sort} sortUrl={value => url({ ...current, sort: value, page: undefined })} lockAfter={locked ? LOCK_AFTER : undefined} lockedTotal={result.total} signInHref={signIn} />}
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px] text-warm-gray-600 sm:px-5">
             <span>Free to browse · Reviewed before publication · Quick apply by email where accepted</span>
