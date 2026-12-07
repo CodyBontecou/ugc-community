@@ -11,8 +11,12 @@ import type { EmailList, EmailSource } from "@/lib/email-list/lists";
 /** A search to turn into a job alert (lib/job-board/alerts.ts) instead of the Monday email. */
 export type AlertSearch = { q: string; pay: string; tag: string; minPay: number | null; label: string };
 
-export function EmailSignup({ source, list = "jobs", variant = "band", id, alert }: { source: EmailSource; list?: EmailList; variant?: "band" | "card" | "guide"; id?: string; alert?: AlertSearch }) {
-  const field = `email-${source}`;
+/**
+ * `instance` keeps field ids unique when one page renders the same source twice (the job page shows the card under
+ * the mobile Apply button and in the desktop sidebar). `copy` replaces the variant's title and body.
+ */
+export function EmailSignup({ source, list = "jobs", variant = "band", id, alert, instance, copy: override }: { source: EmailSource; list?: EmailList; variant?: "band" | "card" | "guide"; id?: string; alert?: AlertSearch; instance?: string; copy?: { title: string; body: string } }) {
+  const field = `email-${source}${instance ? `-${instance}` : ""}`;
   const copy = alert
     ? { eyebrow: "FOR THIS SEARCH", title: "Get new jobs like these by email.", body: `${alert.label}. Daily or weekly, and only when something new matches.` }
     : variant === "band"
@@ -20,6 +24,7 @@ export function EmailSignup({ source, list = "jobs", variant = "band", id, alert
     : variant === "guide"
       ? { eyebrow: "PUT THIS GUIDE TO WORK", title: "Get paid UGC jobs every Monday", body: "Every brief is reviewed, with pay, deliverables and usage rights stated." }
       : { eyebrow: "", title: "Not quite your brief?", body: "Get every new reviewed job by email on Mondays, with pay and closing dates up front." };
+  if (override) Object.assign(copy, override);
   const heading = `${field}-heading`;
   const form = <form data-email-signup="" data-email-kind={alert ? "alert" : "list"} method="post" action={alert ? "/api/job-board/alerts" : "/api/email/subscribe"} className="m-0">
     {alert ? <>
@@ -36,7 +41,7 @@ export function EmailSignup({ source, list = "jobs", variant = "band", id, alert
     <label htmlFor={field} className="mb-1.5 block text-[13px] font-medium">Email address</label>
     <div className={variant === "card" ? "flex flex-col gap-2" : "flex flex-wrap gap-2"}>
       <input id={field} type="email" name="email" required maxLength={254} autoComplete="email" inputMode="email" placeholder="you@example.com" aria-describedby={`${field}-note`}
-        className="h-11 min-w-0 flex-[1_1_220px] rounded-[6px] border border-field-line bg-surface px-3 text-base text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong aria-[invalid=true]:border-error" />
+        className={`${variant === "card" ? "flex-none" : "flex-[1_1_220px]"} h-11 min-w-0 rounded-[6px] border border-field-line bg-surface px-3 text-base text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong aria-[invalid=true]:border-error`} />
       {alert && <label className="shrink-0"><span className="sr-only">How often</span>
         <select name="frequency" defaultValue="daily" className="h-11 rounded-[6px] border border-field-line bg-surface px-3 text-sm text-warm-gray-900 hover:border-field-line-strong"><option value="daily">Daily</option><option value="weekly">Weekly</option></select>
       </label>}

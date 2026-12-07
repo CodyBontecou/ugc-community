@@ -11,6 +11,7 @@ import { APPLY_LINK_REL, applyLink, goPath } from "@/lib/job-board/display";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { jobPostingData, jsonLd, remoteStatement } from "@/lib/seo/job-posting";
 import { EmailSignup } from "@/components/email/email-signup";
+
 import { getServerSession } from "@/lib/auth/session";
 import { companyPath } from "@/lib/job-board/company-path";
 import { isSaved } from "@/lib/job-board/saved";
@@ -20,6 +21,9 @@ import { ReportJob } from "@/components/job-board/report-job";
 // Public and indexable: anyone, signed in or not, reads the full brief here. Closed or expired jobs 404,
 // which is how Google expects a job posting to be taken down.
 export const dynamic = "force-dynamic";
+
+/** Most visitors come from an AI answer, click Apply (a new tab) and leave: ask right beside that button. */
+const NEXT_JOB_COPY = { title: "Get the next job like this", body: "Every new reviewed UGC job by email on Mondays, with pay and closing dates up front." };
 
 const loadJob = cache(async (jobId: string) => publicJob((await boardBindings()).JOB_BOARD, jobId));
 
@@ -78,7 +82,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
         <dl className="mb-10 grid grid-cols-1 overflow-hidden rounded-[12px] border border-field-line bg-surface sm:grid-cols-3">
           {facts.map(([term, value], index) => <div key={term} className={`min-w-0 px-[18px] py-4 ${index ? "border-field-line max-sm:border-t sm:border-l" : ""}`}><dt className="mb-1 text-xs text-warm-gray-600">{term}</dt><dd className="line-clamp-2 break-words font-mono text-lg font-medium">{value}</dd></div>)}
         </dl>
-        {applyAction && <div className="-mt-6 mb-10 min-[980px]:hidden">{applyAction}</div>}
+        {applyAction && <div className="-mt-6 mb-10 flex flex-col gap-4 min-[980px]:hidden">{applyAction}<EmailSignup source="job" variant="card" instance="mobile" copy={NEXT_JOB_COPY} /></div>}
 
         <section className="mb-8 max-w-[680px]"><h2 className="mb-3 text-xl tracking-[-0.02em]">The brief</h2><p className={`${prose} text-base`}>{job.description}</p></section>
         <section className="mb-8 max-w-[680px]"><h2 className="mb-3 text-xl tracking-[-0.02em]">Deliverables</h2><p className={`${prose} border-y border-field-line py-3`}>{job.deliverables || "Not stated"}</p></section>
@@ -106,7 +110,8 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           <a href="/jobs" className="inline-flex min-h-8 items-center hover:text-warm-gray-900">More jobs</a>
         </div>
       </aside>
-      <EmailSignup source="job" variant="card" />
+      {/* On narrow screens the card already sits under the Apply button above the brief. */}
+      <div className={applyAction ? "max-[979px]:hidden" : undefined}><EmailSignup source="job" variant="card" copy={NEXT_JOB_COPY} /></div>
       </div>
     </div>
   </main><Footer /></div>;
