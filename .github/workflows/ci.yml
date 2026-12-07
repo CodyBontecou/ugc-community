@@ -1,10 +1,10 @@
-# Lint, unit tests and a production build. Runs on every pull request, and
-# before every production deploy (deploy.yml calls it).
+# Lint, unit tests and the Cloudflare build (Next + OpenNext bundle, as
+# deployed). Runs on every pull request; deploy.yml runs the same checks in its
+# own job before it deploys, so keep the two in step.
 name: CI
 
 on:
   pull_request:
-  workflow_call:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -27,17 +27,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - name: Unit tests
-        run: |
-          pnpm run test:auth
-          pnpm run test:email-list
-          pnpm run test:job-board
-          pnpm run test:analytics
-          pnpm run test:experiments
-          pnpm run test:agent-content
-          pnpm run test:public-api
-          pnpm run test:performance
-          pnpm run test:i18n
-          pnpm run test:seo
-          pnpm run test:creator-database
+        run: pnpm test
       - name: Build
-        run: pnpm build
+        run: pnpm cf:build
