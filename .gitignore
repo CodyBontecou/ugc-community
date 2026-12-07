@@ -54,3 +54,6 @@ next-env.d.ts
 
 # Private operational AI discovery snapshots
 /.local/ai-discovery/
+
+# Pipeline timing results (scripts/measure-pipeline.mjs)
+.perf/
