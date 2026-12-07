@@ -17,6 +17,13 @@
 #
 # Needs repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. They
 # are given only to the steps that talk to Cloudflare.
+#
+# Runner: the repository variable DEPLOY_RUNNER picks it. Set to ugc-deploy, the
+# job runs on the Mac mini's ephemeral container runner (infra/deploy-runner);
+# unset, on GitHub's ubuntu-latest. If the mini is down, delete the variable
+# (gh variable delete DEPLOY_RUNNER) and re-run. Only this workflow, which runs
+# on pushes to main and manual dispatch, may use that runner: never point PR CI
+# at it, since this repository is public.
 name: Deploy
 
 on:
@@ -34,7 +41,7 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     environment:
       name: production
@@ -55,10 +62,10 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .next/cache
-          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          key: nextjs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
-            nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-            nextjs-${{ runner.os }}-
+            nextjs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            nextjs-${{ runner.os }}-${{ runner.arch }}-
       - name: Build
         run: pnpm cf:build
       - name: Apply D1 migrations
