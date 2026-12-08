@@ -24,17 +24,17 @@ export async function ApplyPanel({ db, job, open, jobId, now }: { db: D1Database
   if (!state) return null;
   const company = existing?.company || job!.company, title = existing?.job_title || job!.title;
   return state.kind === "form" || state.kind === "retry"
-    ? <ApplicationForm jobId={jobId} company={company} jobTitle={title} email={existing?.reply_email || user.email} profile={existing ? JSON.parse(existing.profile_json) : saved!.profile} savedMessage={existing?.message} retry={state.kind === "retry"} />
-    : <><ApplyHeading job={{ company, title }} /><Notice state={state} jobId={jobId} company={company} email={existing?.reply_email || user.email} /></>;
+    ? <ApplicationForm jobId={jobId} company={company} jobTitle={title} email={existing?.reply_email || user.email} profile={existing ? JSON.parse(existing.profile_json) : saved!.profile} savedMessage={existing?.message} retry={state.kind === "retry"} unlisted={saved ? !saved.searchable : false} />
+    : <><ApplyHeading job={{ company, title }} /><Notice state={state} jobId={jobId} company={company} email={existing?.reply_email || user.email} unlisted={saved ? !saved.searchable : false} /></>;
 }
 
 export function ApplyHeading({ job }: { job: { company: string; title: string } }) {
   return <div className="mb-6"><p className="text-sm text-warm-gray-600">{job.company}</p><h1 className="mt-0.5 break-words font-[family-name:var(--font-body)] text-[28px] font-semibold leading-[1.1] tracking-[-0.035em] sm:text-[32px]">{job.title}</h1></div>;
 }
 
-function Notice({ state, jobId, company, email }: { state: Exclude<ApplyState, { kind: "form" | "retry" }>; jobId: string; company: string; email: string }) {
+function Notice({ state, jobId, company, email, unlisted }: { state: Exclude<ApplyState, { kind: "form" | "retry" }>; jobId: string; company: string; email: string; unlisted: boolean }) {
   switch (state.kind) {
-    case "sent": return <ApplyOutcome kind="sent" company={company} email={email} sentAt={state.sentAt} />;
+    case "sent": return <ApplyOutcome kind="sent" company={company} email={email} sentAt={state.sentAt} unlisted={unlisted} />;
     case "uncertain": return <ApplyOutcome kind="uncertain" company={company} email={email} />;
     case "no-profile": return <ApplyNotice tone="invite" title="Set up your profile once, then apply in one click" actions={<a href={`/apply-profile?job=${jobId}`} className={primaryButton}>Set up profile</a>}>Brands get your details and work links with every application. It takes about two minutes.</ApplyNotice>;
     case "closed": return <ApplyNotice title={state.closedAt ? <>This job closed on <span className="tabular-nums">{shortDate(state.closedAt)}</span></> : "This job is no longer open"} actions={<a href="/jobs" className={primaryButton}>Browse open jobs</a>}>It’s no longer taking applications. Similar briefs are open now.</ApplyNotice>;

@@ -58,6 +58,16 @@ export async function saveCreatorProfile(db: D1Database, userId: string, input: 
   return (await getCreatorProfile(db, userId))!;
 }
 
+/** Lists or unlists a saved profile in the directory without touching the rest of it. Null when there is no profile. */
+export async function setListed(db: D1Database, userId: string, listed: boolean) {
+  const saved = await getCreatorProfile(db, userId);
+  if (!saved) return null;
+  await db.prepare(`UPDATE board_creator_profiles SET public_slug=COALESCE(public_slug, ?),
+    searchable_changed_at=CASE WHEN searchable=? THEN searchable_changed_at ELSE ? END, searchable=? WHERE user_id=?`)
+    .bind(publicSlug(saved.profile.name), listed ? 1 : 0, new Date().toISOString(), listed ? 1 : 0, userId).run();
+  return (await getCreatorProfile(db, userId))!;
+}
+
 /** A profile that is public in search: opted in, with an active account. Suspended or deleted accounts never show. */
 /** Creators who opted in to the public directory, with an active account. Shared by every public listing of creators. */
 export const PUBLIC_CREATOR = `FROM board_creator_profiles p JOIN users u ON u.id=p.user_id WHERE p.searchable=1 AND p.public_slug IS NOT NULL AND u.status='active'`;

@@ -4,7 +4,7 @@ import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
-import { creatorProfileSchema, generateProfile, getCreatorProfile, saveCreatorProfile } from "./profiles";
+import { creatorProfileSchema, generateProfile, getCreatorProfile, saveCreatorProfile, setListed } from "./profiles";
 import { submitApplication, type Application } from "./applications";
 import { applicationEmailContent } from "./application-email";
 import { listBoardJobs } from "./search";
@@ -33,6 +33,18 @@ test("profile validation rejects unsafe links and generation uses only supplied 
   const draft = generateProfile({ name: "Jamie", brief: profile.bio, location: "US", niches: "Skincare" });
   assert.match(draft.bio, /Jamie/); assert.match(draft.bio, /product demonstrations/);
   assert.equal(/followers|years|award/i.test(draft.bio), false);
+});
+
+test("a listing prompt lists or unlists only a saved profile and keeps the rest", async () => {
+  assert.equal(await setListed(db, "no-profile-yet", true), null);
+  await saveCreatorProfile(db, "lister", { ...profile, name: "Lee Lister" });
+  const listed = await setListed(db, "lister", true);
+  assert.equal(listed?.searchable, true);
+  assert.match(listed?.publicSlug ?? "", /^lee-lister/);
+  assert.equal(listed?.profile.headline, profile.headline);
+  const unlisted = await setListed(db, "lister", false);
+  assert.equal(unlisted?.searchable, false);
+  assert.equal(unlisted?.publicSlug, listed?.publicSlug, "the public page keeps its address if listed again");
 });
 
 test("saving updates one reusable profile while preserving its share link", async () => {

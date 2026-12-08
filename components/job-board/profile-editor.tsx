@@ -1,4 +1,5 @@
 "use client";
+import { listProfile } from "@/components/community/list-me-prompt";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, Check, Copy, LoaderCircle, Sparkles } from "lucide-react";
@@ -82,6 +83,7 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
   const [searchable, setSearchable] = useState(initialSearchable);
   const [publicSlug, setPublicSlug] = useState(initialPublicSlug);
   const [savedSearchable, setSavedSearchable] = useState(initialSearchable);
+  const [listing, setListing] = useState<"idle" | "saving" | "failed">("idle");
   const [consent, setConsent] = useState(false);
   const [state, setState] = useState<"editing" | "saving" | "failed" | "saved">("editing");
   const [attempted, setAttempted] = useState(false), [failure, setFailure] = useState("");
@@ -137,9 +139,13 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
             <span className="min-w-0">
               <span className="block text-sm font-medium">{savedSearchable ? "Listed in the creator directory" : "Not listed in the creator directory"}</span>
               {savedSearchable && publicSlug ? <a href={`/ugc-creators/${publicSlug}`} className="block truncate font-mono text-[13px] text-warm-gray-900 underline underline-offset-[3px]">ugc.community/ugc-creators/{publicSlug}</a>
-                : <span className="block text-[13px] text-warm-gray-600">Only brands you apply to see it. Turn it on any time.</span>}
+                : <span className="block text-[13px] text-warm-gray-600">{listing === "failed" ? "We couldn’t list it. Please try again." : "Only brands you apply to see it. List it so brands can find you; your email stays private."}</span>}
             </span>
-            <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full ${savedSearchable ? "bg-[#E0457B]" : "bg-warm-gray-300"}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white ${savedSearchable ? "right-0.5" : "left-0.5"}`} /></span>
+            {savedSearchable ? <span aria-hidden="true" className="relative h-5 w-9 shrink-0 rounded-full bg-[#E0457B]"><span className="absolute right-0.5 top-0.5 size-4 rounded-full bg-white" /></span>
+              : <button type="button" disabled={listing === "saving"} className={`${secondary} h-9 shrink-0`} onClick={async () => {
+                setListing("saving");
+                try { setPublicSlug(await listProfile("profile")); setSavedSearchable(true); setListing("idle"); } catch { setListing("failed"); }
+              }}>{listing === "saving" ? "Listing…" : "List me"}</button>}
           </div>
         </div>
         <div className="mb-6"><ShowcaseSteps hasPhoto={Boolean(brand?.photo)} videos={videos} /></div>

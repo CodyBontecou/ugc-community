@@ -1,4 +1,5 @@
 "use client";
+import { ListMePrompt } from "./list-me-prompt";
 import { useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, BadgeCheck, Play, Star, Trash2 } from "lucide-react";
 import {
@@ -21,11 +22,12 @@ async function call<T>(url: string, method: string, body?: unknown): Promise<T> 
 }
 
 /** Portfolio editor (design "Portfolio editor"): video links, featuring, order, and rates. */
-export function PortfolioEditor({ initialItems, publicHref, initialRates, initialVisibility, hasProfile }: {
-  initialItems: PortfolioItem[]; publicHref: string | null;
+export function PortfolioEditor({ initialItems, publicHref, initialRates, initialVisibility, hasProfile, unlisted = false }: {
+  initialItems: PortfolioItem[]; publicHref: string | null; unlisted?: boolean;
   initialRates: Rates | null; initialVisibility: RateVisibility; hasProfile: boolean;
 }) {
   const [items, setItems] = useState(initialItems);
+  const [added, setAdded] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const featured = items.filter(item => item.featured).length;
@@ -77,7 +79,8 @@ export function PortfolioEditor({ initialItems, publicHref, initialRates, initia
       {error && <p role="alert" className="rounded-[8px] border border-[#F5C2C4] bg-[#FFF5F5] px-4 py-3 text-sm text-[#A51D26] dark:border-[#5A2A2D] dark:bg-[#2A1517] dark:text-[#FF8A8F]">{error}</p>}
     </div>
     <div className="space-y-4 lg:sticky lg:top-24">
-      <AddVideo full={items.length >= PORTFOLIO_LIMITS.maxItems} onAdded={item => setItems(current => [...current, item])} />
+      <AddVideo full={items.length >= PORTFOLIO_LIMITS.maxItems} onAdded={item => { setItems(current => [...current, item]); setAdded(true); }} />
+      {added && unlisted && hasProfile && <ListMePrompt prompt="portfolio" />}
       {publicHref && <a href={publicHref} className={`${ghostButton} w-full`}>View public profile</a>}
     </div>
     </div>
