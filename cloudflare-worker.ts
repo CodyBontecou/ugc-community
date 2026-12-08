@@ -95,6 +95,14 @@ const worker = {
           .then(result => { if (result.sent || result.failed) console.log("Results emails", result); })
           .catch(error => console.error("Results email sweep failed", error));
       }
+      // Creator nudges: "create your profile" 3 days after sign-up, "add your photo and videos" 3 days after the profile.
+      // Needs the postal address, like the other list-style emails.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueCreatorNudges }, { deliverEmail }] = await Promise.all([import("./lib/job-board/creator-nudges"), import("./lib/email/delivery")]);
+        await sendDueCreatorNudges(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.status === "ran") console.log("Creator nudges", result); })
+          .catch(error => console.error("Creator nudge sweep failed", error));
+      }
       // Verified work: one reminder to brands on day 7, open requests expire on day 14.
       if (env.EMAIL) {
         const [{ sweepCollabs }, { deliverEmail }] = await Promise.all([import("./lib/job-board/collabs"), import("./lib/email/delivery")]);
