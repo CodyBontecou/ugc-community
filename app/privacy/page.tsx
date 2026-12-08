@@ -100,6 +100,7 @@ export default function PrivacyPage() {
               <li><strong>Google</strong>: sign-in, only if you choose Sign in with Google.</li>
               <li><strong>Anthropic</strong>: the AI agent that reviews job listings.</li>
               <li><strong>OpenRouter</strong> and <strong>TypeSafe</strong>: scoring of listings and reported pages.</li>
+              <li><strong>logo.dev</strong>: the TikTok, Instagram and YouTube logos next to creators. Your browser loads them from logo.dev, which receives the ordinary request information browsers send (such as your IP address, and that the request came from ugc.community, not which page).</li>
             </List>
             <P>Apart from these providers, we share your information only with the employers you apply to, in the public pages you choose to publish, or when the law requires it.</P>
           </Section>
