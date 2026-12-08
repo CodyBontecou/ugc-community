@@ -1,5 +1,6 @@
 import { boardBindings } from "@/lib/job-board/access";
 import { markAddedSpotsRefunded, markFeaturedRefunded, recordFeaturedPayment, refundFeatured, verifyStripeSignature, type CheckoutSession } from "@/lib/job-board/featured";
+import { recordBoostExtras } from "@/lib/job-board/boost";
 import { markUpgradeRefunded, recordUpgradePayment, refundUpgrade, UPGRADE_KIND } from "@/lib/job-board/upgrades";
 
 // Stripe webhook. Configure it in the Stripe dashboard for
@@ -30,6 +31,9 @@ export async function POST(request: Request) {
     await refundFeatured(secretKey, result.refund, result.jobId);
     if ("added" in result) await markAddedSpotsRefunded(JOB_BOARD, result.added);
     else if (!result.duplicate) await markFeaturedRefunded(JOB_BOARD, result.jobId);
+  } else if (result.handled && !("added" in result) && !result.duplicate) {
+    // A Boost also carries a highlight and auto-bump, kept only with its featured part.
+    await recordBoostExtras(JOB_BOARD, event.data.object, result.jobId);
   }
   return Response.json({ received: true });
 }

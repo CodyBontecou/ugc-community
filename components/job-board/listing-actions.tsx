@@ -14,11 +14,11 @@ type Job = ListingFacts & { id: string; title: string };
  * What the poster can do next with one listing: feature it, close it early, extend it, or post it again.
  * Close early asks for a second click instead of a browser dialog.
  */
-export function ListingActions({ job, now, analyticsHref }: { job: Job; now: string; analyticsHref?: string }) {
+export function ListingActions({ job, now, analyticsHref, openOffer = false }: { job: Job; now: string; analyticsHref?: string; openOffer?: boolean }) {
   const router = useRouter();
   const phase = listingPhase(job, now);
   const [busy, setBusy] = useState<"" | "close" | "extend">(""), [error, setError] = useState("");
-  const [confirmClose, setConfirmClose] = useState(false), [offer, setOffer] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false), [offer, setOffer] = useState(openOffer);
   const featurable = canFeature(job, now), addable = canAddSpots(job, now), extendable = phase === "closing" && Boolean(extendedClosing(job, now));
 
   async function act(action: "close" | "extend") {

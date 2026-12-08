@@ -8,7 +8,6 @@ import {
 } from "@/lib/job-board/structured-terms";
 import { PayType } from "./pay-type";
 import { FeatureButton } from "./feature-button";
-import { UpgradeButton } from "./upgrade-button";
 import { MAX_NICHES, NICHES, TAG_INFO } from "@/lib/job-board/tags";
 import { cadenceMismatch } from "@/lib/job-board/cadence";
 import { Spinner } from "./apply-panels";
@@ -511,10 +510,8 @@ function Submitted({ jobId, submittedAt, title, company, deliverables, pay }: { 
       </div>
       {jobId && <div className="rounded-[12px] border border-field-line bg-surface px-[22px] py-5">
         <h3 className="mb-1 text-[17px] font-semibold">Want more creators to see it?</h3>
-        <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval and lead the Monday jobs email. Not approved? You’re refunded automatically.</p>
+        <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval and lead the Monday jobs email. Everything starts when the listing is published.</p>
         <FeatureButton jobId={jobId} />
-        <div className="mt-4 flex flex-col gap-3 border-t border-field-line pt-4"><UpgradeButton jobId={jobId} kind="highlight" /><UpgradeButton jobId={jobId} kind="bump" /></div>
-        <p className="mt-3 text-xs text-warm-gray-600">Add-ons also start when the listing is published and are refunded if it isn’t approved.</p>
       </div>}
       <AccountOptIn list="creators" source="posted" framed />
     </div>

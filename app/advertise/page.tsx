@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { FormPage } from "@/components/showcase/page-shell";
 import { boardBindings } from "@/lib/job-board/bindings";
 import { currentFeaturedPrice } from "@/lib/job-board/featured";
+import { BOOST_EXTRAS_CENTS, BOOST_SAVING_CENTS } from "@/lib/job-board/boost-terms";
 import { FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS, FEATURED_SPOTS, FEATURED_STEP_CENTS, priceLabel, spotsLeft } from "@/lib/job-board/featured-terms";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export default async function AdvertisePage() {
           <h2 id="price-heading" className="text-[15px] font-semibold text-warm-gray-600">Featured job · {FEATURED_DAYS} days</h2>
           <p className="mt-2 font-mono text-5xl font-semibold tracking-[-0.03em] tabular-nums">{price ? priceLabel(price.cents) : `from ${priceLabel(FEATURED_BASE_CENTS)}`}</p>
           <p className="mt-1 text-sm text-warm-gray-600">{left ? `Today’s price. ${left} ${left === 1 ? "spot" : "spots"} left.` : "All spots are taken. One opens when a feature ends."}</p>
+          <p className="mt-4 rounded-[10px] border border-field-line px-3.5 py-3 text-sm text-warm-gray-700"><span className="font-semibold text-warm-gray-900">Boost</span> adds a highlighted row and a bump back to the top every week for 30 days, for <span className="font-mono">{priceLabel(BOOST_EXTRAS_CENTS)}</span> more ({priceLabel(BOOST_SAVING_CENTS)} less than buying them separately). Choose it at checkout.</p>
           <ul className="mt-6 flex flex-col gap-2.5">{perks.map(perk => <li key={perk} className="flex gap-2.5 text-[15px]"><Check size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-[#1F9D55]" />{perk}</li>)}</ul>
           <div className="mt-7 flex flex-col gap-2 sm:flex-row">
             <a href="/post-job" className="primary-action inline-flex h-12 flex-1 items-center justify-center rounded-[10px] text-[15px] font-semibold">Post a job, then feature it</a>

@@ -88,6 +88,13 @@ const worker = {
           .then(result => { if (result.sent || result.failed || result.status === "throttled") console.log("Job alerts", result); })
           .catch(error => console.error("Job alert sweep failed", error));
       }
+      // Day-3 results email to brands: what their listing got so far, with the Boost offer. Needs the postal address (it carries an offer).
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueResultsEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/results-email"), import("./lib/email/delivery")]);
+        await sendDueResultsEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Results emails", result); })
+          .catch(error => console.error("Results email sweep failed", error));
+      }
       // Verified work: one reminder to brands on day 7, open requests expire on day 14.
       if (env.EMAIL) {
         const [{ sweepCollabs }, { deliverEmail }] = await Promise.all([import("./lib/job-board/collabs"), import("./lib/email/delivery")]);
