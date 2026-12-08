@@ -140,7 +140,7 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
             <span className="min-w-0">
               <span className="block text-sm font-medium">{savedSearchable ? "Listed in the creator directory" : "Not listed in the creator directory"}</span>
               {savedSearchable && publicSlug ? <a href={`/ugc-creators/${publicSlug}`} className="block truncate font-mono text-[13px] text-warm-gray-900 underline underline-offset-[3px]">ugc.community/ugc-creators/{publicSlug}</a>
-                : <span className="block text-[13px] text-warm-gray-600">{listing === "failed" ? "We couldn’t list it. Please try again." : "Only brands you apply to see it. List it so brands can find you; your email stays private."}</span>}
+                : <span className="block text-[13px] text-warm-gray-600">{listing === "failed" ? "We couldn’t list it. Please try again." : "Only brands you apply to see it. List it so brands can find you and invite you to their jobs; your email stays private."}</span>}
             </span>
             {savedSearchable ? <span aria-hidden="true" className="relative h-5 w-9 shrink-0 rounded-full bg-[#E0457B]"><span className="absolute right-0.5 top-0.5 size-4 rounded-full bg-white" /></span>
               : <button type="button" disabled={listing === "saving"} className={`${secondary} h-9 shrink-0`} onClick={async () => {
@@ -222,7 +222,7 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
         <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-field-line bg-warm-white p-3.5">
           <input type="checkbox" checked={searchable} onChange={e => setSearchable(e.target.checked)} className="mt-px size-[18px] shrink-0 accent-[#E0457B]" />
           <span><span className="block text-sm font-medium">List me in the UGC creator directory <span className={optional}>(optional)</span></span>
-            <span className="block text-[13px] text-warm-gray-600">Brands can find your profile, and search engines like Google can show it. Your email stays private. Turning it off later can take search engines a few weeks to catch up.</span></span>
+            <span className="block text-[13px] text-warm-gray-600">Brands can find your profile and invite you to apply to their jobs, and search engines like Google can show it. Your email stays private. Turning it off later can take search engines a few weeks to catch up.</span></span>
         </label>
         {searchable && <label className="ml-[30px] flex cursor-pointer items-start gap-3 rounded-[10px] border border-field-line bg-warm-white p-3.5">
           <input type="checkbox" checked={!invitesOff} onChange={e => setInvitesOff(!e.target.checked)} className="mt-px size-[18px] shrink-0 accent-[#E0457B]" />
