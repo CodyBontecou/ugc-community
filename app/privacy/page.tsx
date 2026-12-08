@@ -28,7 +28,7 @@ export default function PrivacyPage() {
     <FormPage><main className="px-4 pt-6 sm:px-6">
       <article className="mx-auto max-w-3xl">
         <h1 className="text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em] text-warm-gray-900">Privacy</h1>
-        <p className="mt-3 text-sm text-warm-gray-600">Last updated December 5, 2026</p>
+        <p className="mt-3 text-sm text-warm-gray-600">Last updated December 8, 2026</p>
         <div className="mt-10 space-y-8 leading-7 text-warm-gray-600">
           <Section title="Who we are">
             <P>Cody Bontecou operates ugc.community and decides how the personal information described here is used. For any privacy question or request, email <Mail />.</P>
@@ -58,6 +58,7 @@ export default function PrivacyPage() {
             <P>For each sign-up we store the email address, which list, where on the site you signed up, when you confirmed or unsubscribed, a random code for your unsubscribe link, and a record of each weekly email sent to you. If you unsubscribe and tell us why, we keep that answer too. Every email has a one-click unsubscribe link that needs no sign-in, and signed-in members can change lists under Settings, Email preferences. Unsubscribing never stops account emails such as sign-in links and application receipts. The emails are sent through Cloudflare.</P>
             <P>The weekly list for brands includes creators who are listed in the UGC creator directory and share their calendar: their name, headline, niches, location, profile link and the days they marked open that week, all of which their public profile already shows. Booked and away days, and creators&apos; email addresses, are never included. Turning off calendar sharing or leaving the directory keeps a creator out of the next one. The jobs email sometimes spotlights one creator from the directory, only after they agree to it, using their public profile and photo.</P>
             <P>You can also save a search on the job board as a job alert, sent daily or weekly only when a new job matches. It works the same way: nothing is sent until you confirm it from the email we send, unless you&apos;re signed in with that address. For each alert we store the address, the search (words, pay type, category and minimum pay), how often to send it, when it was confirmed and last sent, and how many emails it has sent. Every alert email can be stopped in one click, and the alerts page and Email preferences can stop all of our email to your address at once.</P>
+            <P>Creators also get up to two tips about their own account, each sent once: three days after sign-up, a reminder to create a creator profile if there isn&apos;t one yet, and three days after the profile is saved, a reminder to add a photo and portfolio videos if they&apos;re missing. Each has a one-click link that turns them off, and we don&apos;t send them to an address that has unsubscribed from our email.</P>
             <P>We keep an unsubscribed address so that we don&apos;t email it again by mistake; ask us and we will delete it completely. Our analytics records that a sign-up happened and on which part of the site, but never the address.</P>
             <P>Legal basis (EU and UK): your consent, which you can withdraw at any time by unsubscribing.</P>
           </Section>
