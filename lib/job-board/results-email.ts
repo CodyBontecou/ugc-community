@@ -1,7 +1,7 @@
 import type { D1Database } from "@/cloudflare-env";
 import { escape, shell, unsubscribeHeaders, LIST_SENDER } from "@/lib/email-list/emails";
 import { emailPlainText } from "@/lib/email/delivery";
-import { featuredReport, perListingDay } from "@/lib/analytics/featured-report";
+import { liftFrom, liftReport, listingLift, liftSentence, type Lift } from "./featured-lift";
 import { currentFeaturedPrice, FEATURED_DAYS, priceLabel, spotsLeft } from "./featured";
 import { boostPriceCents } from "./boost-terms";
 import { UPGRADES } from "./upgrade-terms";
@@ -76,20 +76,6 @@ export async function listingResults(db: D1Database, jobId: string): Promise<Lis
   return { impressions: Number(events?.impressions || 0), views: Number(events?.views || 0), applyClicks: Number(clicks?.n || 0), applications: Number(sent?.n || 0) };
 }
 
-/**
- * "Featured listings got 3× the apply clicks" — only when the last 30 days hold enough featured listings to say so
- * honestly (3+ listings, 14+ featured listing-days) and the difference is real (1.5× or more). Otherwise null.
- */
-export async function featuredLift(db: D1Database, now = new Date()) {
-  const report = await featuredReport(db, { days: 30 }, now);
-  if (report.featured.listings < 3 || report.featured.listingDays < 14 || !report.unfeatured.listingDays) return null;
-  for (const metric of ["sentToSite", "briefs"] as const) {
-    const featured = perListingDay(report.featured, metric), rest = perListingDay(report.unfeatured, metric);
-    if (rest > 0 && featured / rest >= 1.5) return { metric: metric === "sentToSite" ? "apply clicks" : "views", times: Math.round(featured / rest * 10) / 10 };
-  }
-  return null;
-}
-export type Lift = Awaited<ReturnType<typeof featuredLift>>;
 
 // --- The email ---
 export interface ResultsEmailInput {
@@ -102,7 +88,11 @@ export interface ResultsEmailInput {
   featuredUntil: string | null;
   /** Prices when the listing can still be featured and a spot is free; null hides the offer. */
   offer: { featuredCents: number; boostCents: number } | null;
-  lift: Lift; optOutUrl: string; postalAddress: string;
+  /** Featured vs standard listings, site-wide (shown with the offer); null without enough data. */
+  lift: Lift;
+  /** This listing's own Featured days vs an average standard listing (shown while it's featured); null without enough data. */
+  ownLift?: Lift;
+  optOutUrl: string; postalAddress: string;
 }
 const utm = (url: string, content: string) => `${url}${url.includes("?") ? "&" : "?"}utm_source=email&utm_medium=email&utm_campaign=${CAMPAIGN}&utm_content=${content}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
@@ -126,9 +116,10 @@ export function resultsEmail(input: ResultsEmailInput) {
   const intro = quiet
     ? `<p style="margin:0 0 20px">Your listing <strong>${escape(input.title)}</strong> has been live for ${days} days. It hasn’t had measured views yet. Most creators find jobs at the top of the feed and in the Monday jobs email.</p>`
     : `<p style="margin:0 0 20px">Your listing <strong>${escape(input.title)}</strong> has been live for ${days} days. Here’s what it got so far.</p>`;
-  const lift = input.lift ? ` Over the last 30 days, featured listings got ${input.lift.times}× the ${input.lift.metric} of the others, per day live.` : "";
+  const lift = input.lift ? ` ${liftSentence(input.lift)}` : "";
+  const own = input.ownLift ? ` Since it was featured, it has had ${input.ownLift.times}× the ${input.ownLift.metric} of an average standard listing, per day.` : "";
   const offer = input.featuredUntil
-    ? `<p style="margin:0 0 20px">It’s featured until <strong>${new Date(input.featuredUntil).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}</strong>.</p>`
+    ? `<p style="margin:0 0 20px">It’s featured until <strong>${new Date(input.featuredUntil).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}</strong>.${own}</p>`
     : input.offer ? `<p style="margin:0 0 8px;font-size:17px;font-weight:600">Want more creators to see it?</p>
 <p style="margin:0 0 18px"><strong>Boost</strong> puts it at the top of the feed and first in the Monday jobs email for ${FEATURED_DAYS} days, highlights its row and bumps it back to the top every ${UPGRADES.bump.everyDays} days for ${UPGRADES.bump.days} days: <strong>${priceLabel(input.offer.boostCents)}</strong>. Featured alone is ${priceLabel(input.offer.featuredCents)}.${lift}</p>
 <p style="margin:0 0 24px"><a href="${escape(boostUrl)}" style="display:inline-block;padding:12px 20px;background:#1A1614;color:#FFFFFF;border-radius:6px;text-decoration:none;font-weight:600">Boost this listing</a></p>` : "";
@@ -168,7 +159,11 @@ export async function sendDueResultsEmails(db: D1Database, send: ResultsSend, op
     .bind(new Date(now.getTime() - RESULTS_AFTER_DAYS * DAY).toISOString(), new Date(now.getTime() - RESULTS_WINDOW_DAYS * DAY).toISOString(), iso).all<DueRow>();
   if (!due.results.length) return { sent: 0, failed: 0, status: "none-due" as const };
   // Shared by the batch: today's prices, spots left and the featured-vs-rest comparison.
-  const [price, lift] = await Promise.all([currentFeaturedPrice(db, iso), featuredLift(db, now).catch(() => null)]);
+  const [price, report] = await Promise.all([currentFeaturedPrice(db, iso), liftReport(db, now, true).catch(error => {
+    console.error("Results email: featured report unavailable", error instanceof Error ? error.message : error);
+    return null;
+  })]);
+  const lift = report ? liftFrom(report) : null;
   const open = spotsLeft(price.activeFeatured) > 0;
   let sent = 0, failed = 0;
   for (const row of due.results) {
@@ -183,7 +178,7 @@ export async function sendDueResultsEmails(db: D1Database, send: ResultsSend, op
         featuredUntil: running,
         // Bought once per listing: a listing that paid before (even refunded) gets no offer.
         offer: !row.featured_paid_at && open ? { featuredCents: price.cents, boostCents: boostPriceCents(price.cents) } : null,
-        lift, optOutUrl: `${origin}/email/listing-results?token=${encodeURIComponent(token)}`, postalAddress: options.postalAddress,
+        lift, ownLift: report && running ? listingLift(report, row.id) : null, optOutUrl: `${origin}/email/listing-results?token=${encodeURIComponent(token)}`, postalAddress: options.postalAddress,
       });
       await send({ to: row.submitter_email, from: LIST_SENDER, headers: { ...unsubscribeHeaders(`${origin}/api/job-board/results-email?token=${encodeURIComponent(token)}`), "X-Listing-ID": row.id }, ...content });
       sent++;
