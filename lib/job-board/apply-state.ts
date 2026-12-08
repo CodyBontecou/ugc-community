@@ -20,7 +20,10 @@ export type ApplyState =
   | { kind: "retry" }
   | { kind: "uncertain" };
 
-type JobRow = { status: string; closing_at: string | null; application_email?: string | null; application_url: string } | null;
+// Pages that load the listing with PUBLIC_FIELDS get `email_apply_enabled` instead of the address (the job page's
+// Apply pop-up); others get `application_email`. Either one means the listing takes quick apply.
+type JobRow = { status: string; closing_at: string | null; application_email?: string | null; email_apply_enabled?: number | null; application_url: string } | null;
+const takesEmail = (job: JobRow) => Boolean(job?.application_email || job?.email_apply_enabled);
 
 /**
  * Which panel the quick-apply page shows in place of (or as) the application form.
@@ -37,13 +40,13 @@ export function applyState(input: {
     if (existing.status === "sending") return existing.lease_until && existing.lease_until > now ? { kind: "sending" } : { kind: "uncertain" };
     if (existing.status === "failed" && !existing.failure_retryable) return { kind: "uncertain" };
     // A saved but unsent application can only be sent while the listing is open.
-    if (!open || !job?.application_email) return { kind: "closed", closedAt: job?.closing_at ?? null };
+    if (!open || !takesEmail(job)) return { kind: "closed", closedAt: job?.closing_at ?? null };
     if (!input.emailVerified) return { kind: "unverified" };
     return existing.status === "failed" ? { kind: "retry" } : { kind: "form" };
   }
   if (!job) return null;
   if (!open) return job.status === "published" && job.closing_at && job.closing_at <= now ? { kind: "closed", closedAt: job.closing_at } : null;
-  if (!job.application_email) return job.application_url ? { kind: "external", url: job.application_url } : { kind: "closed", closedAt: null };
+  if (!takesEmail(job)) return job.application_url ? { kind: "external", url: job.application_url } : { kind: "closed", closedAt: null };
   if (!input.emailVerified) return { kind: "unverified" };
   if (!input.hasProfile) return { kind: "no-profile" };
   if (input.sentToday >= DAILY_APPLICATION_LIMIT) return { kind: "limit" };

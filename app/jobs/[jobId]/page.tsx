@@ -71,7 +71,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   if (job.email_apply_enabled) {
     applyPanel = session
       ? await ApplyPanel({ db, job, open: true, jobId: job.id, now }).catch(() => null) ?? <ApplyNotice title="Apply on the apply page" actions={<a href={`/jobs/${job.id}/apply`} className={primaryButton}>Continue</a>}>We couldn’t load quick apply here.</ApplyNotice>
-      : <><ApplyHeading job={job} /><ApplyNotice title="Sign in to apply" actions={<a href={`/sign-in?callbackUrl=${encodeURIComponent(`/jobs/${job.id}`)}`} className={primaryButton}>Sign in with email</a>}>We’ll email you a sign-in link and bring you straight back here. Your profile and a short note go to {job.company} by email.</ApplyNotice></>;
+      : <><ApplyHeading job={job} /><ApplyNotice title="Sign in to apply" actions={<a href={`/sign-in?callbackUrl=${encodeURIComponent(`/jobs/${job.id}/apply`)}`} className={primaryButton}>Sign in with email</a>}>We’ll email you a sign-in link that brings you straight to the application. Your profile and a short note go to {job.company} by email.</ApplyNotice></>;
   }
   const countries = applicantCountries(job.applicant_countries);
   const structured = jobPostingData(job);
