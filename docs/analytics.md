@@ -34,6 +34,7 @@ Events are retained for 90 days. The existing daily authenticated `/api/cron/cle
 | `form_start` | First focus within a recognized form per navigation |
 | `form_submit` | Browser submit event; this is an attempt, not a completed conversion |
 | `form_error` | Native validation failure or inline form alert; no field values or error text |
+| `creator_profile_view` | A public creator page opened: `creator` (the public slug from the URL) and `creatorPage` (`profile`, `kit` or `availability`). Not sent when the signed-in creator views their own page |
 | `profile_draft` | Creator generated a profile draft |
 | `application_preview` | Creator advanced to the application preview |
 | `profile_saved` | Server confirmed a profile save |
@@ -53,6 +54,15 @@ Outbound Apply buttons (job page, feed card, the apply page's "Continue to their
 - Counts are per local day (UTC-4), so report windows cover whole days. Rows are aggregate and are kept; they are not pruned with the 90-day event retention.
 - Reports: "Sent to your site" on the poster analytics page, "Sent to brand sites" and a "Sent to site" column in the admin report. The poster dashboard's "Apply clicks" shows the larger of the browser and server counts, because email apply clicks only appear in the browser count.
 - `/api/v1` keeps returning the brand's own `applicationUrl`.
+
+## Creator profile views
+
+Since 2026-12-08 the public creator pages (`/ugc-creators/<slug>`, `/kit`, `/availability`) and the `/ugc-creators` directory are on the route allowlist, as templates (`/ugc-creators/:slug`, ...). Each public creator page also sends `creator_profile_view` with the creator's public slug. The slug is already in the page URL and never changes once set (`public_slug` is only filled when empty), so it identifies the creator without storing an account ID. When the signed-in viewer is that creator, the page renders `data-analytics-own-profile` (`components/analytics/own-profile-marker.tsx`) and the view is not sent. Admins' visits still count.
+
+- `lib/analytics/creator-views.ts`: `creatorViewReport(db, slug, days)` gives one creator's views, visitors (anonymous sessions), views per page, daily views and sources, against the previous period. It is meant for a creator-facing analytics page. `topCreatorProfiles` feeds the "Creator profiles" table in the admin report and its CSV.
+- Index: `analytics_events_creator_time` (migration `0035_creator_profile_views.sql`).
+- Same limits as every browser event: only visitors with analytics on, no bots, and kept for 90 days. A view total that lasts longer needs a daily rollup kept outside `analytics_events`, like `board_apply_clicks`.
+- Share links (`/creator-profile/<shareId>`, sent with applications) are not counted per creator: their page views stay on the `/creator-profile/:id` template so share IDs are never stored.
 
 ## Interpreting reports
 
