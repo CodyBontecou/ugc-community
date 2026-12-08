@@ -12,7 +12,7 @@ import { CreatorAvatar } from "@/components/job-board/creator-identity";
 import { nicheList } from "@/components/job-board/creator-display";
 import { CreatorSocials } from "@/components/job-board/creator-socials";
 import { accentVars } from "@/lib/job-board/profile-brand-shared";
-import type { homeCreators } from "@/lib/job-board/creator-listing";
+import type { homeCreators } from "@/lib/public-site/creators";
 import { SearchBar, ShellFooter } from "./shell-footer";
 
 /**
@@ -77,11 +77,11 @@ function Row({ title, href, jobs, now, start }: { title: string; href: string; j
 }
 
 /** A creator in the homepage's card rows, the JobCard's shape: who, what they make, and their social links. */
-function CreatorMiniCard({ creator: { profile, slug, brand, extras } }: { creator: Creators["creators"][number] }) {
+function CreatorMiniCard({ creator: { profile, slug, brand, verified } }: { creator: Creators["creators"][number] }) {
   const niche = nicheList(profile.niches)[0];
   return <li className="w-[72%] max-w-[260px] shrink-0 snap-start @lg:w-auto @lg:max-w-none">
-    <div style={accentVars(brand?.accent ?? null)} className="group relative flex h-full flex-col gap-3 rounded-[10px] border border-field-line bg-surface p-3 transition-colors hover:border-warm-gray-400">
-      {extras.verified > 0 && <span className="absolute right-0 top-0 rounded-bl-[8px] rounded-tr-[9px] bg-[#DDF3E6] px-2 py-1 text-[9px] font-bold tracking-[0.04em] text-[#1F5A3D] dark:bg-[#12271C] dark:text-[#6BD19A]">VERIFIED</span>}
+    <div style={accentVars(brand.accent)} className="group relative flex h-full flex-col gap-3 rounded-[10px] border border-field-line bg-surface p-3 transition-colors hover:border-warm-gray-400">
+      {verified > 0 && <span className="absolute right-0 top-0 rounded-bl-[8px] rounded-tr-[9px] bg-[#DDF3E6] px-2 py-1 text-[9px] font-bold tracking-[0.04em] text-[#1F5A3D] dark:bg-[#12271C] dark:text-[#6BD19A]">VERIFIED</span>}
       <span className="flex min-w-0 items-start gap-2.5 pr-10 pt-1">
         <CreatorAvatar name={profile.name} brand={brand} seed={profile.name} className="size-8 text-[11px]" />
         <span className="min-w-0">
@@ -178,17 +178,17 @@ function CreatorsTable({ data }: { data: Creators | null }) {
       <span className="text-center">#</span><span>Creator</span><span className="hidden @2xl:block">Niche</span><span className="text-right">Socials</span>
     </div>
     <ol aria-label="UGC creators: most verified jobs first">
-      {data.creators.map(({ profile, slug, brand, extras }, i) => {
+      {data.creators.map(({ profile, slug, brand, verified }, i) => {
         const niche = nicheList(profile.niches)[0];
         // The row is a grid, not one big link: the name's link stretches over it, the social logos sit above.
-        return <li key={slug} style={accentVars(brand?.accent ?? null)} className={`group relative ${cols} mx-4 border-b border-field-line py-3 hover:bg-warm-white/40 sm:mx-6`}>
+        return <li key={slug} style={accentVars(brand.accent)} className={`group relative ${cols} mx-4 border-b border-field-line py-3 hover:bg-warm-white/40 sm:mx-6`}>
           <span className="text-center text-[14px] tabular-nums text-warm-gray-700">{i + 1}</span>
           <span className="flex min-w-0 items-center gap-3">
             <CreatorAvatar name={profile.name} brand={brand} seed={profile.name} className="size-9 text-[12px]" />
             <span className="min-w-0">
               <span className="flex min-w-0 items-center gap-2">
                 <a href={`/ugc-creators/${slug}`} className="truncate text-[14px] font-bold after:absolute after:inset-0 group-hover:underline group-hover:underline-offset-4">{profile.name}</a>
-                {extras.verified > 0 && <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#0F5C2E] dark:text-[#8FE0B5]"><BadgeCheck size={13} aria-hidden="true" />{extras.verified} verified</span>}
+                {verified > 0 && <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium text-[#0F5C2E] dark:text-[#8FE0B5]"><BadgeCheck size={13} aria-hidden="true" />{verified} verified</span>}
               </span>
               <span className="block truncate text-[12px] text-warm-gray-600">{profile.headline}</span>
             </span>

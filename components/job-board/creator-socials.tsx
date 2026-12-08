@@ -5,7 +5,7 @@ import { creatorPlatforms, platformLogo } from "./creator-display";
  * The creator's TikTok, Instagram and YouTube as small logo links (logo.dev). They sit above a row's stretched link
  * (relative z-10), so a click on a logo opens the profile on that platform and a click anywhere else opens the creator.
  */
-export function CreatorSocials({ profile, className = "" }: { profile: CreatorProfile; className?: string }) {
+export function CreatorSocials({ profile, className = "" }: { profile: Pick<CreatorProfile, "name" | "tiktok" | "instagram" | "youtube">; className?: string }) {
   const platforms = creatorPlatforms(profile);
   if (!platforms.length) return <span className={`text-[12px] text-warm-gray-500 ${className}`}>—</span>;
   return <span className={`relative z-10 flex items-center gap-1.5 ${className}`}>

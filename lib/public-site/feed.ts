@@ -5,7 +5,7 @@ import { isTag } from "@/lib/job-board/tags";
 import { payRange, sortValue } from "@/lib/job-board/pay";
 import { homeShowcase, railSource, type TopOptions } from "@/lib/job-board/showcase";
 import { railPool } from "@/components/showcase/rail";
-import { homeCreators } from "@/lib/job-board/creator-listing";
+import { homeCreators } from "./creators";
 /** Feed filters from a query string. A tag page passes its own tag, which a ?tag= parameter can't override. */
 export function feedFilters(params: Record<string, string | string[] | undefined>, fixedTag?: string): JobFilters {
   const one = (key: string) => typeof params[key] === "string" ? params[key] as string : "";

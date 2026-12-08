@@ -1,6 +1,6 @@
 import type { D1Database } from "@/cloudflare-env";
 import { verifiedCounts } from "./collabs";
-import { communityFilters, publicStartingRate, refineCreators } from "./creator-directory";
+import { publicStartingRate } from "./creator-directory";
 import { portfolioSummaries } from "./portfolio";
 import { publicBrands } from "./profile-brand";
 import { listPublicCreators } from "./profiles";
@@ -24,19 +24,3 @@ export async function enrichCreators(db: D1Database, all: PublicCreator[]) {
   });
 }
 export type ListedCreator = Awaited<ReturnType<typeof enrichCreators>>[number];
-
-export const HOME_CREATOR_LIMIT = 100;
-
-/**
- * The homepage's Creators view: the table's first 100 in the directory's default order (most verified jobs), the four
- * most recently updated for the card row, and the total.
- */
-export async function homeCreators(db: D1Database, limit = HOME_CREATOR_LIMIT) {
-  const all = await listPublicCreators(db);
-  const enriched = await enrichCreators(db, all);
-  return {
-    creators: refineCreators(enriched, communityFilters({})).slice(0, limit),
-    recent: refineCreators(enriched, communityFilters({ sort: "recent" })).slice(0, 4),
-    total: all.length,
-  };
-}

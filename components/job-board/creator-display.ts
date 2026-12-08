@@ -27,7 +27,7 @@ export const platformLogo = (domain: string) => `https://img.logo.dev/${domain}?
 export type PlatformId = (typeof PLATFORMS)[number]["id"];
 
 /** The creator's platforms, in a fixed order. */
-export function creatorPlatforms(profile: CreatorProfile) {
+export function creatorPlatforms(profile: Pick<CreatorProfile, PlatformId>) {
   return PLATFORMS.filter(platform => profile[platform.id]);
 }
 
