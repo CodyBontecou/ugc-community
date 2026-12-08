@@ -4,8 +4,8 @@ import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
-import { creatorProfileSchema, generateProfile, getCreatorProfile, saveCreatorProfile, setListed } from "./profiles";
-import { submitApplication, type Application } from "./applications";
+import { creatorProfileSchema, generateProfile, getCreatorProfile, linkField, saveCreatorProfile, setListed, starterProfile } from "./profiles";
+import { saveStarterProfile, submitApplication, type Application } from "./applications";
 import { applicationEmailContent } from "./application-email";
 import { listBoardJobs } from "./search";
 import { reviewJob, submitDirectJob } from "./store";
@@ -170,4 +170,42 @@ test("dashboard history is private to its creator and keeps submitted job snapsh
   assert.equal(history[0].company, "Brand");
   assert.equal(applicationStatusLabel(history[0]), "Sent");
   assert.deepEqual(await listCreatorApplications(db, "another-history-owner"), []);
+});
+
+test("a starter profile from the apply page files the link by host and passes the profile rules", () => {
+  assert.equal(linkField("https://www.tiktok.com/@maya"), "tiktok");
+  assert.equal(linkField("https://vm.tiktok.com/abc"), "tiktok");
+  assert.equal(linkField("https://instagram.com/maya"), "instagram");
+  assert.equal(linkField("https://youtu.be/x"), "youtube");
+  assert.equal(linkField("https://maya.studio"), "portfolio");
+  const starter = starterProfile({ name: " Maya ", link: "tiktok.com/@maya", niches: "Skincare" });
+  assert.equal(starter.tiktok, "https://tiktok.com/@maya", "a link typed without https:// gets it");
+  assert.equal(starter.name, "Maya");
+  assert.match(starter.headline, /Skincare UGC creator/);
+  assert.equal(creatorProfileSchema.safeParse(starter).success, true);
+  assert.equal(creatorProfileSchema.safeParse(starterProfile({ name: "A", link: "", niches: "" })).success, false, "no link is refused");
+  assert.equal(creatorProfileSchema.safeParse(starterProfile({ name: "A", link: "x.co", niches: "" })).success, true, "a one-letter name still makes a valid bio");
+  assert.equal(starterProfile({ name: "A", link: "javascript:alert(1)", niches: "" }).portfolio, "javascript:alert(1)", "a scheme is kept, so the link rule rejects it");
+  assert.equal(creatorProfileSchema.safeParse(starterProfile({ name: "A", link: "javascript:alert(1)", niches: "" })).success, false);
+});
+
+test("a first-time applicant's profile is saved with the application, unlisted, and never overwrites one", async () => {
+  await job("starter-job");
+  const starter = starterProfile({ name: "Sam Starter", link: "instagram.com/sam", niches: "Fitness" });
+  const sent: string[] = [];
+  const send = async (application: Application) => { sent.push(application.profile_json); return "provider-starter"; };
+  assert.equal(await saveStarterProfile(db, user("starter"), input), false, "no profile in the body: nothing to save");
+  await assert.rejects(() => saveStarterProfile(db, user("starter"), { message: "short", consent: true, profile: starter }), /at least 20/);
+  assert.equal(await getCreatorProfile(db, "starter"), null, "a rejected message saves no profile");
+  await assert.rejects(() => saveStarterProfile(db, { id: "starter", emailVerified: false }, { ...input, profile: starter }), /Verify your email/);
+  await assert.rejects(() => saveStarterProfile(db, user("starter"), { ...input, profile: { ...starter, instagram: "" } }), /at least one/);
+  assert.equal(await saveStarterProfile(db, user("starter"), { ...input, profile: { ...starter, searchable: true } }), true);
+  const saved = await getCreatorProfile(db, "starter");
+  assert.equal(saved?.profile.instagram, "https://instagram.com/sam");
+  assert.equal(saved?.searchable, false, "it starts unlisted whatever the body says");
+  const application = await submitApplication(db, user("starter"), "starter-job", { ...input, profile: starter }, send);
+  assert.equal(application.status, "sent");
+  assert.equal(JSON.parse(sent[0]).name, "Sam Starter");
+  assert.equal(await saveStarterProfile(db, user("starter"), { ...input, profile: { ...starter, name: "Someone Else" } }), false);
+  assert.equal((await getCreatorProfile(db, "starter"))?.profile.name, "Sam Starter", "an existing profile is kept");
 });
