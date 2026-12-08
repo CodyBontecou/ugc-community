@@ -28,6 +28,9 @@ export const propertiesSchema = z.object({
   // 1-based rank in the feed across pages (feed rows only). Says nothing about the visitor.
   featured: z.boolean().optional(),
   position: z.number().int().min(1).max(200000).optional(),
+  // rail_impression / rail_click: which rail showed the card (the side rails or the narrow-screen strips). The card is a
+  // paid listing when it has a jobId (featured: true) and the "+ Advertise" card otherwise (featured: false).
+  rail: z.enum(["side", "strip"]).optional(),
   // creator_listed: which prompt the creator listed themselves from.
   prompt: z.enum(LISTING_PROMPTS).optional(),
 }).strict();
@@ -37,6 +40,7 @@ export const eventSchema = z.object({
   properties: propertiesSchema.default({}),
 }).strict().superRefine((event, ctx) => {
   if (event.name === "web_vital" && (!event.properties.metric || event.properties.value === undefined || !event.properties.sample || (event.properties.metric === "CLS" && event.properties.value > 100))) ctx.addIssue({ code: "custom", path: ["properties"], message: "A bounded metric, value and anonymous sample are required" });
+  if ((event.name === "rail_impression" || event.name === "rail_click") && (!event.properties.rail || event.properties.featured === undefined || event.properties.featured !== Boolean(event.properties.jobId))) ctx.addIssue({ code: "custom", path: ["properties", "rail"], message: "Rail events require a rail, and a jobId exactly when the card is featured" });
   if (event.name === "job_impression" && !event.properties.jobId) ctx.addIssue({ code: "custom", path: ["properties", "jobId"], message: "Listing impressions require a job ID" });
 });
 export const batchSchema = z.object({

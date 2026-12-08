@@ -95,3 +95,20 @@ test("revenue counts extra rail spots and add-ons, and a Boost once at its full 
   assert.equal(boosted.boost, true);
 });
 
+
+test("rail rows count each card's impressions, sessions and clicks per rail, with the Advertise card apart", async () => {
+  await job("paid");
+  await events(["rail_impression", "rail_click"], { rail: "side", featured: true, jobId: "paid" }, daysAgo(1));
+  await events(["rail_impression"], { rail: "side", featured: true, jobId: "paid" }, daysAgo(1));
+  await events(["rail_impression"], { rail: "strip", featured: true, jobId: "paid" }, daysAgo(2));
+  await events(["rail_impression", "rail_click"], { rail: "side", featured: false }, daysAgo(1));
+  const report = await featuredReport(db, { days: 7 }, now);
+  assert.deepEqual(report.rail, [
+    { rail: "side", jobId: "paid", company: "Co paid", impressions: 2, sessions: 2, clicks: 1 },
+    { rail: "side", jobId: null, company: null, impressions: 1, sessions: 1, clicks: 1 },
+    { rail: "strip", jobId: "paid", company: "Co paid", impressions: 1, sessions: 1, clicks: 0 },
+  ]);
+  // Rail events stay out of the feed numbers.
+  assert.equal(report.placement.length, 0);
+  assert.equal(report.featured.impressions + report.unfeatured.impressions, 0);
+});
