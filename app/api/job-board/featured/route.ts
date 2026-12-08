@@ -2,6 +2,7 @@ import { getServerSession } from "@/lib/auth/session";
 import { boardBindings } from "@/lib/job-board/access";
 import { clampSpots, createFeaturedCheckout, featuredQuote, featurableJob, FeatureUnavailable, FEATURED_DAYS, FEATURED_SPOTS, priceLabel, spotsLeft } from "@/lib/job-board/featured";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
+import { featuredLift } from "@/lib/job-board/featured-lift";
 import { BOOST_EXTRAS_CENTS, BOOST_SAVING_CENTS, boostPriceCents } from "@/lib/job-board/boost-terms";
 
 // Current price of a featured spot, and of each spot after it (`each`: one per spot left, so a buyer can price
@@ -9,9 +10,9 @@ import { BOOST_EXTRAS_CENTS, BOOST_SAVING_CENTS, boostPriceCents } from "@/lib/j
 export async function GET() {
   try {
     const { JOB_BOARD } = await boardBindings();
-    const quote = await featuredQuote(JOB_BOARD, FEATURED_SPOTS);
+    const [quote, lift] = await Promise.all([featuredQuote(JOB_BOARD, FEATURED_SPOTS), featuredLift(JOB_BOARD)]);
     const left = spotsLeft(quote.activeFeatured), cents = quote.each[0];
-    return Response.json({ cents, label: priceLabel(cents), each: quote.each.slice(0, left), days: FEATURED_DAYS, activeFeatured: quote.activeFeatured, spots: FEATURED_SPOTS, spotsLeft: left, boostExtrasCents: BOOST_EXTRAS_CENTS, boostSavingCents: BOOST_SAVING_CENTS, available: Boolean(process.env.STRIPE_SECRET_KEY) },
+    return Response.json({ cents, label: priceLabel(cents), each: quote.each.slice(0, left), days: FEATURED_DAYS, activeFeatured: quote.activeFeatured, spots: FEATURED_SPOTS, spotsLeft: left, boostExtrasCents: BOOST_EXTRAS_CENTS, boostSavingCents: BOOST_SAVING_CENTS, lift, available: Boolean(process.env.STRIPE_SECRET_KEY) },
       { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ error: "Price unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
 }

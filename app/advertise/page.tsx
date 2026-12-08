@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { FormPage } from "@/components/showcase/page-shell";
 import { boardBindings } from "@/lib/job-board/bindings";
 import { currentFeaturedPrice } from "@/lib/job-board/featured";
+import { featuredLift, LIFT_DAYS } from "@/lib/job-board/featured-lift";
 import { BOOST_EXTRAS_CENTS, BOOST_SAVING_CENTS } from "@/lib/job-board/boost-terms";
 import { FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS, FEATURED_SPOTS, FEATURED_STEP_CENTS, priceLabel, spotsLeft } from "@/lib/job-board/featured-terms";
 
@@ -15,7 +16,8 @@ export const metadata: Metadata = {
 
 /** Featured pricing (v3 "Advertise"): the demand ladder from lib/job-board/featured-terms.ts and the spots left. */
 export default async function AdvertisePage() {
-  const price = await boardBindings().then(b => currentFeaturedPrice(b.JOB_BOARD)).catch(() => null);
+  const db = await boardBindings().then(b => b.JOB_BOARD).catch(() => null);
+  const [price, lift] = db ? await Promise.all([currentFeaturedPrice(db).catch(() => null), featuredLift(db)]) : [null, null];
   const held = price?.activeFeatured ?? 0, left = spotsLeft(held);
   const ladder = Array.from({ length: 9 }, (_, i) => FEATURED_BASE_CENTS + i * FEATURED_STEP_CENTS).filter(c => c <= FEATURED_MAX_CENTS);
   const perks = [
@@ -31,6 +33,11 @@ export default async function AdvertisePage() {
         <p className="mb-4 inline-flex h-7 items-center gap-2 rounded-full border border-field-line bg-surface px-3 font-mono text-[13px] text-warm-gray-700"><span aria-hidden="true" className="size-2 rounded-full sunset-fill" />{held} of {FEATURED_SPOTS} spots taken</p>
         <h1 className="mx-auto max-w-[680px] text-[clamp(2.25rem,5.5vw,3.5rem)] leading-[1.04] tracking-[-0.045em]">Put your job <span className="gradient-text">in front of every creator</span></h1>
         <p className="mx-auto mt-4 max-w-[560px] text-base text-warm-gray-600 sm:text-lg">Posting stays free. Featuring a job pins it to the top and rotates it through the sidebar on every page for {FEATURED_DAYS} days.</p>
+        {/* Shown only once there's enough data to stand behind it (lib/job-board/featured-lift.ts). */}
+        {lift && <p data-featured-lift className="mx-auto mt-6 flex max-w-[560px] flex-col items-center gap-1 rounded-[14px] border border-field-line bg-surface px-5 py-4 sm:flex-row sm:gap-4 sm:text-left">
+          <span className="font-mono text-4xl font-semibold tracking-[-0.03em] tabular-nums">{lift.times}×</span>
+          <span className="text-[15px] text-warm-gray-700">the {lift.metric} of a standard listing, per day live. Featured listings on ugc.community, last {LIFT_DAYS} days.</span>
+        </p>}
       </div>
 
       <div className="mt-12 grid gap-5 md:grid-cols-[1.1fr_1fr]">

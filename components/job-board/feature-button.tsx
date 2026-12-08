@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS, FEATURED_STEP_CENTS, priceLabel } from "@/lib/job-board/featured-terms";
 import { BOOST_SAVING_CENTS, boostPriceCents } from "@/lib/job-board/boost-terms";
 import { UPGRADES } from "@/lib/job-board/upgrade-terms";
+import { LIFT_DAYS, type Lift } from "@/lib/job-board/featured-lift-terms";
 
 const STEPS = Math.round((FEATURED_MAX_CENTS - FEATURED_BASE_CENTS) / FEATURED_STEP_CENTS) + 1;
 
@@ -65,14 +66,16 @@ export function FeatureButton({ jobId, title, className = "", mode = "feature" }
   const add = mode === "add";
   const [state, setState] = useState<"idle" | "loading">("idle"), [error, setError] = useState("");
   const [cents, setCents] = useState<number | null>(null), [each, setEach] = useState<number[]>([]), [spots, setSpots] = useState(1);
+  const [lift, setLift] = useState<Lift>(null);
   // Boost is the default: it's the package we recommend. Adding spots to a live feature is always Featured alone.
   const [boostPicked, setBoost] = useState(true), boost = !add && boostPicked;
   useEffect(() => {
     let live = true;
     fetch("/api/job-board/featured", { cache: "no-store" }).then(response => response.ok ? response.json() : null)
-      .then((price: { cents?: number; each?: number[] } | null) => {
+      .then((price: { cents?: number; each?: number[]; lift?: Lift } | null) => {
         if (!live || typeof price?.cents !== "number") return;
         setCents(price.cents);
+        if (price.lift && typeof price.lift.times === "number") setLift(price.lift);
         if (Array.isArray(price.each)) setEach(price.each.filter(value => typeof value === "number"));
       }).catch(() => {});
     return () => { live = false; };
@@ -98,6 +101,7 @@ export function FeatureButton({ jobId, title, className = "", mode = "feature" }
       <h3 className="mb-1.5 text-lg font-semibold [overflow-wrap:anywhere]">Feature “{title}”</h3>
       <p className="mb-4 text-sm text-warm-gray-600">Top of the job feed for {FEATURED_DAYS} days, marked Featured, and listed first in the Monday jobs email.</p>
     </>)}
+    {!add && lift && <p data-featured-lift className="mb-4 rounded-[10px] bg-peach-100 px-3.5 py-2.5 text-[13px] text-warm-gray-700"><span className="font-mono font-semibold text-warm-gray-900">{lift.times}×</span> the {lift.metric} of a standard listing, per day live: Featured listings over the last {LIFT_DAYS} days.</p>}
     {!add && <PackagePicker boost={boost} total={total} onChange={setBoost} />}
     {cents !== null && <Ladder cents={cents} />}
     {(each.length > 1 || add) && <SpotPicker spots={count} max={max} onChange={next => setSpots(Math.max(1, Math.min(max, next)))} />}
