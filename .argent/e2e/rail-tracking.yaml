@@ -1,0 +1,56 @@
+# Rail tracking (PR #142): the side rails send rail_impression for a paid card, and clicking
+# that card opens its job page (the click is sent as rail_click).
+#
+# Prerequisites: see executionPrerequisite. Local stack only: `pnpm exec next dev -p 3137` with
+# local D1 holding the seed's featured listing qa-1 (Exelo, `pnpm db:seed:local`), and a desktop-width
+# Chromium window (side rails need 1024px+) that is focused, since impressions only count in a focused tab.
+# Side effects: writes analytics_events rows (page_view, job_search, rail_impression, rail_click, ...)
+# to local D1. Nothing remote.
+#
+# Not checked here: the rail_click body. It is sent with navigator.sendBeacon, whose body Chrome's
+# DevTools protocol does not expose, so await-network-request cannot read it. It was verified in
+# local D1 while recording (rail_click {jobId: qa-1, featured: true, rail: side}) and is covered by
+# lib/analytics/rail-impressions.test.ts.
+version: 2
+requires:
+  platform: chromium
+executionPrerequisite: "Chromium attached over CDP at a desktop width (side
+  rails show at 1024px+), showing http://localhost:3137/jobs from `pnpm exec
+  next dev -p 3137` on local D1 with the seed's featured listings (qa-1 Exelo
+  featured, `pnpm db:seed:local`). Analytics on: a non-opt-in region or consent
+  already allowed, no Do Not Track / GPC. Tab focused and visible."
+steps:
+  - await: { visible: { text: Browse paid UGC jobs } }
+  - tool: network-capture-start
+    args:
+      bundleId: argent.capture
+  - echo: On /jobs with rails. Filter to Guaranteed cash for a fresh page view; expect rail_impression events to be sent
+  - tap: { text: Guaranteed cash }
+  # Proves the filtered page view happened: its job_search event carries pay=cash.
+  - tool: await-network-request
+    args:
+      bundleId: argent.capture
+      url: /api/analytics/events
+      method: POST
+      requestBody:
+        contains: '"pay":"cash"'
+      timeoutMs: 15000
+  - await: { idle: true }
+  - tool: await-network-request
+    args:
+      bundleId: argent.capture
+      url: /api/analytics/events
+      method: POST
+      status: 2xx
+      requestBody:
+        matches: '"name":"rail_impression","path":"/jobs","properties":\{"rail":"side","featured":true,"jobId":"qa-1"\}'
+      timeoutMs: 15000
+  - echo: Rail impressions sent. Click the paid Exelo card in the left rail; expect the Exelo job page
+  # "Exelo" also appears in the feed, so scope the tap to the left rail ("Featured jobs").
+  - tap: { text: Exelo, within: { text: Featured jobs } }
+  - await: { visible: { text: Exelo is hiring creators. } }
+  - await: { idle: true }
+shutdown:
+  - tool: network-capture-stop
+    args:
+      bundleId: argent.capture
