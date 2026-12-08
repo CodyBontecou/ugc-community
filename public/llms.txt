@@ -38,6 +38,7 @@ Public access uses the website and its Markdown representations through normal H
 - [Where to find UGC creators: platforms for brands compared](https://ugc.community/tutorials/where-to-find-ugc-creators): How brands source and hire UGC creators via Billo, Insense, JoinBrands, Cohley, Collabstr, Upwork, Fiverr, a job board or DIY search, by cost model and rights.
 - [UGC job brief template](https://ugc.community/tutorials/ugc-job-brief-template): Copyable brief for brands, submission process, and required terms.
 - [Is JoinBrands legit? A creator's review](https://ugc.community/tutorials/is-joinbrands-legit): JoinBrands escrow and wallet pay, the 20% creator fee, base rates, PayPal-only payouts, risks and alternatives, each linked to its help center.
+- [Is Billo legit? A creator's review](https://ugc.community/tutorials/is-billo-legit): Billo's per-task pay by tier, weekly Stripe payouts in the US, Canada and UK, Premium criteria, risks and alternatives, each linked to its help center.
 - [Is UGC legit? Spot UGC job scams](https://ugc.community/tutorials/ugc-job-scams): Red flags, a brand verification checklist, and where to report scams.
 
 Each guide has a linked Markdown copy at its URL plus /content.md. These guides are published by ugc.community; hypothetical examples are not live jobs or measured earnings. Use the jobs feed or public API for current opportunities.
