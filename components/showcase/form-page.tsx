@@ -16,6 +16,7 @@ export function PageHeader({ wide = false }: { wide?: boolean }) {
     <Logo />
     <nav aria-label="Main" className="flex items-center gap-1 text-[13px] text-warm-gray-600 sm:gap-3">
       <a href="/jobs" className="hidden min-h-11 items-center px-1.5 hover:text-warm-gray-900 sm:inline-flex">Browse jobs</a>
+      <a href="/ugc-creators" className="hidden min-h-11 items-center px-1.5 hover:text-warm-gray-900 sm:inline-flex">Creators</a>
       <a href="/advertise" className="hidden min-h-11 items-center px-1.5 hover:text-warm-gray-900 sm:inline-flex">Advertise</a>
       <HeaderAccount />
     </nav>

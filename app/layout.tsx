@@ -6,6 +6,7 @@ import AIReferralTracker from "@/components/analytics/ai-referral-tracker";
 import { EmailSignupScript } from "@/components/email/email-signup-script";
 import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "@/lib/analytics/cloudflare";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { HOME_VIEW_SCRIPT } from "@/lib/home-view";
 import { EXPERIMENT_SCRIPT } from "@/lib/experiments/design";
 import { I18nProvider } from "@/lib/i18n/provider";
 import "./globals.css";
@@ -96,6 +97,8 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: EXPERIMENT_SCRIPT }} />
+        {/* The homepage's Jobs / Creators choice, before first paint (lib/home-view.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: HOME_VIEW_SCRIPT }} />
         {/* The feed's pay slider label, for pages reached by client navigation (lib/job-board/pay-range-script.ts). */}
         <script dangerouslySetInnerHTML={{ __html: PAY_RANGE_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{if(localStorage.getItem("ugc.analytics.consent")!==null||navigator.doNotTrack==="1"||navigator.globalPrivacyControl)document.documentElement.dataset.analyticsPreference="set"}catch(e){document.documentElement.dataset.analyticsPreference="set"}})()` }} />

@@ -3,6 +3,7 @@ import type { D1Database } from "@/cloudflare-env";
 import { safeLink } from "./model";
 import { RATE_VISIBILITY, ratesInputSchema, ratesSchema } from "./rates";
 import { ApplicationError } from "./applications";
+import { PUBLIC_CREATOR } from "./public-creator-sql";
 const short = (max: number) => z.string().trim().max(max);
 const link = short(2000).refine(value => !value || Boolean(safeLink(value)), "Use a full HTTP or HTTPS link");
 export const creatorProfileSchema = z.object({
@@ -71,7 +72,7 @@ export async function setListed(db: D1Database, userId: string, listed: boolean)
 
 /** A profile that is public in search: opted in, with an active account. Suspended or deleted accounts never show. */
 /** Creators who opted in to the public directory, with an active account. Shared by every public listing of creators. */
-export const PUBLIC_CREATOR = `FROM board_creator_profiles p JOIN users u ON u.id=p.user_id WHERE p.searchable=1 AND p.public_slug IS NOT NULL AND u.status='active'`;
+export { PUBLIC_CREATOR };
 
 export async function publicCreator(db: D1Database, slug: string) {
   if (!/^[a-z0-9-]{1,60}$/.test(slug)) return null;
