@@ -171,8 +171,9 @@ function CreatorsTable({ data }: { data: Creators | null }) {
   const join = <a href="/apply-profile" className="font-medium text-warm-gray-900 underline underline-offset-4">Create your free profile</a>;
   if (!data) return <p role="alert" className={note}>Creators are temporarily unavailable. <a href="/ugc-creators" className="font-medium text-warm-gray-900 underline underline-offset-4">Open the creator directory</a>.</p>;
   if (!data.total) return <p className={note}>No creators are listed yet. Are you a creator? {join}.</p>;
-  // Its own columns: the jobs table's pay and videos become one Socials column.
-  const cols = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 @2xl:grid-cols-[36px_minmax(0,1.5fr)_minmax(0,1fr)_auto] @2xl:gap-4";
+  // Its own columns: the jobs table's pay and videos become one Socials column, fixed at three logos' width (3 × 28px
+  // + 2 × 6px) so the columns line up whether a creator links one platform or three.
+  const cols = "grid grid-cols-[28px_minmax(0,1fr)_96px] items-center gap-3 @2xl:grid-cols-[36px_minmax(0,1.5fr)_minmax(0,1fr)_96px] @2xl:gap-4";
   return <>
     <div aria-hidden="true" className={`${cols} mx-4 border-b border-field-line pb-3 text-[13px] font-medium sm:mx-6`}>
       <span className="text-center">#</span><span>Creator</span><span className="hidden @2xl:block">Niche</span><span className="text-right">Socials</span>
@@ -194,7 +195,7 @@ function CreatorsTable({ data }: { data: Creators | null }) {
             </span>
           </span>
           <span className="hidden min-w-0 flex-col @2xl:flex"><span className="truncate text-[14px] capitalize">{niche || "—"}</span>{profile.location && <span className="truncate text-[12px] text-warm-gray-600">{profile.location}</span>}</span>
-          <CreatorSocials profile={profile} className="justify-end" />
+          <CreatorSocials profile={profile} className="justify-end text-right" />
         </li>;
       })}
     </ol>
