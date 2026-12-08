@@ -1,0 +1,57 @@
+# Creator profile views: each public creator page sends creator_profile_view with the creator's
+# public slug and which page (profile / kit / availability), on full loads and in-app navigation.
+#
+# Prerequisites: see executionPrerequisite. Local stack only: `pnpm exec next dev -p 3137` with
+# local D1 seeded by `pnpm db:seed:local` (Maya Lopez, slug maya-lopez-seed01, with shared
+# availability) and migration 0035 applied (`yes | pnpm exec wrangler d1 migrations apply JOB_BOARD --local`).
+# Side effects: writes analytics_events rows (page_view, creator_profile_view, ...) to local D1. Nothing remote.
+#
+# Not checked here: the own-profile exception (no event when Maya views her own page). That needs a
+# signed-in session as Maya; the marker is server-rendered (components/analytics/own-profile-marker.tsx)
+# and the event shape is covered by lib/analytics/creator-views.test.ts.
+version: 2
+requires:
+  platform: chromium
+executionPrerequisite: Chromium attached over CDP at a desktop width, showing
+  http://localhost:3137/ugc-creators/maya-lopez-seed01 from `pnpm exec next dev
+  -p 3137` on local D1 seeded with `pnpm db:seed:local` (Maya Lopez listed with
+  shared availability) and migration 0035 applied. Analytics on (non-opt-in
+  region or consent allowed, no Do Not Track / GPC). Not signed in as Maya (her
+  own visits are not counted).
+steps:
+  - await: { visible: { text: Work with Maya } }
+  - tool: network-capture-start
+    args:
+      bundleId: argent.capture
+  - echo: On Maya Lopez's profile. Open See calendar; expect the availability page
+      and a creator_profile_view (creatorPage availability) for maya-lopez-seed01
+  - tap: { text: See calendar }
+  - await: { visible: { text: Maya Lopez’s profile }, timeout: 15000 }
+  - await: { idle: true }
+  - tool: await-network-request
+    args:
+      bundleId: argent.capture
+      url: /api/analytics/events
+      method: POST
+      status: 2xx
+      requestBody:
+        matches: '"name":"creator_profile_view","path":"/ugc-creators/:slug/availability","properties":\{"creator":"maya-lopez-seed01","creatorPage":"availability"\}'
+      timeoutMs: 20000
+  - echo: Availability view sent. Follow the back link to Maya's profile; expect a
+      creator_profile_view (creatorPage profile)
+  - tap: { text: Maya Lopez’s profile }
+  - await: { visible: { text: Work with Maya }, timeout: 15000 }
+  - await: { idle: true }
+  - tool: await-network-request
+    args:
+      bundleId: argent.capture
+      url: /api/analytics/events
+      method: POST
+      status: 2xx
+      requestBody:
+        matches: '"name":"creator_profile_view","path":"/ugc-creators/:slug","properties":\{"creator":"maya-lopez-seed01","creatorPage":"profile"\}'
+      timeoutMs: 20000
+shutdown:
+  - tool: network-capture-stop
+    args:
+      bundleId: argent.capture

@@ -1,4 +1,4 @@
-import { analyticsPath, type EventProperties } from "./browser";
+import { analyticsPath, creatorProfilePage, type EventProperties } from "./browser";
 import { observeListingImpressions, rowPlacement } from "./impressions";
 import { track, flush } from "./client";
 import { observeRailImpressions, railLink, type RailSighting } from "./rail-impressions";
@@ -14,6 +14,10 @@ export function observePage(pathname: string, query: string) {
   if (!analyticsPath(pathname)) return () => {};
   void import("./vitals").then(({ observeVitals }) => observeVitals());
     track("page_view");
+    // A public creator profile counts as a view of that creator, unless the creator is looking at their own page
+    // (the page marks that with data-analytics-own-profile).
+    const creator = creatorProfilePage(pathname);
+    if (creator && !document.querySelector("[data-analytics-own-profile]")) track("creator_profile_view", { creator: creator.slug, creatorPage: creator.page });
     if (["/", "/jobs"].includes(pathname)) {
       const search = new URLSearchParams(query);
       if (["q", "pay", "page"].some(key => search.has(key))) {

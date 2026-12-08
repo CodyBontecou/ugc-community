@@ -16,6 +16,7 @@ import { jsonLd } from "@/lib/seo/job-posting";
 import { getServerSession } from "@/lib/auth/session";
 import { creatorTakesInvites, invitableListings } from "@/lib/job-board/invites";
 import { InviteToApply } from "@/components/community/invite-to-apply";
+import { OwnProfileMarker } from "@/components/analytics/own-profile-marker";
 
 // Only creators who opted in to search are here; anyone else (or anyone who opted out) gets a 404.
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function CreatorPage({ params }: { params: Promise<{ slug: 
   const session = await getServerSession().catch(() => null);
   const listings = session && await creatorTakesInvites(db, creator.userId) ? await invitableListings(db, session.user.id, creator.userId) : [];
   return <RailPage><main className="pt-2">
+    <OwnProfileMarker creatorUserId={creator.userId} viewerId={session?.user.id ?? null} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(creatorProfileData(creator.profile, creator.slug, creator.updatedAt)) }} />
     <a href="/ugc-creators" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />All UGC creators</a>
     <CreatorProfilePage brand={brand} calendar={calendar} profile={creator.profile} community={community} space={space} reportTarget={{ source: "public", id: creator.slug }} contact={<>
