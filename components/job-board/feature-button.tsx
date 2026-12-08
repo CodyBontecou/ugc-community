@@ -2,6 +2,8 @@
 import { AlertCircle, LoaderCircle, Minus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS, FEATURED_STEP_CENTS, priceLabel } from "@/lib/job-board/featured-terms";
+import { BOOST_SAVING_CENTS, boostPriceCents } from "@/lib/job-board/boost-terms";
+import { UPGRADES } from "@/lib/job-board/upgrade-terms";
 
 const STEPS = Math.round((FEATURED_MAX_CENTS - FEATURED_BASE_CENTS) / FEATURED_STEP_CENTS) + 1;
 
@@ -32,12 +34,39 @@ function SpotPicker({ spots, max, onChange }: { spots: number; max: number; onCh
   </div>;
 }
 
+/** Boost (recommended) or Featured alone. Native radios, so arrow keys and screen readers work as usual. */
+function PackagePicker({ boost, total, onChange }: { boost: boolean; total: number | null; onChange: (boost: boolean) => void }) {
+  const options = [
+    { value: true, name: "Boost", badge: "Best value", cents: total === null ? null : boostPriceCents(total),
+      note: `Featured for ${FEATURED_DAYS} days, plus a highlighted row and a bump back to the top every ${UPGRADES.bump.everyDays} days for ${UPGRADES.bump.days} days. ${priceLabel(BOOST_SAVING_CENTS)} less than the add-ons on their own.` },
+    { value: false, name: "Featured", badge: "", cents: total,
+      note: `Top of the feed for ${FEATURED_DAYS} days and first in the Monday jobs email.` },
+  ];
+  return <fieldset className="mb-4">
+    <legend className="sr-only">Choose a package</legend>
+    <div className="flex flex-col gap-2">
+      {options.map(option => <label key={option.name} className={`flex cursor-pointer gap-3 rounded-[10px] border p-3.5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${boost === option.value ? "border-ink bg-surface" : "border-field-line bg-surface hover:bg-peach-100"}`}>
+        <input type="radio" name="feature-package" className="mt-1 size-4 shrink-0 accent-ink" checked={boost === option.value} onChange={() => onChange(option.value)} />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="flex items-center gap-2 text-[15px] font-semibold text-warm-gray-900">{option.name}{option.badge && <span className="inline-flex h-5 items-center rounded-full bg-[#FFF4E0] px-2 text-[11px] font-medium text-[#8A4B00] dark:bg-[#2E2410] dark:text-[#FCD34D]">{option.badge}</span>}</span>
+            {option.cents !== null && <span className="font-mono text-sm text-warm-gray-900">{priceLabel(option.cents)}</span>}
+          </span>
+          <span className="mt-0.5 block text-[13px] text-warm-gray-600">{option.note}</span>
+        </span>
+      </label>)}
+    </div>
+  </fieldset>;
+}
+
 // Sends the owner to Stripe Checkout for the featured-listing upgrade. The
 // price is dynamic, so it is read live; checkout charges the server's price.
 export function FeatureButton({ jobId, title, className = "", mode = "feature" }: { jobId: string; title?: string; className?: string; mode?: "feature" | "add" }) {
   const add = mode === "add";
   const [state, setState] = useState<"idle" | "loading">("idle"), [error, setError] = useState("");
   const [cents, setCents] = useState<number | null>(null), [each, setEach] = useState<number[]>([]), [spots, setSpots] = useState(1);
+  // Boost is the default: it's the package we recommend. Adding spots to a live feature is always Featured alone.
+  const [boostPicked, setBoost] = useState(true), boost = !add && boostPicked;
   useEffect(() => {
     let live = true;
     fetch("/api/job-board/featured", { cache: "no-store" }).then(response => response.ok ? response.json() : null)
@@ -51,10 +80,11 @@ export function FeatureButton({ jobId, title, className = "", mode = "feature" }
   const max = Math.max(1, each.length), count = Math.min(spots, max);
   // Each extra spot costs its own step on the ladder; the server charges the same sum.
   const total = each.length ? each.slice(0, count).reduce((sum, value) => sum + value, 0) : cents;
+  const charge = total === null ? null : boost ? boostPriceCents(total) : total;
   async function start() {
     setState("loading"); setError("");
     try {
-      const response = await fetch("/api/job-board/featured", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, spots: count, mode }) });
+      const response = await fetch("/api/job-board/featured", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, spots: count, mode, boost }) });
       const result = await response.json().catch(() => ({})) as { url?: string; error?: string };
       if (!response.ok || !result.url) throw new Error(result.error || "Could not start checkout. Please try again.");
       window.location.assign(result.url);
@@ -68,13 +98,14 @@ export function FeatureButton({ jobId, title, className = "", mode = "feature" }
       <h3 className="mb-1.5 text-lg font-semibold [overflow-wrap:anywhere]">Feature “{title}”</h3>
       <p className="mb-4 text-sm text-warm-gray-600">Top of the job feed for {FEATURED_DAYS} days, marked Featured, and listed first in the Monday jobs email.</p>
     </>)}
+    {!add && <PackagePicker boost={boost} total={total} onChange={setBoost} />}
     {cents !== null && <Ladder cents={cents} />}
     {(each.length > 1 || add) && <SpotPicker spots={count} max={max} onChange={next => setSpots(Math.max(1, Math.min(max, next)))} />}
     <button type="button" onClick={start} aria-disabled={state === "loading"} disabled={state === "loading"}
       className={`primary-action inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold ${state === "loading" ? "cursor-progress opacity-85" : ""}`}>
-      {state === "loading" ? <><LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" />Opening checkout…</> : <>{add ? `Add ${count} ${count === 1 ? "spot" : "spots"}` : `Check out${count > 1 ? ` ${count} spots` : ""}`}{total !== null && <> · <span className="font-mono">{priceLabel(total)}</span></>}</>}
+      {state === "loading" ? <><LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" />Opening checkout…</> : <>{add ? `Add ${count} ${count === 1 ? "spot" : "spots"}` : `${boost ? "Check out Boost" : "Check out"}${count > 1 ? ` · ${count} spots` : ""}`}{charge !== null && <> · <span className="font-mono">{priceLabel(charge)}</span></>}</>}
     </button>
     {error ? <p role="alert" className="mt-2.5 flex items-center gap-1.5 text-[13px] text-[#C4262F] dark:text-[#FF8A8F]"><AlertCircle size={14} aria-hidden="true" className="shrink-0" />{error}</p>
-      : <p className="mt-2.5 text-xs text-warm-gray-600">Price rises as featured spots fill up. Today’s price is locked when you check out.</p>}
+      : <p className="mt-2.5 text-xs text-warm-gray-600">The featured price rises as spots fill up. Today’s price is locked when you check out. Not approved? You’re refunded in full.</p>}
   </div>;
 }
