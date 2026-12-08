@@ -13,12 +13,13 @@
 // - brand@example.test owns Exelo's listings in every status: published + Featured, pending review, needs changes
 //   (with questions), rejected, closed. Its published listings have two weeks of views for the posting report.
 // - 18 jobs across platforms, niches and pay types, tagged with the app's own inferTags, with company slugs.
-// - Images (scripts/seed-media.ts): company logos on most listings (Brewhaus and Petly keep the initials fallback),
-//   profile photos and headers with accents (Anastasia has a header only, Priya a photo only), portfolio thumbnails.
+// - Images (scripts/seed-media.ts, Unsplash photos via picsum.photos ids): company logos on most listings (Brewhaus and
+//   Petly keep the initials fallback), profile photos and headers with accents (Anastasia has a header only, Priya a
+//   photo only), portfolio thumbnails.
 // Dates are relative to today, so Featured, highlight and closing dates stay current.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { logo, photo, header, thumbnail, type SeedImage } from "./seed-media";
+import { logo, photo, header, thumbnail, writeCredits, type SeedImage } from "./seed-media";
 import { creatorProfileSchema } from "../lib/job-board/profiles";
 import { availabilitySchema, type Availability } from "../lib/job-board/availability";
 import { cleanSpace } from "../lib/job-board/profile-space";
@@ -107,12 +108,12 @@ const profiles: { user: string; searchable: boolean; slug: string; profile: Reco
     name: "Leo Martins", headline: "Suspended account: must never be listed", location: "", niches: "fitness",
     availability: "", bio: "If you can read this on a public page, the suspended-account filter is broken.", instagram: "https://instagram.com/example5", tiktok: "", youtube: "", portfolio: "" } },
 ];
-// Brand kits: illustrated photos (not real people) and headers. Jordan and Leo show the defaults for the parts they skip.
+// Brand kits. Jordan and Leo show the defaults for the parts they skip. Numbers are picsum.photos ids.
 const brands: Record<string, { photo?: Promise<SeedImage>; header?: Promise<SeedImage>; accent?: string }> = {
-  "seed-maya": { photo: photo("maya", ["#F6D9CF", "#E9B8A8"], "#C98B6B", "#3B2418", "#B42A57"), header: header("maya", ["#F7D6CC", "#E39A8B", "#B42A57"]), accent: "rose" },
-  "seed-jordan": { photo: photo("jordan", ["#CFDBF6", "#9DB2FF"], "#E3B58F", "#1A1A1A", "#2F4FC4"), header: header("jordan", ["#1B2A5C", "#2F4FC4", "#0E1A3D"]), accent: "blue" },
-  "seed-priya": { photo: photo("priya", ["#F3E3C2", "#FFC65C"], "#A86F4C", "#1E1310", "#7A4B0A"), accent: "amber" },
-  "seed-anastasia": { header: header("anastasia", ["#CDEFE6", "#6EE7B7", "#1F6B4F"]), accent: "green" },
+  "seed-maya": { photo: photo("maya", 823), header: header("maya", 365), accent: "rose" },
+  "seed-jordan": { photo: photo("jordan", 669), header: header("jordan", 532), accent: "blue" },
+  "seed-priya": { photo: photo("priya", 832), accent: "amber" },
+  "seed-anastasia": { header: header("anastasia", 1015), accent: "green" },
 };
 for (const { user, searchable, slug, profile } of profiles) {
   const clean = creatorProfileSchema.parse(profile);
@@ -125,20 +126,20 @@ for (const { user, searchable, slug, profile } of profiles) {
 }
 
 // ---- Portfolio links with thumbnails ---------------------------------------------------------------------------------
-const portfolio: { user: string; platform: string; title: string; formats: string[]; madeFor?: string; backdrop: [string, string]; product: string }[] = [
-  { user: "seed-maya", platform: "tiktok", title: "Night routine with Glowly serum", formats: ["GRWM", "Voiceover"], madeFor: "Glowly", backdrop: ["#F7E1DA", "#E9B8A8"], product: "#B42A57" },
-  { user: "seed-maya", platform: "instagram", title: "Honest first impressions", formats: ["Testimonial", "Hook"], backdrop: ["#FBEFE6", "#F2C9B4"], product: "#C98B6B" },
-  { user: "seed-maya", platform: "tiktok", title: "Habit app morning routine", formats: ["Demo / how-to"], madeFor: "Exelo", backdrop: ["#E5ECFF", "#B9C8FF"], product: "#2F4FC4" },
-  { user: "seed-maya", platform: "youtube", title: "Tea ritual, slow and cozy", formats: ["Voiceover", "Raw footage"], backdrop: ["#EAF4EC", "#B9DCC2"], product: "#1F6B4F" },
-  { user: "seed-jordan", platform: "youtube", title: "Desk setup tour 2026", formats: ["Demo / how-to", "Voiceover"], madeFor: "Lumo", backdrop: ["#1B2234", "#0B0F1A"], product: "#9DB2FF" },
-  { user: "seed-jordan", platform: "tiktok", title: "Unboxing the new controller", formats: ["Unboxing", "Hook"], backdrop: ["#2A2238", "#120E1A"], product: "#C4A8FF" },
-  { user: "seed-jordan", platform: "tiktok", title: "App walkthrough in 30 seconds", formats: ["Demo / how-to"], backdrop: ["#E8F7FA", "#A7DCE6"], product: "#0E6371" },
-  { user: "seed-anastasia", platform: "instagram", title: "Carry-on packing guide", formats: ["Demo / how-to", "Voiceover"], madeFor: "Nomad Bags", backdrop: ["#E6F5EF", "#9ED9C0"], product: "#1F6B4F" },
-  { user: "seed-anastasia", platform: "instagram", title: "Winter try-on haul", formats: ["Before/after", "Skit"], backdrop: ["#F4ECE4", "#D9C2AE"], product: "#A83B2D" },
+const portfolio: { user: string; platform: string; title: string; formats: string[]; madeFor?: string; picsum: number }[] = [
+  { user: "seed-maya", platform: "tiktok", title: "Night routine with Glowly serum", formats: ["GRWM", "Voiceover"], madeFor: "Glowly", picsum: 691 },
+  { user: "seed-maya", platform: "instagram", title: "Honest first impressions", formats: ["Testimonial", "Hook"], picsum: 64 },
+  { user: "seed-maya", platform: "tiktok", title: "Habit app morning routine", formats: ["Demo / how-to"], madeFor: "Exelo", picsum: 504 },
+  { user: "seed-maya", platform: "youtube", title: "Tea ritual, slow and cozy", formats: ["Voiceover", "Raw footage"], picsum: 225 },
+  { user: "seed-jordan", platform: "youtube", title: "Desk setup tour 2026", formats: ["Demo / how-to", "Voiceover"], madeFor: "Lumo", picsum: 180 },
+  { user: "seed-jordan", platform: "tiktok", title: "Unboxing the new controller", formats: ["Unboxing", "Hook"], picsum: 96 },
+  { user: "seed-jordan", platform: "tiktok", title: "App walkthrough in 30 seconds", formats: ["Demo / how-to"], picsum: 373 },
+  { user: "seed-anastasia", platform: "instagram", title: "Carry-on packing guide", formats: ["Demo / how-to", "Voiceover"], madeFor: "Nomad Bags", picsum: 7 },
+  { user: "seed-anastasia", platform: "instagram", title: "Winter try-on haul", formats: ["Before/after", "Skit"], picsum: 325 },
 ];
 for (const [i, item] of portfolio.entries()) {
   const id = `seed-pf-${i + 1}`;
-  const media = await keep(thumbnail(id, item.title.length > 24 ? `${item.title.slice(0, 22)}…` : item.title, item.backdrop, item.product, item.platform !== "youtube"));
+  const media = await keep(thumbnail(id, item.picsum, item.platform !== "youtube"));
   const position = portfolio.slice(0, i).filter(other => other.user === item.user).length;
   const url = item.platform === "youtube" ? `https://www.youtube.com/watch?v=seed${i + 1}` : item.platform === "tiktok" ? `https://www.tiktok.com/@example/video/70000000000000000${i + 1}` : `https://www.instagram.com/reel/seed${i + 1}/`;
   sql.push(insert("creator_portfolio_items", {
@@ -199,14 +200,13 @@ const jobs: Job[] = [
 ];
 const slug = (company: string) => company.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 // Logos, as the brand would upload them. Brewhaus and Petly have none, so the initials fallback stays covered.
-const logoColors: Record<string, [string, string?]> = {
-  Exelo: ["#2F4FC4"], Glowly: ["#F2C9B4", "#7A2E1E"], FitPal: ["#1F6B4F"], "Nomad Bags": ["#3D3027"], Lumo: ["#FFC65C", "#2B2116"],
-  Snacko: ["#D9452B"], "Velvet Studio": ["#6B3FB8"], "Kindred Tea": ["#E6F0E2", "#1F6B4F"], StackPay: ["#0E6371"], "Pixel Forge": ["#141414", "#9DB2FF"],
-  "The Extraordinarily Long Brand Name Company International": ["#B42A57"],
+const logoPhotos: Record<string, number> = {
+  Exelo: 952, Glowly: 360, FitPal: 1077, "Nomad Bags": 655, Lumo: 1079, Snacko: 1080, "Velvet Studio": 758, "Kindred Tea": 785,
+  StackPay: 948, "Pixel Forge": 1078, "The Extraordinarily Long Brand Name Company International": 939,
 };
 const logos: Record<string, string> = {};
-for (const [company, [color, ink]] of Object.entries(logoColors)) {
-  logos[company] = await keep(logo(company, color, ink));
+for (const [company, id] of Object.entries(logoPhotos)) {
+  logos[company] = await keep(logo(company, id));
   sql.push(insert("board_company_logos", { file: logos[company], user_id: company === "Exelo" ? "seed-brand" : "seed-logos", size: images.at(-1)!.bytes.length, created_at: now.getTime() - 30 * DAY }));
 }
 for (const job of jobs) {
@@ -288,6 +288,7 @@ await Promise.all(Array.from({ length: STAGING ? 6 : 1 }, async () => {
       "--cache-control", "public, max-age=600", ...target.flags]);
   }
 }));
+writeCredits(images);
 console.log(`Uploaded in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
 const file = ".wrangler/seed-local.sql";
 writeFileSync(file, sql.join("\n") + "\n");
