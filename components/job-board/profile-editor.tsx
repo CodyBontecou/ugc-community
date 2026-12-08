@@ -6,6 +6,7 @@ import { track } from "@/lib/analytics/client";
 import { creatorProfileSchema, generateProfile, type CreatorProfile } from "@/lib/job-board/profiles";
 import { BRAND_KIT_EVENT, accentVars, type PublicBrand } from "@/lib/job-board/profile-brand-shared";
 import { CreatorAvatar, CreatorCover } from "./creator-identity";
+import { ShowcaseSteps } from "./showcase-steps";
 
 type Key = keyof CreatorProfile | "links" | "consent";
 const LABEL: Partial<Record<Key, string>> = { name: "Name", headline: "Headline", bio: "About you", links: "work links", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", portfolio: "Portfolio", consent: "sharing consent" };
@@ -58,7 +59,7 @@ function PreviewCard({ profile, brand, shadow = false }: { profile: CreatorProfi
 export type CalendarCard = { strip: ("open" | "limited" | "booked" | "away" | "past" | null)[]; next: string | null; summary: string } | null;
 const STRIP: Record<string, string> = { open: "bg-warm-gray-500", limited: "bg-[#FFE1B0]", booked: "bg-[#3A302B] dark:bg-[#E5E5E5]", away: "bg-[#EAE1DB] dark:bg-[#333333]", past: "bg-transparent", none: "bg-warm-gray-100 dark:bg-[#262626]" };
 
-export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialPublicSlug, returnTo, calendar, initialBrand = null }: {
+export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialPublicSlug, returnTo, calendar, initialBrand = null, videos = 0 }: {
   initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialPublicSlug?: string | null;
   /** The application to go back to after saving, when the creator came here from one. */
   returnTo?: string;
@@ -66,6 +67,8 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
   calendar?: CalendarCard;
   /** Their saved brand kit; the kit editor below the form updates it live (BRAND_KIT_EVENT). */
   initialBrand?: PublicBrand | null;
+  /** How many portfolio videos they have (brands see them on the profile); drives the "Get picked by brands" steps. */
+  videos?: number;
 }) {
   const [profile, setProfile] = useState(initial);
   const [brand, setBrand] = useState(initialBrand);
@@ -139,6 +142,7 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
             <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full ${savedSearchable ? "bg-[#E0457B]" : "bg-warm-gray-300"}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white ${savedSearchable ? "right-0.5" : "left-0.5"}`} /></span>
           </div>
         </div>
+        <div className="mb-6"><ShowcaseSteps hasPhoto={Boolean(brand?.photo)} videos={videos} /></div>
         <div className="flex flex-wrap gap-2">
           {returnTo ? <a href={returnTo} className={primary}>Back to your application</a> : <Link href="/jobs" className={primary}>Browse jobs</Link>}
           <button type="button" className={secondary} onClick={() => setState("editing")}>Keep editing</button>
@@ -227,6 +231,8 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
     </form>
 
     <aside aria-label="Live preview" className="w-full min-w-0 flex-[1_1_320px] md:max-w-[380px] lg:sticky lg:top-24">
+      {/* Above the preview: the aside is sticky and can be taller than the window, so anything below it may be out of reach. */}
+      {shareId && <div className="mb-4"><ShowcaseSteps hasPhoto={Boolean(brand?.photo)} videos={videos} compact /></div>}
       <p className="mb-2.5 font-mono text-xs text-warm-gray-600">Live preview · what brands see</p>
       <PreviewCard profile={profile} brand={brand} />
       {shareId && <p className="mt-3 text-[13px]"><a href={`/creator-profile/${shareId}`} className="text-warm-gray-700 underline underline-offset-4">Open your saved profile</a>{savedSearchable && publicSlug && <> · <a href={`/ugc-creators/${publicSlug}`} className="text-warm-gray-700 underline underline-offset-4">directory page</a></>}</p>}
