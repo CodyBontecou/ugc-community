@@ -35,12 +35,12 @@ export function ListMePrompt({ prompt, className = "" }: { prompt: Prompt; class
   return <section aria-labelledby={`list-me-${prompt}`} className={`relative rounded-[12px] border border-field-line bg-warm-white p-5 text-left ${className}`}>
     {state === "listed" ? <div role="status">
       <h2 id={`list-me-${prompt}`} className="flex items-center gap-2 text-[16px] font-semibold tracking-[-0.01em]"><Check size={16} aria-hidden="true" className="text-[#0F6B33] dark:text-[#8FE0B5]" />You’re listed in the creator directory</h2>
-      <p className="mt-1 text-sm text-warm-gray-600">Brands can find you now. You can turn it off any time on your profile.</p>
+      <p className="mt-1 text-sm text-warm-gray-600">Brands can find you now and invite you to their jobs, at most 3 invites a week. You can turn either off any time on your profile.</p>
       {slug && <a href={`/ugc-creators/${slug}`} className={`${button} mt-3`}>View your public page</a>}
     </div> : <>
       <button type="button" onClick={dismiss} className="absolute right-2.5 top-2.5 inline-flex size-9 items-center justify-center rounded-full text-warm-gray-500 hover:bg-peach-100" aria-label="Not now"><X size={16} /></button>
       <h2 id={`list-me-${prompt}`} className="pr-10 text-[16px] font-semibold tracking-[-0.01em]">Let brands find you</h2>
-      <p className="mt-1 text-sm text-warm-gray-600">Right now only brands you apply to see your profile. List it in the UGC creator directory and brands looking for creators can find you. Search engines like Google can show it too. Your email stays private.</p>
+      <p className="mt-1 text-sm text-warm-gray-600">Right now only brands you apply to see your profile. List it in the UGC creator directory and brands looking for creators can find you and invite you to apply to their jobs. Search engines like Google can show it too. Your email stays private.</p>
       {state === "failed" && <p role="alert" className="mt-2 text-sm text-error">We couldn’t list your profile. Please try again.</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={list} disabled={state === "saving"} className={button}>{state === "saving" ? "Listing…" : "List my profile"}</button>
