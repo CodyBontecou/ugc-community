@@ -46,7 +46,8 @@ export async function saveCreatorProfile(db: D1Database, userId: string, input: 
     const previous = await getCreatorProfile(db, userId);
     if (previous?.profile.rates) { profile.rates = previous.profile.rates; profile.ratesVisibility = previous.profile.ratesVisibility; }
   }
-  await db.prepare(`INSERT INTO board_creator_profiles (user_id, share_id, profile_json, updated_at) VALUES (?, ?, ?, ?)
+  // created_at is set by the first save only (the showcase nudge counts from it).
+  await db.prepare(`INSERT INTO board_creator_profiles (user_id, share_id, profile_json, updated_at, created_at) VALUES (?1, ?2, ?3, ?4, ?4)
     ON CONFLICT(user_id) DO UPDATE SET profile_json=excluded.profile_json, updated_at=excluded.updated_at`)
     .bind(userId, crypto.randomUUID(), JSON.stringify(profile), now).run();
   if (searchable !== undefined) {

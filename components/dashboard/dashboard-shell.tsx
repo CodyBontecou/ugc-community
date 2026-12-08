@@ -41,7 +41,7 @@ export function DashboardShell({ userName, profile, applications, community, bra
       </div>
 
       {!fresh && profile && community && <StandOut searchable={profile.searchable} videos={community.videos} hasRates={hasRates(profile.profile.rates)}
-        verified={community.collabs.filter(collab => collab.status === "confirmed").length} />}
+        verified={community.collabs.filter(collab => collab.status === "confirmed").length} hasPhoto={Boolean(brand?.photo)} />}
       {fresh ? <GetReady /> : (
         <div className="flex flex-wrap items-start gap-6">
           <ProfileCard profile={profile} brand={brand} initial={firstName.charAt(0).toUpperCase()} />
