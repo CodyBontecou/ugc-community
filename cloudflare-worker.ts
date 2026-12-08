@@ -149,6 +149,16 @@ const worker = {
             .catch(error => console.error("Monday email failed", list, error));
         }
       }
+      // Monthly changelog email: first Thursday of the month, a batch per run, each list gets its audience's half.
+      const { currentChangelogEdition } = await import("./lib/changelog");
+      if (currentChangelogEdition() && env.EMAIL) {
+        const [{ sendChangelogBatch }, { deliverEmail }] = await Promise.all([import("./lib/changelog"), import("./lib/email/delivery")]);
+        for (const list of ["jobs", "creators"] as const) {
+          await sendChangelogBatch(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { list, postalAddress: env.EMAIL_POSTAL_ADDRESS })
+            .then(result => console.log("Changelog email", list, result))
+            .catch(error => console.error("Changelog email failed", list, error));
+        }
+      }
       return;
     }
     console.warn(`No handler configured for cron expression: ${event.cron}`);

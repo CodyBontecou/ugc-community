@@ -7,7 +7,7 @@ import type { EmailList } from "./lists";
 export const LIST_SENDER = { email: "jobs@ugc.community", name: "ugc.community" };
 export const escape = (text: string) => text.replace(/[&<>"']/g, value => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[value]!);
 const FONT = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const MONO = "font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+export const MONO = "font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const SUNSET = "background:#FF9A8B;background-image:linear-gradient(120deg,#FFC65C 0%,#FF9A8B 50%,#FF6B95 100%)";
 
 /** One-click unsubscribe headers (RFC 8058). Gmail and Yahoo require them on bulk mail. */
@@ -19,12 +19,12 @@ const LIST_COPY: Record<EmailList, { subject: string; heading: string; body: str
   jobs: {
     subject: "Confirm your Monday jobs email",
     heading: "One click to start getting jobs",
-    body: "Confirm this address and we’ll send you new reviewed UGC jobs every Monday, with pay, deliverables and closing dates up front.",
+    body: "Confirm this address and we’ll send you new reviewed UGC jobs every Monday, with pay, deliverables and closing dates up front, plus a short note once a month on what’s new for creators.",
   },
   creators: {
     subject: "Confirm your weekly list of available creators",
     heading: "One click to get the creator list",
-    body: "Confirm this address and we’ll email you a weekly list of creators who are open to work, with links to their profiles.",
+    body: "Confirm this address and we’ll email you a weekly list of creators who are open to work, with links to their profiles, plus a short note once a month on what’s new for brands.",
   },
 };
 
@@ -84,9 +84,9 @@ export function jobRowText(job: DigestJob, featured: boolean, now: Date, href: s
 
 export interface DigestSpotlight { name: string; niches: string; headline: string; slug: string; blurb: string; image: string | null }
 export interface DigestCreator { name: string; headline: string; niches: string; location: string; slug: string; openDays: string[] }
-interface FooterOptions { unsubscribeUrl: string; preferencesUrl: string; signedUpAt: string; postalAddress: string }
+export interface FooterOptions { unsubscribeUrl: string; preferencesUrl: string; signedUpAt: string; postalAddress: string }
 const editionDate = (edition: string) => new Date(`${edition}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-function listFooter({ unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress }: FooterOptions): { html: string; text: string } {
+export function listFooter({ unsubscribeUrl, preferencesUrl, signedUpAt, postalAddress }: FooterOptions): { html: string; text: string } {
   const signed = new Date(signedUpAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   return {
     html: `You get this because you signed up at ugc.community on ${signed}.<br><a href="${escape(unsubscribeUrl)}" style="color:#625850">Unsubscribe</a> · <a href="${escape(preferencesUrl)}" style="color:#625850">Email preferences</a><br>ugc.community · ${escape(postalAddress)}`,

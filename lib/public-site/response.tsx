@@ -10,6 +10,7 @@ import { ShellFooter } from "@/components/showcase/shell-footer";
 import { EmailModal } from "@/components/showcase/email-modal";
 import { structuredData } from "./metadata";
 import { THEME_SCRIPT } from "../theme";
+import { HOME_VIEW_SCRIPT } from "../home-view";
 import { EXPERIMENT_SCRIPT } from "../experiments/design";
 import { publicRenderState } from "../performance/public-page-cache";
 import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "../analytics/cloudflare";
@@ -28,14 +29,14 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  // The Next pages carry the same descriptions; keep them in step with app/layout.tsx and app/jobs/page.tsx.
  const description = home ? "Find reviewed UGC jobs posted by brands, with pay, deliverables and usage rights up front. Free for creators." : "Find reviewed UGC jobs posted by brands. Search roles by keyword and compensation, with the full terms up front.";
  const html = renderToStaticMarkup(<html lang="en" className={assets.htmlClass}><head>
- <meta charSet="utf-8"/><script dangerouslySetInnerHTML={{__html: THEME_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: EXPERIMENT_SCRIPT}}/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+ <meta charSet="utf-8"/><script dangerouslySetInnerHTML={{__html: THEME_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: EXPERIMENT_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: HOME_VIEW_SCRIPT}}/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
  <title>{title}</title><meta name="description" content={description}/><meta name="is-agentic-site-type" content="app"/>{robots && <meta name="robots" content={robots}/>}
  <link rel="canonical" href={`https://ugc.community${path}`}/><link rel="icon" href="/favicon.ico"/><link rel="alternate" type="application/rss+xml" title="UGC jobs — ugc.community" href="https://ugc.community/jobs.rss"/>
  <meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={`https://ugc.community${path}`}/><meta property="og:type" content="website"/><meta property="og:image" content="https://ugc.community/social-preview.png?v=brand-icon"/><meta name="twitter:card" content="summary_large_image"/>
  {assets.fonts.map((font: string) => <link key={font} rel="preload" href={font} as="font" type="font/woff2" crossOrigin="anonymous"/>)}
  <style dangerouslySetInnerHTML={{__html: assets.css}}/><script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData)}}/>
  </head><body><Shell pool={shown?.pool || null}>
- {showcase ? <HomeShowcase data={shown?.home || null}/> : home ? <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath="/" browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>
+ {showcase ? <HomeShowcase data={shown?.home || null} creators={shown?.creators || null}/> : home ? <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath="/" browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>
   : <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={path} locked={locked} browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>}
  </Shell><EmailModal/><PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
  return new Response("<!doctype html>"+html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Vary": "Accept, Cookie, RSC", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "frame-ancestors *", "X-XSS-Protection": "1; mode=block", "Referrer-Policy": "strict-origin-when-cross-origin" } });

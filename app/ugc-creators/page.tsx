@@ -2,15 +2,10 @@ import type { Metadata } from "next";
 import { Search } from "lucide-react";
 import { RailPage } from "@/components/showcase/page-shell";
 import { openChipsBySlug } from "@/lib/job-board/availability";
-import { creatorPlatforms, nicheList } from "@/components/job-board/creator-display";
 import { boardBindings } from "@/lib/job-board/access";
-import { BadgeCheck } from "lucide-react";
-import { communityFilters, directoryFilters, filterCreators, publicStartingRate, refineCreators, DIRECTORY_PLATFORMS, DIRECTORY_SORTS, MAX_RATE_OPTIONS, type CommunityFilters, type DirectoryPlatform } from "@/lib/job-board/creator-directory";
-import { verifiedCounts } from "@/lib/job-board/collabs";
-import { portfolioSummaries } from "@/lib/job-board/portfolio";
-import { publicBrands } from "@/lib/job-board/profile-brand";
-import { accentVars } from "@/lib/job-board/profile-brand-shared";
-import { CreatorAvatar, CreatorCover } from "@/components/job-board/creator-identity";
+import { communityFilters, directoryFilters, filterCreators, refineCreators, DIRECTORY_PLATFORMS, DIRECTORY_SORTS, MAX_RATE_OPTIONS, type CommunityFilters, type DirectoryPlatform } from "@/lib/job-board/creator-directory";
+import { enrichCreators } from "@/lib/job-board/creator-listing";
+import { CREATOR_GRID, CreatorCard } from "@/components/job-board/creator-card";
 import { PORTFOLIO_FORMATS } from "@/lib/job-board/portfolio-shared";
 import { formatRate } from "@/lib/job-board/rates";
 import { listPublicCreators } from "@/lib/job-board/profiles";
@@ -57,17 +52,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
   const params = await searchParams;
   const filters = directoryFilters(params);
   const community = communityFilters(params);
-  // Portfolio and verified counts are extras: if they can't load, the directory still lists everyone.
-  const ids = all.map(creator => creator.userId);
-  const [summaries, verified, brands] = await Promise.all([
-    portfolioSummaries(db, ids).catch(error => { console.error("Directory portfolios unavailable", error); return new Map() as Awaited<ReturnType<typeof portfolioSummaries>>; }),
-    verifiedCounts(db, ids).catch(error => { console.error("Directory verified counts unavailable", error); return new Map<string, number>(); }),
-    publicBrands(db, ids),
-  ]);
-  const enriched = all.map(creator => {
-    const summary = summaries.get(creator.userId);
-    return { ...creator, brand: brands.get(creator.userId) ?? null, extras: { verified: verified.get(creator.userId) ?? 0, videos: summary?.count ?? 0, formats: summary?.formats ?? [], thumbnails: summary?.thumbnails ?? [], publicRate: publicStartingRate(creator.profile) } };
-  });
+  const enriched = await enrichCreators(db, all);
   const creators = refineCreators(filterCreators(enriched, filters), community);
   const withoutVerified = community.verified ? refineCreators(filterCreators(enriched, filters), { ...community, verified: false }).length : 0;
   const chips = await openChipsBySlug(db, creators.slice(0, 200).map(creator => creator.slug));
@@ -134,32 +119,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
               <p className="mt-2 text-sm text-warm-gray-600">{community.verified && withoutVerified ? `Try removing “Has verified work”. ${withoutVerified} ${withoutVerified === 1 ? "creator matches" : "creators match"} without it.` : <>Try another niche, format or rate, or <a href="/post-job" className="font-medium text-warm-gray-900 underline underline-offset-4">post your brief</a> and let creators come to you.</>}</p>
               <p className="mt-3 flex flex-wrap gap-2">{community.verified && withoutVerified > 0 && <a href={filterHref(filters.q, filters.platform, { ...community, verified: false })} className={chip(false)}>Remove “Has verified work”</a>}
                 <a href="/ugc-creators#creators" className={chip(false)}>Clear all filters</a></p></div>
-            : <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-4">{creators.map(({ profile, slug, extras, brand }) => {
-              const platform = creatorPlatforms(profile)[0];
-              const niche = nicheList(profile.niches)[0];
-              return <li key={slug}><a href={`/ugc-creators/${slug}`} style={accentVars(brand?.accent ?? null)} className="group flex h-full flex-col overflow-hidden rounded-[12px] border border-field-line bg-surface [overflow-wrap:anywhere] hover:border-field-line-strong">
-                <div className="relative">
-                  <CreatorCover brand={brand} seed={profile.name} className="h-20" />
-                  <CreatorAvatar name={profile.name} brand={brand} seed={profile.name} className="absolute -bottom-6 left-[18px] size-[52px] border-[3px] border-surface text-[15px]" />
-                </div>
-                <div className="flex flex-1 flex-col gap-2 px-[18px] pt-8 pb-[18px]">
-                  <h2 className="text-[15px] font-bold leading-snug group-hover:underline">{profile.name}</h2>
-                  <p className="text-sm leading-[1.45] text-warm-gray-600">{profile.headline}</p>
-                  {extras.verified > 0 && <span className="inline-flex w-fit items-center gap-1 text-xs font-medium text-[#0F5C2E] dark:text-[#8FE0B5]"><BadgeCheck size={14} aria-hidden="true" />{extras.verified} verified {extras.verified === 1 ? "job" : "jobs"}</span>}
-                  {/* eslint-disable-next-line @next/next/no-img-element -- Thumbnails from R2; the Worker has no image optimizer. */}
-                  {extras.videos >= 3 && extras.thumbnails.length > 0 && <span aria-hidden="true" className="grid grid-cols-3 gap-1.5">{extras.thumbnails.map(src => <img key={src} src={src} alt="" loading="lazy" className="aspect-[9/13] w-full rounded-[6px] bg-peach-100 object-cover" />)}</span>}
-                  {extras.formats.length > 0 && <span className="flex flex-wrap gap-1">{extras.formats.slice(0, 3).map(format => <span key={format} className="rounded-full bg-peach-100 px-2 py-0.5 text-[11px] text-warm-gray-700">{format}</span>)}</span>}
-                  {(extras.videos > 0 || extras.publicRate) && <span className="flex items-center justify-between gap-2 text-[13px] text-warm-gray-600">{extras.videos > 0 ? <span>{extras.videos} {extras.videos === 1 ? "video" : "videos"}</span> : <span />}{extras.publicRate && <span>From <span className="font-mono font-medium text-warm-gray-900">{formatRate(extras.publicRate)}</span></span>}</span>}
-                  {chips.get(slug) && <span className="inline-flex h-[26px] w-fit items-center gap-1.5 rounded-full bg-warm-gray-100 px-2.5 text-xs font-medium"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-ink" />{chips.get(slug)}</span>}
-                  {profile.availability && <p className="flex items-center gap-2 text-[13px] text-[#0F6B33] dark:text-[#8FE0B5]"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#2F9E68]" />{profile.availability}</p>}
-                  {(platform || niche || profile.location) && <p className="mt-auto flex flex-wrap gap-1.5 pt-1 text-xs font-medium">
-                    {platform && <span className="rounded-full border border-field-line px-2.5 py-1 text-warm-gray-800">{platform.label}</span>}
-                    {niche && <span className="rounded-full bg-peach-100 px-2.5 py-1 capitalize text-warm-gray-800">{niche}</span>}
-                    {profile.location && <span className="rounded-full px-1 py-1 font-normal text-warm-gray-600">{profile.location}</span>}
-                  </p>}
-                </div>
-              </a></li>;
-            })}</ul>}
+            : <ul className={CREATOR_GRID}>{creators.map(creator => <CreatorCard key={creator.slug} creator={creator} chip={chips.get(creator.slug)} />)}</ul>}
         </>}
     </section>
   </main></RailPage>;

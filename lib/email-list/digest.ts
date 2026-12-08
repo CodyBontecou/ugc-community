@@ -103,11 +103,48 @@ export function renderEdition(content: EditionContent, options: { edition: strin
 export type DigestSend = (message: { to: string; subject: string; html: string; text: string; headers: Record<string, string>; from: typeof LIST_SENDER }) => Promise<string>;
 export interface DigestError extends Error { code?: string }
 
+export interface EditionFooter { unsubscribeUrl: string; preferencesUrl: string; signedUpAt: string; postalAddress: string; origin: string }
+type Rendered = { subject: string; html: string; text: string };
+
 /**
- * Sends this week's email for one list to the next batch of confirmed subscribers. Called from the 10-minute cron,
- * so a big list finishes over several runs. Each address gets an edition at most once: the send row is claimed
- * before the email goes out, and only a send refused before acceptance is released for the next run.
+ * Sends one edition of a list email to the next batch of confirmed subscribers. Called from the 10-minute cron, so a
+ * big list finishes over several runs. Each address gets an edition at most once: the send row is claimed before the
+ * email goes out, and only a send refused before acceptance is released for the next run.
+ * Goes to people who confirmed before the edition opened (`opensAt`); `render` must give everyone the same content.
  */
+export async function sendEditionBatch(db: D1Database, send: DigestSend, options: { list: EmailList; edition: string; opensAt: Date; postalAddress: string; origin: string; now: Date; render: (footer: EditionFooter) => Rendered }) {
+  const { list, edition, origin, now } = options;
+  const { results: recipients } = await db.prepare(`SELECT s.id, s.email, s.token, s.confirmed_at FROM email_subscribers s
+    WHERE s.list=? AND s.status='subscribed' AND s.confirmed_at<?
+      AND NOT EXISTS (SELECT 1 FROM email_sends e WHERE e.subscriber_id=s.id AND e.edition=?)
+    ORDER BY s.confirmed_at, s.id LIMIT ?`).bind(list, options.opensAt.toISOString(), edition, DIGEST_BATCH).all<{ id: string; email: string; token: string; confirmed_at: string }>();
+  let sent = 0, failed = 0;
+  for (const recipient of recipients) {
+    const claimed = await db.prepare("INSERT INTO email_sends (subscriber_id, edition, status, sent_at) VALUES (?, ?, 'sending', ?) ON CONFLICT DO NOTHING")
+      .bind(recipient.id, edition, now.toISOString()).run();
+    if (!claimed.meta.changes) continue;
+    const token = encodeURIComponent(recipient.token);
+    const message = options.render({ unsubscribeUrl: `${origin}/email/unsubscribe?token=${token}`, preferencesUrl: `${origin}/dashboard/settings#email`, signedUpAt: recipient.confirmed_at, postalAddress: options.postalAddress, origin });
+    try {
+      const messageId = await send({ to: recipient.email, from: LIST_SENDER, headers: unsubscribeHeaders(`${origin}/api/email/unsubscribe?token=${token}`), ...message });
+      await db.prepare("UPDATE email_sends SET status='sent', message_id=? WHERE subscriber_id=? AND edition=?").bind(messageId, recipient.id, edition).run();
+      sent++;
+    } catch (error) {
+      const { code } = (error || {}) as DigestError;
+      if (code === "E_RATE_LIMIT_EXCEEDED" || code === "E_DAILY_LIMIT_EXCEEDED") {
+        // Refused before acceptance, so nothing reached the inbox: release it for a later run and stop for now.
+        await db.prepare("DELETE FROM email_sends WHERE subscriber_id=? AND edition=? AND status='sending'").bind(recipient.id, edition).run();
+        return { status: "throttled" as const, list, edition, sent, failed, code };
+      }
+      // Rejected (suppressed, invalid) or outcome unknown: never resend, so nobody gets an edition twice.
+      await db.prepare("UPDATE email_sends SET status='failed' WHERE subscriber_id=? AND edition=?").bind(recipient.id, edition).run();
+      failed++;
+    }
+  }
+  return { status: "sent" as const, list, edition, sent, failed, remaining: recipients.length === DIGEST_BATCH };
+}
+
+/** Sends this week's Monday email for one list to the next batch of confirmed subscribers (see sendEditionBatch). */
 export async function sendDigestBatch(db: D1Database, send: DigestSend, options: { list?: EmailList; postalAddress?: string; origin?: string; now?: Date }) {
   const now = options.now ?? new Date(), list = options.list ?? "jobs";
   const edition = currentEdition(now);
@@ -116,34 +153,10 @@ export async function sendDigestBatch(db: D1Database, send: DigestSend, options:
   if (!options.postalAddress?.trim()) return { status: "no-postal-address" as const };
   const content = await editionContent(db, list, edition.start, now);
   if (!content.ready) return { status: "skipped" as const, list, items: content.items };
-  const origin = options.origin ?? "https://ugc.community";
-  const { results: recipients } = await db.prepare(`SELECT s.id, s.email, s.token, s.confirmed_at FROM email_subscribers s
-    WHERE s.list=? AND s.status='subscribed' AND s.confirmed_at<?
-      AND NOT EXISTS (SELECT 1 FROM email_sends e WHERE e.subscriber_id=s.id AND e.edition=?)
-    ORDER BY s.confirmed_at, s.id LIMIT ?`).bind(list, edition.start.toISOString(), edition.edition, DIGEST_BATCH).all<{ id: string; email: string; token: string; confirmed_at: string }>();
-  let sent = 0, failed = 0;
-  for (const recipient of recipients) {
-    const claimed = await db.prepare("INSERT INTO email_sends (subscriber_id, edition, status, sent_at) VALUES (?, ?, 'sending', ?) ON CONFLICT DO NOTHING")
-      .bind(recipient.id, edition.edition, now.toISOString()).run();
-    if (!claimed.meta.changes) continue;
-    const token = encodeURIComponent(recipient.token);
+  const result = await sendEditionBatch(db, send, {
+    list, edition: edition.edition, opensAt: edition.start, postalAddress: options.postalAddress, origin: options.origin ?? "https://ugc.community", now,
     // Rendered as of the opening, so every batch shows the same Featured badges and dates.
-    const message = renderEdition(content, { edition: edition.edition, now: edition.start, unsubscribeUrl: `${origin}/email/unsubscribe?token=${token}`, preferencesUrl: `${origin}/dashboard/settings#email`, signedUpAt: recipient.confirmed_at, postalAddress: options.postalAddress, origin });
-    try {
-      const messageId = await send({ to: recipient.email, from: LIST_SENDER, headers: unsubscribeHeaders(`${origin}/api/email/unsubscribe?token=${token}`), ...message });
-      await db.prepare("UPDATE email_sends SET status='sent', message_id=? WHERE subscriber_id=? AND edition=?").bind(messageId, recipient.id, edition.edition).run();
-      sent++;
-    } catch (error) {
-      const { code } = (error || {}) as DigestError;
-      if (code === "E_RATE_LIMIT_EXCEEDED" || code === "E_DAILY_LIMIT_EXCEEDED") {
-        // Refused before acceptance, so nothing reached the inbox: release it for a later run and stop for now.
-        await db.prepare("DELETE FROM email_sends WHERE subscriber_id=? AND edition=? AND status='sending'").bind(recipient.id, edition.edition).run();
-        return { status: "throttled" as const, list, edition: edition.edition, sent, failed, code };
-      }
-      // Rejected (suppressed, invalid) or outcome unknown: never resend, so nobody gets an edition twice.
-      await db.prepare("UPDATE email_sends SET status='failed' WHERE subscriber_id=? AND edition=?").bind(recipient.id, edition.edition).run();
-      failed++;
-    }
-  }
-  return { status: "sent" as const, list, edition: edition.edition, items: content.items, sent, failed, remaining: recipients.length === DIGEST_BATCH };
+    render: footer => renderEdition(content, { ...footer, edition: edition.edition, now: edition.start }),
+  });
+  return result.status === "sent" ? { ...result, items: content.items } : result;
 }

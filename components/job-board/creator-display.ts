@@ -13,14 +13,21 @@ export function nicheList(niches: string) {
 }
 
 export const PLATFORMS = [
-  { id: "tiktok", label: "TikTok", tone: "bg-peach-100 text-clay" },
-  { id: "instagram", label: "Instagram", tone: "bg-rose-soft text-rose-deep" },
-  { id: "youtube", label: "YouTube", tone: "bg-butter-soft text-amber-deep" },
+  { id: "tiktok", label: "TikTok", domain: "tiktok.com", tone: "bg-peach-100 text-clay" },
+  { id: "instagram", label: "Instagram", domain: "instagram.com", tone: "bg-rose-soft text-rose-deep" },
+  { id: "youtube", label: "YouTube", domain: "youtube.com", tone: "bg-butter-soft text-amber-deep" },
 ] as const;
+
+/**
+ * A platform's logo from logo.dev, the same setup as Health.md's website: the publishable (pk_) key is meant for the
+ * browser. Requested at 2x for sharp 20px icons. The privacy policy names logo.dev as a provider.
+ */
+const LOGO_DEV_TOKEN = "pk_O_ZGdx4QSLCUENuM4MHPlg";
+export const platformLogo = (domain: string) => `https://img.logo.dev/${domain}?token=${LOGO_DEV_TOKEN}&size=64&format=png&retina=true`;
 export type PlatformId = (typeof PLATFORMS)[number]["id"];
 
 /** The creator's platforms, in a fixed order. */
-export function creatorPlatforms(profile: CreatorProfile) {
+export function creatorPlatforms(profile: Pick<CreatorProfile, PlatformId>) {
   return PLATFORMS.filter(platform => profile[platform.id]);
 }
 
