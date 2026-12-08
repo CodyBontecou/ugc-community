@@ -99,6 +99,15 @@ Rollout: apply all job-board migrations, including `0003_email_retry_safety.sql`
 
 Production rollout is tracked in [issue #4](https://github.com/CodyBontecou/ugc-community/issues/4).
 
+## Invite to apply
+
+A signed-in brand with a live listing sees **Invite to apply** on a listed creator's public page (`/ugc-creators/<slug>`), in place of "Post a free job". The creator gets one email from `noreply@ugc.community` about that listing (pay, deliverables, closing date, a link to the job). The brand never sees the creator's address, and the creator's reply only reaches the brand if they apply. Code: `lib/job-board/invites.ts`; migration `0034_invites.sql`.
+
+- **Who can be invited:** creators listed in the directory who haven't turned invites off (`board_creator_profiles.invites_off`). Invites are on by default for listed creators (owner decision 2026-12-08); the profile editor shows the setting under the directory checkbox, and every invite email links to `/email/invites`, where the creator turns invites off or back on, or reports the invite. One-click unsubscribe headers turn invites off.
+- **Limits:** 10 invites per listing, one per creator per listing, none to a creator who already applied, and a creator receives at most 3 a week. Extra invites wait (`send_after`) until a slot frees up. The 10-minute cron sends due invites and drops waiting ones that are no longer wanted (listing closed, creator unlisted or opted out, applied, brand blocked).
+- **Spam check (Jev):** the cron asks the decision model about a listing's invites after 3 invites, again every 3 more, and after a creator reports one (`lib/job-board/invite-review.ts`, `board_invite_reviews`). Jev sees the listing as creators see it, the invite counts and reports, and the invited creators' public headline and niches: no names, ids or addresses. A spam score of 50% or a "stop" recommendation emails the admins once per listing. **Nothing is blocked automatically** (owner decision 2026-12-08). Admins review at `/dashboard/admin/invites` and can stop a brand from inviting (`board_invite_blocks`), which also drops its waiting invites. Needs `OPENROUTER_API_KEY` and `ADMIN_EMAILS`.
+- Creator reports email the admins (`notifyAdminsOfInviteReport`).
+
 ## Creator custom space (HTML/CSS)
 
 Creators can add one optional section of their own HTML and CSS under their profile card, MySpace style. It is for technical creators: the basic profile stays the default. They edit it on `/apply-profile` under **Custom HTML & CSS** (collapsed until they have a space), with a live preview in the same sandbox and width brands see, and can open `.html`/`.css` files an agent wrote. It shows on the shared profile (`/creator-profile/<shareId>`), the public creator page (`/ugc-creators/<slug>`) and the applicant profile brands open from application emails. That page shows the creator's current space, not a snapshot, so switching it off removes it everywhere.

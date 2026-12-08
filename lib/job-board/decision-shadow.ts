@@ -77,7 +77,7 @@ export function spaceState(html: string, reportReasons: string[]) {
   return { page_text: text, links, report_reasons: reportReasons };
 }
 
-type Decider = (state: unknown, questions: Record<string, Question>) => Promise<Decision>;
+export type Decider = (state: unknown, questions: Record<string, Question>) => Promise<Decision>;
 export const jevDecider = (apiKey: string, fetcher?: typeof fetch): Decider => (state, questions) => decide(apiKey, state, questions, { fetcher });
 
 async function record(db: D1Database, type: "job" | "space", id: string, run: () => Promise<Decision>, replace: boolean) {
@@ -96,11 +96,17 @@ async function record(db: D1Database, type: "job" | "space", id: string, run: ()
   return { ok: !error };
 }
 
-export async function scoreListing(db: D1Database, jobId: string, decider: Decider) {
+/** What a listing shows a creator (listingState), or null when it doesn't exist. */
+export async function listingStateById(db: D1Database, jobId: string) {
   const job = await db.prepare(`SELECT id, company, title, description, compensation_type, compensation_text, cash_amount, deliverables, eligibility,
     usage_rights, application_url, application_email, closing_at, company_website, review_flags FROM board_jobs WHERE id=?`).bind(jobId).first<JobRow>();
-  if (!job) return { ok: false };
-  return record(db, "job", jobId, () => decider(listingState(job), LISTING_QUESTIONS), false);
+  return job ? listingState(job) : null;
+}
+
+export async function scoreListing(db: D1Database, jobId: string, decider: Decider) {
+  const state = await listingStateById(db, jobId);
+  if (!state) return { ok: false };
+  return record(db, "job", jobId, () => decider(state, LISTING_QUESTIONS), false);
 }
 
 export async function scoreReportedSpace(db: D1Database, userId: string, decider: Decider) {

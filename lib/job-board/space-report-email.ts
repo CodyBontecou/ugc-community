@@ -30,3 +30,15 @@ export async function notifyAdminsOfCommunityReport(input: { subject: keyof type
     + `<p><a href="${queue}" style="display:inline-block;padding:12px 18px;background:#be3455;color:white;border-radius:24px">Open the community reports queue</a></p></div>`;
   await Promise.all(admins.map(to => sendEmail({ to, subject: headline, html }).catch(error => console.error("Community report email failed", error))));
 }
+
+/** Tells admins that a creator reported an invite to apply. The review page can stop the brand from inviting. */
+export async function notifyAdminsOfInviteReport(input: { company: string; title: string; reason: string }) {
+  const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map(email => email.trim()).filter(Boolean);
+  if (!admins.length) return;
+  const page = `${(process.env.NEXT_PUBLIC_APP_URL || "https://ugc.community").replace(/\/$/, "")}/dashboard/admin/invites`;
+  const headline = `A creator reported an invite from ${input.company}`.replace(/[\r\n]+/g, " ").slice(0, 200);
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#292524">${emailBrandMark()}<h1 style="font-size:20px">${escape(headline)}</h1>`
+    + `<p><strong>Listing:</strong> ${escape(input.title)}</p><p><strong>Reason:</strong> ${escape(input.reason)}</p>`
+    + `<p><a href="${page}" style="display:inline-block;padding:12px 18px;background:#be3455;color:white;border-radius:24px">Review invites</a></p></div>`;
+  await Promise.all(admins.map(to => sendEmail({ to, subject: headline, html }).catch(error => console.error("Invite report email failed", error))));
+}

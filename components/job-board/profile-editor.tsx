@@ -60,8 +60,8 @@ function PreviewCard({ profile, brand, shadow = false }: { profile: CreatorProfi
 export type CalendarCard = { strip: ("open" | "limited" | "booked" | "away" | "past" | null)[]; next: string | null; summary: string } | null;
 const STRIP: Record<string, string> = { open: "bg-warm-gray-500", limited: "bg-[#FFE1B0]", booked: "bg-[#3A302B] dark:bg-[#E5E5E5]", away: "bg-[#EAE1DB] dark:bg-[#333333]", past: "bg-transparent", none: "bg-warm-gray-100 dark:bg-[#262626]" };
 
-export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialPublicSlug, returnTo, calendar, initialBrand = null, videos = 0 }: {
-  initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialPublicSlug?: string | null;
+export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialInvitesOff = false, initialPublicSlug, returnTo, calendar, initialBrand = null, videos = 0 }: {
+  initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialInvitesOff?: boolean; initialPublicSlug?: string | null;
   /** The application to go back to after saving, when the creator came here from one. */
   returnTo?: string;
   /** undefined: no saved profile yet, so no calendar; null: none set up. */
@@ -81,6 +81,7 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
   const [brief, setBrief] = useState(initial.bio);
   const [shareId, setShareId] = useState(initialShareId);
   const [searchable, setSearchable] = useState(initialSearchable);
+  const [invitesOff, setInvitesOff] = useState(initialInvitesOff);
   const [publicSlug, setPublicSlug] = useState(initialPublicSlug);
   const [savedSearchable, setSavedSearchable] = useState(initialSearchable);
   const [listing, setListing] = useState<"idle" | "saving" | "failed">("idle");
@@ -111,7 +112,7 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
     if (found.size) { requestAnimationFrame(() => document.getElementById("profile-problems")?.focus()); return; }
     setState("saving");
     try {
-      const response = await fetch("/api/job-board/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...creatorProfileSchema.parse(profile), searchable }) });
+      const response = await fetch("/api/job-board/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...creatorProfileSchema.parse(profile), searchable, invitesOff }) });
       const result = await response.json().catch(() => ({})) as { error?: string; shareId?: string; publicSlug?: string | null; searchable?: boolean };
       if (!response.ok) { setFailure(result.error || ""); setState("failed"); return; }
       setShareId(result.shareId); setPublicSlug(result.publicSlug); setSavedSearchable(Boolean(result.searchable));
@@ -223,6 +224,11 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
           <span><span className="block text-sm font-medium">List me in the UGC creator directory <span className={optional}>(optional)</span></span>
             <span className="block text-[13px] text-warm-gray-600">Brands can find your profile, and search engines like Google can show it. Your email stays private. Turning it off later can take search engines a few weeks to catch up.</span></span>
         </label>
+        {searchable && <label className="ml-[30px] flex cursor-pointer items-start gap-3 rounded-[10px] border border-field-line bg-warm-white p-3.5">
+          <input type="checkbox" checked={!invitesOff} onChange={e => setInvitesOff(!e.target.checked)} className="mt-px size-[18px] shrink-0 accent-[#E0457B]" />
+          <span><span className="block text-sm font-medium">Brands can invite me to apply to their jobs</span>
+            <span className="block text-[13px] text-warm-gray-600">A brand with a live listing can send you one email about it, through us. They never see your email address. At most 3 a week.</span></span>
+        </label>}
       </section>
 
       <div className={`${card} overflow-hidden`}>

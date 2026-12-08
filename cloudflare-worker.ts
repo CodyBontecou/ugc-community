@@ -7,6 +7,8 @@ import { appHandler } from "./.open-next/lazy/next-loader.js";
 interface ScheduledEnv extends CloudflareEnv {
   STRIPE_SECRET_KEY?: string;
   OPENROUTER_API_KEY?: string;
+  /** Comma-separated admin addresses (lib/admin). The cron emails them about invites Jev flags. */
+  ADMIN_EMAILS?: string;
   /** The postal address CAN-SPAM requires in list email. The Monday email doesn't send until it is set. */
   EMAIL_POSTAL_ADDRESS?: string;
   BETTER_AUTH_SECRET?: string;
@@ -109,6 +111,25 @@ const worker = {
         await sweepCollabs(env.JOB_BOARD, { send: mail => deliverEmail(env.EMAIL!, { ...mail, from: { email: "noreply@ugc.community", name: "ugc.community" } }), origin: env.BETTER_AUTH_URL || "https://ugc.community" })
           .then(result => { if (result.expired || result.reminded) console.log("Verified work sweep", result); })
           .catch(error => console.error("Verified work sweep failed", error));
+      }
+      // Invites to apply: send the ones that are due (a creator gets at most 3 a week), drop ones no longer wanted, and
+      // let Jev check listings' invites for spam. A flag only emails the admins; nothing is blocked automatically.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET) {
+        const [{ dropStaleInvites, sendDueInvites }, { deliverEmail }] = await Promise.all([import("./lib/job-board/invites"), import("./lib/email/delivery")]);
+        await dropStaleInvites(env.JOB_BOARD).catch(error => console.error("Stale invite sweep failed", error));
+        await sendDueInvites(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Invites", result); })
+          .catch(error => console.error("Invite sweep failed", error));
+        const admins = (env.ADMIN_EMAILS ?? "").split(",").map(email => email.trim()).filter(Boolean);
+        if (env.OPENROUTER_API_KEY && admins.length) {
+          const [{ reviewInvites, inviteAlertEmail }, { jevDecider }] = await Promise.all([import("./lib/job-board/invite-review"), import("./lib/job-board/decision-shadow")]);
+          const origin = (env.BETTER_AUTH_URL || "https://ugc.community").replace(/\/$/, "");
+          await reviewInvites(env.JOB_BOARD, jevDecider(env.OPENROUTER_API_KEY), async alert => {
+            const mail = inviteAlertEmail(alert, origin);
+            await Promise.all(admins.map(to => deliverEmail(env.EMAIL!, { to, from: { email: "noreply@ugc.community", name: "ugc.community" }, ...mail })));
+          }).then(result => { if (result.reviewed) console.log("Invite reviews", result); })
+            .catch(error => console.error("Invite review sweep failed", error));
+        }
       }
       // New listings to the social channels that are configured.
       const { postNewListings } = await import("./lib/job-board/social");
