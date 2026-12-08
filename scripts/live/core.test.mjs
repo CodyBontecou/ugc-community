@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  apply, buildOutreach, buildSnapshot, changedKeys, cut, dayBounds, initialState, markSeen, parseCsv, parseInput, render, sectionStarts, sparkline,
+  tabStatus, trackChanges, urlFor, visibleWidth,
+} from "./core.mjs";
+
+const now = new Date(2026, 11, 7, 15, 0, 0); // local 15:00
+const at = (h, m = 0, dayOffset = 0) => new Date(2026, 11, 7 + dayOffset, h, m).toISOString();
+const ev = (s, name, when, extra = {}) => ({ at: when, s, n: name, p: extra.p ?? "/", src: extra.src ?? "direct", d: extra.d ?? "desktop", props: JSON.stringify(extra.props ?? {}) });
+
+function fixture() {
+  const events = [
+    ev("y1", "page_view", at(10, 0, -1)),
+    ev("y2", "page_view", at(16, 0, -1)), // after the same time yesterday: not compared
+    ev("a", "page_view", at(9), { src: "chatgpt", p: "/jobs/:id", d: "mobile" }),
+    ev("a", "job_impression", at(9, 1), { props: { jobId: "j1" }, src: "internal" }),
+    ev("a", "job_impression", at(9, 1), { props: { jobId: "j1" }, src: "internal" }),
+    ev("a", "job_brief_open", at(9, 2), { props: { jobId: "j1" }, src: "internal" }),
+    ev("a", "apply_click", at(9, 3), { props: { jobId: "j1", destination: "email" }, src: "internal", d: "mobile" }),
+    ev("a", "page_engagement", at(9, 4), { props: { seconds: 40 } }),
+    ev("b", "page_view", at(11), { src: "google" }),
+    ev("b", "email_subscribed", at(11, 1), { props: { placement: "job" } }),
+  ];
+  const jobs = [
+    { id: "j1", status: "published", company: "Acme", title: "Videos", created_at: at(8, 0, -3), updated_at: at(8, 0, -3), published_at: at(8, 0, -3), review_flags: "[]", review_notes: "", featured_until: at(0, 0, 5), pay_per_video_usd: 50 },
+    { id: "j2", status: "pending_review", company: "Beta", title: "Reels", created_at: at(12), updated_at: at(12), review_flags: '["no pay"]', review_notes: "", submitter_email: "b@x.co" },
+  ];
+  const clicks = [{ job_id: "j1", day: now.toISOString().slice(0, 10), clicks: 2 }];
+  const users = [{ id: "u1", email: "c@x.co", created_at: new Date(at(10)).getTime() }];
+  return [events, jobs, clicks, [], users];
+}
+
+test("snapshot counts today against yesterday up to the same time", () => {
+  const snap = buildSnapshot(fixture(), now);
+  assert.equal(snap.today.visitors, 2);
+  assert.equal(snap.yday.visitors, 1);
+  assert.equal(snap.today.views, 2);
+  assert.equal(snap.today.applyClicks, 1);
+  assert.equal(snap.today.subscribes, 1);
+  assert.equal(snap.today.signups, 1);
+  assert.equal(snap.today.newJobs, 1);
+  // A session keeps where it came from, not "internal" from later events.
+  assert.deepEqual(snap.sources.map(s => s.key).sort(), ["chatgpt", "google"]);
+  assert.equal(snap.hourly[9], 1);
+});
+
+test("applications, postings and review", () => {
+  const snap = buildSnapshot(fixture(), now);
+  assert.equal(snap.clicks.length, 1);
+  assert.equal(snap.clicks[0].job, "Acme — Videos");
+  assert.equal(snap.clicks[0].source, "chatgpt");
+  assert.equal(snap.sent.length, 0);
+  assert.deepEqual(snap.postings[0].today, { impressions: 2, opens: 1, clicks: 1 });
+  assert.equal(snap.postings[0].featured, true);
+  assert.equal(snap.postings[0].clicks7d, 2);
+  assert.deepEqual(snap.review.map(j => j.id), ["j2"]);
+  assert.deepEqual(snap.review[0].review_flags, ["no pay"]);
+  const a = snap.visitors.find(v => v.id === "a");
+  assert.deepEqual(a.did, ["applied"]);
+  assert.equal(a.engaged, 40);
+  assert.ok(a.trail.some(t => t.text === "saw 2 listings"));
+});
+
+test("apply clicks and sent applications are kept apart", () => {
+  const [events, jobs, clicks, , users] = fixture();
+  const apps = [{ id: "x1", job_id: "j1", company: "Acme", job_title: "Videos", status: "sent", reply_email: "c@x.co", created_at: at(9, 10) }];
+  const snap = buildSnapshot([events, jobs, clicks, apps, users], now);
+  assert.equal(snap.today.applyClicks, 1);
+  assert.equal(snap.today.sent, 1);
+  assert.deepEqual(snap.sent.map(a => [a.id, a.status]), [["app:x1", "sent"]]);
+  assert.ok(snap.clicks.every(c => c.kind === "click"));
+  const screen = render(snap, initialState(), { width: 140, height: 80, color: false });
+  assert.ok(screen.lines.some(l => l.includes("Applications sent on the site, last 48 h (1)")));
+  assert.ok(screen.lines.some(l => l.includes("Apply clicks, last 48 h (not applications) (1)")));
+  assert.ok(screen.lines[0].includes("1 application sent"));
+  assert.equal(urlFor(snap, "app:x1"), "https://ugc.community/jobs/j1");
+});
+
+test("changes mark new rows until seen", () => {
+  const [events, jobs, clicks, apps, users] = fixture();
+  const before = buildSnapshot([events.slice(0, 2), jobs.slice(0, 1), clicks, apps, []], now);
+  const after = buildSnapshot([events, jobs, clicks, apps, users], now);
+  const changes = trackChanges(before, after, []);
+  assert.ok(changes.some(c => c.key === "review:j2"));
+  assert.ok(changes.some(c => c.key.startsWith("click:a:")));
+  assert.ok(changes.some(c => c.key === "user:u1"));
+  assert.ok(changedKeys(changes).has("job:j2"));
+  assert.equal(trackChanges(null, after, []).length, 0, "the first read isn't a change");
+  assert.ok(markSeen(changes).every(c => c.seen));
+});
+
+test("render selects, expands and lays out rows", () => {
+  const snap = buildSnapshot(fixture(), now);
+  let screen = render(snap, initialState(), { width: 100, height: 40, color: false });
+  assert.equal(screen.lines.length, 40);
+  assert.equal(screen.state.selected, "job:j2", "the first row is the posting to review");
+  const layout = { rows: screen.rows, hits: screen.hits, page: 10, sections: sectionStarts(snap, screen.rows) };
+  let { state } = apply(screen.state, { type: "key", key: "toggle" }, layout);
+  screen = render(snap, state, { width: 100, height: 40, color: false });
+  assert.ok(screen.lines.some(l => l.includes("submitted") && l.includes("b@x.co")));
+  ({ state } = apply(state, { type: "key", key: "section:visitors" }, layout));
+  assert.ok(state.selected.startsWith("visit:"));
+  ({ state } = apply(state, { type: "key", key: "next-section" }, layout));
+  assert.equal(state.selected, "user:u1");
+  const { effect } = apply({ ...state, selected: "job:j1" }, { type: "key", key: "open" }, layout);
+  assert.equal(urlFor(snap, effect.open), "https://ugc.community/jobs/j1");
+  assert.equal(urlFor(snap, "job:j2"), "https://ugc.community/dashboard/admin/opportunities#job-j2");
+  // Every line fits.
+  assert.ok(screen.lines.every(l => visibleWidth(l) <= 100));
+});
+
+test("input parsing", () => {
+  assert.deepEqual(parseInput("j\x1b[A\r"), [{ type: "key", key: "down" }, { type: "key", key: "up" }, { type: "key", key: "toggle" }]);
+  assert.deepEqual(parseInput("\x1b[<0;5;7M"), [{ type: "click", row: 6 }]);
+  assert.deepEqual(parseInput("\x1b[<65;5;7M"), [{ type: "wheel", delta: 3 }]);
+  assert.deepEqual(parseInput("\x1b[I"), [{ type: "focus", in: true }]);
+});
+
+test("text helpers", () => {
+  assert.equal(visibleWidth("\x1b[1mab\x1b[0m"), 2);
+  assert.equal(visibleWidth(cut("\x1b[1mabcdef\x1b[0m", 4)), 4);
+  assert.equal(sparkline([0, 1, 4], 2), "·▃ ");
+  assert.equal(dayBounds(now).today.getHours(), 0);
+});
+
+test("tab status asks for review first", () => {
+  const snap = buildSnapshot(fixture(), now);
+  assert.match(tabStatus(snap, []), /state=blocked/);
+  assert.match(tabStatus({ ...snap, review: [] }, []), /state=idle/);
+});
+
+const CONTACTS = `brand,email,domain,first_sent,followup_sent,status,source,notes
+Acme,hi@acme.co,acme.co,2026-12-01,,sent,Sideshift,
+"Beta (Reels, app)",b@beta.app,beta.app,2026-12-01,,replied,,"found on, the footer"
+Gamma,g@gamma.io,gamma.io,2026-12-01,,opted_out,,
+`;
+const INBOX = {
+  checked_at: at(14),
+  items: [
+    { id: "t1", kind: "reply", brand: "Beta (Reels, app)", email: "b@beta.app", at: at(13), gist: "Sent a brief", needs_owner: true, url: "https://mail.google.com/x/t1" },
+    { id: "t2", kind: "opt_out", brand: "Gamma", email: "g@gamma.io", at: at(12), gist: "no thanks", needs_owner: false, url: "https://mail.google.com/x/t2" },
+    { id: "old", kind: "reply", brand: "Old", email: "o@old.co", at: at(9, 0, -40), needs_owner: true },
+  ],
+};
+const RUN = { date: "2026-12-08", at: at(8), sent: [{ brand: "Delta", email: "d@delta.co", source: "Pitchlo" }], followups: ["Acme"], skipped: [{ brand: "Eps", reason: "no email" }] };
+
+test("csv parsing handles quotes and commas", () => {
+  const rows = parseCsv(CONTACTS);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[1].brand, "Beta (Reels, app)");
+  assert.equal(rows[1].notes, "found on, the footer");
+});
+
+test("outreach: replies that need you first, posted brands, old items dropped", () => {
+  const jobs = [{ id: "j9", company: "Acme Inc", company_website: "https://www.acme.co/", status: "pending_review" }];
+  const o = buildOutreach({ contactsCsv: CONTACTS, inbox: INBOX, runs: [RUN] }, jobs, now);
+  assert.deepEqual(o.summary, { contacted: 3, replied: 1, optedOut: 1, bounced: 0, waiting: 1, posted: ["Acme"] });
+  assert.deepEqual(o.items.map(i => i.id), ["reach:t1", "reach:t2"]);
+  assert.equal(o.runs[0].id, "run:2026-12-08");
+  assert.equal(buildOutreach({ contactsCsv: null, inbox: null, runs: [] }, [], now), null);
+});
+
+test("outreach in the view, tab status, links and changes", () => {
+  const snap = buildSnapshot(fixture(), now);
+  snap.outreach = buildOutreach({ contactsCsv: CONTACTS, inbox: INBOX, runs: [RUN] }, [], now);
+  const screen = render(snap, initialState(), { width: 100, height: 60, color: false });
+  assert.ok(screen.lines.some(l => l.includes("Outreach · 1 needs you")));
+  assert.ok(screen.lines.some(l => l.includes("reply") && l.includes("Beta (Reels, app)")));
+  assert.ok(screen.lines.some(l => l.includes("weekly run: sent 1, 1 follow-up, skipped 1")));
+  const layout = { rows: screen.rows, hits: screen.hits, page: 10, sections: sectionStarts(snap, screen.rows) };
+  const { state } = apply(screen.state, { type: "key", key: "section:outreach" }, layout);
+  assert.equal(state.selected, "reach:t1");
+  assert.equal(urlFor(snap, "reach:t1"), "https://mail.google.com/x/t1");
+  const status = Buffer.from(/msg=([^\x1b]+)/.exec(tabStatus({ ...snap, review: [] }, []))[1], "base64").toString();
+  assert.equal(status, "1 brand reply");
+  assert.match(tabStatus({ ...snap, review: [] }, []), /state=blocked/);
+  const before = { ...snap, outreach: { ...snap.outreach, items: [], runs: [] } };
+  const changes = trackChanges(before, snap, []);
+  assert.ok(changes.some(c => c.key === "reach:t1" && c.text.startsWith("brand reply: Beta")));
+  assert.ok(changes.some(c => c.key === "run:2026-12-08"));
+  assert.ok(screen.lines.every(l => visibleWidth(l) <= 100));
+});
