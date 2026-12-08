@@ -1,5 +1,7 @@
-// Local test data for QA: `pnpm db:seed:local`. LOCAL ONLY: it writes SQL and applies it with `wrangler d1 execute --local`.
+// Test data for QA: `pnpm db:seed:local` (local D1 + R2) or `pnpm db:seed:staging` (the staging D1 + R2, never production).
+// It writes SQL and applies it with `wrangler d1 execute`, after uploading the seed images with `wrangler r2 object put`.
 // Re-running replaces the seed rows (ids starting "seed-" and "qa-"), so it is safe to run again after a reset or a pull.
+// On staging it only touches those rows: the snapshot's real accounts and listings stay as they are.
 //
 // What it makes, so every page type has something real to show:
 // - Creators (sign in as them with the QA skill's local-magic-link.sh):
@@ -11,16 +13,29 @@
 // - brand@example.test owns Exelo's listings in every status: published + Featured, pending review, needs changes
 //   (with questions), rejected, closed. Its published listings have two weeks of views for the posting report.
 // - 18 jobs across platforms, niches and pay types, tagged with the app's own inferTags, with company slugs.
+// - Images (scripts/seed-media.ts): company logos on most listings (Brewhaus and Petly keep the initials fallback),
+//   profile photos and headers with accents (Anastasia has a header only, Priya a photo only), portfolio thumbnails.
 // Dates are relative to today, so Featured, highlight and closing dates stay current.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { logo, photo, header, thumbnail, type SeedImage } from "./seed-media";
 import { creatorProfileSchema } from "../lib/job-board/profiles";
 import { availabilitySchema, type Availability } from "../lib/job-board/availability";
 import { cleanSpace } from "../lib/job-board/profile-space";
 import { inferTags } from "../lib/job-board/infer";
 import { questionsSchema } from "../lib/job-board/clarifications";
 
-if (process.argv.includes("--remote")) throw new Error("seed-local only writes the local database.");
+if (process.argv.includes("--remote")) throw new Error("Use --staging to seed staging. The seed never writes production.");
+const STAGING = process.argv.includes("--staging");
+/** Where the seed goes. Staging's names come from env.staging in wrangler.jsonc and must be the -staging copies. */
+const target = (() => {
+  if (!STAGING) return { db: "JOB_BOARD", bucket: "ugc-creator-media", flags: ["--local"], label: "LOCAL" };
+  const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gm, "")).env.staging;
+  const db = config.d1_databases.find((d: { binding: string }) => d.binding === "JOB_BOARD").database_name as string;
+  const bucket = config.r2_buckets.find((b: { binding: string }) => b.binding === "CREATOR_MEDIA").bucket_name as string;
+  if (!db.endsWith("-staging") || !bucket.endsWith("-staging")) throw new Error(`env.staging points at ${db} / ${bucket}, not staging copies. Refusing.`);
+  return { db, bucket, flags: ["--env", "staging", "--remote"], label: "STAGING" };
+})();
 
 const now = new Date();
 const DAY = 86_400_000;
@@ -34,19 +49,25 @@ const upsert = (table: string, row: Record<string, unknown>) => insert(table, ro
   ` ON CONFLICT(id) DO UPDATE SET ${Object.keys(row).filter(key => key !== "id").map(key => `${key} = excluded.${key}`).join(", ")};`);
 const sql: string[] = [];
 
-// ---- Clear the previous seed --------------------------------------------------------------------------------------
+// ---- Clear the previous seed ---------------------------------------------------------------------------------------
+// The qa-1..qa-8 jobs by exact id, not 'qa-%': staging also has hand-made QA rows (e.g. qa-verified-work) to keep.
+const QA_JOBS = Array.from({ length: 8 }, (_, i) => `'qa-${i + 1}'`).join(", ");
 sql.push(
-  "DELETE FROM board_job_tags WHERE job_id LIKE 'seed-%' OR job_id LIKE 'qa-%';",
+  `DELETE FROM board_job_tags WHERE job_id LIKE 'seed-%' OR job_id IN (${QA_JOBS});`,
   "DELETE FROM board_job_clarifications WHERE job_id LIKE 'seed-%';",
   "DELETE FROM board_applications WHERE id LIKE 'seed-%';",
   "DELETE FROM board_saved_jobs WHERE user_id LIKE 'seed-%';",
   "DELETE FROM analytics_events WHERE id LIKE 'seed-%';",
-  "DELETE FROM board_apply_clicks WHERE job_id LIKE 'seed-%' OR job_id LIKE 'qa-%';",
+  `DELETE FROM board_apply_clicks WHERE job_id LIKE 'seed-%' OR job_id IN (${QA_JOBS});`,
   "DELETE FROM creator_spaces WHERE user_id LIKE 'seed-%';",
   "DELETE FROM board_creator_availability WHERE user_id LIKE 'seed-%';",
   "DELETE FROM board_creator_profiles WHERE user_id LIKE 'seed-%';",
-  "DELETE FROM board_jobs WHERE id LIKE 'seed-%' OR id LIKE 'qa-%';",
+  `DELETE FROM board_jobs WHERE id LIKE 'seed-%' OR id IN (${QA_JOBS});`,
+  "DELETE FROM creator_portfolio_items WHERE id LIKE 'seed-%';",
+  "DELETE FROM board_company_logos WHERE user_id LIKE 'seed-%';",
 );
+const images: SeedImage[] = [];
+const keep = async (pending: Promise<SeedImage>) => { const made = await pending; images.push(made); return made.file; };
 
 // ---- Accounts ------------------------------------------------------------------------------------------------------
 const users = [
@@ -84,11 +105,43 @@ const profiles: { user: string; searchable: boolean; slug: string; profile: Reco
     name: "Leo Martins", headline: "Suspended account: must never be listed", location: "", niches: "fitness",
     availability: "", bio: "If you can read this on a public page, the suspended-account filter is broken.", instagram: "https://instagram.com/example5", tiktok: "", youtube: "", portfolio: "" } },
 ];
+// Brand kits: illustrated photos (not real people) and headers. Jordan and Leo show the defaults for the parts they skip.
+const brands: Record<string, { photo?: Promise<SeedImage>; header?: Promise<SeedImage>; accent?: string }> = {
+  "seed-maya": { photo: photo("maya", ["#F6D9CF", "#E9B8A8"], "#C98B6B", "#3B2418", "#B42A57"), header: header("maya", ["#F7D6CC", "#E39A8B", "#B42A57"]), accent: "rose" },
+  "seed-jordan": { photo: photo("jordan", ["#CFDBF6", "#9DB2FF"], "#E3B58F", "#1A1A1A", "#2F4FC4"), header: header("jordan", ["#1B2A5C", "#2F4FC4", "#0E1A3D"]), accent: "blue" },
+  "seed-priya": { photo: photo("priya", ["#F3E3C2", "#FFC65C"], "#A86F4C", "#1E1310", "#7A4B0A"), accent: "amber" },
+  "seed-anastasia": { header: header("anastasia", ["#CDEFE6", "#6EE7B7", "#1F6B4F"]), accent: "green" },
+};
 for (const { user, searchable, slug, profile } of profiles) {
   const clean = creatorProfileSchema.parse(profile);
+  const brand = brands[user] ?? {};
   sql.push(insert("board_creator_profiles", {
     user_id: user, share_id: `seed-share-${user.slice(5)}`, profile_json: JSON.stringify(clean), updated_at: iso(-2),
     searchable: searchable ? 1 : 0, public_slug: slug, searchable_changed_at: iso(-20),
+    photo_file: brand.photo ? await keep(brand.photo) : null, header_file: brand.header ? await keep(brand.header) : null, accent: brand.accent ?? null,
+  }));
+}
+
+// ---- Portfolio links with thumbnails ---------------------------------------------------------------------------------
+const portfolio: { user: string; platform: string; title: string; formats: string[]; madeFor?: string; backdrop: [string, string]; product: string }[] = [
+  { user: "seed-maya", platform: "tiktok", title: "Night routine with Glowly serum", formats: ["GRWM", "Voiceover"], madeFor: "Glowly", backdrop: ["#F7E1DA", "#E9B8A8"], product: "#B42A57" },
+  { user: "seed-maya", platform: "instagram", title: "Honest first impressions", formats: ["Testimonial", "Hook"], backdrop: ["#FBEFE6", "#F2C9B4"], product: "#C98B6B" },
+  { user: "seed-maya", platform: "tiktok", title: "Habit app morning routine", formats: ["Demo / how-to"], madeFor: "Exelo", backdrop: ["#E5ECFF", "#B9C8FF"], product: "#2F4FC4" },
+  { user: "seed-maya", platform: "youtube", title: "Tea ritual, slow and cozy", formats: ["Voiceover", "Raw footage"], backdrop: ["#EAF4EC", "#B9DCC2"], product: "#1F6B4F" },
+  { user: "seed-jordan", platform: "youtube", title: "Desk setup tour 2026", formats: ["Demo / how-to", "Voiceover"], madeFor: "Lumo", backdrop: ["#1B2234", "#0B0F1A"], product: "#9DB2FF" },
+  { user: "seed-jordan", platform: "tiktok", title: "Unboxing the new controller", formats: ["Unboxing", "Hook"], backdrop: ["#2A2238", "#120E1A"], product: "#C4A8FF" },
+  { user: "seed-jordan", platform: "tiktok", title: "App walkthrough in 30 seconds", formats: ["Demo / how-to"], backdrop: ["#E8F7FA", "#A7DCE6"], product: "#0E6371" },
+  { user: "seed-anastasia", platform: "instagram", title: "Carry-on packing guide", formats: ["Demo / how-to", "Voiceover"], madeFor: "Nomad Bags", backdrop: ["#E6F5EF", "#9ED9C0"], product: "#1F6B4F" },
+  { user: "seed-anastasia", platform: "instagram", title: "Winter try-on haul", formats: ["Before/after", "Skit"], backdrop: ["#F4ECE4", "#D9C2AE"], product: "#A83B2D" },
+];
+for (const [i, item] of portfolio.entries()) {
+  const id = `seed-pf-${i + 1}`;
+  const media = await keep(thumbnail(id, item.title.length > 24 ? `${item.title.slice(0, 22)}…` : item.title, item.backdrop, item.product, item.platform !== "youtube"));
+  const position = portfolio.slice(0, i).filter(other => other.user === item.user).length;
+  const url = item.platform === "youtube" ? `https://www.youtube.com/watch?v=seed${i + 1}` : item.platform === "tiktok" ? `https://www.tiktok.com/@example/video/70000000000000000${i + 1}` : `https://www.instagram.com/reel/seed${i + 1}/`;
+  sql.push(insert("creator_portfolio_items", {
+    id, user_id: item.user, kind: "link", url, platform: item.platform, media_file: media, title: item.title, formats_json: JSON.stringify(item.formats),
+    made_for: item.madeFor ?? null, featured: position === 0 ? 1 : 0, position, created_at: now.getTime() - (10 - i) * DAY, updated_at: now.getTime() - (10 - i) * DAY,
   }));
 }
 
@@ -143,6 +196,17 @@ const jobs: Job[] = [
   { id: "seed-closed-2", status: "closed", company: "Snacko", title: "Summer flavors launch (closed)", description: "Launch videos for summer flavors on TikTok.", pay: 35, deliverables: "4 TikTok videos", posted: -60 },
 ];
 const slug = (company: string) => company.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Logos, as the brand would upload them. Brewhaus and Petly have none, so the initials fallback stays covered.
+const logoColors: Record<string, [string, string?]> = {
+  Exelo: ["#2F4FC4"], Glowly: ["#F2C9B4", "#7A2E1E"], FitPal: ["#1F6B4F"], "Nomad Bags": ["#3D3027"], Lumo: ["#FFC65C", "#2B2116"],
+  Snacko: ["#D9452B"], "Velvet Studio": ["#6B3FB8"], "Kindred Tea": ["#E6F0E2", "#1F6B4F"], StackPay: ["#0E6371"], "Pixel Forge": ["#141414", "#9DB2FF"],
+  "The Extraordinarily Long Brand Name Company International": ["#B42A57"],
+};
+const logos: Record<string, string> = {};
+for (const [company, [color, ink]] of Object.entries(logoColors)) {
+  logos[company] = await keep(logo(company, color, ink));
+  sql.push(insert("board_company_logos", { file: logos[company], user_id: company === "Exelo" ? "seed-brand" : "seed-logos", size: images.at(-1)!.bytes.length, created_at: now.getTime() - 30 * DAY }));
+}
 for (const job of jobs) {
   const status = job.status || "published";
   const type = job.type || "cash";
@@ -159,7 +223,7 @@ for (const job of jobs) {
     created_at: iso(job.posted - 1), updated_at: iso(job.posted), published_at: live ? iso(job.posted) : null,
     featured_paid_at: job.featured ? iso(job.posted) : null, featured_until: job.featured ? iso(14) : null, featured_amount_cents: job.featured ? 4900 : null,
     highlight_until: job.highlight ? iso(7) : null, company_website: job.website || null,
-    pay_per_video_usd: type === "cash" ? job.pay ?? null : null, company_slug: slug(job.company),
+    pay_per_video_usd: type === "cash" ? job.pay ?? null : null, company_slug: slug(job.company), company_logo: logos[job.company] ?? null,
   }));
   for (const tag of inferTags({ company: job.company, title: job.title, description: job.description, deliverables: job.deliverables, eligibility: job.eligibility || "", compensation_type: type, compensation_text: payText, cash_amount: job.pay ?? null }))
     sql.push(insert("board_job_tags", { job_id: job.id, tag }, "INSERT OR IGNORE"));
@@ -205,9 +269,27 @@ for (let d = -13; d <= 0; d++) for (const job of ["qa-1", "seed-closed"]) {
 }
 
 // ---- Apply ------------------------------------------------------------------------------------------------------------
-mkdirSync(".wrangler", { recursive: true });
+// Images first, so no row ever points at a file that isn't there yet. A few uploads at a time: each is its own wrangler run.
+mkdirSync(".wrangler/seed-media", { recursive: true });
+const started = Date.now();
+const queue = [...new Map(images.map(made => [made.key, made])).values()];
+console.log(`Uploading ${queue.length} images to the ${target.label} ${target.bucket} bucket…`);
+const { execFile } = await import("node:child_process");
+const run = (args: string[]) => new Promise<void>((resolve, reject) =>
+  execFile("pnpm", ["exec", "wrangler", ...args], { maxBuffer: 16 * 1024 * 1024 }, (error, _out, stderr) => error ? reject(new Error(`${args.slice(0, 4).join(" ")}: ${stderr}`)) : resolve()));
+// Local R2 is one Miniflare store that takes one writer at a time; remote uploads run 6 at once.
+await Promise.all(Array.from({ length: STAGING ? 6 : 1 }, async () => {
+  for (let made = queue.shift(); made; made = queue.shift()) {
+    const path = `.wrangler/seed-media/${made.file}`;
+    writeFileSync(path, made.bytes);
+    await run(["r2", "object", "put", `${target.bucket}/${made.key}`, "--file", path, "--content-type", made.contentType,
+      "--cache-control", "public, max-age=600", ...target.flags]);
+  }
+}));
+console.log(`Uploaded in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
 const file = ".wrangler/seed-local.sql";
 writeFileSync(file, sql.join("\n") + "\n");
-console.log(`Wrote ${sql.length} statements to ${file}; applying to the LOCAL JOB_BOARD database…`);
-execFileSync("pnpm", ["exec", "wrangler", "d1", "execute", "JOB_BOARD", "--local", "--file", file], { stdio: ["ignore", "ignore", "inherit"] });
-console.log(`Seeded ${users.length} accounts, ${profiles.length} creator profiles, ${jobs.length} jobs, ${apps.length} applications. Sign in with local-magic-link.sh (QA skill).`);
+console.log(`Wrote ${sql.length} statements to ${file}; applying to the ${target.label} ${target.db} database…`);
+execFileSync("pnpm", ["exec", "wrangler", "d1", "execute", target.db, ...target.flags, "--file", file, ...(STAGING ? ["--yes"] : [])], { stdio: ["ignore", "ignore", "inherit"] });
+console.log(`Seeded ${users.length} accounts, ${profiles.length} creator profiles, ${jobs.length} jobs, ${apps.length} applications, ${portfolio.length} portfolio links, ${images.length} images.`);
+console.log(STAGING ? "Staging seed accounts use example.test addresses: browse them signed out, or sign in as the QA account." : "Sign in with local-magic-link.sh (QA skill).");

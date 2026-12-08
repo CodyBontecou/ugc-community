@@ -114,7 +114,7 @@
         },
         {
           "binding": "CREATOR_MEDIA",
-          "bucket_name": "ugc-creator-media"
+          "bucket_name": "ugc-creator-media-staging"
         }
       ],
       "images": {
