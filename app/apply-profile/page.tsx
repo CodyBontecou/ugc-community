@@ -50,7 +50,7 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
         </div>
         <a href="/dashboard#applications" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900">Your applications →</a>
       </div>
-      <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialPublicSlug={saved?.publicSlug} returnTo={returnTo} calendar={calendar} initialBrand={brand ? shownBrand(brand) : null} videos={videos} />
+      <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialInvitesOff={saved?.invitesOff} initialPublicSlug={saved?.publicSlug} returnTo={returnTo} calendar={calendar} initialBrand={brand ? shownBrand(brand) : null} videos={videos} />
       {brand && <div className="mt-10"><BrandKitEditor initial={brand} name={saved?.profile.name ?? ""} /></div>}
       {space !== undefined && <div className="mt-10"><SpaceEditor initial={space} initialUploads={uploads} name={saved?.profile.name ?? ""} /></div>}
     </main></FormPage>;

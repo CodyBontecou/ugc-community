@@ -24,9 +24,9 @@ export function generateProfile(input: { name: string; brief: string; niches: st
   };
 }
 export async function getCreatorProfile(db: D1Database, userId: string) {
-  const row = await db.prepare("SELECT profile_json, share_id, searchable, public_slug FROM board_creator_profiles WHERE user_id=?").bind(userId)
-    .first<{ profile_json: string; share_id: string; searchable: number; public_slug: string | null }>();
-  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), shareId: row.share_id, searchable: row.searchable === 1, publicSlug: row.public_slug } : null;
+  const row = await db.prepare("SELECT profile_json, share_id, searchable, public_slug, invites_off FROM board_creator_profiles WHERE user_id=?").bind(userId)
+    .first<{ profile_json: string; share_id: string; searchable: number; public_slug: string | null; invites_off: number }>();
+  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), shareId: row.share_id, searchable: row.searchable === 1, publicSlug: row.public_slug, invitesOff: row.invites_off === 1 } : null;
 }
 
 /** A readable, unique public URL part: the creator's name plus a short random suffix, e.g. "maya-lopez-4k9x2a". */
@@ -35,12 +35,12 @@ export function publicSlug(name: string, random = () => crypto.randomUUID().repl
   return `${base || "creator"}-${random()}`;
 }
 
-const searchableInput = z.object({ searchable: z.boolean().optional() });
+const searchableInput = z.object({ searchable: z.boolean().optional(), invitesOff: z.boolean().optional() });
 
 /** Saves the profile. "searchable" is the opt-in to the public directory and search engines; omitted, it stays as it was. */
 export async function saveCreatorProfile(db: D1Database, userId: string, input: unknown) {
   const profile = creatorProfileSchema.parse(input);
-  const { searchable } = searchableInput.parse(input);
+  const { searchable, invitesOff } = searchableInput.parse(input);
   const now = new Date().toISOString();
   if (profile.rates === undefined) {
     const previous = await getCreatorProfile(db, userId);
@@ -55,6 +55,7 @@ export async function saveCreatorProfile(db: D1Database, userId: string, input: 
       searchable_changed_at=CASE WHEN searchable=? THEN searchable_changed_at ELSE ? END, searchable=? WHERE user_id=?`)
       .bind(publicSlug(profile.name), searchable ? 1 : 0, now, searchable ? 1 : 0, userId).run();
   }
+  if (invitesOff !== undefined) await db.prepare("UPDATE board_creator_profiles SET invites_off=? WHERE user_id=?").bind(invitesOff ? 1 : 0, userId).run();
   return (await getCreatorProfile(db, userId))!;
 }
 

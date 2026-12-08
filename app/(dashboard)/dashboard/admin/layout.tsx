@@ -28,6 +28,7 @@ export default async function AdminLayout({
         <a href="/dashboard/admin/opportunities" className="text-sm text-warm-gray-700 underline underline-offset-4">Job review →</a>
         <a href="/dashboard/admin/spaces" className="text-sm text-warm-gray-700 underline underline-offset-4">Custom spaces →</a>
         <a href="/dashboard/admin/community" className="text-sm text-warm-gray-700 underline underline-offset-4">Community reports →</a>
+        <a href="/dashboard/admin/invites" className="text-sm text-warm-gray-700 underline underline-offset-4">Invites →</a>
         <a href="/dashboard/admin/email" className="text-sm text-warm-gray-700 underline underline-offset-4">Monday emails →</a>
         <a href="/dashboard/admin/analytics" className="text-sm text-warm-gray-700 underline underline-offset-4">Product analytics →</a>
         <a href="/dashboard/admin/featured" className="text-sm text-warm-gray-700 underline underline-offset-4">Featured listings →</a>
