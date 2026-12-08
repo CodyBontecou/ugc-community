@@ -24,6 +24,29 @@ export function generateProfile(input: { name: string; brief: string; niches: st
     bio: [`I’m ${input.name.trim() || "a UGC creator"}${topic ? `, a creator working in ${topic}` : ", a UGC creator"}${input.location.trim() ? ` based in ${input.location.trim()}` : ""}.`, input.brief.trim()].join("\n\n").slice(0, 2000),
   };
 }
+/** Which profile field a work link belongs in, by its host; anything else is a portfolio. */
+export function linkField(url: string): "instagram" | "tiktok" | "youtube" | "portfolio" {
+  let host = "";
+  try { host = new URL(url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { /* Not a URL: validation reports it. */ }
+  if (host === "instagram.com") return "instagram";
+  if (host === "tiktok.com" || host.endsWith(".tiktok.com")) return "tiktok";
+  if (host === "youtube.com" || host === "youtu.be") return "youtube";
+  return "portfolio";
+}
+
+/**
+ * The profile a creator without one fills in on the apply page: name, one work link and optional niches. The
+ * headline and bio come from generateProfile, so nothing is invented; they can expand it on /apply-profile later.
+ * A link typed without a scheme ("tiktok.com/@maya") gets https:// so it passes the link rule.
+ */
+export function starterProfile(input: { name: string; link: string; niches: string }): CreatorProfile {
+  const raw = input.link.trim();
+  const link = raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw) ? `https://${raw.replace(/^\/+/, "")}` : raw;
+  const profile: CreatorProfile = { name: input.name.trim(), headline: "", bio: "", location: "", niches: input.niches.trim(), availability: "", instagram: "", tiktok: "", youtube: "", portfolio: "" };
+  if (link) profile[linkField(link)] = link;
+  return { ...profile, ...generateProfile({ name: profile.name, brief: "", niches: profile.niches, location: "" }) };
+}
+
 export async function getCreatorProfile(db: D1Database, userId: string) {
   const row = await db.prepare("SELECT profile_json, share_id, searchable, public_slug, invites_off FROM board_creator_profiles WHERE user_id=?").bind(userId)
     .first<{ profile_json: string; share_id: string; searchable: number; public_slug: string | null; invites_off: number }>();
