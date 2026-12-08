@@ -21,13 +21,13 @@ export async function savePreference(list: EmailList, on: boolean, source: Email
 const COPY: Record<EmailList, { title: string; body: (email: string) => ReactNode; button: string; done: string }> = {
   jobs: {
     title: "Want the next one like this?",
-    body: email => <>We’ll email new reviewed jobs to <span className="[overflow-wrap:anywhere] font-mono text-[13px]">{email}</span> every Monday.</>,
+    body: email => <>We’ll email new reviewed jobs to <span className="[overflow-wrap:anywhere] font-mono text-[13px]">{email}</span> every Monday, plus a short monthly what’s new.</>,
     button: "Email Me New Jobs",
     done: "You’re on the list. Your first email arrives Monday morning.",
   },
   creators: {
     title: "Creators open to work, every Monday",
-    body: () => "A short list of creators who marked themselves available that week, with links to their profiles. Sent to the email on your account.",
+    body: () => "A short list of creators who marked themselves available that week, with links to their profiles, plus a short monthly what’s new. Sent to the email on your account.",
     button: "Send Me the List",
     done: "You’re on the list for the first one.",
   },

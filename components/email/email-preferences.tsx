@@ -13,8 +13,8 @@ async function changeAlert(alert: string, action: "unsubscribe" | "daily" | "wee
 const small = "inline-flex h-8 items-center rounded-[6px] border border-field-line bg-surface px-2.5 text-[13px] font-medium text-warm-gray-900 hover:bg-peach-100 disabled:opacity-60";
 
 const ROWS: { list: EmailList; name: string; note: string }[] = [
-  { list: "jobs", name: "Monday jobs", note: "New reviewed jobs, once a week" },
-  { list: "creators", name: "Creators open to work", note: "For brands: who’s available this week" },
+  { list: "jobs", name: "Monday jobs", note: "New reviewed jobs every Monday, plus a monthly what’s new" },
+  { list: "creators", name: "Creators open to work", note: "For brands: who’s available this week, plus a monthly what’s new" },
 ];
 type Status = "pending" | "subscribed" | "unsubscribed" | null;
 

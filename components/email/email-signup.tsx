@@ -51,7 +51,7 @@ export function EmailSignup({ source, list = "jobs", variant = "band", id, alert
         : "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[6px] bg-ink px-[18px] text-[15px] font-semibold text-on-ink hover:bg-ink-hover disabled:cursor-progress disabled:opacity-70"}>{alert ? "Email Me These Jobs" : "Get Monday Jobs"}</button>
     </div>
     <p id={`${field}-error`} data-email-error="" role="alert" hidden className="mt-2 text-[13px] text-error" />
-    <p id={`${field}-note`} className="mt-2.5 text-xs text-warm-gray-600">{alert ? <>Unsubscribe in one click. Or <a href="/jobs#alerts" className="underline underline-offset-2">get every new job on Mondays</a>. </> : "One email a week. Unsubscribe in one click. "}<a href="/privacy#email" className="underline underline-offset-2">Privacy</a></p>
+    <p id={`${field}-note`} className="mt-2.5 text-xs text-warm-gray-600">{alert ? <>Unsubscribe in one click. Or <a href="/jobs#alerts" className="underline underline-offset-2">get every new job on Mondays</a>. </> : "Unsubscribe in one click. "}<a href="/privacy#email" className="underline underline-offset-2">Privacy</a></p>
   </form>;
   const done = <div data-email-done="" role="status" hidden className="flex items-start gap-3.5 rounded-[8px] border border-field-line bg-warm-white px-[18px] py-4">
     <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full sunset-fill text-on-ink"><Mail size={16} strokeWidth={2.4} /></span>
