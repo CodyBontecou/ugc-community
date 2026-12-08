@@ -14,6 +14,7 @@ import { FEATURED_SPOTS, spotsLeft } from "@/lib/job-board/featured-terms";
  * Each paid (Featured) listing owns one card, tinted and lifted so it stands out; every other card is the same quiet
  * dashed "+ Advertise" card (lib/job-board/rail-plan.ts decides which card goes where). Plain markup for the public Worker.
  * lib/public-site/rail.ts flips the cards every 10 seconds from the JSON pool.
+ * `data-rail-surface` marks both rails and both strips for analytics (lib/analytics/rail-impressions.ts).
  */
 export type { RailItem, RailPool };
 
@@ -83,10 +84,10 @@ export function Shell({ pool, children }: { pool: RailPool | null; children: Rea
     {pool ? <>
       <RailData pool={pool} />
       <Strip pool={pool} label="Featured jobs" />
-      <aside aria-label="Featured jobs" className={`${rail} left-0`}>
+      <aside data-rail-surface="side" aria-label="Featured jobs" className={`${rail} left-0`}>
         <ul className="flex min-h-0 flex-1 flex-col gap-4">{[0, 1, 2, 3, 4].map(slot => <Card key={slot} slot={slot} item={at(slot)} />)}</ul>
       </aside>
-      <aside aria-label="More featured jobs" className={`${rail} right-0`}>
+      <aside data-rail-surface="side" aria-label="More featured jobs" className={`${rail} right-0`}>
         <ul className="flex min-h-0 flex-[4_1_0] flex-col gap-4">{[5, 6, 7, 8].map(slot => <Card key={slot} slot={slot} item={at(slot)} />)}</ul>
         <a href="/advertise" className="relative flex min-h-0 flex-[1_1_0] flex-col items-center justify-center gap-1 rounded-[10px] border border-dashed border-field-line-strong text-warm-gray-500 hover:border-warm-gray-500 hover:text-warm-gray-900">
           <OpenSlot line={pool.ctas[0]?.line ?? ""} />
@@ -116,7 +117,7 @@ function Strip({ pool, label, bottom }: { pool: RailPool; label: string; bottom?
       </a>
       : <a href={item.href} tabIndex={hidden ? -1 : undefined} className="flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-dashed border-field-line-strong px-3 text-[13px] font-medium text-warm-gray-600">{PLUS}{item.name}</a>}
   </li>; });
-  return <nav aria-label={label} className={`fixed inset-x-0 z-30 overflow-hidden bg-warm-white/95 backdrop-blur-sm lg:hidden ${bottom ? "bottom-0 pb-[env(safe-area-inset-bottom)]" : "top-0 pt-[env(safe-area-inset-top)]"}`}>
+  return <nav data-rail-surface="strip" aria-label={label} className={`fixed inset-x-0 z-30 overflow-hidden bg-warm-white/95 backdrop-blur-sm lg:hidden ${bottom ? "bottom-0 pb-[env(safe-area-inset-bottom)]" : "top-0 pt-[env(safe-area-inset-top)]"}`}>
     <ul data-rail-strip className={`flex w-max gap-2 p-2 hover:[animation-play-state:paused] motion-reduce:animate-none ${bottom ? "animate-[rail-marquee-reverse_linear_infinite]" : "animate-[rail-marquee_linear_infinite]"}`} style={duration}>{chips()}{chips(true)}</ul>
   </nav>;
 }

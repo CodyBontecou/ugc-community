@@ -1,7 +1,7 @@
 import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
-import { analyticsPath, batchSchema, referralSource, regionRule, reportDays, SESSION_COOKIE, type EventBatch } from "./model";
+import { analyticsPath, batchSchema, referralSource, regionRule, reportDays, SESSION_COOKIE, type EventBatch, type EventProperties } from "./model";
 import { writeEvents, writeServerEvent, pruneEvents } from "./store";
 import { analyticsReport, reportCsv } from "./report";
 import { collectEvents } from "./ingest";
@@ -168,4 +168,14 @@ test("engaged sessions need reading time or an action, not just a departure ping
   assert.equal(report.current.engaged, 2);
   assert.deepEqual(report.sources.map(row => [row.label, row.sessions, row.engaged]), [["chatgpt", 3, 2]]);
   assert.match(reportCsv(report), /"sources","chatgpt","3","3","2"/);
+});
+test("rail events need a rail, and a jobId exactly when the card is a paid listing", () => {
+  const ok = (properties: EventProperties) => batchSchema.safeParse(batch([{ name: "rail_impression", properties }])).success;
+  assert.equal(ok({ rail: "side", featured: true, jobId: "job-1" }), true);
+  assert.equal(ok({ rail: "strip", featured: false }), true);
+  assert.equal(ok({ featured: true, jobId: "job-1" }), false);
+  assert.equal(ok({ rail: "side", featured: true }), false);
+  assert.equal(ok({ rail: "side", featured: false, jobId: "job-1" }), false);
+  assert.equal(ok({ rail: "side" }), false);
+  assert.equal(batchSchema.safeParse(batch([{ name: "rail_click", properties: { rail: "middle" } as unknown as EventProperties }])).success, false);
 });

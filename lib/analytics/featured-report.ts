@@ -21,6 +21,8 @@ export type FeaturedPurchase = {
   featured: GroupStats; unfeatured: GroupStats;
 };
 export type PlacementRow = { via: "feed" | "email"; featured: boolean; impressions: number; briefs: number; averagePosition: number | null };
+/** Rail cards (side rails and narrow-screen strips): a paid listing's card, or the "+ Advertise" card when jobId is null. */
+export type RailRow = { rail: "side" | "strip"; jobId: string | null; company: string | null; impressions: number; sessions: number; clicks: number };
 export type FeaturedReport = {
   days: number; startsAt: string; endsAt: string;
   /** Every paid checkout: features (a Boost counts once), extra rail spots, and add-ons bought on their own. */
@@ -29,6 +31,8 @@ export type FeaturedReport = {
   purchases: FeaturedPurchase[];
   /** From events that carry `featured` (feed and Monday email since this was added); empty for older data. */
   placement: PlacementRow[];
+  /** From rail_impression / rail_click (since rail tracking shipped); empty for older data. */
+  rail: RailRow[];
   daily: { day: string; featuredLive: number; unfeaturedLive: number; featuredImpressions: number; unfeaturedImpressions: number }[];
 };
 
@@ -55,7 +59,7 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
   const days = reportDays(String(options.days));
   const end = now.toISOString(), start = new Date(now.getTime() - days * DAY).toISOString();
   const firstDay = localDay(start), today = localDay(end);
-  const [jobs, events, clicks, placement, purchases, boosts] = await Promise.all([
+  const [jobs, events, clicks, placement, purchases, boosts, rail] = await Promise.all([
     db.prepare(`SELECT id,title,company,status,published_at,closing_at,updated_at,featured_paid_at,featured_until,featured_amount_cents,featured_refunded_at
       FROM board_jobs WHERE status IN ('published','closed') AND published_at IS NOT NULL AND published_at<?`).bind(end).all<JobRow>(),
     db.prepare(`SELECT json_extract(properties,'$.jobId') AS jobId,date(received_at,'-4 hours') AS day,
@@ -82,6 +86,14 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
         COALESCE(SUM(CASE WHEN refunded THEN cents END),0) AS refundedCents, COALESCE(SUM(active),0) AS activeNow FROM paid`)
       .bind(end).first<{ purchases: number; grossCents: number; refundedCents: number; activeNow: number }>(),
     db.prepare("SELECT job_id AS jobId, SUM(amount_cents) AS cents FROM board_job_upgrades WHERE payment_intent IS NULL GROUP BY job_id").all<{ jobId: string; cents: number }>(),
+    db.prepare(`SELECT json_extract(e.properties,'$.rail') AS rail, json_extract(e.properties,'$.jobId') AS jobId, j.company AS company,
+        COALESCE(SUM(e.name='rail_impression'),0) AS impressions,
+        COUNT(DISTINCT CASE WHEN e.name='rail_impression' THEN e.session_id END) AS sessions,
+        COALESCE(SUM(e.name='rail_click'),0) AS clicks
+      FROM analytics_events e LEFT JOIN board_jobs j ON j.id=json_extract(e.properties,'$.jobId')
+      WHERE e.origin='browser' AND e.name IN ('rail_impression','rail_click') AND e.received_at>=? AND e.received_at<?
+      GROUP BY rail, jobId ORDER BY rail, jobId IS NULL, impressions DESC`).bind(start, end)
+      .all<{ rail: "side" | "strip"; jobId: string | null; company: string | null; impressions: number; sessions: number; clicks: number }>(),
   ]);
   const boostExtras = new Map(boosts.results.map(row => [row.jobId, Number(row.cents || 0)]));
   const paidCents = (job: JobRow) => Number(job.featured_amount_cents || 0) + (boostExtras.get(job.id) || 0);
@@ -137,6 +149,7 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
     revenue: { purchases: Number(purchases?.purchases || 0), grossCents: gross, refundedCents: refunded, netCents: gross - refunded, activeNow: Number(purchases?.activeNow || 0) },
     ...totals, purchases: purchaseRows,
     placement: placement.results.map(row => ({ via: row.via, featured: Boolean(row.featured), impressions: Number(row.impressions), briefs: Number(row.briefs), averagePosition: row.averagePosition == null ? null : Number(row.averagePosition) })),
+    rail: rail.results.map(row => ({ rail: row.rail, jobId: row.jobId ?? null, company: row.company ?? null, impressions: Number(row.impressions), sessions: Number(row.sessions), clicks: Number(row.clicks) })),
     daily: [...daily.values()],
   };
 }
