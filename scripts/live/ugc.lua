@@ -121,15 +121,19 @@ local function items_of(data)
       detail = (j.status == "needs_changes" and "needs changes" or "to review"), icon = "tag" }
     byId[id] = { job = j.id, review = true, title = items[#items].title }
   end
-  local apps = 0
-  for _, a in ipairs(data.applications or {}) do
-    if apps >= 15 then break end
-    apps = apps + 1
-    local id = "app:" .. a.id
-    items[#items + 1] = { id = id, title = a.job, subtitle = a.destination .. " · " .. tostring(a.source) .. " · " .. tostring(a.device),
-      detail = "apply " .. clock(a.at) .. "Z", icon = "person" }
-    byId[id] = { job = a.jobId, title = items[#items].title }
+  local function add_apps(list, limit, subtitle, detail)
+    local n = 0
+    for _, a in ipairs(list or {}) do
+      if n >= limit then break end
+      n = n + 1
+      local id = "app:" .. a.id
+      items[#items + 1] = { id = id, title = a.job, subtitle = subtitle(a), detail = detail .. " " .. clock(a.at) .. "Z", icon = "person" }
+      byId[id] = { job = a.jobId, title = items[#items].title }
+    end
   end
+  -- Sent applications first; apply clicks are only clicks (an email one opens the on-site apply page, sign-in first).
+  add_apps(data.sent, 15, function(a) return "sent on the site · " .. tostring(a.status) end, "sent")
+  add_apps(data.clicks, 15, function(a) return "apply click → " .. a.destination .. " · " .. tostring(a.source) .. " · " .. tostring(a.device) end, "click")
   for _, p in ipairs(data.postings or {}) do
     local id = "post:" .. p.id
     local t = p.today or {}
@@ -144,7 +148,7 @@ end
 rex.action{
   name = "ugc_postings",
   title = "ugc: Postings…",
-  description = "Pick a posting to review, a recent apply click or a live posting, and open it on ugc.community or in admin",
+  description = "Pick a posting to review, a sent application, an apply click or a live posting, and open it on ugc.community or in admin",
   category = "ugc",
   keywords = "jobs review applications apply admin listing",
   run = function(ctx)
@@ -152,8 +156,8 @@ rex.action{
     local items, byId = items_of(data)
     local t = data.today or {}
     local picked = rex.ui.pick{
-      title = string.format("ugc today: %d visitors · %d apply clicks · %d sign-ups · %d to review",
-        t.visitors or 0, t.applyClicks or 0, t.signups or 0, #(data.review or {})),
+      title = string.format("ugc today: %d visitors · %d applications sent · %d apply clicks · %d sign-ups · %d to review",
+        t.visitors or 0, t.sent or 0, t.applyClicks or 0, t.signups or 0, #(data.review or {})),
       placeholder = "Filter by company or title",
       items = items,
     }

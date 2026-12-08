@@ -6,7 +6,7 @@
  *   node scripts/live/main.mjs --json       the snapshot as JSON (for scripts and scripts/live/ugc.lua)
  *   node scripts/live/main.mjs --watch [s]  interactive full-screen view, re-read every s seconds (default 15)
  *
- * In the view: ↑/↓ (j/k) select, ⏎/space/click open or close a row's details, ←/→ close/open, Tab or 1–6 jump to a
+ * In the view: ↑/↓ (j/k) select, ⏎/space/click open or close a row's details, ←/→ close/open, Tab or 1–7 jump to a
  * section, o opens the row on the site (a: in admin) on the device running Rex, r re-reads, c clears changes, q quits.
  * Rex: scripts/live/ugc.lua adds "ugc: Live" (this view in a tab) and "ugc: Postings…" to the palette.
  */
@@ -72,7 +72,7 @@ async function watch(seconds) {
   let layout = { rows: [], hits: [], page: 10, sections: {} };
   let status;
   let statusTimer;
-  const footer = `↑↓ select · ⏎/click details · tab/1–6 sections · o open · a admin · r refresh · c clear ✦ · q quit · every ${seconds}s`;
+  const footer = `↑↓ select · ⏎/click details · tab/1–7 sections · o open · a admin · r refresh · c clear ✦ · q quit · every ${seconds}s`;
   const say = line => {
     status = line;
     clearTimeout(statusTimer);

@@ -47,9 +47,10 @@ test("snapshot counts today against yesterday up to the same time", () => {
 
 test("applications, postings and review", () => {
   const snap = buildSnapshot(fixture(), now);
-  assert.equal(snap.applications.length, 1);
-  assert.equal(snap.applications[0].job, "Acme — Videos");
-  assert.equal(snap.applications[0].source, "chatgpt");
+  assert.equal(snap.clicks.length, 1);
+  assert.equal(snap.clicks[0].job, "Acme — Videos");
+  assert.equal(snap.clicks[0].source, "chatgpt");
+  assert.equal(snap.sent.length, 0);
   assert.deepEqual(snap.postings[0].today, { impressions: 2, opens: 1, clicks: 1 });
   assert.equal(snap.postings[0].featured, true);
   assert.equal(snap.postings[0].clicks7d, 2);
@@ -59,6 +60,21 @@ test("applications, postings and review", () => {
   assert.deepEqual(a.did, ["applied"]);
   assert.equal(a.engaged, 40);
   assert.ok(a.trail.some(t => t.text === "saw 2 listings"));
+});
+
+test("apply clicks and sent applications are kept apart", () => {
+  const [events, jobs, clicks, , users] = fixture();
+  const apps = [{ id: "x1", job_id: "j1", company: "Acme", job_title: "Videos", status: "sent", reply_email: "c@x.co", created_at: at(9, 10) }];
+  const snap = buildSnapshot([events, jobs, clicks, apps, users], now);
+  assert.equal(snap.today.applyClicks, 1);
+  assert.equal(snap.today.sent, 1);
+  assert.deepEqual(snap.sent.map(a => [a.id, a.status]), [["app:x1", "sent"]]);
+  assert.ok(snap.clicks.every(c => c.kind === "click"));
+  const screen = render(snap, initialState(), { width: 140, height: 80, color: false });
+  assert.ok(screen.lines.some(l => l.includes("Applications sent on the site, last 48 h (1)")));
+  assert.ok(screen.lines.some(l => l.includes("Apply clicks, last 48 h (not applications) (1)")));
+  assert.ok(screen.lines[0].includes("1 application sent"));
+  assert.equal(urlFor(snap, "app:x1"), "https://ugc.community/jobs/j1");
 });
 
 test("changes mark new rows until seen", () => {

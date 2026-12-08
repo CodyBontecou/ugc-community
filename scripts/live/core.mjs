@@ -74,12 +74,13 @@ export function buildSnapshot([eventRows, jobRows, clickRows, appRows, userRows]
     }
     return [...map.values()];
   };
-  const metrics = (list, users, newJobs) => {
+  const metrics = (list, users, newJobs, sent) => {
     const count = name => list.filter(e => e.name === name).length;
     return {
       visitors: new Set(list.map(e => e.session)).size,
       views: count("page_view"),
       applyClicks: count("apply_click"),
+      sent,
       subscribes: count("email_subscribed"),
       jobsSubmitted: count("job_submitted"),
       profiles: count("profile_saved"),
@@ -105,16 +106,16 @@ export function buildSnapshot([eventRows, jobRows, clickRows, appRows, userRows]
   const visitors = todaySessions.map(s => describeSession(s, jobName)).sort((a, b) => b.start.localeCompare(a.start));
   const sessionById = new Map(sessionsOf(events).map(s => [s.id, s]));
 
-  const applications = [
-    ...events.filter(e => e.name === "apply_click").map(e => ({
-      id: `click:${e.session}:${e.at}`, kind: "click", at: e.at, jobId: e.props.jobId ?? null, job: jobName(e.props.jobId),
-      destination: e.props.destination ?? "?", source: sessionById.get(e.session)?.source ?? e.source, device: e.device, session: e.session,
-    })),
-    ...appRows.map(a => ({
-      id: `app:${a.id}`, kind: "direct", at: a.created_at, jobId: a.job_id, job: `${a.company} — ${a.job_title}`,
-      destination: `on-site (${a.status})`, source: "site", device: "", session: null, replyEmail: a.reply_email,
-    })),
-  ].sort((a, b) => b.at.localeCompare(a.at));
+  // A click on Apply is not an application: an email apply click only opens /jobs/:id/apply (sign-in first), and an
+  // external one leaves the site. Applications actually sent through the site are the board_applications rows.
+  const clicks = events.filter(e => e.name === "apply_click").map(e => ({
+    id: `click:${e.session}:${e.at}`, kind: "click", at: e.at, jobId: e.props.jobId ?? null, job: jobName(e.props.jobId),
+    destination: e.props.destination ?? "?", source: sessionById.get(e.session)?.source ?? e.source, device: e.device, session: e.session,
+  })).sort((a, b) => b.at.localeCompare(a.at));
+  const sent = appRows.map(a => ({
+    id: `app:${a.id}`, kind: "sent", at: a.created_at, jobId: a.job_id, job: `${a.company} — ${a.job_title}`,
+    status: a.status, replyEmail: a.reply_email,
+  })).sort((a, b) => b.at.localeCompare(a.at));
 
   const clicks7d = new Map();
   const goToday = new Map();
@@ -138,14 +139,15 @@ export function buildSnapshot([eventRows, jobRows, clickRows, appRows, userRows]
 
   return {
     at: nowIso,
-    today: metrics(todays, signupsToday.length, jobsToday),
-    yday: metrics(ydays, signupsYday.length, jobsYday),
+    today: metrics(todays, signupsToday.length, jobsToday, sent.filter(a => a.at >= todayIso).length),
+    yday: metrics(ydays, signupsYday.length, jobsYday, sent.filter(a => a.at >= ydayIso && a.at < sameTimeYday).length),
     sources: tally(todaySessions, s => s.source),
     devices: tally(todaySessions, s => s.device),
     pages: tally(todays.filter(e => e.name === "page_view"), e => e.path).slice(0, 6),
     hourly,
     review,
-    applications,
+    clicks,
+    sent,
     postings,
     visitors,
     signups: signupsToday.map(u => ({ id: u.id, email: u.email, at: new Date(Number(u.created_at)).toISOString() })).reverse(),
@@ -278,8 +280,10 @@ export function trackChanges(prev, next, changes) {
   const had = list => new Set(list.map(i => i.id));
   const reviewIds = had(prev.review);
   for (const j of next.review) if (!reviewIds.has(j.id)) add(`review:${j.id}`, j.created_at, `posting to review: ${j.company} — ${j.title}`);
-  const appIds = had(prev.applications);
-  for (const a of next.applications) if (!appIds.has(a.id)) add(a.id, a.at, `apply click (${a.destination}) · ${a.job} · ${a.source}, ${a.device}`);
+  const clickIds = had(prev.clicks);
+  for (const a of next.clicks) if (!clickIds.has(a.id)) add(a.id, a.at, `apply click (${a.destination}) · ${a.job} · ${a.source}, ${a.device}`);
+  const sentIds = had(prev.sent);
+  for (const a of next.sent) if (!sentIds.has(a.id)) add(a.id, a.at, `application sent · ${a.job}`);
   const postIds = had(prev.postings);
   for (const p of next.postings) if (!postIds.has(p.id)) add(`post:${p.id}`, p.published_at ?? next.at, `published: ${p.company} — ${p.title}`);
   const userIds = had(prev.signups);
@@ -388,7 +392,7 @@ function money(job) {
 
 // ── The view ─────────────────────────────────────────────────────────────────
 
-export const SECTIONS = ["review", "outreach", "applications", "postings", "visitors", "signups"];
+export const SECTIONS = ["review", "outreach", "sent", "clicks", "postings", "visitors", "signups"];
 
 const reachLabel = kind => ({ reply: "brand reply", opt_out: "opted out", bounce: "bounced" })[kind] ?? kind;
 const runText = r => `sent ${r.sent.length}, ${r.followups.length} follow-up${r.followups.length === 1 ? "" : "s"}${r.skipped.length ? `, skipped ${r.skipped.length}` : ""}`;
@@ -406,7 +410,7 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
   const y = snap.yday;
 
   const visitors = `${bold(String(t.visitors))} visitors${dim(compare(t.visitors, y.visitors))}`;
-  const applies = `${green(`${t.applyClicks} apply clicks`)}${dim(compare(0, y.applyClicks))}`;
+  const applies = `${green(`${t.sent} application${t.sent === 1 ? "" : "s"} sent`)}${dim(compare(0, y.sent))} · ${t.applyClicks} apply clicks${dim(compare(0, y.applyClicks))}`;
   const rest = `${t.views} views · ${t.signups} sign-ups${dim(compare(0, y.signups))} · ${t.newJobs} new jobs · ${t.subscribes} subscribed`;
   const time = dim(`· ${clock(snap.at, now)}`);
   const full = `${bold("ugc.community")}  ${visitors} · ${applies} · ${rest}  ${time}`;
@@ -493,9 +497,15 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
     push("", "blank");
   }
 
-  section("applications", "Applications, last 48 h", snap.applications.filter(a => now - Date.parse(a.at) < 172_800_000), {
+  const recent = a => now - Date.parse(a.at) < 172_800_000;
+  section("sent", "Applications sent on the site, last 48 h", snap.sent.filter(recent), {
     key: a => a.id, color: green,
-    text: a => ` ${dim(clock(a.at, now).padStart(12))}  ${a.source.padEnd(8)} ${dim(a.device.padEnd(7))} ${green(a.destination.padEnd(8))} ${a.job}`,
+    text: a => ` ${dim(clock(a.at, now).padStart(12))}  ${(a.status === "failed" ? yellow : green)(a.status.padEnd(8))} ${a.job}`,
+  }, a => applicationDetails(a, snap, now, { dim, green, yellow }), "none sent yet");
+
+  section("clicks", "Apply clicks, last 48 h (not applications)", snap.clicks.filter(recent), {
+    key: a => a.id, color: dim,
+    text: a => ` ${dim(clock(a.at, now).padStart(12))}  ${a.source.padEnd(8)} ${dim(a.device.padEnd(7))} ${a.destination.padEnd(8)} ${a.job}`,
   }, a => applicationDetails(a, snap, now, { dim, green, yellow }), "no apply clicks yet");
 
   section("postings", "Live postings", snap.postings, {
@@ -575,7 +585,14 @@ function postingDetails(p, now, { dim, magenta }) {
 }
 
 function applicationDetails(a, snap, now, styles) {
-  const out = [`${a.kind === "direct" ? "applied on the site" : `apply click → ${a.destination}`} · ${a.job}`];
+  const out = [a.kind === "sent"
+    ? `application sent on the site (${a.status}) · ${a.job}`
+    : `apply click → ${a.destination} · ${a.job}`];
+  if (a.kind === "click") {
+    out.push({ text: a.destination === "email"
+      ? "an email apply click opens the on-site apply page (sign-in first); it was sent only if it shows up under Applications sent"
+      : "an external apply click leaves for the brand's own link; whether they applied there is unknown", style: styles.dim });
+  }
   if (a.replyEmail) out.push(`reply to: ${a.replyEmail}`);
   const s = a.session && snap.sessions[a.session];
   if (s) out.push(...trailLines(s, now, styles));
@@ -662,8 +679,8 @@ export function parseInput(data) {
     const keys = {
       "\x1b": "collapse", k: "up", j: "down", g: "home", G: "end", h: "left", l: "right", "\r": "toggle", " ": "toggle",
       q: "quit", "\x03": "quit", r: "refresh", c: "clear", o: "open", a: "admin", "\t": "next-section",
-      1: "section:review", 2: "section:outreach", 3: "section:applications", 4: "section:postings", 5: "section:visitors",
-      6: "section:signups",
+      1: "section:review", 2: "section:outreach", 3: "section:sent", 4: "section:clicks", 5: "section:postings",
+      6: "section:visitors", 7: "section:signups",
     };
     if (keys[ch]) out.push({ type: "key", key: keys[ch] });
     i++;
@@ -716,14 +733,15 @@ export function apply(state, input, layout) {
   }
 }
 
-/** The first row key of each section, for Tab and 1–6. */
+/** The first row key of each section, for Tab and 1–7. */
 export function sectionStarts(snap, rows) {
   const firstOf = prefixes => rows.find(r => prefixes.some(p => r.startsWith(p)));
   const reviewIds = new Set(snap.review.map(j => `job:${j.id}`));
   return {
     review: rows.find(r => reviewIds.has(r)),
     outreach: firstOf(["reach:", "run:"]),
-    applications: firstOf(["click:", "app:"]),
+    sent: firstOf(["app:"]),
+    clicks: firstOf(["click:"]),
     postings: rows.find(r => r.startsWith("job:") && !reviewIds.has(r)),
     visitors: firstOf(["visit:"]),
     signups: firstOf(["user:"]),
@@ -739,7 +757,7 @@ export function urlFor(snap, key, admin = false) {
     return admin || isReview ? `${SITE}/dashboard/admin/jobs/${id}` : `${SITE}/jobs/${id}`;
   }
   if (kind === "click" || kind === "app") {
-    const a = snap.applications.find(x => x.id === key);
+    const a = [...snap.sent, ...snap.clicks].find(x => x.id === key);
     return a?.jobId ? `${SITE}/${admin ? "dashboard/admin/jobs" : "jobs"}/${a.jobId}` : null;
   }
   if (kind === "user") return `${SITE}/dashboard/admin/users`;
