@@ -17,7 +17,7 @@ week: 2026-11-30
 - **Short title.** ...
 ```
 
-Rules (also in `.claude/changelog-prompt.md`, which drafts these from merged PRs):
+Rules (the weekly draft task follows them too; see `docs/changelog.md`):
 - Only changes people can see or use. No infrastructure, refactors, tests, deploys or analytics plumbing.
 - Write for the reader: what they can do now, not how it was built. No PR numbers or code names.
 - A section may be left out when nothing changed for that audience.
