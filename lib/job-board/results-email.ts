@@ -94,6 +94,8 @@ export type Lift = Awaited<ReturnType<typeof featuredLift>>;
 // --- The email ---
 export interface ResultsEmailInput {
   jobId: string; title: string; company: string; results: ListingResults; origin: string;
+  /** Whole days since publication (3 at the earliest; more when the sweep runs late). */
+  daysLive: number;
   /** Whether creators can apply by email on ugc.community. Link-only listings get their applications on the brand's site, so no Applications count. */
   emailApply: boolean;
   /** ISO end of a running feature, or null. */
@@ -105,15 +107,15 @@ export interface ResultsEmailInput {
 const utm = (url: string, content: string) => `${url}${url.includes("?") ? "&" : "?"}utm_source=email&utm_medium=email&utm_campaign=${CAMPAIGN}&utm_content=${content}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
-export function resultsSubject(title: string, r: ListingResults) {
+export function resultsSubject(title: string, r: ListingResults, days = RESULTS_AFTER_DAYS) {
   const short = title.length > 60 ? `${title.slice(0, 57)}…` : title;
-  if (r.applications) return `“${short}”: ${plural(r.applications, "application")} in its first ${RESULTS_AFTER_DAYS} days`;
+  if (r.applications) return `“${short}”: ${plural(r.applications, "application")} in its first ${days} days`;
   if (r.views || r.applyClicks) return `“${short}”: ${plural(r.views, "view")} and ${plural(r.applyClicks, "apply click")} so far`;
-  return `How “${short}” is doing after ${RESULTS_AFTER_DAYS} days`;
+  return `How “${short}” is doing after ${days} days`;
 }
 
 export function resultsEmail(input: ResultsEmailInput) {
-  const { results: r, origin } = input;
+  const { results: r, origin } = input, days = Math.max(RESULTS_AFTER_DAYS, Math.floor(input.daysLive));
   const analytics = `${origin}/dashboard/postings?job=${encodeURIComponent(input.jobId)}`;
   const boostUrl = utm(`${analytics}&offer=1`, "boost") + "#listing-actions";
   // Two by two, so the numbers fit a 320px phone (email clients ignore most media queries).
@@ -122,8 +124,8 @@ export function resultsEmail(input: ResultsEmailInput) {
 <div style="margin-top:4px;font-size:12px;color:#625850">${label}</div></td>`;
   const quiet = !r.views && !r.applyClicks && !r.applications;
   const intro = quiet
-    ? `<p style="margin:0 0 20px">Your listing <strong>${escape(input.title)}</strong> has been live for ${RESULTS_AFTER_DAYS} days. It hasn’t had measured views yet. Most creators find jobs at the top of the feed and in the Monday jobs email.</p>`
-    : `<p style="margin:0 0 20px">Your listing <strong>${escape(input.title)}</strong> has been live for ${RESULTS_AFTER_DAYS} days. Here’s what it got so far.</p>`;
+    ? `<p style="margin:0 0 20px">Your listing <strong>${escape(input.title)}</strong> has been live for ${days} days. It hasn’t had measured views yet. Most creators find jobs at the top of the feed and in the Monday jobs email.</p>`
+    : `<p style="margin:0 0 20px">Your listing <strong>${escape(input.title)}</strong> has been live for ${days} days. Here’s what it got so far.</p>`;
   const lift = input.lift ? ` Over the last 30 days, featured listings got ${input.lift.times}× the ${input.lift.metric} of the others, per day live.` : "";
   const offer = input.featuredUntil
     ? `<p style="margin:0 0 20px">It’s featured until <strong>${new Date(input.featuredUntil).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}</strong>.</p>`
@@ -132,7 +134,7 @@ export function resultsEmail(input: ResultsEmailInput) {
 <p style="margin:0 0 24px"><a href="${escape(boostUrl)}" style="display:inline-block;padding:12px 20px;background:#1A1614;color:#FFFFFF;border-radius:6px;text-decoration:none;font-weight:600">Boost this listing</a></p>` : "";
   const inner = `<tr><td style="padding:36px 36px 28px;font-size:15px;line-height:1.55;color:#292524">
 <p style="margin:0 0 28px;font-size:16px;font-weight:600;color:#1A1614"><img src="https://ugc.community/icon.png" alt="" width="24" height="24" style="vertical-align:middle;border:0;margin-right:8px">ugc.community</p>
-<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;color:#1A1614">Your listing’s first ${RESULTS_AFTER_DAYS} days</h1>
+<h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;color:#1A1614">Your listing’s first ${days} days</h1>
 ${intro}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;margin:0 0 24px">
 <tr>${stat(r.impressions, "Seen in the feed")}${stat(r.views, "Brief views")}</tr>
@@ -144,12 +146,12 @@ ${offer}
   const footer = `Views and impressions count visitors we measure (people in the EU and UK aren’t tracked without consent), so real numbers are a little higher. Apply clicks count every click to your application page.<br><br>
 You get this once for each listing you post on ugc.community. <a href="${escape(input.optOutUrl)}" style="color:#625850">Turn these emails off</a>.<br>${escape(input.postalAddress)}`;
   const html = shell(inner, footer);
-  return { subject: resultsSubject(input.title, r), html, text: emailPlainText(html) };
+  return { subject: resultsSubject(input.title, r, days), html, text: emailPlainText(html) };
 }
 
 // --- The sweep ---
 export interface ResultsSend { (message: { to: string; from: { email: string; name: string }; subject: string; html: string; text: string; headers: Record<string, string> }): Promise<unknown> }
-type DueRow = { id: string; title: string; company: string; submitter_email: string; application_email: string | null; featured_until: string | null; featured_paid_at: string | null; featured_refunded_at: string | null };
+type DueRow = { id: string; published_at: string; title: string; company: string; submitter_email: string; application_email: string | null; featured_until: string | null; featured_paid_at: string | null; featured_refunded_at: string | null };
 
 /**
  * Sends the results email for brand listings that went live 3–7 days ago and haven't had one. A row is claimed before
@@ -158,7 +160,7 @@ type DueRow = { id: string; title: string; company: string; submitter_email: str
 export async function sendDueResultsEmails(db: D1Database, send: ResultsSend, options: { secret: string; postalAddress: string; origin?: string }, now = new Date()) {
   if (!options.secret || !options.postalAddress.trim()) return { sent: 0, failed: 0, status: "not-configured" as const };
   const origin = (options.origin || "https://ugc.community").replace(/\/$/, ""), iso = now.toISOString();
-  const due = await db.prepare(`SELECT j.id, j.title, j.company, j.submitter_email, j.application_email, j.featured_until, j.featured_paid_at, j.featured_refunded_at FROM board_jobs j
+  const due = await db.prepare(`SELECT j.id, j.published_at, j.title, j.company, j.submitter_email, j.application_email, j.featured_until, j.featured_paid_at, j.featured_refunded_at FROM board_jobs j
     WHERE j.status='published' AND j.results_email_sent_at IS NULL AND j.submitter_email IS NOT NULL
       AND j.published_at<=?1 AND j.published_at>?2 AND (j.closing_at IS NULL OR j.closing_at>?3)
       AND NOT EXISTS (SELECT 1 FROM board_results_email_optouts o WHERE o.email=lower(j.submitter_email))
@@ -177,6 +179,7 @@ export async function sendDueResultsEmails(db: D1Database, send: ResultsSend, op
       const token = await resultsToken(options.secret, row.id);
       const content = resultsEmail({
         jobId: row.id, title: row.title, company: row.company, results: await listingResults(db, row.id), origin, emailApply: Boolean(row.application_email?.trim()),
+        daysLive: (now.getTime() - Date.parse(row.published_at)) / DAY,
         featuredUntil: running,
         // Bought once per listing: a listing that paid before (even refunded) gets no offer.
         offer: !row.featured_paid_at && open ? { featuredCents: price.cents, boostCents: boostPriceCents(price.cents) } : null,

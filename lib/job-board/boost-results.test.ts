@@ -127,6 +127,7 @@ test("results email goes once to listings live 3+ days, with the Boost offer", a
   assert.equal(result.sent, 1);
   assert.deepEqual(sent.map(m => m.headers["X-Listing-ID"]), [due]);
   assert.match(sent[0].html, /Boost this listing/);
+  assert.match(sent[0].html, /first 4 days/, "says how long it has really been live");
   assert.match(sent[0].html, /offer=1/);
   assert.match(sent[0].html, /1 Test St, Testville/);
   assert.ok(sent[0].headers["List-Unsubscribe"]);
@@ -180,7 +181,7 @@ test("nothing sends without the postal address", async () => {
 
 test("the email reads well with no views yet, and escapes the title", () => {
   const { subject, html, text } = resultsEmail({ jobId: "j1", title: "<b>Ad</b> creator", company: "Acme", results: { impressions: 0, views: 0, applyClicks: 0, applications: 0 },
-    origin: "https://ugc.community", featuredUntil: null, offer: { featuredCents: 9900, boostCents: 14900 }, lift: null, optOutUrl: "https://ugc.community/x", postalAddress: "Addr", emailApply: true });
+    origin: "https://ugc.community", featuredUntil: null, offer: { featuredCents: 9900, boostCents: 14900 }, lift: null, optOutUrl: "https://ugc.community/x", postalAddress: "Addr", emailApply: true, daysLive: 3.2 });
   assert.match(subject, /after 3 days/);
   assert.doesNotMatch(html, /<b>Ad<\/b>/);
   assert.match(text, /hasn’t had measured views yet/);
@@ -190,7 +191,8 @@ test("the email reads well with no views yet, and escapes the title", () => {
 
 test("a link-only listing shows clicks to its application page, not an Applications count", () => {
   const { html } = resultsEmail({ jobId: "j2", title: "Link job", company: "Acme", results: { impressions: 5, views: 2, applyClicks: 1, applications: 0 },
-    origin: "https://ugc.community", featuredUntil: null, offer: null, lift: null, optOutUrl: "https://ugc.community/x", postalAddress: "Addr", emailApply: false });
+    origin: "https://ugc.community", featuredUntil: null, offer: null, lift: null, optOutUrl: "https://ugc.community/x", postalAddress: "Addr", emailApply: false, daysLive: 5.9 });
+  assert.match(html, /first 5 days/);
   assert.doesNotMatch(html, />Applications</);
   assert.match(html, /Clicks to your application page/);
 });
