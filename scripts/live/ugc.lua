@@ -165,7 +165,7 @@ rex.action{
     local it = byId[picked]
     if not it or not it.job then error("ugc: nothing to open for that row", 0) end
     local listing = SITE .. "/jobs/" .. it.job
-    local admin = SITE .. "/dashboard/admin/jobs/" .. it.job
+    local admin = SITE .. "/dashboard/admin/opportunities#job-" .. it.job
     local choices = it.review
       and { { id = admin, title = "Open the review page", icon = "tag" }, { id = listing, title = "Open the listing page", icon = "globe" } }
       or { { id = listing, title = "Open the listing", icon = "globe" }, { id = admin, title = "Open it in admin", icon = "tag" } }

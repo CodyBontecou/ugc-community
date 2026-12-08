@@ -105,7 +105,7 @@ test("render selects, expands and lays out rows", () => {
   assert.equal(state.selected, "user:u1");
   const { effect } = apply({ ...state, selected: "job:j1" }, { type: "key", key: "open" }, layout);
   assert.equal(urlFor(snap, effect.open), "https://ugc.community/jobs/j1");
-  assert.equal(urlFor(snap, "job:j2"), "https://ugc.community/dashboard/admin/jobs/j2");
+  assert.equal(urlFor(snap, "job:j2"), "https://ugc.community/dashboard/admin/opportunities#job-j2");
   // Every line fits.
   assert.ok(screen.lines.every(l => visibleWidth(l) <= 100));
 });

@@ -11,6 +11,7 @@ const sections = [
   { href: "/dashboard/admin/community", label: "Reports" },
   { href: "/dashboard/admin/invites", label: "Invites" },
   { href: "/dashboard/admin/email", label: "Emails" },
+  { href: "/dashboard/admin/live", label: "Live" },
   { href: "/dashboard/admin/analytics", label: "Analytics" },
   { href: "/dashboard/admin/experiments", label: "Experiments" },
 ];

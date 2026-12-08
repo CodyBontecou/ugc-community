@@ -2,6 +2,10 @@
 
 The admin report lives at `/dashboard/admin/analytics`. Admin access uses the existing `ADMIN_EMAILS` allowlist, with a separate authorization check on JSON and CSV exports at `/api/analytics/report`. Supported rolling windows are 7, 30, and 90 days, with an equal previous-period comparison. Daily charts use America/Puerto_Rico (UTC−4); boundary days are partial.
 
+## Live tab
+
+`/dashboard/admin/live` is the browser version of the Rex view (`pnpm live`, palette "ugc: Live"): today against yesterday up to the same time, visitors by hour, sources, devices and top pages, postings to review, sent applications and apply clicks (last 48 h, each click with its visit's trail), live postings, today's visitors with their trails, and sign-ups. Both read the same snapshot (`lib/analytics/live-snapshot.mjs`): the page through one D1 batch via `/api/analytics/live/snapshot` (admin-only; it carries sign-up emails), the Rex view through `wrangler d1 execute`. The page re-reads every 15 s while the tab is visible, marks rows that are new since it was opened with ✦ and lists them under "What changed". Its days are Puerto Rico days; the Rex view uses the Mac's clock. Brand outreach stays in Rex only, because it reads files on the Mac mini.
+
 ## Collection and privacy
 
 First-party telemetry is stored in the existing `JOB_BOARD` D1 database, independently of the legacy portfolio/Postgres statistics. Install `migrations/job-board/0004_behavior_analytics.sql` before releasing the app. The existing `pnpm db:jobs:migrate` command applies pending production migrations. The public collector returns 503 if storage or production rate limiting is unavailable. Business actions still succeed if recording their outcome fails.
