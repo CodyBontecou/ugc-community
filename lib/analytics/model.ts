@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BROWSER_EVENTS, SOURCES, SESSION_COOKIE, analyticsPath } from "./browser";
 import { DESIGN_EXPERIMENT } from "../experiments/design";
 import { EMAIL_SOURCES } from "../email-list/lists";
+import { LISTING_PROMPTS } from "./browser";
 export { CONSENT_KEY, REGION_KEY, OPT_IN_COUNTRIES, regionRule, SESSION_COOKIE, SESSION_SECONDS, RETENTION_DAYS, BROWSER_EVENTS, SERVER_EVENTS, SOURCES, analyticsPath, referralSource } from "./browser";
 export type { Source, Device, BrowserEvent, ServerEvent, RegionRule, ConsentMode } from "./browser";
 
@@ -27,6 +28,8 @@ export const propertiesSchema = z.object({
   // 1-based rank in the feed across pages (feed rows only). Says nothing about the visitor.
   featured: z.boolean().optional(),
   position: z.number().int().min(1).max(200000).optional(),
+  // creator_listed: which prompt the creator listed themselves from.
+  prompt: z.enum(LISTING_PROMPTS).optional(),
 }).strict();
 export type EventProperties = z.infer<typeof propertiesSchema>;
 export const eventSchema = z.object({

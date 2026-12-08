@@ -27,7 +27,9 @@ export const BROWSER_EVENTS = [
   "source_click", "navigation_click", "form_start", "form_submit", "form_error",
   "job_search", "profile_draft", "application_preview",
 ] as const;
-export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed"] as const;
+export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed", "creator_listed"] as const;
+/** Where a creator turned on the directory listing from (the `prompt` property of `creator_listed`). */
+export const LISTING_PROMPTS = ["profile", "portfolio", "applied"] as const;
 export const SOURCES = ["direct", "internal", "chatgpt", "perplexity", "claude", "copilot", "gemini", "google", "bing", "social", "email", "other"] as const;
 export type Source = typeof SOURCES[number];
 export type Device = "mobile" | "tablet" | "desktop";

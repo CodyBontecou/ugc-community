@@ -8,7 +8,7 @@ import { ApplyOutcome, Spinner, applyCard, primaryButton, secondaryButton } from
 const MAX_MESSAGE = 3000;
 
 /** Quick apply in two steps, Write then Review and send (redesign canvas: QuickApply, QuickApplyMobile). */
-export function ApplicationForm({ jobId, company, jobTitle, email, profile, savedMessage, retry }: { jobId: string; company: string; jobTitle: string; email: string; profile: CreatorProfile; savedMessage?: string; retry?: boolean }) {
+export function ApplicationForm({ jobId, company, jobTitle, email, profile, savedMessage, retry, unlisted }: { jobId: string; company: string; jobTitle: string; email: string; profile: CreatorProfile; savedMessage?: string; retry?: boolean; unlisted?: boolean }) {
   const [message, setMessage] = useState(savedMessage || ""), [consent, setConsent] = useState(false);
   const [review, setReview] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [outcome, setOutcome] = useState<"sent" | "retry" | "uncertain" | null>(retry ? "retry" : null);
@@ -47,7 +47,7 @@ export function ApplicationForm({ jobId, company, jobTitle, email, profile, save
     if (consent && !busy) void send();
   }
 
-  if (outcome) return <ApplyOutcome kind={outcome} company={company} email={email} onRetry={send} busy={busy} error={error} />;
+  if (outcome) return <ApplyOutcome kind={outcome} company={company} email={email} onRetry={send} busy={busy} error={error} unlisted={unlisted} />;
 
   const links = [["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]].filter(([, url]) => url).map(([label]) => label);
   return <form onSubmit={submit} className="min-w-0">
