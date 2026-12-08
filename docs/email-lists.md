@@ -7,6 +7,8 @@ Opt-in email built from the redesign canvas (EmailCapture / EmailMessages artboa
 | `jobs` | Creators | The Monday jobs email (automatic) |
 | `creators` | Brands | The Monday "creators open to work" email (automatic) |
 
+Both lists also get the monthly changelog email (first Thursday, their audience's half of `/changelog`): see `docs/changelog.md`.
+
 ## How a sign-up works
 
 - **Double opt-in.** A typed address gets a confirmation link (`/api/email/confirm`, valid 7 days) and nothing else until it is clicked. A signed-in account turning a list on with its own verified address skips confirmation.
