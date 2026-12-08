@@ -230,10 +230,12 @@ export function HomeShowcase({ data, creators = null }: { data: Showcase | null;
       <p className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">Brands post paid video work for creators: pay per video, how many videos and the deadline, reviewed before it’s listed.</p>
       <div className="mt-8 flex w-full justify-center"><SearchBar big /></div>
       <p className="mt-4 flex flex-wrap justify-center gap-x-3 text-[13px] text-warm-gray-600">
-        <a href="/jobs" className="hover:text-warm-gray-900">Browse jobs</a><span aria-hidden="true">·</span>
+        {/* One Browse link: it opens the filterable list for whichever view (jobs or creators) the table below shows. */}
+        <a data-home-panel="jobs" href="/jobs" className="hover:text-warm-gray-900">Browse</a>
+        <a data-home-panel="creators" href="/ugc-creators#creators" className="hover:text-warm-gray-900">Browse</a><span aria-hidden="true">·</span>
+        <a href="/tutorials" className="hover:text-warm-gray-900">Tutorials</a><span aria-hidden="true">·</span>
         <a href="/advertise" className="hover:text-warm-gray-900">Advertise</a><span aria-hidden="true">·</span>
-        <a id="public-account" href="/sign-in" className="hover:text-warm-gray-900">Log in</a><span aria-hidden="true">·</span>
-        <a href="/ugc-creators" className="hover:text-warm-gray-900">Browse creators</a>
+        <a id="public-account" href="/sign-in" className="hover:text-warm-gray-900">Log in</a>
       </p>
     </header>
 
