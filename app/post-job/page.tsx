@@ -6,6 +6,7 @@ import { SubmissionForm } from "@/components/job-board/submission-form";
 import { boardBindings } from "@/lib/job-board/access";
 import { openClarification } from "@/lib/job-board/clarifications";
 import { relistDraft } from "@/lib/job-board/listing-actions";
+import { openDraft } from "@/lib/job-board/post-drafts";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Post a UGC Job for Free — ugc.community", alternates: { canonical: "/post-job" } };
 export default async function PostJobPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
@@ -24,6 +25,12 @@ export default async function PostJobPage({ searchParams }: { searchParams: Prom
     try { changes = await openClarification((await boardBindings()).JOB_BOARD, from, session.user.id); }
     catch (error) { console.error("Loading listing questions failed", error); }
   }
+  // A new listing picks up the draft saved on the server, so it opens on any device (and from the reminder email).
+  let saved: Awaited<ReturnType<typeof openDraft>> = null;
+  if (!from) {
+    try { saved = await openDraft((await boardBindings()).JOB_BOARD, session.user.id); }
+    catch (error) { console.error("Loading saved job draft failed", error); }
+  }
   const title = draft?.find(([name]) => name === "title")?.[1];
   return <FormPage wide>
     <main className="mx-auto max-w-[1200px] px-4 pt-2 sm:px-6">
@@ -34,6 +41,6 @@ export default async function PostJobPage({ searchParams }: { searchParams: Prom
         </div>
         <a href="/dashboard/postings" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900 max-sm:-mt-3 max-sm:min-h-8">Your postings and analytics →</a>
       </div>
-      <SubmissionForm initialDraft={draft || undefined} changes={changes ? { jobId: from!, questions: changes.questions, expiresAt: changes.expires_at } : undefined} />
+      <SubmissionForm initialDraft={draft || undefined} savedDraft={saved || undefined} changes={changes ? { jobId: from!, questions: changes.questions, expiresAt: changes.expires_at } : undefined} />
     </main></FormPage>;
 }

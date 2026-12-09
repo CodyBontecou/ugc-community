@@ -105,6 +105,13 @@ const worker = {
           .then(result => { if (result.status === "ran") console.log("Creator nudges", result); })
           .catch(error => console.error("Creator nudge sweep failed", error));
       }
+      // Unfinished job listings: one "finish your listing" email a day after a brand's draft was last edited.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueDraftReminders }, { deliverEmail }, { DEFAULT_REPLY_TO }] = await Promise.all([import("./lib/job-board/post-drafts"), import("./lib/email/delivery"), import("./lib/job-board/clarifications")]);
+        await sendDueDraftReminders(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.status === "ran") console.log("Draft reminders", result); })
+          .catch(error => console.error("Draft reminder sweep failed", error));
+      }
       // Verified work: one reminder to brands on day 7, open requests expire on day 14.
       if (env.EMAIL) {
         const [{ sweepCollabs }, { deliverEmail }] = await Promise.all([import("./lib/job-board/collabs"), import("./lib/email/delivery")]);

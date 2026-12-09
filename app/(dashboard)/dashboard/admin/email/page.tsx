@@ -3,6 +3,7 @@ import { boardAdmin, boardBindings } from "@/lib/job-board/access";
 import { editionContent, MIN_DIGEST_CREATORS, MIN_DIGEST_JOBS, upcomingEdition } from "@/lib/email-list/digest";
 import { spotlightCandidates, upcomingSpotlights } from "@/lib/email-list/spotlights";
 import { SpotlightEditor } from "@/components/admin/spotlight-editor";
+import { PostDraftsSection } from "@/components/admin/post-drafts-section";
 import { editionWeeks, LIST_AUDIENCE, upcomingChangelogEdition } from "@/lib/changelog";
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,8 @@ export default async function AdminEmailPage() {
       <div><h4 className="text-2xl">Creator spotlight</h4><p className="text-sm text-warm-gray-600">One creator from the directory, at the end of a Monday jobs email. Their name, photo, niches and profile link, plus what you write here.</p></div>
       <SpotlightEditor mondays={mondays} candidates={data.candidates} saved={data.spotlights} />
     </section>
+
+    <PostDraftsSection db={db} />
 
     <section className="space-y-3">
       <h4 className="text-2xl">Past sends</h4>
