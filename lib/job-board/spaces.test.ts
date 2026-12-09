@@ -4,7 +4,7 @@ import { Miniflare } from "miniflare";
 import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { applyJobBoardMigrations } from "./test-migrations";
 import { ALLOWED_TAGS, SPACE_LIMITS, SPACE_SANDBOX, SPACE_STARTER, cleanSpace, emptyReport, resolveUploads, sanitizeSpaceCss, sanitizeSpaceHtml, spaceCsp, spaceDocument } from "./profile-space";
-import { detectImage, listSpaceUploads, resolveSpaceVideos, serveSpaceMedia, stripImageMetadata, uploadSpaceImage, deleteSpaceUpload } from "./space-media";
+import { detectImage, listSpaceUploads, videoDetails, resolveSpaceVideos, serveSpaceMedia, stripImageMetadata, uploadSpaceImage, deleteSpaceUpload } from "./space-media";
 import { MAX_VIDEOS, parseVideoUrl } from "./space-video";
 import { deleteCreatorSpace, getCreatorSpace, saveCreatorSpace, visibleCreatorSpace } from "./spaces";
 import { spaceSkillMarkdown } from "./space-skill";
@@ -209,13 +209,31 @@ test("uploads are checked, stripped, limited to their owner and served safely", 
   assert.deepEqual(await listSpaceUploads(db, "uploader"), []);
 });
 
+test("TikTok and Instagram thumbnails come from the video page", async () => {
+  const tt = parseVideoUrl("https://www.tiktok.com/@sam/video/7300000000000000000")!, ig = parseVideoUrl("https://www.instagram.com/reel/C2BelawtIyG/")!;
+  const seen: { url: string; ua: string }[] = [];
+  const pages = (cover: boolean) => (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input), ua = new Headers(init?.headers).get("User-Agent") ?? "";
+    seen.push({ url, ua });
+    if (url.includes("tiktok.com") && !ua.startsWith("facebookexternalhit"))
+      return new Response(cover ? `<script>{"desc":"Morning \\u0026 night","cover":"https:\\u002F\\u002Fp16.tiktokcdn.com\\u002Fc.image?a=1&b=2"}</script>` : "<html></html>");
+    if (url.includes("tiktok.com")) return new Response(`<meta property="og:image" content="https://p16.tiktokcdn.com/card.jpeg?a=1&amp;b=2">`);
+    if (url.includes("instagram.com")) return new Response(`<meta property="og:image" content="https://scontent.cdninstagram.com/v/reel.jpg?x=1&amp;y=2" />`);
+    return new Response("", { status: 404 });
+  }) as typeof fetch;
+  assert.deepEqual(await videoDetails(tt, pages(true)), { title: "Morning & night", thumbnail: "https://p16.tiktokcdn.com/c.image?a=1&b=2" });
+  assert.deepEqual(await videoDetails(tt, pages(false)), { title: "", thumbnail: "https://p16.tiktokcdn.com/card.jpeg?a=1&b=2" }, "falls back to the link-preview card");
+  assert.deepEqual(await videoDetails(ig, pages(true)), { title: "", thumbnail: "https://scontent.cdninstagram.com/v/reel.jpg?x=1&y=2" });
+  assert.ok(seen.every(call => call.ua), "page fetches send a user agent");
+});
+
 test("video thumbnails are fetched once on save and cleaned up when the link goes", async () => {
   const calls: string[] = [];
   const fetcher = (async (input: RequestInfo | URL) => {
     const url = String(input); calls.push(url);
     if (url.startsWith("https://www.youtube.com/oembed")) return Response.json({ title: "Morning routine" });
     if (url.startsWith("https://i.ytimg.com/")) return new Response(PNG_1PX);
-    if (url.startsWith("https://www.tiktok.com/oembed")) return new Response("nope", { status: 500 });
+    if (url.startsWith("https://www.tiktok.com/")) return new Response("nope", { status: 500 });
     return new Response("not found", { status: 404 });
   }) as typeof fetch;
   const yt = "https://www.youtube.com/watch?v=dQw4w9WgXcQ", tt = "https://www.tiktok.com/@sam/video/7300000000000000000";
