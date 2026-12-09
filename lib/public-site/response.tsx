@@ -36,7 +36,7 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  <PublicHead title={title} description={description} canonical={path} robots={robots} assets={assets}>
  <link rel="alternate" type="application/rss+xml" title="UGC jobs — ugc.community" href="https://ugc.community/jobs.rss"/>
  </PublicHead>
- </head><body><Shell sub={showcase ? <HomeBar data={shown?.home || null} creators={shown?.creators || null}/> : undefined}>
+ </head><body><Shell session={hasSessionCookie(request)} sub={showcase ? <HomeBar data={shown?.home || null} creators={shown?.creators || null}/> : undefined}>
  {showcase ? <HomeShowcase data={shown?.home || null} creators={shown?.creators || null}/> : home ? <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath="/" browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>
   : <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={path} locked={locked} browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>}
  </Shell>{!showcase && <EmailModal/>}<PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
@@ -74,7 +74,7 @@ export async function publicJobDocument(env: Pick<CloudflareEnv, "JOB_BOARD">, a
  const html = renderToStaticMarkup(<html lang="en" className={assets.htmlClass}><head>
  <PublicHead title={title} description={description} canonical={canonical} assets={assets}/>
  </head><body>
- <JobPageView job={job} saved={false} stats={stats} more={more} applyPanel={job.email_apply_enabled ? <SignedOutApply job={job}/> : null} now={now}/>
+ <JobPageView session={false} job={job} saved={false} stats={stats} more={more} applyPanel={job.email_apply_enabled ? <SignedOutApply job={job}/> : null} now={now}/>
  <PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
  return htmlResponse(html);
 }

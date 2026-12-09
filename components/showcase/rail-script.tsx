@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 /**
  * The public pages' small scripts on Next pages (the Worker's pages load the same from lib/public-site/browser.ts):
- * select menus that apply on change, the email box, in-place email sign-ups, and "Dashboard" for "Log in" when signed in.
+ * select menus that apply on change, the email box, in-place email sign-ups, and the signed-in user's name for "Log in".
  */
 export function ShowcaseScript() {
   useEffect(() => {

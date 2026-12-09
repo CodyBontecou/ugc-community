@@ -28,5 +28,9 @@ test("the Worker homepage table ships both views, the toggle and its head script
     // The head script presses the right button before paint; a baked-in value would be wrong for half the visitors.
     assert.doesNotMatch(html, /<button[^>]*data-home-view-choice="[a-z]+"[^>]*aria-pressed|<button[^>]*aria-pressed[^>]*data-home-view-choice/);
     assert.ok(html.indexOf("ugc.homeView") < html.indexOf("<body"), "the script runs in <head>, before first paint");
+    // The session cookie is HttpOnly: the Worker tells the header script whether to look the user up.
+    assert.match(html, /<a id="public-account" href="\/sign-in" data-session="0"/);
+    const signedIn = await publicDocument(new Request("https://ugc.community/", { headers: { Accept: "text/html", Cookie: "__Secure-better-auth.session_token=x" } }), { JOB_BOARD: db }, { css: "", fonts: [], htmlClass: "", script: "/x.js" });
+    assert.match(await signedIn.text(), /<a id="public-account" href="\/sign-in" data-session="1"/);
   } finally { await mf.dispose(); }
 });
