@@ -4,8 +4,8 @@ import { JobFeedView } from "@/components/job-board/feed-view";
 import { PublicConsent } from "@/components/public/consent";
 import { publicFeed, feedFilters, hasSessionCookie, showcaseData, unfiltered } from "./feed";
 import { topOptions } from "../job-board/showcase";
-import { HomeShowcase } from "@/components/showcase/home";
-import { Shell } from "@/components/showcase/rail";
+import { HomeBar, HomeShowcase } from "@/components/showcase/home";
+import { Shell } from "@/components/showcase/shell";
 import { ShellFooter } from "@/components/showcase/shell-footer";
 import { EmailModal } from "@/components/showcase/email-modal";
 import { structuredData } from "./metadata";
@@ -19,12 +19,12 @@ export interface PublicAssets { css: string; fonts: string[]; htmlClass: string;
 export async function publicDocument(request: Request, env: Pick<CloudflareEnv, "JOB_BOARD">, assets: PublicAssets) {
  const url = new URL(request.url), home = url.pathname === "/", path = home ? "/" : "/jobs";
  const filters = feedFilters(Object.fromEntries(url.searchParams)), robots = listingRobotsContent(url.searchParams);
- // The v3 homepage shows the showcase; an old filtered link (/?pay=cash) still gets the feed it asked for.
+ // The homepage shows the feed-first showcase; an old filtered link (/?pay=cash) still gets the feed it asked for.
  const showcase = home && unfiltered(filters), top = topOptions(Object.fromEntries(url.searchParams));
  const locked = !home && !hasSessionCookie(request);
  let data: Awaited<ReturnType<typeof publicFeed>> | null = null, shown: Awaited<ReturnType<typeof showcaseData>> | null = null;
- try { [data, shown] = await Promise.all([showcase ? null : publicFeed(env.JOB_BOARD, filters), showcaseData(env.JOB_BOARD, showcase, top)]); } catch { /* Show unavailable view; never cache it. */ }
- if (shown && (data || showcase)) { const state = publicRenderState(env); if (state) { state.ready = true; state.validUntil = Math.min(data?.validUntil ?? Infinity, shown.validUntil); } }
+ try { [data, shown] = await Promise.all([showcase ? null : publicFeed(env.JOB_BOARD, filters), showcase ? showcaseData(env.JOB_BOARD, true, top) : null]); } catch { /* Show unavailable view; never cache it. */ }
+ if (showcase ? shown : data) { const state = publicRenderState(env); if (state) { state.ready = true; state.validUntil = Math.min(data?.validUntil ?? Infinity, shown?.validUntil ?? Infinity); } }
  const title = home ? "ugc.community — UGC Job Board & Creator Opportunities" : "UGC Jobs — ugc.community";
  // The Next pages carry the same descriptions; keep them in step with app/layout.tsx and app/jobs/page.tsx.
  const description = home ? "Find reviewed UGC jobs posted by brands, with pay, deliverables and usage rights up front. Free for creators." : "Find reviewed UGC jobs posted by brands. Search roles by keyword and compensation, with the full terms up front.";
@@ -35,9 +35,9 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  <meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={`https://ugc.community${path}`}/><meta property="og:type" content="website"/><meta property="og:image" content="https://ugc.community/social-preview.png?v=brand-icon"/><meta name="twitter:card" content="summary_large_image"/>
  {assets.fonts.map((font: string) => <link key={font} rel="preload" href={font} as="font" type="font/woff2" crossOrigin="anonymous"/>)}
  <style dangerouslySetInnerHTML={{__html: assets.css}}/><script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData)}}/>
- </head><body><Shell pool={shown?.pool || null}>
+ </head><body><Shell sub={showcase ? <HomeBar data={shown?.home || null} creators={shown?.creators || null}/> : undefined}>
  {showcase ? <HomeShowcase data={shown?.home || null} creators={shown?.creators || null}/> : home ? <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath="/" browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>
   : <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={path} locked={locked} browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>}
- </Shell><EmailModal/><PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
+ </Shell>{!showcase && <EmailModal/>}<PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
  return new Response("<!doctype html>"+html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Vary": "Accept, Cookie, RSC", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "frame-ancestors *", "X-XSS-Protection": "1; mode=block", "Referrer-Policy": "strict-origin-when-cross-origin" } });
 }

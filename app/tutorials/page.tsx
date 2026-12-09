@@ -9,7 +9,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { getAllTutorials, type TutorialMeta } from "@/lib/tutorials";
-import { RailPage } from "@/components/showcase/page-shell";
+import { SitePage } from "@/components/showcase/page-shell";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -106,7 +106,7 @@ export default function TutorialsPage() {
     .filter((g) => g.tutorials.length > 0);
 
   return (
-    <RailPage>
+    <SitePage>
       <main>
 
       {/* Hero section */}
@@ -197,6 +197,6 @@ export default function TutorialsPage() {
       </section>
 
       </main>
-    </RailPage>
+    </SitePage>
   );
 }

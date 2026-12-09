@@ -132,7 +132,7 @@ export function PostingReportView({ report, featured, upgrade, offer }: { report
     {featured === "success" && <Note tone="paid">Payment received. Your listing will be featured for its first 14 days after it’s published, and refunded automatically if it isn’t approved. It can take a minute to show here.</Note>}
     {upgrade === "success" && <Note tone="paid">Payment received. Your add-on starts when the listing is published (right away if it already is), and is refunded automatically if it isn’t approved. It can take a minute to show here.</Note>}
     {featured === "boost" && <Note tone="paid">Payment received. Your Boost (featured for 14 days, highlight and auto-bump for 30) starts when the listing is published, right away if it already is. Refunded in full if it isn’t approved. It can take a minute to show here.</Note>}
-    {featured === "added" && <Note tone="paid">Payment received. Your extra rail spots are live for the next 14 days. It can take a minute to show here.</Note>}
+    {featured === "added" && <Note tone="paid">Payment received. Your extra featured spots are live for the next 14 days. It can take a minute to show here.</Note>}
     {(featured === "cancelled" || upgrade === "cancelled") && <Note tone="cancelled">Checkout cancelled. You weren’t charged, and your listing is unchanged.</Note>}
   </>;
   const selected = report.jobId ? report.jobs[0] : null;
@@ -245,7 +245,7 @@ function statusLine(job: PostingRow, now: string) {
 function featureLine(job: PostingRow, now: string) {
   switch (featurePhase(facts(job), now)) {
     case "pending": return "Featuring is paid. The 14 days start when it’s published.";
-    case "active": return <>Pinned to the top of the feed until <span className="font-mono">{day(job.featuredUntil!)}</span>.{job.extraSpots ? ` Plus ${job.extraSpots} extra rail ${job.extraSpots === 1 ? "spot" : "spots"}.` : ""}</>;
+    case "active": return <>Pinned to the top of the feed until <span className="font-mono">{day(job.featuredUntil!)}</span>.{job.extraSpots ? ` Plus ${job.extraSpots} extra ${job.extraSpots === 1 ? "spot" : "spots"} bought earlier.` : ""}</>;
     case "ended": return "Featuring ended. It’s still in the feed, in date order.";
     case "refunded": return "It wasn’t approved, so the featuring payment went back to your card.";
     default: return null;

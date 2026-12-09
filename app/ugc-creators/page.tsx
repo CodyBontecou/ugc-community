@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Search } from "lucide-react";
-import { RailPage } from "@/components/showcase/page-shell";
+import { SitePage } from "@/components/showcase/page-shell";
 import { openChipsBySlug } from "@/lib/job-board/availability";
 import { boardBindings } from "@/lib/job-board/access";
 import { communityFilters, directoryFilters, filterCreators, refineCreators, DIRECTORY_PLATFORMS, DIRECTORY_SORTS, MAX_RATE_OPTIONS, type CommunityFilters, type DirectoryPlatform } from "@/lib/job-board/creator-directory";
@@ -60,7 +60,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
   const chip = (on: boolean) => `inline-flex h-9 items-center rounded-[8px] border px-3 text-[13px] ${on ? "border-ink bg-ink text-on-ink" : "border-field-line bg-surface text-warm-gray-700 hover:border-field-line-strong"}`;
   const box = "rounded-[12px] border border-field-line bg-surface p-7";
 
-  return <RailPage><main>
+  return <SitePage><main>
     <section className="flex flex-wrap items-end justify-between gap-6 pb-8 pt-6">
       <div className="max-w-[640px]">
         <h1 className="mb-2 text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">Your creator search starts here.</h1>
@@ -122,5 +122,5 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
             : <ul className={CREATOR_GRID}>{creators.map(creator => <CreatorCard key={creator.slug} creator={creator} chip={chips.get(creator.slug)} />)}</ul>}
         </>}
     </section>
-  </main></RailPage>;
+  </main></SitePage>;
 }

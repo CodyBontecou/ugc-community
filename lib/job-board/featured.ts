@@ -41,7 +41,7 @@ export interface FeaturableJob {
 export class FeatureUnavailable extends Error {}
 
 /**
- * Returns the job when its owner may buy the upgrade, otherwise throws FeatureUnavailable. `add` buys extra rail spots
+ * Returns the job when its owner may buy the upgrade, otherwise throws FeatureUnavailable. `add` bought extra rail spots (no longer sold since 2026-12-09; the webhook still settles checkouts opened before)
  * for a listing that is already featured and live; each purchase runs its own FEATURED_DAYS.
  */
 export async function featurableJob(db: D1Database, jobId: string, userId: string, now = new Date().toISOString(), mode: FeatureMode = "feature") {

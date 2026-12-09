@@ -1,12 +1,12 @@
 import { getServerSession } from "@/lib/auth/session";
 import { boardBindings } from "@/lib/job-board/access";
-import { clampSpots, createFeaturedCheckout, featuredQuote, featurableJob, FeatureUnavailable, FEATURED_DAYS, FEATURED_SPOTS, priceLabel, spotsLeft } from "@/lib/job-board/featured";
+import { createFeaturedCheckout, featuredQuote, featurableJob, FeatureUnavailable, FEATURED_DAYS, FEATURED_SPOTS, priceLabel, spotsLeft } from "@/lib/job-board/featured";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 import { featuredLift } from "@/lib/job-board/featured-lift";
 import { BOOST_EXTRAS_CENTS, BOOST_SAVING_CENTS, boostPriceCents } from "@/lib/job-board/boost-terms";
 
-// Current price of a featured spot, and of each spot after it (`each`: one per spot left, so a buyer can price
-// several). It changes with demand, so never cache it.
+// Current price of a feature, and of each one after it (`each`: one per place left at the top of the feed). It
+// changes with demand, so never cache it.
 export async function GET() {
   try {
     const { JOB_BOARD } = await boardBindings();
@@ -29,21 +29,19 @@ export async function POST(request: Request) {
   try { input = await readBody(request, 4_000); } catch { return Response.json({ error: "Invalid request" }, { status: 400 }); }
   const jobId = typeof input === "object" && input && "jobId" in input && typeof input.jobId === "string" ? input.jobId.slice(0, 100) : "";
   if (!jobId) return Response.json({ error: "Missing listing" }, { status: 400 });
-  const wanted = typeof input === "object" && input && "spots" in input ? Number(input.spots) : 1;
-  // "add": more spots for a listing that is already featured and live.
-  const mode = typeof input === "object" && input && "mode" in input && input.mode === "add" ? "add" as const : "feature" as const;
-  // Boost: the feature plus a highlighted row and auto-bump in one payment. Only for a first feature, not extra spots.
-  const boost = mode === "feature" && typeof input === "object" && input !== null && "boost" in input && input.boost === true;
+  // One feature pins one listing (owner decision 2026-12-09): extra spots were rail cards, and the rails are gone.
+  if (typeof input === "object" && input && "mode" in input && input.mode === "add") return Response.json({ error: "Extra featured spots are no longer sold. A featured listing is pinned at the top of the feed." }, { status: 410 });
+  const mode = "feature" as const, spots = 1;
+  // Boost: the feature plus a highlighted row and auto-bump in one payment.
+  const boost = typeof input === "object" && input !== null && "boost" in input && input.boost === true;
   try {
     const { JOB_BOARD } = await boardBindings();
     const job = await featurableJob(JOB_BOARD, jobId, session.user.id, undefined, mode);
     const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
-    // The price is set here, on the server, and locked into this checkout: each spot at its own ladder step.
+    // The price is set here, on the server, and locked into this checkout.
     const { activeFeatured } = await featuredQuote(JOB_BOARD, 1);
     const left = spotsLeft(activeFeatured);
-    if (!left) throw new FeatureUnavailable(`All ${FEATURED_SPOTS} featured spots are taken. One opens when a feature ends.`);
-    if (Number.isFinite(wanted) && Math.floor(wanted) > left) throw new FeatureUnavailable(`Only ${left} featured ${left === 1 ? "spot is" : "spots are"} left.`);
-    const spots = clampSpots(wanted, left);
+    if (!left) throw new FeatureUnavailable(`All ${FEATURED_SPOTS} featured places are taken. One opens when a feature ends.`);
     const { total } = await featuredQuote(JOB_BOARD, spots);
     const cents = boost ? boostPriceCents(total) : total;
     const checkout = await createFeaturedCheckout(secretKey, { job, email: session.user.email, origin, priceCents: cents, spots, mode, boost, featuredCents: total });

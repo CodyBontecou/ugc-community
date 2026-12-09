@@ -1,10 +1,9 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Shell } from "@/components/showcase/rail";
+import { Shell } from "@/components/showcase/shell";
 import { ShellFooter } from "@/components/showcase/shell-footer";
 import { ShowcaseScript } from "@/components/showcase/rail-script";
-import { showcaseData } from "@/lib/public-site/feed";
 import { JobFeedView } from "@/components/job-board/feed-view";
 import { boardBindings, markPublicFeedReady } from "@/lib/job-board/bindings";
 import { NICHES, PLATFORM_TAGS, TAG_INFO, isTag, tagPath, type Tag } from "@/lib/job-board/tags";
@@ -47,9 +46,8 @@ export default async function TagPage({ params, searchParams }: Props) {
   const info = TAG_INFO[tag];
   const { filters, data } = await load(tag, await searchParams);
   const related = (info.group === "platform" ? NICHES : PLATFORM_TAGS).filter(other => (data?.counts.tags[other] || 0) > 0);
-  const shown = await boardBindings().then(b => showcaseData(b.JOB_BOARD, false)).catch(() => null);
   const crumbs = <nav aria-label="Breadcrumb" className="mb-4 text-[13px] text-warm-gray-600"><a href="/jobs" className="underline-offset-4 hover:underline">UGC jobs</a> <span aria-hidden="true">/</span> <a href="/ugc-jobs" className="underline-offset-4 hover:underline">Browse by category</a></nav>;
-  return <Shell pool={shown?.pool || null}>
+  return <Shell>
     <JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={tagPath(tag)} fixedTag={tag} browse title={info.heading} intro={info.intro} crumbs={crumbs} />
     <div className="mx-auto max-w-5xl px-4">
       {related.length > 0 && <nav aria-label="Related categories" className="mt-4">

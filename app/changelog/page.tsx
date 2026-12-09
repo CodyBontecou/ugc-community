@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { RailPage } from "@/components/showcase/page-shell";
+import { SitePage } from "@/components/showcase/page-shell";
 import { changelogWeeks, weekLabel, weeksFor, type Audience, type Inline } from "@/lib/changelog";
 
 // What changed on ugc.community, week by week: one tab for creators, one for brands (content/changelog/).
@@ -36,7 +36,7 @@ export default async function ChangelogPage({ searchParams }: { searchParams: Pa
   const weeks = weeksFor(audience, changelogWeeks());
   const tab = (on: boolean) => `inline-flex h-10 items-center rounded-[8px] border px-4 text-sm font-medium ${on ? "border-ink bg-ink text-on-ink" : "border-field-line bg-surface text-warm-gray-700 hover:border-field-line-strong"}`;
 
-  return <RailPage><main className="mx-auto max-w-3xl">
+  return <SitePage><main className="mx-auto max-w-3xl">
     <section className="pb-8 pt-6">
       <h1 className="mb-2 text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">What’s new</h1>
       <p className="mb-6 text-base text-warm-gray-600">{TABS.find(t => t.audience === audience)!.intro} Updated every week. Subscribers to our Monday emails also get a monthly roundup.</p>
@@ -56,5 +56,5 @@ export default async function ChangelogPage({ searchParams }: { searchParams: Pa
           </ul>
         </li>)}
       </ol>}
-  </main></RailPage>;
+  </main></SitePage>;
 }

@@ -5,8 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Check, ExternalLink, Share2, X } from "lucide-react";
 import { jobStats, moreJobs } from "@/lib/job-board/showcase";
 import { brandSwatch, payFigure, totalLabel, videosLabel } from "@/lib/job-board/showcase-display";
-import { showcaseData } from "@/lib/public-site/feed";
-import { Shell } from "@/components/showcase/rail";
+import { Shell } from "@/components/showcase/shell";
 import { BrandTile, JobCard } from "@/components/showcase/home";
 import { ShellFooter } from "@/components/showcase/shell-footer";
 import { JobStatsChart } from "@/components/showcase/job-stats";
@@ -61,10 +60,9 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   if (!job) notFound();
   const db = (await boardBindings()).JOB_BOARD, now = new Date().toISOString();
   const session = await getServerSession().catch(() => null);
-  const [saved, stats, shown, more] = await Promise.all([
+  const [saved, stats, more] = await Promise.all([
     session ? isSaved(db, session.user.id, job.id).catch(() => false) : false,
     jobStats(db, job).catch(() => null),
-    showcaseData(db, false).catch(() => null),
     moreJobs(db, job.id, 3, now).catch(() => []),
   ]);
   // Quick apply opens in a pop-up (v3 "Job", after TrustMRR's Contact seller). Link jobs go straight to the brand.
@@ -107,7 +105,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     ["Reviewed", reviewed || "—"],
     ["How to apply", job.email_apply_enabled ? "Quick apply by email" : applicationUrl ? "On the brand’s site" : "See the brief"],
   ];
-  return <><Shell pool={shown?.pool || null}>
+  return <><Shell>
   <div className="mx-auto max-w-5xl px-4 py-6 @container md:py-8">
     {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />}
     {/* The hiring banner (TrustMRR's "This startup is for sale" strip). */}

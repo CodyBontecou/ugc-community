@@ -57,7 +57,7 @@ export function featureLabel(job: ListingFacts, now = new Date().toISOString()) 
   }
 }
 
-/** A live listing whose feature is running can buy extra rail spots (each runs its own 14 days). */
+/** A live listing whose feature is running could buy extra rail spots (each ran its own 14 days). Not offered since 2026-12-09. */
 export function canAddSpots(job: ListingFacts, now = new Date().toISOString()) {
   return ["live", "closing"].includes(listingPhase(job, now)) && featurePhase(job, now) === "active";
 }

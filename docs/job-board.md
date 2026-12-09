@@ -131,3 +131,12 @@ Limits: 100 KB of HTML and CSS, up to 8000px tall (then it scrolls), as wide as 
 
 Admins work the queue at `/dashboard/admin/spaces`: open reports with reason and details, the space rendered in the same sandbox, its code, and links to the profile and account. **Keep** (or **Restore** a hidden space) shows it and dismisses open reports; **Hide** needs a note, which the creator sees in their editor. A creator who saves changes to a hidden space requests a review: it returns to the queue and stays hidden until an admin restores it. Deleting a hidden space keeps an emptied, still-hidden row, so starting over doesn't get around moderation.
 
+
+## Homepage and Featured placement
+
+Decided by the owner on 2026-12-09, after RemoteOK: the homepage is the feed. There is no hero and there are no ad rails; visitors land on full-width job rows (`components/showcase/home.tsx`, header in `components/showcase/shell.tsx`).
+
+- **Order:** live Featured listings are pinned at the very top on a butter band, newest payment first; every other open job follows, newest first (`homeShowcase` in `lib/job-board/showcase.ts`). The header's second row switches Jobs / Creators and filters by platform (`?platform=`) or links to the niche pages.
+- **Asks come after the feed:** the Monday-jobs sign-up sits in the list after six unpinned jobs; the brand band (Post a job, Feature a job) follows the list. The floating email box is not shown on the homepage, since the list already asks.
+- **Featured = one pin.** A feature pins one listing for `FEATURED_DAYS`. Extra spots per listing were rail cards and are no longer sold (the API answers 410 to `mode: "add"`); spots bought before 2026-12-09 still count until they end. At most `FEATURED_SPOTS` (10) listings are pinned at once, and the price ladder still climbs with each one.
+- The rail events (`rail_impression`, `rail_click`) are no longer sent; the admin Featured report keeps their history.

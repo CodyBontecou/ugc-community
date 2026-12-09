@@ -2,12 +2,11 @@ import type { D1Database } from "@/cloudflare-env";
 import type { BoardJob } from "./model";
 import { PUBLIC_FIELDS, RECENCY, VISIBLE, visibleBindings } from "./search";
 import { clickDay } from "./apply-clicks";
-import { currentFeaturedPrice } from "./featured";
 import { FEATURED_SPOTS, isFeatured } from "./featured-terms";
 
 /**
- * Data for the v3 public pages (redesign canvas "v3": Home, Job, Browse, Rail): the rotating featured rail, the
- * homepage card rows and ranked table, and the public stats on a job page.
+ * Data for the public pages: the homepage feed (Featured pinned, then newest), the featured window that bounds its
+ * cache, and the public stats on a job page.
  */
 
 /** A listing plus the video count its brand gave in the structured form (null on older, free-text listings). */
@@ -29,7 +28,6 @@ export async function featuredJobs(db: D1Database, limit: number, now = new Date
   return rows.results;
 }
 
-const WEEK = 7 * 86400_000;
 /** The homepage feed lists every open job up to this many (the board has well under it). */
 export const FEED_LIMIT = 200;
 /** How the homepage's job table is narrowed (its platform menu). The order is fixed: Featured first, then newest. */
@@ -51,15 +49,11 @@ const BOARD_STATS = `COUNT(*) AS total,
   MAX(pay_per_video_usd * json_extract(submission_terms,'$.deliverables.videos')
     * CASE json_extract(submission_terms,'$.deliverables.per') WHEN 'month' THEN 1 WHEN 'week' THEN 4 WHEN 'day' THEN 30 END) AS maxMonthly`;
 
-/** The homepage: card rows (recent, highest paying this week), the ranked table and the board's size. */
+/** The homepage feed (Featured pinned, then newest first) and the board's size. */
 export async function homeShowcase(db: D1Database, now = new Date().toISOString(), options: TopOptions = {}) {
-  const weekAgo = new Date(Date.parse(now) - WEEK).toISOString();
   const select = (where: string, order: string, limit: number, ...extra: (string | number)[]) =>
     db.prepare(`SELECT ${SHOWCASE_FIELDS} FROM board_jobs WHERE ${VISIBLE}${where} ORDER BY ${order} LIMIT ?`).bind(...visibleBindings(now), ...extra, limit).all<ShowcaseJob>().then(r => r.results);
-  const byPay = `pay_per_video_usd DESC, ${RECENCY} DESC, id`;
-  const [recent, weekTop, newest, count] = await Promise.all([
-    select("", `${RECENCY} DESC, id`, 8),
-    select(" AND pay_per_video_usd IS NOT NULL AND published_at>=?", byPay, 8, weekAgo),
+  const [newest, count] = await Promise.all([
     // The full feed, newest first (bumps count as new); Featured listings are pinned above it below.
     options.platform
       ? select(" AND id IN (SELECT job_id FROM board_job_tags WHERE tag=?)", `${RECENCY} DESC, id`, FEED_LIMIT, options.platform)
@@ -69,11 +63,8 @@ export async function homeShowcase(db: D1Database, now = new Date().toISOString(
   // Paid (Featured) listings are pinned at the top; the rest stay in date order.
   const live = (job: ShowcaseJob) => isFeatured(job, now);
   const feed = [...newest.filter(live), ...newest.filter(job => !live(job))];
-  // A quiet week still fills the row: top up with the best-paying listings overall.
-  const paid = newest.filter(job => job.pay_per_video_usd).sort((a, b) => (b.pay_per_video_usd || 0) - (a.pay_per_video_usd || 0));
-  const highest = weekTop.length >= 4 ? weekTop : [...weekTop, ...paid.filter(job => !weekTop.some(w => w.id === job.id))].slice(0, 8);
   const stats: BoardStats = { total: Number(count?.total || 0), cash: Number(count?.cash || 0), minPay: count?.minPay ?? null, maxPay: count?.maxPay ?? null, maxMonthly: count?.maxMonthly ?? null };
-  return { recent, highest, highestIsWeek: weekTop.length >= 4, feed, total: stats.total, stats, options: { platform: options.platform || "" } };
+  return { feed, total: stats.total, stats, options: { platform: options.platform || "" } };
 }
 
 export type DayCount = { day: string; views: number; applies: number };
@@ -114,16 +105,16 @@ export async function jobStats(db: D1Database, job: { id: string; pay_per_video_
 }
 
 /**
- * What the rail needs: live featured jobs (up to FEATURED_SPOTS), the best-paying open jobs to pad a thin pool, the
- * spots held (paid listings in review count too) and the current price. The earliest feature end bounds the page cache.
+ * Live featured listings (up to FEATURED_SPOTS) and when the next one ends, which unpins it from the homepage feed:
+ * the earliest feature end bounds the page cache.
  */
-export async function railSource(db: D1Database, now = new Date().toISOString()) {
-  const [featured, price, extra] = await Promise.all([featuredJobs(db, FEATURED_SPOTS, now), currentFeaturedPrice(db, now),
+export async function featuredWindow(db: D1Database, now = new Date().toISOString()) {
+  const [featured, extra] = await Promise.all([featuredJobs(db, FEATURED_SPOTS, now),
     db.prepare("SELECT MIN(until) AS next FROM board_featured_spots WHERE refunded_at IS NULL AND until>?").bind(now).first<{ next: string | null }>()]);
-  // The next time any spot ends (a first feature or an extra spot) changes the rail.
+  // The next time any feature ends (a first feature or an extra spot bought before 2026-12-09).
   const t = Date.parse(now);
   const ends = [...featured.map(job => job.featured_until), extra?.next].map(end => Date.parse(end || "")).filter(end => Number.isFinite(end) && end > t);
-  return { featured, held: price.activeFeatured, priceCents: price.cents, validUntil: ends.length ? Math.min(...ends) : Infinity };
+  return { featured, validUntil: ends.length ? Math.min(...ends) : Infinity };
 }
 
 /** "More jobs" under a job page (TrustMRR's "More startups for sale"): featured first, then best paid, never this job. */

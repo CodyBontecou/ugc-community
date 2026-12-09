@@ -7,7 +7,7 @@ import {
   getAdjacentTutorials,
   extractHeadings,
 } from "@/lib/tutorials";
-import { RailPage } from "@/components/showcase/page-shell";
+import { SitePage } from "@/components/showcase/page-shell";
 import { TableOfContents } from "@/components/tutorials/table-of-contents";
 import { CodeCopyButtons } from "@/components/tutorials/code-copy-buttons";
 import type { Metadata } from "next";
@@ -77,7 +77,7 @@ export default async function TutorialPage({ params }: PageProps) {
   };
 
   return (
-    <RailPage>
+    <SitePage>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(article).replace(/</g, "\\u003c") }} />
       <main>
 
@@ -178,6 +178,6 @@ export default async function TutorialPage({ params }: PageProps) {
       </section>
 
       </main>
-    </RailPage>
+    </SitePage>
   );
 }
