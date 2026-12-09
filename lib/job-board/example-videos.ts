@@ -1,9 +1,11 @@
 import type { R2Bucket } from "@/cloudflare-env";
 import { IMAGE_TYPES, detectImage, getImage, stripImageMetadata, videoDetails } from "./space-media";
 import { parseVideoUrl } from "./space-video";
-import { isJobMediaFile, type ExampleVideo, type ExampleVideoInput } from "./example-videos-shared";
+import { isJobMediaFile, type ExampleVideo } from "./example-videos-shared";
+import type { ExampleVideoInput } from "./example-videos-schema";
 
 export * from "./example-videos-shared";
+export * from "./example-videos-schema";
 
 /**
  * Example videos on job listings (server side). A brand links up to 3 TikTok, Instagram, YouTube or Vimeo videos on

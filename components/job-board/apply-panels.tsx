@@ -61,3 +61,7 @@ export function Spinner() {
 export function ExternalArrow() {
   return <ArrowUpRight size={15} aria-hidden="true" />;
 }
+
+export function ApplyHeading({ job }: { job: { company: string; title: string } }) {
+  return <div className="mb-6"><p className="text-sm text-warm-gray-600">{job.company}</p><h1 className="mt-0.5 break-words font-[family-name:var(--font-body)] text-[28px] font-semibold leading-[1.1] tracking-[-0.035em] sm:text-[32px]">{job.title}</h1></div>;
+}
