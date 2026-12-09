@@ -15,6 +15,10 @@ import { EXPERIMENT_SCRIPT } from "../experiments/experiment";
 import { publicRenderState } from "../performance/public-page-cache";
 import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "../analytics/cloudflare";
 import { listingRobotsContent } from "../seo/listing-robots";
+import type { ReactNode } from "react";
+import { publicJob } from "../job-board/job-page";
+import { jobStats, moreJobs } from "../job-board/showcase";
+import { JobPageView, SignedOutApply, jobPageMeta } from "@/components/job-board/job-page-view";
 export interface PublicAssets { css: string; fonts: string[]; htmlClass: string; script: string }
 export async function publicDocument(request: Request, env: Pick<CloudflareEnv, "JOB_BOARD">, assets: PublicAssets) {
  const url = new URL(request.url), home = url.pathname === "/", path = home ? "/" : "/jobs";
@@ -29,15 +33,48 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  // The Next pages carry the same descriptions; keep them in step with app/layout.tsx and app/jobs/page.tsx.
  const description = home ? "Find reviewed UGC jobs posted by brands, with pay, deliverables and usage rights up front. Free for creators." : "Find reviewed UGC jobs posted by brands. Search roles by keyword and compensation, with the full terms up front.";
  const html = renderToStaticMarkup(<html lang="en" className={assets.htmlClass}><head>
- <meta charSet="utf-8"/><script dangerouslySetInnerHTML={{__html: THEME_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: EXPERIMENT_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: HOME_VIEW_SCRIPT}}/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
- <title>{title}</title><meta name="description" content={description}/><meta name="is-agentic-site-type" content="app"/>{robots && <meta name="robots" content={robots}/>}
- <link rel="canonical" href={`https://ugc.community${path}`}/><link rel="icon" href="/favicon.ico"/><link rel="alternate" type="application/rss+xml" title="UGC jobs — ugc.community" href="https://ugc.community/jobs.rss"/>
- <meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={`https://ugc.community${path}`}/><meta property="og:type" content="website"/><meta property="og:image" content="https://ugc.community/social-preview.png?v=brand-icon"/><meta name="twitter:card" content="summary_large_image"/>
- {assets.fonts.map((font: string) => <link key={font} rel="preload" href={font} as="font" type="font/woff2" crossOrigin="anonymous"/>)}
- <style dangerouslySetInnerHTML={{__html: assets.css}}/><script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData)}}/>
+ <PublicHead title={title} description={description} canonical={path} robots={robots} assets={assets}>
+ <link rel="alternate" type="application/rss+xml" title="UGC jobs — ugc.community" href="https://ugc.community/jobs.rss"/>
+ </PublicHead>
  </head><body><Shell sub={showcase ? <HomeBar data={shown?.home || null} creators={shown?.creators || null}/> : undefined}>
  {showcase ? <HomeShowcase data={shown?.home || null} creators={shown?.creators || null}/> : home ? <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath="/" browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>
   : <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={path} locked={locked} browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>}
  </Shell>{!showcase && <EmailModal/>}<PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
- return new Response("<!doctype html>"+html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Vary": "Accept, Cookie, RSC", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "frame-ancestors *", "X-XSS-Protection": "1; mode=block", "Referrer-Policy": "strict-origin-when-cross-origin" } });
+ return htmlResponse(html);
+}
+
+const htmlResponse = (html: string) => new Response("<!doctype html>"+html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Vary": "Accept, Cookie, RSC", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "frame-ancestors *", "X-XSS-Protection": "1; mode=block", "Referrer-Policy": "strict-origin-when-cross-origin" } });
+
+/** The head every Worker page shares: theme and experiment scripts before paint, metadata, fonts, CSS. */
+function PublicHead({ title, description, canonical, robots, assets, children }: { title: string; description: string; canonical: string; robots?: string | null; assets: PublicAssets; children?: ReactNode }) {
+ return <>
+ <meta charSet="utf-8"/><script dangerouslySetInnerHTML={{__html: THEME_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: EXPERIMENT_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: HOME_VIEW_SCRIPT}}/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+ <title>{title}</title><meta name="description" content={description}/><meta name="is-agentic-site-type" content="app"/>{robots && <meta name="robots" content={robots}/>}
+ <link rel="canonical" href={`https://ugc.community${canonical}`}/><link rel="icon" href="/favicon.ico"/>{children}
+ <meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={`https://ugc.community${canonical}`}/><meta property="og:type" content="website"/><meta property="og:image" content="https://ugc.community/social-preview.png?v=brand-icon"/><meta name="twitter:card" content="summary_large_image"/>
+ {assets.fonts.map((font: string) => <link key={font} rel="preload" href={font} as="font" type="font/woff2" crossOrigin="anonymous"/>)}
+ <style dangerouslySetInnerHTML={{__html: assets.css}}/><script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData)}}/>
+ </>;
+}
+
+/**
+ * A job page for a signed-out visitor (publicJobId), the same markup as the Next page (JobPageView) without loading
+ * Next: most visitors land here from an AI answer, and a fresh Next isolate cost them 0.6-1 s. Returns null when the
+ * job isn't public or the database fails, so the caller hands the request to Next (its 404 and error pages).
+ */
+export async function publicJobDocument(env: Pick<CloudflareEnv, "JOB_BOARD">, assets: PublicAssets, jobId: string): Promise<Response | null> {
+ const db = env.JOB_BOARD, now = new Date().toISOString();
+ const job = await publicJob(db, jobId, now).catch(() => null);
+ if (!job) return null;
+ const [stats, more] = await Promise.all([
+  jobStats(db, job).catch(() => null),
+  moreJobs(db, job.id, 3, now).catch(() => []),
+ ]);
+ const { title, description, canonical } = jobPageMeta(job);
+ const html = renderToStaticMarkup(<html lang="en" className={assets.htmlClass}><head>
+ <PublicHead title={title} description={description} canonical={canonical} assets={assets}/>
+ </head><body>
+ <JobPageView job={job} saved={false} stats={stats} more={more} applyPanel={job.email_apply_enabled ? <SignedOutApply job={job}/> : null} now={now}/>
+ <PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
+ return htmlResponse(html);
 }

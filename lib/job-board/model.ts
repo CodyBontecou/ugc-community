@@ -46,10 +46,4 @@ export interface BoardJob {
 }
 
 /** The applicant countries stored on a job, as upper-case ISO codes. */
-export function applicantCountries(value: string | null | undefined): string[] {
-  if (!value) return [];
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed.filter((code): code is string => typeof code === "string" && /^[A-Z]{2}$/.test(code)) : [];
-  } catch { return []; }
-}
+export { applicantCountries } from "./countries";

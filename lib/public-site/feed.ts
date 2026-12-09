@@ -22,8 +22,7 @@ export async function publicFeed(db: D1Database, filters: JobFilters) {
   return { result, counts: facets || snapshot.counts, validUntil: snapshot.validUntil };
 }
 
-/** A better-auth session cookie is present. Only a hint (the Worker never reads the session): it unlocks the filters. */
-export const hasSessionCookie = (request: Request) => (request.headers.get("cookie") || "").split(";").some(c => /^(?:__Secure-)?better-auth\.session_token=/.test(c.trim()));
+export { hasSessionCookie } from "./request";
 
 /**
  * The homepage feed (Featured pinned, then newest) and its Creators view. The creators are extras: if they can't load,

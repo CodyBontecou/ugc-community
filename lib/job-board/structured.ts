@@ -8,7 +8,7 @@ import {
 import { MAX_NICHES, NICHES } from "./tags";
 import { cadenceMismatch } from "./cadence";
 import { LOGO_FILE } from "./company-logo-path";
-import { exampleVideosSchema } from "./example-videos-shared";
+import { exampleVideosSchema } from "./example-videos-schema";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const notes = z.string().trim().max(1000).default("");

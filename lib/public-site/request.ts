@@ -1,7 +1,19 @@
 import { prefersMarkdown } from "../agent-content/negotiation";
+/** A better-auth session cookie is present. Only a hint (the Worker never reads the session): it unlocks the filters. */
+export const hasSessionCookie = (request: Request) => (request.headers.get("cookie") || "").split(";").some(c => /^(?:__Secure-)?better-auth\.session_token=/.test(c.trim()));
+
+/**
+ * The job id of a job page the public Worker renders: signed-out visitors only. A signed-in visitor's page shows their
+ * saved state and quick apply, which need the session, so Next serves it. The Worker hands unknown jobs back to Next.
+ */
+export function publicJobId(request: Request): string | null {
+ const match = /^\/jobs\/([A-Za-z0-9-]{1,64})$/.exec(new URL(request.url).pathname);
+ return match && !hasSessionCookie(request) ? match[1] : null;
+}
+
 export function publicDocumentRequest(request: Request) {
  const url = new URL(request.url);
- return request.method === "GET" && ["/", "/jobs"].includes(url.pathname) && !url.searchParams.has("subdomain") && !prefersMarkdown(request.headers.get("Accept")) && !["RSC", "Next-Router-State-Tree", "Next-Action", "Next-Url", "Next-Router-Prefetch", "Next-Router-Segment-Prefetch", "X-Nextjs-Data"].some(h => request.headers.has(h));
+ return request.method === "GET" && (["/", "/jobs"].includes(url.pathname) || publicJobId(request) !== null) && !url.searchParams.has("subdomain") && !prefersMarkdown(request.headers.get("Accept")) && !["RSC", "Next-Router-State-Tree", "Next-Action", "Next-Url", "Next-Router-Prefetch", "Next-Router-Segment-Prefetch", "X-Nextjs-Data"].some(h => request.headers.has(h));
 }
 
 /**

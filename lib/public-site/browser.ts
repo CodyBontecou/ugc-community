@@ -31,6 +31,9 @@ function start() {
   document.addEventListener("change", event => { const form = event.target instanceof HTMLSelectElement ? event.target.closest<HTMLFormElement>("form[data-autosubmit]") : null; if (form) form.requestSubmit(); });
   // The email box opens once the visitor scrolls into the job list.
   if (document.querySelector("dialog[data-email-modal]")) void import("./email-modal").then(({ installEmailModal }) => installEmailModal());
+  // Job pages: the Apply dialog, Share, and the "Report this listing" form.
+  if (document.querySelector("[data-open-dialog], [data-share]")) void import("./dialogs").then(({ installDialogs }) => installDialogs());
+  if (document.querySelector("[data-report-job]")) void import("../job-board/report-job-enhance").then(({ installReportJob }) => installReportJob());
   // The Monday jobs sign-up posts as a plain form until this loads, then stays on the page.
   if (document.querySelector("form[data-email-signup]")) void import("../email-list/enhance").then(({ installEmailSignups }) => installEmailSignups());
   void import("./account-link").then(({ showAccountLink }) => showAccountLink());

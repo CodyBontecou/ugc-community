@@ -9,7 +9,8 @@ import type { BoardJob } from "@/lib/job-board/model";
 import type { Application } from "@/lib/job-board/applications";
 import { applyState, DAILY_APPLICATION_LIMIT, type ApplyState } from "@/lib/job-board/apply-state";
 import { ApplicationForm } from "./application-form";
-import { ApplyNotice, ApplyOutcome, ExternalArrow, primaryButton, secondaryButton, shortDate } from "./apply-panels";
+import { ApplyHeading, ApplyNotice, ApplyOutcome, ExternalArrow, primaryButton, secondaryButton, shortDate } from "./apply-panels";
+export { ApplyHeading };
 import { APPLY_LINK_REL, applyLink, goPath } from "@/lib/job-board/display";
 
 /**
@@ -38,9 +39,6 @@ export async function ApplyPanel({ db, job, open, jobId, now }: { db: D1Database
     : <><ApplyHeading job={{ company, title }} /><Notice state={state} jobId={jobId} company={company} email={existing?.reply_email || user.email} unlisted={saved ? !saved.searchable : false} /></>;
 }
 
-export function ApplyHeading({ job }: { job: { company: string; title: string } }) {
-  return <div className="mb-6"><p className="text-sm text-warm-gray-600">{job.company}</p><h1 className="mt-0.5 break-words font-[family-name:var(--font-body)] text-[28px] font-semibold leading-[1.1] tracking-[-0.035em] sm:text-[32px]">{job.title}</h1></div>;
-}
 
 function Notice({ state, jobId, company, email, unlisted }: { state: Exclude<ApplyState, { kind: "form" | "retry" | "no-profile" }>; jobId: string; company: string; email: string; unlisted: boolean }) {
   switch (state.kind) {
