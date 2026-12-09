@@ -2,7 +2,7 @@ import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { privacySignal, sessionCookie, type EventProperties, type ServerEvent } from "./model";
 import { writeServerEvent } from "./store";
-import { requestArm } from "../experiments/design";
+import { requestArm } from "../experiments/experiment";
 
 export async function analyticsDatabase() {
   const { env } = await getCloudflareContext({ async: true });

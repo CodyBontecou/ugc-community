@@ -39,6 +39,18 @@ export const topOptions = (params: Record<string, string | string[] | undefined>
   return { platform: ["tiktok", "instagram", "youtube"].includes(one("platform")) ? one("platform") : "" };
 };
 
+/**
+ * The open board in numbers, for the hero's stat line (owner decision 2026-12-09: jobs and pay only, never views or
+ * growth). Monthly pay is per-video pay times videos a month, the cards' TOTAL, so listings without structured
+ * terms don't count toward it.
+ */
+export type BoardStats = { total: number; cash: number; minPay: number | null; maxPay: number | null; maxMonthly: number | null };
+const BOARD_STATS = `COUNT(*) AS total,
+  COALESCE(SUM(compensation_type IN ('cash','mixed') AND cash_amount>0), 0) AS cash,
+  MIN(pay_per_video_usd) AS minPay, MAX(pay_per_video_usd) AS maxPay,
+  MAX(pay_per_video_usd * json_extract(submission_terms,'$.deliverables.videos')
+    * CASE json_extract(submission_terms,'$.deliverables.per') WHEN 'month' THEN 1 WHEN 'week' THEN 4 WHEN 'day' THEN 30 END) AS maxMonthly`;
+
 /** The homepage: card rows (recent, highest paying this week), the ranked table and the board's size. */
 export async function homeShowcase(db: D1Database, now = new Date().toISOString(), options: TopOptions = {}) {
   const weekAgo = new Date(Date.parse(now) - WEEK).toISOString();
@@ -52,7 +64,7 @@ export async function homeShowcase(db: D1Database, now = new Date().toISOString(
     options.platform
       ? select(" AND id IN (SELECT job_id FROM board_job_tags WHERE tag=?)", `${RECENCY} DESC, id`, FEED_LIMIT, options.platform)
       : select("", `${RECENCY} DESC, id`, FEED_LIMIT),
-    db.prepare(`SELECT COUNT(*) AS total FROM board_jobs WHERE ${VISIBLE}`).bind(...visibleBindings(now)).first<{ total: number }>(),
+    db.prepare(`SELECT ${BOARD_STATS} FROM board_jobs WHERE ${VISIBLE}`).bind(...visibleBindings(now)).first<BoardStats>(),
   ]);
   // Paid (Featured) listings are pinned at the top; the rest stay in date order.
   const live = (job: ShowcaseJob) => isFeatured(job, now);
@@ -60,7 +72,8 @@ export async function homeShowcase(db: D1Database, now = new Date().toISOString(
   // A quiet week still fills the row: top up with the best-paying listings overall.
   const paid = newest.filter(job => job.pay_per_video_usd).sort((a, b) => (b.pay_per_video_usd || 0) - (a.pay_per_video_usd || 0));
   const highest = weekTop.length >= 4 ? weekTop : [...weekTop, ...paid.filter(job => !weekTop.some(w => w.id === job.id))].slice(0, 8);
-  return { recent, highest, highestIsWeek: weekTop.length >= 4, feed, total: count?.total || 0, options: { platform: options.platform || "" } };
+  const stats: BoardStats = { total: Number(count?.total || 0), cash: Number(count?.cash || 0), minPay: count?.minPay ?? null, maxPay: count?.maxPay ?? null, maxMonthly: count?.maxMonthly ?? null };
+  return { recent, highest, highestIsWeek: weekTop.length >= 4, feed, total: stats.total, stats, options: { platform: options.platform || "" } };
 }
 
 export type DayCount = { day: string; views: number; applies: number };

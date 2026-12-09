@@ -1,12 +1,14 @@
 import type { D1Database } from "@/cloudflare-env";
-import { DESIGN_EXPERIMENT, type DesignArm } from "./design";
+import { EXPERIMENT, type ExperimentArm } from "./experiment";
 
-// Session-level results for the design experiment. A session is the existing
+// Session-level results for the running experiment. A session is the existing
 // 30-minute anonymous analytics session; one browser keeps its arm across
 // sessions, so sessions from the same person are correlated and the
 // probabilities below are somewhat optimistic. Treat them as a guide.
+// Only sessions that viewed EXPERIMENT.exposurePath count: elsewhere both arms see the same page.
 
 export const METRICS = [
+  { key: "openedJob", label: "Opened a job", description: "Viewed a job page, expanded a brief or clicked apply" },
   { key: "engaged", label: "Engaged 30s or more", description: "At least 30 seconds of focused, visible time" },
   { key: "scrolled", label: "Scrolled 75%", description: "Reached 75% of a page" },
   { key: "searched", label: "Searched or filtered jobs", description: "Viewed filtered job results" },
@@ -20,17 +22,18 @@ export const METRICS = [
 export type MetricKey = typeof METRICS[number]["key"];
 export type ArmCounts = { sessions: number; pageviews: number; seconds: number } & Record<MetricKey, number>;
 export type MetricResult = {
-  key: MetricKey; label: string; description: string;
-  control: { count: number; rate: number }; glaze: { count: number; rate: number };
-  /** Probability glaze's true rate is higher than control's. Null until both arms have sessions. */
-  probabilityGlazeBetter: number | null;
-  /** 95% interval for glaze minus control, in percentage points. */
+  key: MetricKey; label: string; description: string; primary: boolean;
+  control: { count: number; rate: number }; variant: { count: number; rate: number };
+  /** Probability the variant's true rate is higher than control's. Null until both arms have sessions. */
+  probabilityVariantBetter: number | null;
+  /** 95% interval for variant minus control, in percentage points. */
   difference: { low: number; mid: number; high: number } | null;
-  verdict: "not-enough-data" | "glaze-likely-better" | "control-likely-better" | "no-clear-difference";
+  verdict: "not-enough-data" | "variant-likely-better" | "control-likely-better" | "no-clear-difference";
 };
 export type ExperimentReport = {
-  key: string; status: string; startedAt: string; endsAt: string;
-  arms: Record<DesignArm, ArmCounts>; metrics: MetricResult[];
+  key: string; title: string; description: string; labels: Record<ExperimentArm, string>;
+  status: string; startedAt: string; plannedEnd: string; endsAt: string; exposurePath: string;
+  arms: Record<ExperimentArm, ArmCounts>; metrics: MetricResult[];
   minimumSessions: number;
 };
 
@@ -45,8 +48,10 @@ const QUERY = `WITH tagged AS (
   ), per_session AS (
     SELECT session_id, MIN(json_extract(properties,'$.arm')) AS arm,
       MAX(CASE WHEN origin='browser' THEN 1 ELSE 0 END) AS browser,
+      MAX(name='page_view' AND path = ?) AS exposed,
       SUM(name='page_view') AS pageviews,
       COALESCE(SUM(CASE WHEN name='page_engagement' THEN json_extract(properties,'$.seconds') END),0) AS seconds,
+      MAX((name='page_view' AND path='/jobs/:id') OR name IN ('job_brief_open','apply_click')) AS openedJob,
       MAX(name='scroll_depth' AND json_extract(properties,'$.depth') >= 75) AS scrolled,
       MAX(name='job_search') AS searched,
       MAX(name='job_brief_open') AS briefs,
@@ -59,23 +64,24 @@ const QUERY = `WITH tagged AS (
     HAVING COUNT(DISTINCT json_extract(properties,'$.arm')) = 1
   )
   SELECT arm, SUM(browser) AS sessions, SUM(pageviews) AS pageviews, SUM(seconds) AS seconds,
-    SUM(seconds >= 30) AS engaged, SUM(scrolled) AS scrolled, SUM(searched) AS searched, SUM(briefs) AS briefs,
-    SUM(applyClicks) AS applyClicks, SUM(formStarts) AS formStarts, SUM(profiles) AS profiles,
+    SUM(openedJob) AS openedJob, SUM(seconds >= 30) AS engaged, SUM(scrolled) AS scrolled, SUM(searched) AS searched,
+    SUM(briefs) AS briefs, SUM(applyClicks) AS applyClicks, SUM(formStarts) AS formStarts, SUM(profiles) AS profiles,
     SUM(applications) AS applications, SUM(jobs) AS jobs
-  FROM per_session WHERE browser = 1 GROUP BY arm`;
+  FROM per_session WHERE browser = 1 AND exposed = 1 GROUP BY arm`;
 
-const empty = (): ArmCounts => ({ sessions: 0, pageviews: 0, seconds: 0, engaged: 0, scrolled: 0, searched: 0, briefs: 0, applyClicks: 0, formStarts: 0, profiles: 0, applications: 0, jobs: 0 });
+const empty = (): ArmCounts => ({ sessions: 0, pageviews: 0, seconds: 0, openedJob: 0, engaged: 0, scrolled: 0, searched: 0, briefs: 0, applyClicks: 0, formStarts: 0, profiles: 0, applications: 0, jobs: 0 });
 
 export async function experimentReport(db: D1Database, now = new Date()): Promise<ExperimentReport> {
-  const rows = await db.prepare(QUERY).bind(DESIGN_EXPERIMENT.startedAt, now.toISOString(), DESIGN_EXPERIMENT.key).all<{ arm: string } & ArmCounts>();
-  const arms = { control: empty(), glaze: empty() } as Record<DesignArm, ArmCounts>;
+  const rows = await db.prepare(QUERY).bind(EXPERIMENT.startedAt, now.toISOString(), EXPERIMENT.key, EXPERIMENT.exposurePath).all<{ arm: string } & ArmCounts>();
+  const arms = { control: empty(), variant: empty() } as Record<ExperimentArm, ArmCounts>;
   for (const row of rows.results) {
-    if (row.arm !== "control" && row.arm !== "glaze") continue;
+    if (row.arm !== "control" && row.arm !== "variant") continue;
     for (const key of Object.keys(arms[row.arm]) as (keyof ArmCounts)[]) arms[row.arm][key] = Number(row[key] || 0);
   }
   return {
-    key: DESIGN_EXPERIMENT.key, status: DESIGN_EXPERIMENT.status, startedAt: DESIGN_EXPERIMENT.startedAt, endsAt: now.toISOString(),
-    arms, metrics: METRICS.map(metric => compare(metric, arms.control, arms.glaze)), minimumSessions: MINIMUM_SESSIONS,
+    key: EXPERIMENT.key, title: EXPERIMENT.title, description: EXPERIMENT.description, labels: EXPERIMENT.labels,
+    status: EXPERIMENT.status, startedAt: EXPERIMENT.startedAt, plannedEnd: EXPERIMENT.plannedEnd, endsAt: now.toISOString(), exposurePath: EXPERIMENT.exposurePath,
+    arms, metrics: METRICS.map(metric => compare(metric, arms.control, arms.variant)), minimumSessions: MINIMUM_SESSIONS,
   };
 }
 
@@ -91,16 +97,16 @@ export function normalCdf(x: number) {
   const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(x * x) / 2);
   return x >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
 }
-export function compare(metric: typeof METRICS[number], control: ArmCounts, glaze: ArmCounts): MetricResult {
-  const c = control[metric.key], g = glaze[metric.key];
+export function compare(metric: typeof METRICS[number], control: ArmCounts, variant: ArmCounts): MetricResult {
+  const c = control[metric.key], v = variant[metric.key];
   const rate = (count: number, total: number) => total ? count / total : 0;
-  const base = { key: metric.key, label: metric.label, description: metric.description, control: { count: c, rate: rate(c, control.sessions) }, glaze: { count: g, rate: rate(g, glaze.sessions) } };
-  if (!control.sessions || !glaze.sessions) return { ...base, probabilityGlazeBetter: null, difference: null, verdict: "not-enough-data" };
-  const pc = posterior(c, control.sessions), pg = posterior(g, glaze.sessions);
-  const mid = pg.mean - pc.mean, sd = Math.sqrt(pc.variance + pg.variance);
+  const base = { key: metric.key, label: metric.label, description: metric.description, primary: metric.key === EXPERIMENT.primaryMetric, control: { count: c, rate: rate(c, control.sessions) }, variant: { count: v, rate: rate(v, variant.sessions) } };
+  if (!control.sessions || !variant.sessions) return { ...base, probabilityVariantBetter: null, difference: null, verdict: "not-enough-data" };
+  const pc = posterior(c, control.sessions), pv = posterior(v, variant.sessions);
+  const mid = pv.mean - pc.mean, sd = Math.sqrt(pc.variance + pv.variance);
   const probability = normalCdf(mid / sd);
   const difference = { low: (mid - 1.96 * sd) * 100, mid: mid * 100, high: (mid + 1.96 * sd) * 100 };
-  const enough = control.sessions >= MINIMUM_SESSIONS && glaze.sessions >= MINIMUM_SESSIONS && c + g >= MINIMUM_OUTCOMES;
-  const verdict = !enough ? "not-enough-data" : probability >= 0.95 ? "glaze-likely-better" : probability <= 0.05 ? "control-likely-better" : "no-clear-difference";
-  return { ...base, probabilityGlazeBetter: probability, difference, verdict };
+  const enough = control.sessions >= MINIMUM_SESSIONS && variant.sessions >= MINIMUM_SESSIONS && c + v >= MINIMUM_OUTCOMES;
+  const verdict = !enough ? "not-enough-data" : probability >= 0.95 ? "variant-likely-better" : probability <= 0.05 ? "control-likely-better" : "no-clear-difference";
+  return { ...base, probabilityVariantBetter: probability, difference, verdict };
 }

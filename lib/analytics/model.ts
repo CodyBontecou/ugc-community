@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BROWSER_EVENTS, SOURCES, SESSION_COOKIE, analyticsPath } from "./browser";
-import { DESIGN_EXPERIMENT } from "../experiments/design";
+import { EXPERIMENT } from "../experiments/experiment";
 import { EMAIL_SOURCES } from "../email-list/lists";
 import { CREATOR_PAGES, LISTING_PROMPTS } from "./browser";
 export { CONSENT_KEY, REGION_KEY, OPT_IN_COUNTRIES, regionRule, SESSION_COOKIE, SESSION_SECONDS, RETENTION_DAYS, BROWSER_EVENTS, SERVER_EVENTS, SOURCES, analyticsPath, referralSource } from "./browser";
@@ -52,8 +52,8 @@ export const batchSchema = z.object({
   // Pages cached before default-on send `true`, which only ever meant explicit consent.
   consent: z.union([z.literal(true), z.enum(["explicit", "default"])]), sessionId: z.uuid(), source: z.enum(SOURCES),
   device: z.enum(["mobile", "tablet", "desktop"]), events: z.array(eventSchema).min(1).max(20),
-  // Design experiment arm the page was shown with (docs/experiments.md). Absent when not exposed.
-  arm: z.enum(DESIGN_EXPERIMENT.arms).optional(),
+  // Experiment arm the page was shown with (docs/experiments.md). Absent when not exposed.
+  arm: z.enum(EXPERIMENT.arms).optional(),
 }).strict();
 export type EventBatch = z.infer<typeof batchSchema>;
 export function reportDays(value: string | null | undefined): number {

@@ -11,7 +11,7 @@ import { EmailModal } from "@/components/showcase/email-modal";
 import { structuredData } from "./metadata";
 import { THEME_SCRIPT } from "../theme";
 import { HOME_VIEW_SCRIPT } from "../home-view";
-import { EXPERIMENT_SCRIPT } from "../experiments/design";
+import { EXPERIMENT_SCRIPT } from "../experiments/experiment";
 import { publicRenderState } from "../performance/public-page-cache";
 import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "../analytics/cloudflare";
 import { listingRobotsContent } from "../seo/listing-robots";
