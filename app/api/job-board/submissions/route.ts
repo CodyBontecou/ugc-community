@@ -1,6 +1,7 @@
 import { recordOutcome } from "@/lib/analytics/server";
 import { getServerSession } from "@/lib/auth/session";
 import { boardBindings } from "@/lib/job-board/access";
+import { spaceMediaBucket } from "@/lib/job-board/bindings";
 import { structuredSubmissionSchema } from "@/lib/job-board/structured";
 import { SubmissionError, submitStructuredJob } from "@/lib/job-board/store";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
@@ -22,7 +23,8 @@ export async function POST(request: Request) {
     const { JOB_BOARD } = await boardBindings();
     // Answering a "needs changes" request saves onto that listing instead of creating a new one.
     const resubmit = typeof (input as { resubmitJobId?: unknown })?.resubmitJobId === "string" ? (input as { resubmitJobId: string }).resubmitJobId.slice(0, 100) : undefined;
-    const id = await submitStructuredJob(JOB_BOARD, parsed.data, { id: session.user.id, email: parsed.data.contactEmail }, undefined, resubmit);
+    // Example video titles and thumbnails are fetched now (in parallel, 8 s timeouts), so the job page has them at publication.
+    const id = await submitStructuredJob(JOB_BOARD, parsed.data, { id: session.user.id, email: parsed.data.contactEmail }, undefined, resubmit, { bucket: await spaceMediaBucket() });
     // A new listing closes the account's saved draft, so no "finish your listing" email goes out for it.
     if (!resubmit) await markDraftPosted(JOB_BOARD, session.user.id, id).catch(error => console.error("Closing job draft failed", error instanceof Error ? error.message : error));
     await recordOutcome(request, "job_submitted", "/post-job", {}, id);

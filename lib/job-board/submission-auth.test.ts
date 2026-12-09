@@ -9,6 +9,7 @@ mock.module("../../lib/analytics/server.ts", { namedExports: { recordOutcome: as
 const shadowScored: unknown[][] = [];
 mock.module("../../lib/job-board/decision-shadow-context.ts", { namedExports: { shadowScore: async (...args: unknown[]) => { shadowScored.push(args); } } });
 mock.module("../../lib/auth/session.ts", { namedExports: { getServerSession: async () => session } });
+mock.module("../../lib/job-board/bindings.ts", { namedExports: { spaceMediaBucket: async () => "test-bucket" } });
 mock.module("../../lib/job-board/access.ts", { namedExports: { boardBindings: async () => { bindingReads++; return { JOB_BOARD: "test-db" }; } } });
 class SubmissionError extends Error {}
 let failNext = false;
@@ -35,6 +36,7 @@ test("signed-in submissions use the session account and retain the private conta
   assert.equal(response.status, 201);
   assert.deepEqual(await response.json(), { id: "new-job", status: "pending_review" });
   assert.deepEqual(saved[0][2], { id: "authenticated-brand", email: "hiring@example.com" });
+  assert.deepEqual(saved[0][5], { bucket: "test-bucket" }, "example video thumbnails go to the media bucket");
   const invalid = await POST(request("invalid json"));
   assert.equal(invalid.status, 400);
   assert.equal(saved.length, 1);

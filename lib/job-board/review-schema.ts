@@ -23,4 +23,6 @@ export const reviewSchema = z.object({
   payPerVideoUsd: z.number().positive().max(1_000_000).nullable().optional(),
   /** Takes the logo off the listing. */
   removeLogo: z.boolean().optional(),
+  /** Takes the example videos off the listing. */
+  removeExampleVideos: z.boolean().optional(),
 });
