@@ -20,7 +20,7 @@ export async function agentReviewQueue(db: D1Database) {
   const jobs = await db.prepare(`SELECT id, status, campaign_key,
     company, title, description, compensation_type, compensation_text, cash_amount,
     deliverables, eligibility, usage_rights, application_url, application_email, closing_at,
-    verified_at, updated_at, review_notes, company_website, review_flags, submission_terms,
+    verified_at, updated_at, review_notes, company_website, review_flags, submission_terms, example_videos,
     (featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL) AS featured_paid
     FROM board_jobs WHERE status IN ('pending_review','published')
     ORDER BY verified_at ASC, created_at ASC LIMIT 100`).all<{ id: string; featured_paid: number } & Record<string, unknown>>();

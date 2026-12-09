@@ -28,6 +28,7 @@ import { companyPath } from "@/lib/job-board/company-path";
 import { isSaved } from "@/lib/job-board/saved";
 import { JobTags, SaveJobButton } from "@/components/job-board/job-meta";
 import { ReportJob } from "@/components/job-board/report-job";
+import { ExampleVideos } from "@/components/job-board/example-videos";
 
 // Public and indexable: anyone, signed in or not, reads the full brief here. Closed or expired jobs 404,
 // which is how Google expects a job posting to be taken down.
@@ -171,6 +172,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <h2 id="brief-heading" className="mb-3 text-[16px] font-bold">The brief from {job.company}</h2>
       <p className={prose}>{job.description}</p>
       {job.compensation_text && <><h3 className="mb-2 mt-6 text-[14px] font-bold">Compensation details</h3><p className={prose}>{job.compensation_text}</p></>}
+      <ExampleVideos json={job.example_videos} company={job.company} />
       <div data-analytics-job-id={job.id} className="mt-6 flex flex-wrap items-center gap-3 border-t border-field-line pt-5">
         {applyButton("h-11 px-6 text-[15px]") ?? <p className="text-sm text-warm-gray-700">This listing has no application link. Report it below and we’ll fix or close it.</p>}
         <span className="text-[12px] text-warm-gray-600">{job.email_apply_enabled ? "Sends your saved profile and a short note to the brand by email." : applicationUrl ? `${job.company} takes applications on its own site.` : ""}</span>
