@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { CSSProperties } from "react";
 import Link from "@/components/public/link";
+import { InlineScript } from "@/components/inline-script";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Search, X } from "lucide-react";
 import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-board/search";
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
@@ -283,7 +284,7 @@ function PayRange({ action, minPay, maxPay, clearHref, hidden }: { action: strin
             <span data-feed-nav><Link prefetch={false} href={clearHref} className="inline-flex h-9 items-center px-1 text-sm text-warm-gray-700 underline underline-offset-4 hover:text-warm-gray-900">Any amount</Link></span>
             <button type="submit" className="inline-flex h-9 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Show jobs</button>
           </div>
-          <script dangerouslySetInnerHTML={{ __html: PAY_RANGE_SCRIPT }} />
+          <InlineScript html={PAY_RANGE_SCRIPT} />
           <p className="mt-3 border-t border-field-line pt-2.5 text-xs text-warm-gray-500">Converted to USD. Listings without guaranteed per-video pay are hidden while a range is set.</p>
         </form>
       </div>

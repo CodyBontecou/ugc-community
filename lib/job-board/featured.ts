@@ -82,8 +82,13 @@ export async function stripe<T>(secretKey: string, path: string, params: URLSear
   return body;
 }
 
-export async function createFeaturedCheckout(secretKey: string, input: { job: FeaturableJob; email: string; origin: string; priceCents: number; spots?: number; mode?: FeatureMode }, fetcher?: StripeFetch) {
+/**
+ * `boost` sells the Boost bundle (lib/job-board/boost-terms.ts): `priceCents` is then the whole bundle and `featuredCents`
+ * the featured part of it, which is what the listing records as its featured price (the ladder floor reads it).
+ */
+export async function createFeaturedCheckout(secretKey: string, input: { job: FeaturableJob; email: string; origin: string; priceCents: number; spots?: number; mode?: FeatureMode; boost?: boolean; featuredCents?: number }, fetcher?: StripeFetch) {
   const { job, origin, priceCents } = input, spots = Math.max(1, Math.floor(input.spots || 1)), add = input.mode === "add";
+  const boost = Boolean(input.boost) && !add;
   const params = new URLSearchParams({
     mode: "payment",
     client_reference_id: job.id,
@@ -93,20 +98,22 @@ export async function createFeaturedCheckout(secretKey: string, input: { job: Fe
     "metadata[price_cents]": String(priceCents),
     "metadata[spots]": String(spots),
     ...(add ? { "metadata[mode]": "add" } : {}),
+    ...(boost ? { "metadata[boost]": "1", "metadata[featured_cents]": String(input.featuredCents ?? priceCents) } : {}),
     "payment_intent_data[metadata][kind]": FEATURED_KIND,
     "payment_intent_data[metadata][job_id]": job.id,
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": FEATURED_CURRENCY,
     "line_items[0][price_data][unit_amount]": String(priceCents),
-    "line_items[0][price_data][product_data][name]": add ? `${spots} more featured ${spots === 1 ? "spot" : "spots"} (${FEATURED_DAYS} days)`
+    "line_items[0][price_data][product_data][name]": boost ? `Boost: featured${spots > 1 ? ` (${spots} spots)` : ""} ${FEATURED_DAYS} days, highlight and auto-bump 30 days`
+      : add ? `${spots} more featured ${spots === 1 ? "spot" : "spots"} (${FEATURED_DAYS} days)`
       : spots > 1 ? `Featured listing, ${spots} spots (${FEATURED_DAYS} days)` : `Featured listing (${FEATURED_DAYS} days)`,
     "line_items[0][price_data][product_data][description]": `${job.title} at ${job.company}`.slice(0, 500),
-    success_url: `${origin}/dashboard/postings?featured=${add ? "added" : "success"}`,
+    success_url: `${origin}/dashboard/postings?featured=${add ? "added" : boost ? "boost" : "success"}`,
     cancel_url: `${origin}/dashboard/postings?featured=cancelled`,
   });
   // Double clicks reuse the same session; a price change opens a new one at the new price.
   const session = await stripe<{ id: string; url: string }>(secretKey, "checkout/sessions", params,
-    { idempotencyKey: `featured-checkout-${job.id}-${priceCents}-${spots}${add ? "-add" : ""}-${Math.floor(Date.now() / 3600_000)}`, fetcher });
+    { idempotencyKey: `featured-checkout-${job.id}-${priceCents}-${spots}${add ? "-add" : ""}${boost ? "-boost" : ""}-${Math.floor(Date.now() / 3600_000)}`, fetcher });
   return session;
 }
 
@@ -152,10 +159,12 @@ export async function recordFeaturedPayment(db: D1Database, session: CheckoutSes
   // review that is open at the same time is not invalidated.
   // Older checkouts carry no spot count: they bought one.
   const spots = Math.max(1, Math.min(FEATURED_SPOTS, Math.floor(Number(session.metadata?.spots)) || 1));
+  // A Boost records only its featured part here; its add-ons are recorded by recordBoostExtras (lib/job-board/boost.ts).
+  const featuredCents = session.metadata?.boost === "1" && Number(session.metadata.featured_cents) > 0 ? Math.floor(Number(session.metadata.featured_cents)) : session.amount_total ?? null;
   await db.prepare(`UPDATE board_jobs SET featured_paid_at=?, featured_checkout_id=?, featured_payment_intent=?, featured_amount_cents=?, featured_spots=?,
       featured_until=CASE WHEN status='published' THEN ? ELSE NULL END
     WHERE id=? AND featured_paid_at IS NULL`)
-    .bind(now, session.id, session.payment_intent, session.amount_total ?? null, spots, featuredUntil(now), jobId).run();
+    .bind(now, session.id, session.payment_intent, featuredCents, spots, featuredUntil(now), jobId).run();
   const job = await db.prepare("SELECT status, closing_at, featured_checkout_id, featured_payment_intent, featured_refunded_at FROM board_jobs WHERE id=?")
     .bind(jobId).first<{ status: string; closing_at: string | null; featured_checkout_id: string | null; featured_payment_intent: string | null; featured_refunded_at: string | null }>();
   if (!job) return { handled: true as const, jobId, refund: session.payment_intent };
@@ -186,8 +195,17 @@ export async function markAddedSpotsRefunded(db: D1Database, checkoutId: string,
 }
 
 export async function markFeaturedRefunded(db: D1Database, jobId: string, now = new Date().toISOString()) {
-  await db.prepare("UPDATE board_jobs SET featured_refunded_at=?, featured_until=NULL WHERE id=? AND featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL")
-    .bind(now, jobId).run();
+  await db.batch([
+    db.prepare("UPDATE board_jobs SET featured_refunded_at=?, featured_until=NULL WHERE id=? AND featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL")
+      .bind(now, jobId),
+    // A Boost's add-ons were paid by the same payment (they carry no payment intent of their own): they end with it.
+    db.prepare(`UPDATE board_job_upgrades SET refunded_at=?1 WHERE job_id=?2 AND payment_intent IS NULL AND refunded_at IS NULL
+      AND checkout_id LIKE (SELECT featured_checkout_id FROM board_jobs WHERE id=?2) || ':%'`).bind(now, jobId),
+    db.prepare(`UPDATE board_jobs SET
+        highlight_until=(SELECT MAX(ends_at) FROM board_job_upgrades WHERE job_id=?1 AND kind='highlight' AND refunded_at IS NULL AND refund_due_at IS NULL),
+        bump_until=(SELECT MAX(ends_at) FROM board_job_upgrades WHERE job_id=?1 AND kind='bump' AND refunded_at IS NULL AND refund_due_at IS NULL)
+      WHERE id=?1`).bind(jobId),
+  ]);
 }
 
 /**

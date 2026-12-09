@@ -2,6 +2,7 @@ import { performanceReport } from "./performance";
 import type { D1Database } from "@/cloudflare-env";
 import { reportDays } from "./model";
 import { clickDay } from "../job-board/apply-clicks";
+import { topCreatorProfiles, type CreatorViewRow } from "./creator-views";
 
 export type MetricRow = { label: string; events: number; sessions: number; engaged?: number };
 // A session counts as engaged when someone did something or read for a while. Every visit, including audits and
@@ -19,6 +20,8 @@ export type AnalyticsReport = {
   daily: { day: string; sessions: number; pageviews: number; applications: number }[];
   pages: MetricRow[]; sources: MetricRow[]; devices: MetricRow[]; events: MetricRow[];
   jobs: { id: string; title: string; briefs: number; clicks: number; sent: number; sentToSite: number }[];
+  /** Most viewed public creator profiles (lib/analytics/creator-views.ts). */
+  creators: CreatorViewRow[];
   /** Clicks through /go to brand sites, counted on the server for every visitor (lib/job-board/apply-clicks.ts), by whole local days. */
   sentToSite: { current: number; previous: number };
   browserFunnel: FunnelStep[]; applicationFunnel: FunnelStep[]; employerFunnel: FunnelStep[];
@@ -70,10 +73,11 @@ export async function analyticsReport(db: D1Database, requestedDays = 30, now = 
     funnel(db, start, end, [{ label: "Viewed post a job", predicate: "name='page_view' AND path='/post-job'" }, { label: "Started job form", predicate: "name='form_start' AND json_extract(properties,'$.form')='job'" }, { label: "Job saved for review", predicate: "name='job_submitted' AND origin='server'" }]),
   ]);
   const dayBefore = (iso: string) => clickDay(new Date(new Date(iso).getTime() - 86400_000));
-  const [sentRows, sentPrevious] = await Promise.all([
+  const [sentRows, sentPrevious, creators] = await Promise.all([
     db.prepare(`SELECT c.job_id AS id, COALESCE(j.title, 'Unavailable listing') AS title, SUM(c.clicks) AS clicks FROM board_apply_clicks c LEFT JOIN board_jobs j ON j.id=c.job_id
       WHERE c.day >= ? AND c.day <= ? GROUP BY c.job_id ORDER BY clicks DESC, c.job_id`).bind(clickDay(new Date(start)), clickDay(now)).all<{ id: string; title: string; clicks: number }>(),
     db.prepare(`SELECT COALESCE(SUM(clicks),0) AS clicks FROM board_apply_clicks WHERE day >= ? AND day <= ?`).bind(clickDay(new Date(prior)), dayBefore(start)).first<{ clicks: number }>(),
+    topCreatorProfiles(db, start, end),
   ]);
   const sentByJob = new Map(sentRows.results.map(row => [row.id, Number(row.clicks)]));
   const jobRows = jobs.results.map(job => ({ ...job, sentToSite: sentByJob.get(job.id) || 0 }));
@@ -86,7 +90,7 @@ export async function analyticsReport(db: D1Database, requestedDays = 30, now = 
     daily.push(dailyRows.results.find(row => row.day === day) || { day, sessions: 0, pageviews: 0, applications: 0 });
   }
   const dimension = (type: string) => dimensions.results.filter(r => r.dimension === type).map(r => ({ label: r.label, events: r.sessions, sessions: r.sessions, engaged: Number(r.engaged || 0) })).sort((a, b) => b.sessions - a.sessions);
-  return { performance: await performanceReport(db, start, end), days, startsAt: start, endsAt: end, current: summary(current), previous: summary(previous), daily, pages: pages.results, events: events.results, sources: dimension("source"), devices: dimension("device"), jobs: topJobs, sentToSite: { current: [...sentByJob.values()].reduce((a, b) => a + b, 0), previous: Number(sentPrevious?.clicks || 0) }, browserFunnel, applicationFunnel, employerFunnel };
+  return { performance: await performanceReport(db, start, end), days, startsAt: start, endsAt: end, current: summary(current), previous: summary(previous), daily, pages: pages.results, events: events.results, sources: dimension("source"), devices: dimension("device"), jobs: topJobs, creators, sentToSite: { current: [...sentByJob.values()].reduce((a, b) => a + b, 0), previous: Number(sentPrevious?.clicks || 0) }, browserFunnel, applicationFunnel, employerFunnel };
 }
 export function reportCsv(report: AnalyticsReport) {
   const cell = (value: string | number) => `"${String(value).replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`;
@@ -96,6 +100,7 @@ export function reportCsv(report: AnalyticsReport) {
   for (const section of ["browserFunnel", "applicationFunnel", "employerFunnel"] as const) for (const row of report[section]) rows.push([section, row.label, "", row.sessions]);
   for (const row of report.jobs) rows.push(["job apply clicks", `${row.id}: ${row.title}`, row.clicks, ""]);
   for (const row of report.jobs) rows.push(["job sent to site", `${row.id}: ${row.title}`, row.sentToSite, ""]);
+  for (const row of report.creators) rows.push(["creator profile views", row.name ? `${row.slug}: ${row.name}` : row.slug, row.views, row.visitors]);
   for (const row of report.performance || []) rows.push(["performance p75", row.metric, row.p75, row.samples]);
   return rows.map(row => row.map(cell).join(",")).join("\r\n");
 }

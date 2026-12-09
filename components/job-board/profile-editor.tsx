@@ -1,4 +1,5 @@
 "use client";
+import { listProfile } from "@/components/community/list-me-prompt";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, Check, Copy, LoaderCircle, Sparkles } from "lucide-react";
@@ -6,6 +7,7 @@ import { track } from "@/lib/analytics/client";
 import { creatorProfileSchema, generateProfile, type CreatorProfile } from "@/lib/job-board/profiles";
 import { BRAND_KIT_EVENT, accentVars, type PublicBrand } from "@/lib/job-board/profile-brand-shared";
 import { CreatorAvatar, CreatorCover } from "./creator-identity";
+import { ShowcaseSteps } from "./showcase-steps";
 
 type Key = keyof CreatorProfile | "links" | "consent";
 const LABEL: Partial<Record<Key, string>> = { name: "Name", headline: "Headline", bio: "About you", links: "work links", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", portfolio: "Portfolio", consent: "sharing consent" };
@@ -58,14 +60,16 @@ function PreviewCard({ profile, brand, shadow = false }: { profile: CreatorProfi
 export type CalendarCard = { strip: ("open" | "limited" | "booked" | "away" | "past" | null)[]; next: string | null; summary: string } | null;
 const STRIP: Record<string, string> = { open: "bg-warm-gray-500", limited: "bg-[#FFE1B0]", booked: "bg-[#3A302B] dark:bg-[#E5E5E5]", away: "bg-[#EAE1DB] dark:bg-[#333333]", past: "bg-transparent", none: "bg-warm-gray-100 dark:bg-[#262626]" };
 
-export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialPublicSlug, returnTo, calendar, initialBrand = null }: {
-  initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialPublicSlug?: string | null;
+export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialInvitesOff = false, initialPublicSlug, returnTo, calendar, initialBrand = null, videos = 0 }: {
+  initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialInvitesOff?: boolean; initialPublicSlug?: string | null;
   /** The application to go back to after saving, when the creator came here from one. */
   returnTo?: string;
   /** undefined: no saved profile yet, so no calendar; null: none set up. */
   calendar?: CalendarCard;
   /** Their saved brand kit; the kit editor below the form updates it live (BRAND_KIT_EVENT). */
   initialBrand?: PublicBrand | null;
+  /** How many portfolio videos they have (brands see them on the profile); drives the "Get picked by brands" steps. */
+  videos?: number;
 }) {
   const [profile, setProfile] = useState(initial);
   const [brand, setBrand] = useState(initialBrand);
@@ -77,8 +81,10 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
   const [brief, setBrief] = useState(initial.bio);
   const [shareId, setShareId] = useState(initialShareId);
   const [searchable, setSearchable] = useState(initialSearchable);
+  const [invitesOff, setInvitesOff] = useState(initialInvitesOff);
   const [publicSlug, setPublicSlug] = useState(initialPublicSlug);
   const [savedSearchable, setSavedSearchable] = useState(initialSearchable);
+  const [listing, setListing] = useState<"idle" | "saving" | "failed">("idle");
   const [consent, setConsent] = useState(false);
   const [state, setState] = useState<"editing" | "saving" | "failed" | "saved">("editing");
   const [attempted, setAttempted] = useState(false), [failure, setFailure] = useState("");
@@ -106,7 +112,7 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
     if (found.size) { requestAnimationFrame(() => document.getElementById("profile-problems")?.focus()); return; }
     setState("saving");
     try {
-      const response = await fetch("/api/job-board/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...creatorProfileSchema.parse(profile), searchable }) });
+      const response = await fetch("/api/job-board/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...creatorProfileSchema.parse(profile), searchable, invitesOff }) });
       const result = await response.json().catch(() => ({})) as { error?: string; shareId?: string; publicSlug?: string | null; searchable?: boolean };
       if (!response.ok) { setFailure(result.error || ""); setState("failed"); return; }
       setShareId(result.shareId); setPublicSlug(result.publicSlug); setSavedSearchable(Boolean(result.searchable));
@@ -134,11 +140,16 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
             <span className="min-w-0">
               <span className="block text-sm font-medium">{savedSearchable ? "Listed in the creator directory" : "Not listed in the creator directory"}</span>
               {savedSearchable && publicSlug ? <a href={`/ugc-creators/${publicSlug}`} className="block truncate font-mono text-[13px] text-warm-gray-900 underline underline-offset-[3px]">ugc.community/ugc-creators/{publicSlug}</a>
-                : <span className="block text-[13px] text-warm-gray-600">Only brands you apply to see it. Turn it on any time.</span>}
+                : <span className="block text-[13px] text-warm-gray-600">{listing === "failed" ? "We couldn’t list it. Please try again." : "Only brands you apply to see it. List it so brands can find you and invite you to their jobs; your email stays private."}</span>}
             </span>
-            <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full ${savedSearchable ? "bg-[#E0457B]" : "bg-warm-gray-300"}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white ${savedSearchable ? "right-0.5" : "left-0.5"}`} /></span>
+            {savedSearchable ? <span aria-hidden="true" className="relative h-5 w-9 shrink-0 rounded-full bg-[#E0457B]"><span className="absolute right-0.5 top-0.5 size-4 rounded-full bg-white" /></span>
+              : <button type="button" disabled={listing === "saving"} className={`${secondary} h-9 shrink-0`} onClick={async () => {
+                setListing("saving");
+                try { setPublicSlug(await listProfile("profile")); setSavedSearchable(true); setListing("idle"); } catch { setListing("failed"); }
+              }}>{listing === "saving" ? "Listing…" : "List me"}</button>}
           </div>
         </div>
+        <div className="mb-6"><ShowcaseSteps hasPhoto={Boolean(brand?.photo)} videos={videos} /></div>
         <div className="flex flex-wrap gap-2">
           {returnTo ? <a href={returnTo} className={primary}>Back to your application</a> : <Link href="/jobs" className={primary}>Browse jobs</Link>}
           <button type="button" className={secondary} onClick={() => setState("editing")}>Keep editing</button>
@@ -211,8 +222,13 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
         <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-field-line bg-warm-white p-3.5">
           <input type="checkbox" checked={searchable} onChange={e => setSearchable(e.target.checked)} className="mt-px size-[18px] shrink-0 accent-[#E0457B]" />
           <span><span className="block text-sm font-medium">List me in the UGC creator directory <span className={optional}>(optional)</span></span>
-            <span className="block text-[13px] text-warm-gray-600">Brands can find your profile, and search engines like Google can show it. Your email stays private. Turning it off later can take search engines a few weeks to catch up.</span></span>
+            <span className="block text-[13px] text-warm-gray-600">Brands can find your profile and invite you to apply to their jobs, and search engines like Google can show it. Your email stays private. Turning it off later can take search engines a few weeks to catch up.</span></span>
         </label>
+        {searchable && <label className="ml-[30px] flex cursor-pointer items-start gap-3 rounded-[10px] border border-field-line bg-warm-white p-3.5">
+          <input type="checkbox" checked={!invitesOff} onChange={e => setInvitesOff(!e.target.checked)} className="mt-px size-[18px] shrink-0 accent-[#E0457B]" />
+          <span><span className="block text-sm font-medium">Brands can invite me to apply to their jobs</span>
+            <span className="block text-[13px] text-warm-gray-600">A brand with a live listing can send you one email about it, through us. They never see your email address. At most 3 a week.</span></span>
+        </label>}
       </section>
 
       <div className={`${card} overflow-hidden`}>
@@ -227,6 +243,8 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
     </form>
 
     <aside aria-label="Live preview" className="w-full min-w-0 flex-[1_1_320px] md:max-w-[380px] lg:sticky lg:top-24">
+      {/* Above the preview: the aside is sticky and can be taller than the window, so anything below it may be out of reach. */}
+      {shareId && <div className="mb-4"><ShowcaseSteps hasPhoto={Boolean(brand?.photo)} videos={videos} compact /></div>}
       <p className="mb-2.5 font-mono text-xs text-warm-gray-600">Live preview · what brands see</p>
       <PreviewCard profile={profile} brand={brand} />
       {shareId && <p className="mt-3 text-[13px]"><a href={`/creator-profile/${shareId}`} className="text-warm-gray-700 underline underline-offset-4">Open your saved profile</a>{savedSearchable && publicSlug && <> · <a href={`/ugc-creators/${publicSlug}`} className="text-warm-gray-700 underline underline-offset-4">directory page</a></>}</p>}

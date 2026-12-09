@@ -3,18 +3,21 @@ import { boardAdmin, boardBindings } from "@/lib/job-board/access";
 import { editionContent, MIN_DIGEST_CREATORS, MIN_DIGEST_JOBS, upcomingEdition } from "@/lib/email-list/digest";
 import { spotlightCandidates, upcomingSpotlights } from "@/lib/email-list/spotlights";
 import { SpotlightEditor } from "@/components/admin/spotlight-editor";
+import { PostDraftsSection } from "@/components/admin/post-drafts-section";
+import { editionWeeks, LIST_AUDIENCE, upcomingChangelogEdition } from "@/lib/changelog";
 export const dynamic = "force-dynamic";
 
 const LISTS = [
   { list: "jobs", name: "Monday jobs", who: "Creators", unit: "new or featured jobs", min: MIN_DIGEST_JOBS },
   { list: "creators", name: "Creators open to work", who: "Brands", unit: "creators with open days", min: MIN_DIGEST_CREATORS },
 ] as const;
+const monthLabel = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const day = (edition: string) => new Date(`${edition}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 
-/** The Monday emails: who's subscribed, what the next edition holds, previews, past sends, and the creator spotlight. */
+/** The Monday emails and the monthly changelog: who's subscribed, what the next edition holds, previews, past sends, and the creator spotlight. */
 export default async function AdminEmailPage() {
   if (!await boardAdmin()) redirect("/sign-in");
-  const db = (await boardBindings()).JOB_BOARD, now = new Date(), next = upcomingEdition(now);
+  const db = (await boardBindings()).JOB_BOARD, now = new Date(), next = upcomingEdition(now), changelog = upcomingChangelogEdition(now);
   const at = now < next.start ? next.start : now;
   const mondays = Array.from({ length: 8 }, (_, i) => new Date(Date.parse(`${next.edition}T00:00:00Z`) + i * 7 * 86_400_000).toISOString().slice(0, 10));
   let data;
@@ -56,15 +59,29 @@ export default async function AdminEmailPage() {
     </section>
 
     <section className="space-y-3">
+      <div><h4 className="text-2xl">Monthly changelog</h4><p className="text-sm text-warm-gray-600">The <a href="/changelog" className="underline underline-offset-4">changelog</a> entries from {monthLabel(changelog.month)}, sent to the same lists on {day(changelog.start.toISOString().slice(0, 10))} from 14:00 UTC: creators get the creator entries, brands the brand entries. Entries come from <code className="font-mono text-xs">content/changelog/</code>, drafted weekly from merged PRs.</p></div>
+      <div className="grid gap-4 md:grid-cols-2">{LISTS.map(item => {
+        const weeks = editionWeeks(changelog, LIST_AUDIENCE[item.list]), entries = weeks.reduce((sum, week) => sum + week[LIST_AUDIENCE[item.list]].length, 0);
+        return <article key={item.list} className="space-y-2 rounded-[12px] border border-warm-gray-200 bg-surface p-5">
+          <p className="font-mono text-xs uppercase tracking-wide text-warm-gray-600">{item.who}</p>
+          <p className={`text-sm font-medium ${entries ? "text-[#1F5A3D] dark:text-[#7FD4A4]" : "text-[#8A4B00] dark:text-[#F5B76B]"}`}>{entries ? `Will send ${entries} ${entries === 1 ? "update" : "updates"} from ${weeks.length} ${weeks.length === 1 ? "week" : "weeks"}.` : "Will be skipped: no entries for this audience yet."}</p>
+          {entries > 0 && <p className="flex gap-4 text-sm"><a href={`/api/admin/email/preview?kind=changelog&list=${item.list}`} target="_blank" rel="noopener" className="underline underline-offset-4">Preview email</a><a href={`/api/admin/email/preview?kind=changelog&list=${item.list}&format=text`} target="_blank" rel="noopener" className="underline underline-offset-4">Plain text</a></p>}
+        </article>;
+      })}</div>
+    </section>
+
+    <section className="space-y-3">
       <div><h4 className="text-2xl">Creator spotlight</h4><p className="text-sm text-warm-gray-600">One creator from the directory, at the end of a Monday jobs email. Their name, photo, niches and profile link, plus what you write here.</p></div>
       <SpotlightEditor mondays={mondays} candidates={data.candidates} saved={data.spotlights} />
     </section>
 
+    <PostDraftsSection db={db} />
+
     <section className="space-y-3">
       <h4 className="text-2xl">Past sends</h4>
       {data.sends.length === 0 ? <p className="text-sm text-warm-gray-600">Nothing sent yet.</p>
-        : <table className="w-full text-left text-sm"><thead className="text-warm-gray-600"><tr><th className="py-2 font-medium">Monday</th><th className="font-medium">List</th><th className="font-medium">Sent</th><th className="font-medium">Failed</th><th className="font-medium">In progress</th></tr></thead>
-          <tbody className="divide-y divide-warm-gray-200">{data.sends.map(row => <tr key={`${row.list}-${row.edition}`}><td className="py-2 font-mono">{row.edition}</td><td>{row.list === "jobs" ? "Monday jobs" : "Creators open to work"}</td><td className="font-mono">{row.sent}</td><td className="font-mono">{row.failed}</td><td className="font-mono">{row.sending}</td></tr>)}</tbody></table>}
+        : <table className="w-full text-left text-sm"><thead className="text-warm-gray-600"><tr><th className="py-2 font-medium">Edition</th><th className="font-medium">List</th><th className="font-medium">Sent</th><th className="font-medium">Failed</th><th className="font-medium">In progress</th></tr></thead>
+          <tbody className="divide-y divide-warm-gray-200">{data.sends.map(row => <tr key={`${row.list}-${row.edition}`}><td className="py-2 font-mono">{row.edition}</td><td>{row.list === "jobs" ? "Monday jobs" : "Creators open to work"}{row.edition.startsWith("changelog-") ? " (changelog)" : ""}</td><td className="font-mono">{row.sent}</td><td className="font-mono">{row.failed}</td><td className="font-mono">{row.sending}</td></tr>)}</tbody></table>}
     </section>
   </div>;
 }

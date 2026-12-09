@@ -7,6 +7,8 @@ import { appHandler } from "./.open-next/lazy/next-loader.js";
 interface ScheduledEnv extends CloudflareEnv {
   STRIPE_SECRET_KEY?: string;
   OPENROUTER_API_KEY?: string;
+  /** Comma-separated admin addresses (lib/admin). The cron emails them about invites Jev flags. */
+  ADMIN_EMAILS?: string;
   /** The postal address CAN-SPAM requires in list email. The Monday email doesn't send until it is set. */
   EMAIL_POSTAL_ADDRESS?: string;
   BETTER_AUTH_SECRET?: string;
@@ -88,12 +90,53 @@ const worker = {
           .then(result => { if (result.sent || result.failed || result.status === "throttled") console.log("Job alerts", result); })
           .catch(error => console.error("Job alert sweep failed", error));
       }
+      // Day-3 results email to brands: what their listing got so far, with the Boost offer. Needs the postal address (it carries an offer).
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueResultsEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/results-email"), import("./lib/email/delivery")]);
+        await sendDueResultsEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Results emails", result); })
+          .catch(error => console.error("Results email sweep failed", error));
+      }
+      // Creator nudges: "create your profile" 3 days after sign-up, "add your photo and videos" 3 days after the profile.
+      // Needs the postal address, like the other list-style emails.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueCreatorNudges }, { deliverEmail }] = await Promise.all([import("./lib/job-board/creator-nudges"), import("./lib/email/delivery")]);
+        await sendDueCreatorNudges(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.status === "ran") console.log("Creator nudges", result); })
+          .catch(error => console.error("Creator nudge sweep failed", error));
+      }
+      // Unfinished job listings: one "finish your listing" email a day after a brand's draft was last edited.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueDraftReminders }, { deliverEmail }, { DEFAULT_REPLY_TO }] = await Promise.all([import("./lib/job-board/post-drafts"), import("./lib/email/delivery"), import("./lib/job-board/clarifications")]);
+        await sendDueDraftReminders(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.status === "ran") console.log("Draft reminders", result); })
+          .catch(error => console.error("Draft reminder sweep failed", error));
+      }
       // Verified work: one reminder to brands on day 7, open requests expire on day 14.
       if (env.EMAIL) {
         const [{ sweepCollabs }, { deliverEmail }] = await Promise.all([import("./lib/job-board/collabs"), import("./lib/email/delivery")]);
         await sweepCollabs(env.JOB_BOARD, { send: mail => deliverEmail(env.EMAIL!, { ...mail, from: { email: "noreply@ugc.community", name: "ugc.community" } }), origin: env.BETTER_AUTH_URL || "https://ugc.community" })
           .then(result => { if (result.expired || result.reminded) console.log("Verified work sweep", result); })
           .catch(error => console.error("Verified work sweep failed", error));
+      }
+      // Invites to apply: send the ones that are due (a creator gets at most 3 a week), drop ones no longer wanted, and
+      // let Jev check listings' invites for spam. A flag only emails the admins; nothing is blocked automatically.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET) {
+        const [{ dropStaleInvites, sendDueInvites }, { deliverEmail }] = await Promise.all([import("./lib/job-board/invites"), import("./lib/email/delivery")]);
+        await dropStaleInvites(env.JOB_BOARD).catch(error => console.error("Stale invite sweep failed", error));
+        await sendDueInvites(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Invites", result); })
+          .catch(error => console.error("Invite sweep failed", error));
+        const admins = (env.ADMIN_EMAILS ?? "").split(",").map(email => email.trim()).filter(Boolean);
+        if (env.OPENROUTER_API_KEY && admins.length) {
+          const [{ reviewInvites, inviteAlertEmail }, { jevDecider }] = await Promise.all([import("./lib/job-board/invite-review"), import("./lib/job-board/decision-shadow")]);
+          const origin = (env.BETTER_AUTH_URL || "https://ugc.community").replace(/\/$/, "");
+          await reviewInvites(env.JOB_BOARD, jevDecider(env.OPENROUTER_API_KEY), async alert => {
+            const mail = inviteAlertEmail(alert, origin);
+            await Promise.all(admins.map(to => deliverEmail(env.EMAIL!, { to, from: { email: "noreply@ugc.community", name: "ugc.community" }, ...mail })));
+          }).then(result => { if (result.reviewed) console.log("Invite reviews", result); })
+            .catch(error => console.error("Invite review sweep failed", error));
+        }
       }
       // New listings to the social channels that are configured.
       const { postNewListings } = await import("./lib/job-board/social");
@@ -111,6 +154,16 @@ const worker = {
           await sendDigestBatch(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { list, postalAddress: env.EMAIL_POSTAL_ADDRESS })
             .then(result => { if (result.status !== "outside-window") console.log("Monday email", list, result); })
             .catch(error => console.error("Monday email failed", list, error));
+        }
+      }
+      // Monthly changelog email: first Thursday of the month, a batch per run, each list gets its audience's half.
+      const { currentChangelogEdition } = await import("./lib/changelog");
+      if (currentChangelogEdition() && env.EMAIL) {
+        const [{ sendChangelogBatch }, { deliverEmail }] = await Promise.all([import("./lib/changelog"), import("./lib/email/delivery")]);
+        for (const list of ["jobs", "creators"] as const) {
+          await sendChangelogBatch(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { list, postalAddress: env.EMAIL_POSTAL_ADDRESS })
+            .then(result => console.log("Changelog email", list, result))
+            .catch(error => console.error("Changelog email failed", list, error));
         }
       }
       return;

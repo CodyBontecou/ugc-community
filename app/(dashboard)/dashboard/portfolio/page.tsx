@@ -23,7 +23,7 @@ export default async function PortfolioPage() {
       <div><h1 className="text-[32px] leading-[1.05] tracking-[-0.035em]">Portfolio</h1>
         <p className="mt-2 text-[15px] text-warm-gray-600">Add links to your best videos, tag what each one shows, and pick three to feature.</p></div>
     </div>
-    <PortfolioEditor initialItems={items} publicHref={publicHref} hasProfile={Boolean(saved)}
+    <PortfolioEditor initialItems={items} publicHref={publicHref} hasProfile={Boolean(saved)} unlisted={saved ? !saved.searchable : false}
       initialRates={saved?.profile.rates ?? null} initialVisibility={saved?.profile.ratesVisibility ?? "applications"} />
   </section>;
 }

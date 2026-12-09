@@ -93,7 +93,7 @@ export async function flush(beacon = false) {
   if (!trackingAllowed()) { clearTracking(); return; }
   if (!queue.length || (!beacon && (inFlight || Date.now() < retryAfter))) return;
   const events = queue.splice(0, 20);
-  // The design experiment arm this page was shown with, set by EXPERIMENT_SCRIPT (lib/experiments/design.ts).
+  // The experiment arm this page was counted in, set by EXPERIMENT_SCRIPT (lib/experiments/experiment.ts).
   const arm = document.documentElement?.getAttribute("data-exp-arm") || undefined;
   const body = JSON.stringify({ consent: consentMode(), ...context(), arm, events });
   if (beacon && navigator.sendBeacon?.("/api/analytics/events", new Blob([body], { type: "application/json" }))) return;

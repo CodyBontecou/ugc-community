@@ -2,7 +2,7 @@ import { recordOutcome } from "@/lib/analytics/server";
 import { z } from "zod";
 import { applicantSession } from "@/lib/job-board/applicant-access";
 import { boardBindings } from "@/lib/job-board/access";
-import { ApplicationError, submitApplication } from "@/lib/job-board/applications";
+import { ApplicationError, saveStarterProfile, submitApplication } from "@/lib/job-board/applications";
 import { sendApplicationEmail } from "@/lib/job-board/application-email";
 import { emailCalendar } from "@/lib/job-board/availability-links";
 import { applicationExtras } from "@/lib/job-board/application-extras";
@@ -14,7 +14,10 @@ export async function POST(request: Request, context: { params: Promise<{ jobId:
     const db = (await boardBindings()).JOB_BOARD;
     // Looked up only when the email goes out; a calendar that can't be read just leaves the line off.
     const send: typeof sendApplicationEmail = async (application, profile) => sendApplicationEmail(application, profile, await emailCalendar(db, user.id), await applicationExtras(db, user.id));
-    const application = await submitApplication(db, user, (await context.params).jobId, await readBody(request, 16_000), send);
+    const body = await readBody(request, 20_000);
+    // A first-time applicant's profile comes with the application; counted apart from /apply-profile saves by path.
+    if (await saveStarterProfile(db, user, body)) await recordOutcome(request, "profile_saved", "/jobs/:id/apply", {});
+    const application = await submitApplication(db, user, (await context.params).jobId, body, send);
     if (application.status === "sent") await recordOutcome(request, "application_sent", "/jobs/:id/apply", { jobId: (await context.params).jobId }, application.id);
     return Response.json({ id: application.id, status: application.status });
   } catch (error) {

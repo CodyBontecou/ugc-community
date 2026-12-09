@@ -7,7 +7,7 @@ const COLUMNS: [string, [string, string][]][] = [
   ["Navigation", [["/jobs", "Browse jobs"], ["/post-job", "Post a job"], ["/advertise", "Feature a job"], ["/ugc-creators", "Creators"], ["/apply-profile", "Quick-apply profile"], ["/alerts", "Job alerts"], ["/dashboard", "Dashboard"], ["/tutorials", "Guides"]]],
   ["Browse jobs", [...PLATFORM_TAGS, ...NICHES.slice(0, 6)].map(tag => [tagPath(tag), `${TAG_INFO[tag].label} jobs`] as [string, string])],
   ["API", [["/docs", "Documentation"], ["/openapi.json", "OpenAPI"], ["/guide", "Agent guide"], ["/mcp", "MCP server"], ["/jobs.rss", "RSS feed"]]],
-  ["ugc.community", [["/about", "About"], ["/contact", "Contact"], ["/#faq", "FAQ"], ["/privacy", "Privacy"], ["/terms", "Terms"]]],
+  ["ugc.community", [["/about", "About"], ["/changelog", "What’s new"], ["/contact", "Contact"], ["/#faq", "FAQ"], ["/privacy", "Privacy"], ["/terms", "Terms"]]],
 ];
 
 export function SearchBar({ big = false }: { big?: boolean }) {

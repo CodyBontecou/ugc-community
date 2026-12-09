@@ -5,7 +5,7 @@ import { reportDays } from "@/lib/analytics/model";
 import { PostingNotFoundCard, PostingReportUnavailable, PostingReportView } from "@/components/analytics/posting-report";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your job postings — ugc.community", robots: { index: false, follow: false } };
-export default async function YourPostingsPage({ searchParams }: { searchParams: Promise<{ days?: string; job?: string; page?: string; featured?: string; upgrade?: string }> }) {
+export default async function YourPostingsPage({ searchParams }: { searchParams: Promise<{ days?: string; job?: string; page?: string; featured?: string; upgrade?: string; offer?: string }> }) {
   const session = await getServerSession();
   if (!session) return null; // Dashboard layout handles sign-in and account status.
   const params = await searchParams;
@@ -17,5 +17,5 @@ export default async function YourPostingsPage({ searchParams }: { searchParams:
     console.error("Loading posting analytics failed", error);
     return <PostingReportUnavailable />;
   }
-  return <PostingReportView report={report} featured={params.featured} upgrade={params.upgrade} />;
+  return <PostingReportView report={report} featured={params.featured} upgrade={params.upgrade} offer={params.offer === "1"} />;
 }

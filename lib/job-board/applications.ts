@@ -2,7 +2,7 @@ import { z } from "zod";
 import { EmailDeliveryError } from "@/lib/email/delivery";
 import type { D1Database } from "@/cloudflare-env";
 import { VISIBLE, visibleBindings } from "./search";
-import { getCreatorProfile, type CreatorProfile } from "./profiles";
+import { creatorProfileSchema, getCreatorProfile, saveCreatorProfile, type CreatorProfile } from "./profiles";
 import { DAILY_APPLICATION_LIMIT } from "./apply-state";
 export const applicationSchema = z.object({
   message: z.string().trim().min(20, "Add a short message explaining your fit (at least 20 characters)").max(3000),
@@ -17,6 +17,23 @@ export class ApplicationError extends Error {
   constructor(message: string, public status = 400, public retryable = false) { super(message); }
 }
 export type ApplicationSender = (application: Application, profile: CreatorProfile) => Promise<string>;
+/**
+ * A creator with no profile yet fills one in on the apply page and sends it with the application (`profile` in the
+ * body), so applying is one step. Saved only when they have no profile (an existing one is never overwritten from
+ * here) and only after the message and consent pass. It starts unlisted. True when it saved one.
+ */
+export async function saveStarterProfile(db: D1Database, user: { id: string; emailVerified: boolean }, raw: unknown) {
+  const sent = (raw && typeof raw === "object" ? (raw as { profile?: unknown }).profile : undefined);
+  if (sent === undefined || sent === null) return false;
+  if (!user.emailVerified) throw new ApplicationError("Verify your email before applying", 403);
+  applicationSchema.parse(raw);
+  const profile = creatorProfileSchema.parse(sent);
+  if (await getCreatorProfile(db, user.id)) return false;
+  // Rates are set on the portfolio page; the directory listing is a separate opt-in after applying.
+  await saveCreatorProfile(db, user.id, { ...profile, rates: undefined, ratesVisibility: undefined });
+  return true;
+}
+
 export async function submitApplication(db: D1Database, user: { id: string; email: string; emailVerified: boolean }, jobId: string, raw: unknown, send: ApplicationSender) {
   if (!user.emailVerified) throw new ApplicationError("Verify your email before applying", 403);
   const input = applicationSchema.parse(raw);

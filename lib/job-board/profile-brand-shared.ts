@@ -40,6 +40,18 @@ export const BRAND_KIT_EVENT = "ugc:brand-kit";
 
 export const NO_BRAND: PublicBrand = { photo: null, header: null, accent: null };
 
+/** A brand kit as stored on board_creator_profiles (migration 0029). */
+export interface BrandRow { photo_file: string | null; header_file: string | null; accent: string | null; photo_hidden_at: number | null; header_hidden_at: number | null }
+const MEDIA_FILE = /^[a-f0-9]{32}\.(png|jpg|webp)$/;
+/** The public URL of a stored profile image, or null for an empty or malformed name. */
+export const profileMediaUrl = (file: string | null) => file && MEDIA_FILE.test(file) ? `/profile-media/${file}` : null;
+/** What public pages show of a stored kit: images an admin hid are left out. */
+export const brandFromRow = (row: BrandRow | null): PublicBrand => ({
+  photo: row && row.photo_hidden_at === null ? profileMediaUrl(row.photo_file) : null,
+  header: row && row.header_hidden_at === null ? profileMediaUrl(row.header_file) : null,
+  accent: row && isAccent(row.accent) ? row.accent : null,
+});
+
 /** CSS custom properties a profile wrapper sets so children can use the accent (see accentVars users). */
 export function accentVars(accent: AccentId | null): Record<string, string> | undefined {
   if (!accent) return undefined;

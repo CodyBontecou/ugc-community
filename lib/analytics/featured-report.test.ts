@@ -74,3 +74,41 @@ test("placement separates feed rank and clicks from Monday email clicks", async 
     { via: "email", featured: true, impressions: 0, briefs: 1, averagePosition: null },
   ]);
 });
+
+test("revenue counts extra rail spots and add-ons, and a Boost once at its full price", async () => {
+  await db.batch(["board_job_upgrades", "board_featured_spots"].map(table => db.prepare(`DELETE FROM ${table}`)));
+  await db.prepare("DELETE FROM board_jobs").run();
+  await job("boosted", { featured_paid_at: daysAgo(2), featured_until: new Date(Date.parse(daysAgo(2)) + 14 * 86400_000).toISOString(), featured_amount_cents: 9900 });
+  await job("addon");
+  const upgrade = (id: string, jobId: string, kind: string, cents: number, intent: string | null, checkout: string, refunded: string | null = null) =>
+    db.prepare("INSERT INTO board_job_upgrades (id, job_id, kind, amount_cents, checkout_id, payment_intent, paid_at, refunded_at) VALUES (?,?,?,?,?,?,?,?)")
+      .bind(id, jobId, kind, cents, checkout, intent, daysAgo(2), refunded).run();
+  await upgrade("u1", "boosted", "highlight", 2000, null, "cs_b:highlight");
+  await upgrade("u2", "boosted", "bump", 3000, null, "cs_b:bump");
+  await upgrade("u3", "addon", "highlight", 2900, "pi_a", "cs_a", daysAgo(1));
+  await db.prepare("INSERT INTO board_featured_spots (checkout_id, job_id, spots, amount_cents, payment_intent, paid_at, until) VALUES ('cs_s','boosted',1,12400,'pi_s',?,?)")
+    .bind(daysAgo(1), new Date(Date.now() + 13 * 86400_000).toISOString()).run();
+  const report = await featuredReport(db, { days: 7 }, now);
+  assert.deepEqual(report.revenue, { purchases: 3, grossCents: 9900 + 5000 + 2900 + 12400, refundedCents: 2900, netCents: 9900 + 5000 + 12400, activeNow: 1 });
+  const boosted = report.purchases.find(p => p.id === "boosted")!;
+  assert.equal(boosted.amountCents, 14900);
+  assert.equal(boosted.boost, true);
+});
+
+
+test("rail rows count each card's impressions, sessions and clicks per rail, with the Advertise card apart", async () => {
+  await job("paid");
+  await events(["rail_impression", "rail_click"], { rail: "side", featured: true, jobId: "paid" }, daysAgo(1));
+  await events(["rail_impression"], { rail: "side", featured: true, jobId: "paid" }, daysAgo(1));
+  await events(["rail_impression"], { rail: "strip", featured: true, jobId: "paid" }, daysAgo(2));
+  await events(["rail_impression", "rail_click"], { rail: "side", featured: false }, daysAgo(1));
+  const report = await featuredReport(db, { days: 7 }, now);
+  assert.deepEqual(report.rail, [
+    { rail: "side", jobId: "paid", company: "Co paid", impressions: 2, sessions: 2, clicks: 1 },
+    { rail: "side", jobId: null, company: null, impressions: 1, sessions: 1, clicks: 1 },
+    { rail: "strip", jobId: "paid", company: "Co paid", impressions: 1, sessions: 1, clicks: 0 },
+  ]);
+  // Rail events stay out of the feed numbers.
+  assert.equal(report.placement.length, 0);
+  assert.equal(report.featured.impressions + report.unfeatured.impressions, 0);
+});

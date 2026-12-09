@@ -53,6 +53,25 @@ function Placement({ report }: { report: FeaturedReport }) {
   </section>;
 }
 
+function Rails({ report }: { report: FeaturedReport }) {
+  const label = { side: "Side rails", strip: "Phone strips" } as const;
+  return <section className={`${card} overflow-x-auto px-[22px] py-5`}>
+    <h2 className="mb-0.5 text-[17px]">Rail cards</h2>
+    <p className="mb-4 text-xs text-warm-gray-600">Each card counts once per page view, after a full second at least half on screen in a focused tab. Side rails show from 1024px wide; narrower screens get the scrolling strips.</p>
+    {report.rail.length ? <table className="w-full min-w-[480px] text-sm">
+      <thead className="text-left text-xs text-warm-gray-600"><tr><th className="py-2 font-normal">Card</th><th className="py-2 font-normal">Where</th><th className="py-2 text-right font-normal">Impressions</th><th className="py-2 text-right font-normal">Sessions</th><th className="py-2 text-right font-normal">Clicks</th></tr></thead>
+      <tbody className="font-mono">
+        {report.rail.map(row => <tr key={`${row.rail}|${row.jobId}`} className="border-t border-field-line">
+          <th className="py-2 text-left font-sans font-normal">{row.jobId ? <Link href={`/jobs/${row.jobId}`} className="underline">{row.company || row.jobId}</Link> : "+ Advertise"}</th>
+          <td className="py-2 font-sans">{label[row.rail]}</td>
+          <td className="py-2 text-right">{number(row.impressions)}</td><td className="py-2 text-right">{number(row.sessions)}</td>
+          <td className="py-2 text-right">{number(row.clicks)} <span className="text-warm-gray-500">({rate(row.clicks, row.impressions)})</span></td>
+        </tr>)}
+      </tbody>
+    </table> : <p className="text-sm text-warm-gray-600">No rail data yet.</p>}
+  </section>;
+}
+
 function Purchases({ report }: { report: FeaturedReport }) {
   return <section className={`${card} overflow-x-auto px-[22px] py-5`}>
     <h2 className="mb-0.5 text-[17px]">Featured purchases</h2>
@@ -61,7 +80,7 @@ function Purchases({ report }: { report: FeaturedReport }) {
       <thead className="text-left text-xs text-warm-gray-600"><tr><th className="py-2 font-normal">Listing</th><th className="py-2 font-normal">Paid</th><th className="py-2 font-normal">Featured</th><th className="py-2 text-right font-normal">Impr./day</th><th className="py-2 text-right font-normal">Opens/day</th><th className="py-2 text-right font-normal">Clicks</th><th className="py-2 text-right font-normal">Sent to site</th></tr></thead>
       <tbody>{report.purchases.map(p => <tr key={p.id} className="border-t border-field-line align-top">
         <td className="py-2 pr-3"><a href={`/jobs/${p.id}`} className="font-medium underline-offset-4 hover:underline">{p.company}</a><span className="block text-xs text-warm-gray-600">{p.title}</span></td>
-        <td className="py-2 pr-3 font-mono text-xs">{money(p.amountCents)}<span className="block text-warm-gray-600">{day(p.paidAt)}{p.refundedAt ? " · refunded" : ""}</span></td>
+        <td className="py-2 pr-3 font-mono text-xs">{money(p.amountCents)}{p.boost && <span className="ms-1.5 rounded-full bg-[#FFF4E0] px-1.5 py-0.5 font-sans text-[11px] font-medium text-[#8A4B00] dark:bg-[#2E2410] dark:text-[#FCD34D]">Boost</span>}<span className="block text-warm-gray-600">{day(p.paidAt)}{p.refundedAt ? " · refunded" : ""}</span></td>
         <td className="py-2 pr-3 font-mono text-xs">{p.featuredFrom && p.featuredUntil ? `${day(p.featuredFrom)} – ${day(p.featuredUntil)}` : p.refundedAt ? "—" : p.status === "pending_review" ? "In review" : "—"}</td>
         <td className="py-2 text-right font-mono text-xs">{number(perListingDay(p.featured, "impressions"), 1)}<span className="block text-warm-gray-600">{p.unfeatured.listingDays ? `vs ${number(perListingDay(p.unfeatured, "impressions"), 1)}` : "no unfeatured days"}</span></td>
         <td className="py-2 text-right font-mono text-xs">{number(perListingDay(p.featured, "briefs"), 1)}<span className="block text-warm-gray-600">{p.unfeatured.listingDays ? `vs ${number(perListingDay(p.unfeatured, "briefs"), 1)}` : ""}</span></td>
@@ -104,6 +123,7 @@ export function FeaturedReportView({ report }: { report: FeaturedReport }) {
     </dl>
     <Compare report={report} />
     <div className="grid gap-6 lg:grid-cols-2"><Placement report={report} /><Daily report={report} /></div>
+    <Rails report={report} />
     <Purchases report={report} />
     <p className="text-xs text-warm-gray-600">First-party analytics only counted most visitors from Dec 5, 2026 (on by default outside the EEA, UK and Switzerland); sent-to-site counts started Dec 6. Few featured listings make the lift noisy: read it as a direction, not a measurement.</p>
   </div>;

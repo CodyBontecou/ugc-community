@@ -6,6 +6,7 @@ import { submitDirectJob } from "./store";
 import { applyJobBoardMigrations } from "./test-migrations";
 import { featuredJobs, homeShowcase, jobStats } from "./showcase";
 import { clickDay } from "./apply-clicks";
+import { heroStats } from "./showcase-display";
 import { FEATURED_SPOTS, spotsLeft } from "./featured-terms";
 
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
@@ -81,6 +82,32 @@ test("job stats count views, clicks and sent applications, by day, and rank by p
   assert.equal(stats.daily.at(-1)?.applies, 3);
   assert.equal(stats.daily.reduce((sum, d) => sum + d.views, 0), 2);
   assert.equal((await jobStats(db, { id, pay_per_video_usd: null }, now)).payRank, null);
+});
+
+test("board stats: open jobs, cash listings, per-video range and best monthly pay", async () => {
+  const before = (await homeShowcase(db, now.toISOString())).stats;
+  await listing({ pay: 2000, videos: 3 }); // $6,000/mo, the best on the board
+  await listing({ pay: 1 });
+  const closed = await listing({ pay: 5000, videos: 10 });
+  await db.prepare("UPDATE board_jobs SET closing_at=? WHERE id=?").bind(iso(-1), closed).run();
+  const { stats, total } = await homeShowcase(db, now.toISOString());
+  assert.equal(stats.total, before.total + 2);
+  assert.equal(total, stats.total);
+  assert.equal(stats.cash, before.cash + 2);
+  assert.equal(stats.minPay, 1);
+  assert.equal(stats.maxPay, 2000);
+  assert.equal(stats.maxMonthly, 6000);
+});
+
+test("hero stat line: live numbers, weak ones left out", () => {
+  const board = { total: 14, cash: 9, minPay: 5, maxPay: 100, maxMonthly: 1500 };
+  const text = (line: ReturnType<typeof heroStats>) => line.map(s => [s.before, s.value, s.after].filter(Boolean).join(" ")).join(" · ");
+  assert.equal(text(heroStats(board)), "14 open jobs · 9 pay cash · $5–$100 per video · up to $1,500/mo");
+  assert.deepEqual(heroStats({ ...board, total: 9 }), [], "a thin board shows no line");
+  assert.deepEqual(heroStats(null), []);
+  assert.equal(text(heroStats({ ...board, cash: 2, maxMonthly: 400 })), "14 open jobs · $5–$100 per video");
+  assert.equal(text(heroStats({ ...board, minPay: 16.67, maxPay: 16.67, maxMonthly: null })), "14 open jobs · 9 pay cash · $17 per video");
+  assert.equal(text(heroStats({ ...board, minPay: null, maxPay: null })), "14 open jobs · 9 pay cash · up to $1,500/mo");
 });
 
 test("ten featured spots, then checkout closes", () => {

@@ -31,7 +31,7 @@ export default async function HomePage({ searchParams }: Props) {
   } catch { /* Show a truthful unavailable state. */ }
   return (
     <Shell pool={shown?.pool || null}>
-      {showcase ? <HomeShowcase data={shown?.home || null} /> : <><JobFeed params={params} basePath="/" browse /><div className="mx-auto max-w-5xl px-4"><ShellFooter /></div></>}
+      {showcase ? <HomeShowcase data={shown?.home || null} creators={shown?.creators || null} /> : <><JobFeed params={params} basePath="/" browse /><div className="mx-auto max-w-5xl px-4"><ShellFooter /></div></>}
       <EmailModal /><ShowcaseScript />
     </Shell>
   );

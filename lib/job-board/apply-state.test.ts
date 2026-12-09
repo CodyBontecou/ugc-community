@@ -23,6 +23,15 @@ test("a listing without an email address sends the creator to the brand's site",
   assert.deepEqual(applyState({ ...base, job: { ...openJob, application_email: null, application_url: "https://brand.example/apply" } }), { kind: "external", url: "https://brand.example/apply" });
 });
 
+test("a listing loaded with public fields (no address, only email_apply_enabled) still gets quick apply", () => {
+  // The job page's Apply pop-up loads PUBLIC_FIELDS. Before this, it told every signed-in creator to apply on the
+  // brand's site, so no quick application was ever sent from a job page (found 2026-12-08).
+  const publicRow = { status: "published", closing_at: openJob.closing_at, email_apply_enabled: 1, application_url: "https://brand.example/apply" };
+  assert.deepEqual(applyState({ ...base, job: publicRow }), { kind: "form" });
+  assert.deepEqual(applyState({ ...base, job: publicRow, hasProfile: false }), { kind: "no-profile" });
+  assert.deepEqual(applyState({ ...base, job: { ...publicRow, email_apply_enabled: 0 } }), { kind: "external", url: "https://brand.example/apply" });
+});
+
 test("a closed listing says when it closed; a removed one shows nothing", () => {
   const closed = { ...openJob, closing_at: "2026-11-14T00:00:00.000Z" };
   assert.deepEqual(applyState({ ...base, job: closed, open: false }), { kind: "closed", closedAt: closed.closing_at });

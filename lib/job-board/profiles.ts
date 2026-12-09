@@ -3,6 +3,7 @@ import type { D1Database } from "@/cloudflare-env";
 import { safeLink } from "./model";
 import { RATE_VISIBILITY, ratesInputSchema, ratesSchema } from "./rates";
 import { ApplicationError } from "./applications";
+import { PUBLIC_CREATOR } from "./public-creator-sql";
 const short = (max: number) => z.string().trim().max(max);
 const link = short(2000).refine(value => !value || Boolean(safeLink(value)), "Use a full HTTP or HTTPS link");
 export const creatorProfileSchema = z.object({
@@ -23,10 +24,33 @@ export function generateProfile(input: { name: string; brief: string; niches: st
     bio: [`I’m ${input.name.trim() || "a UGC creator"}${topic ? `, a creator working in ${topic}` : ", a UGC creator"}${input.location.trim() ? ` based in ${input.location.trim()}` : ""}.`, input.brief.trim()].join("\n\n").slice(0, 2000),
   };
 }
+/** Which profile field a work link belongs in, by its host; anything else is a portfolio. */
+export function linkField(url: string): "instagram" | "tiktok" | "youtube" | "portfolio" {
+  let host = "";
+  try { host = new URL(url).hostname.toLowerCase().replace(/^(www|m)\./, ""); } catch { /* Not a URL: validation reports it. */ }
+  if (host === "instagram.com") return "instagram";
+  if (host === "tiktok.com" || host.endsWith(".tiktok.com")) return "tiktok";
+  if (host === "youtube.com" || host === "youtu.be") return "youtube";
+  return "portfolio";
+}
+
+/**
+ * The profile a creator without one fills in on the apply page: name, one work link and optional niches. The
+ * headline and bio come from generateProfile, so nothing is invented; they can expand it on /apply-profile later.
+ * A link typed without a scheme ("tiktok.com/@maya") gets https:// so it passes the link rule.
+ */
+export function starterProfile(input: { name: string; link: string; niches: string }): CreatorProfile {
+  const raw = input.link.trim();
+  const link = raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw) ? `https://${raw.replace(/^\/+/, "")}` : raw;
+  const profile: CreatorProfile = { name: input.name.trim(), headline: "", bio: "", location: "", niches: input.niches.trim(), availability: "", instagram: "", tiktok: "", youtube: "", portfolio: "" };
+  if (link) profile[linkField(link)] = link;
+  return { ...profile, ...generateProfile({ name: profile.name, brief: "", niches: profile.niches, location: "" }) };
+}
+
 export async function getCreatorProfile(db: D1Database, userId: string) {
-  const row = await db.prepare("SELECT profile_json, share_id, searchable, public_slug FROM board_creator_profiles WHERE user_id=?").bind(userId)
-    .first<{ profile_json: string; share_id: string; searchable: number; public_slug: string | null }>();
-  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), shareId: row.share_id, searchable: row.searchable === 1, publicSlug: row.public_slug } : null;
+  const row = await db.prepare("SELECT profile_json, share_id, searchable, public_slug, invites_off FROM board_creator_profiles WHERE user_id=?").bind(userId)
+    .first<{ profile_json: string; share_id: string; searchable: number; public_slug: string | null; invites_off: number }>();
+  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), shareId: row.share_id, searchable: row.searchable === 1, publicSlug: row.public_slug, invitesOff: row.invites_off === 1 } : null;
 }
 
 /** A readable, unique public URL part: the creator's name plus a short random suffix, e.g. "maya-lopez-4k9x2a". */
@@ -35,18 +59,19 @@ export function publicSlug(name: string, random = () => crypto.randomUUID().repl
   return `${base || "creator"}-${random()}`;
 }
 
-const searchableInput = z.object({ searchable: z.boolean().optional() });
+const searchableInput = z.object({ searchable: z.boolean().optional(), invitesOff: z.boolean().optional() });
 
 /** Saves the profile. "searchable" is the opt-in to the public directory and search engines; omitted, it stays as it was. */
 export async function saveCreatorProfile(db: D1Database, userId: string, input: unknown) {
   const profile = creatorProfileSchema.parse(input);
-  const { searchable } = searchableInput.parse(input);
+  const { searchable, invitesOff } = searchableInput.parse(input);
   const now = new Date().toISOString();
   if (profile.rates === undefined) {
     const previous = await getCreatorProfile(db, userId);
     if (previous?.profile.rates) { profile.rates = previous.profile.rates; profile.ratesVisibility = previous.profile.ratesVisibility; }
   }
-  await db.prepare(`INSERT INTO board_creator_profiles (user_id, share_id, profile_json, updated_at) VALUES (?, ?, ?, ?)
+  // created_at is set by the first save only (the showcase nudge counts from it).
+  await db.prepare(`INSERT INTO board_creator_profiles (user_id, share_id, profile_json, updated_at, created_at) VALUES (?1, ?2, ?3, ?4, ?4)
     ON CONFLICT(user_id) DO UPDATE SET profile_json=excluded.profile_json, updated_at=excluded.updated_at`)
     .bind(userId, crypto.randomUUID(), JSON.stringify(profile), now).run();
   if (searchable !== undefined) {
@@ -54,12 +79,23 @@ export async function saveCreatorProfile(db: D1Database, userId: string, input: 
       searchable_changed_at=CASE WHEN searchable=? THEN searchable_changed_at ELSE ? END, searchable=? WHERE user_id=?`)
       .bind(publicSlug(profile.name), searchable ? 1 : 0, now, searchable ? 1 : 0, userId).run();
   }
+  if (invitesOff !== undefined) await db.prepare("UPDATE board_creator_profiles SET invites_off=? WHERE user_id=?").bind(invitesOff ? 1 : 0, userId).run();
+  return (await getCreatorProfile(db, userId))!;
+}
+
+/** Lists or unlists a saved profile in the directory without touching the rest of it. Null when there is no profile. */
+export async function setListed(db: D1Database, userId: string, listed: boolean) {
+  const saved = await getCreatorProfile(db, userId);
+  if (!saved) return null;
+  await db.prepare(`UPDATE board_creator_profiles SET public_slug=COALESCE(public_slug, ?),
+    searchable_changed_at=CASE WHEN searchable=? THEN searchable_changed_at ELSE ? END, searchable=? WHERE user_id=?`)
+    .bind(publicSlug(saved.profile.name), listed ? 1 : 0, new Date().toISOString(), listed ? 1 : 0, userId).run();
   return (await getCreatorProfile(db, userId))!;
 }
 
 /** A profile that is public in search: opted in, with an active account. Suspended or deleted accounts never show. */
 /** Creators who opted in to the public directory, with an active account. Shared by every public listing of creators. */
-export const PUBLIC_CREATOR = `FROM board_creator_profiles p JOIN users u ON u.id=p.user_id WHERE p.searchable=1 AND p.public_slug IS NOT NULL AND u.status='active'`;
+export { PUBLIC_CREATOR };
 
 export async function publicCreator(db: D1Database, slug: string) {
   if (!/^[a-z0-9-]{1,60}$/.test(slug)) return null;

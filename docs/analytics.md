@@ -2,6 +2,10 @@
 
 The admin report lives at `/dashboard/admin/analytics`. Admin access uses the existing `ADMIN_EMAILS` allowlist, with a separate authorization check on JSON and CSV exports at `/api/analytics/report`. Supported rolling windows are 7, 30, and 90 days, with an equal previous-period comparison. Daily charts use America/Puerto_Rico (UTC−4); boundary days are partial.
 
+## Live tab
+
+`/dashboard/admin/live` is the browser version of the Rex view (`pnpm live`, palette "ugc: Live"): today against yesterday up to the same time, visitors by hour, sources, devices and top pages, postings to review, sent applications and apply clicks (last 48 h, each click with its visit's trail), live postings, today's visitors with their trails, and sign-ups. Both read the same snapshot (`lib/analytics/live-snapshot.mjs`): the page through one D1 batch via `/api/analytics/live/snapshot` (admin-only; it carries sign-up emails), the Rex view through `wrangler d1 execute`. The page re-reads every 15 s while the tab is visible, marks rows that are new since it was opened with ✦ and lists them under "What changed". Its days are Puerto Rico days; the Rex view uses the Mac's clock. Brand outreach stays in Rex only, because it reads files on the Mac mini.
+
 ## Collection and privacy
 
 First-party telemetry is stored in the existing `JOB_BOARD` D1 database, independently of the legacy portfolio/Postgres statistics. Install `migrations/job-board/0004_behavior_analytics.sql` before releasing the app. The existing `pnpm db:jobs:migrate` command applies pending production migrations. The public collector returns 503 if storage or production rate limiting is unavailable. Business actions still succeed if recording their outcome fails.
@@ -12,7 +16,7 @@ Analytics is opt-in for visitors in the EEA, the UK and Switzerland, and on by d
 - `OPT_IN_COUNTRIES` in `lib/analytics/browser.ts` lists the opt-in countries. Unknown, Tor (`T1`) and unassigned (`XX`) countries are opt-in.
 - The prompt only appears in opt-in regions. `ugc.analytics.consent` in local storage remembers an explicit choice, which wins everywhere: "denied" (No thanks, from the Privacy page's Analytics preferences) turns default-on analytics off. Do Not Track and Global Privacy Control turn analytics off in every region.
 - Each batch says why it was sent: `consent: "explicit"` (Allow analytics) or `"default"`. Pages cached before this change send `true`, meaning explicit. The collector drops `"default"` batches from opt-in or unknown countries, so a wrong client answer cannot store them.
-- The design experiment (`docs/experiments.md`) still enrolls only visitors who chose Allow analytics. Default-on visitors always see the standard design and carry no arm. The consented D1 pipeline receives only allowlisted route templates, with query strings and fragments removed. The unsupported Vercel script is not loaded on Cloudflare. The old AI-referral logging endpoint returns 410; referral measurement now uses the same consented pipeline.
+- Experiments (`docs/experiments.md`) enroll every visitor analytics measures: explicit Allow anywhere, and default-on outside opt-in regions (owner decision 2026-12-09; until then only explicit Allow). Never with Do Not Track or Global Privacy Control. While an experiment runs, the public Worker sets a one-day `ugc_region=opt-out` cookie in default-on regions so the head script can assign on the first page. The consented D1 pipeline receives only allowlisted route templates, with query strings and fragments removed. The unsupported Vercel script is not loaded on Cloudflare. The old AI-referral logging endpoint returns 410; referral measurement now uses the same consented pipeline.
 
 An anonymous session cookie (`ugc_analytics_session`) expires after 30 minutes without measured activity. It uses Path=/, SameSite=Lax, and Secure on HTTPS. It has no account ID and does not identify a person across devices. Session storage preserves a coarse first-referrer category within the tab; no full referrer is sent. Device groups use viewport width. Query strings, search text, form fields, email addresses, account IDs, private share IDs, and raw IP addresses are excluded. The edge limiter uses an IP-derived request key without writing it to the event table or application logs.
 
@@ -34,6 +38,7 @@ Events are retained for 90 days. The existing daily authenticated `/api/cron/cle
 | `form_start` | First focus within a recognized form per navigation |
 | `form_submit` | Browser submit event; this is an attempt, not a completed conversion |
 | `form_error` | Native validation failure or inline form alert; no field values or error text |
+| `creator_profile_view` | A public creator page opened: `creator` (the public slug from the URL) and `creatorPage` (`profile`, `kit` or `availability`). Not sent when the signed-in creator views their own page |
 | `profile_draft` | Creator generated a profile draft |
 | `application_preview` | Creator advanced to the application preview |
 | `profile_saved` | Server confirmed a profile save |
@@ -53,6 +58,15 @@ Outbound Apply buttons (job page, feed card, the apply page's "Continue to their
 - Counts are per local day (UTC-4), so report windows cover whole days. Rows are aggregate and are kept; they are not pruned with the 90-day event retention.
 - Reports: "Sent to your site" on the poster analytics page, "Sent to brand sites" and a "Sent to site" column in the admin report. The poster dashboard's "Apply clicks" shows the larger of the browser and server counts, because email apply clicks only appear in the browser count.
 - `/api/v1` keeps returning the brand's own `applicationUrl`.
+
+## Creator profile views
+
+Since 2026-12-08 the public creator pages (`/ugc-creators/<slug>`, `/kit`, `/availability`) and the `/ugc-creators` directory are on the route allowlist, as templates (`/ugc-creators/:slug`, ...). Each public creator page also sends `creator_profile_view` with the creator's public slug. The slug is already in the page URL and never changes once set (`public_slug` is only filled when empty), so it identifies the creator without storing an account ID. When the signed-in viewer is that creator, the page renders `data-analytics-own-profile` (`components/analytics/own-profile-marker.tsx`) and the view is not sent. Admins' visits still count.
+
+- `lib/analytics/creator-views.ts`: `creatorViewReport(db, slug, days)` gives one creator's views, visitors (anonymous sessions), views per page, daily views and sources, against the previous period. It is meant for a creator-facing analytics page. `topCreatorProfiles` feeds the "Creator profiles" table in the admin report and its CSV.
+- Index: `analytics_events_creator_time` (migration `0035_creator_profile_views.sql`).
+- Same limits as every browser event: only visitors with analytics on, no bots, and kept for 90 days. A view total that lasts longer needs a daily rollup kept outside `analytics_events`, like `board_apply_clicks`.
+- Share links (`/creator-profile/<shareId>`, sent with applications) are not counted per creator: their page views stay on the `/creator-profile/:id` template so share IDs are never stored.
 
 ## Interpreting reports
 

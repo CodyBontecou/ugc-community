@@ -25,16 +25,27 @@ export const RETENTION_DAYS = 90;
 export const BROWSER_EVENTS = [
   "web_vital", "page_view", "page_engagement", "scroll_depth", "job_impression", "job_brief_open", "apply_click",
   "source_click", "navigation_click", "form_start", "form_submit", "form_error",
-  "job_search", "profile_draft", "application_preview",
+  "job_search", "profile_draft", "application_preview", "rail_impression", "rail_click", "creator_profile_view",
 ] as const;
-export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed"] as const;
+export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed", "creator_listed"] as const;
+/** Where a creator turned on the directory listing from (the `prompt` property of `creator_listed`). */
+export const LISTING_PROMPTS = ["profile", "portfolio", "applied"] as const;
 export const SOURCES = ["direct", "internal", "chatgpt", "perplexity", "claude", "copilot", "gemini", "google", "bing", "social", "email", "other"] as const;
 export type Source = typeof SOURCES[number];
 export type Device = "mobile" | "tablet" | "desktop";
 export type BrowserEvent = typeof BROWSER_EVENTS[number];
 export type ServerEvent = typeof SERVER_EVENTS[number];
 
-const ROUTE_TEMPLATES = new Set(["/jobs/:id", "/jobs/:id/apply", "/creator-profile/:id", "/guide/:slug", "/docs/:slug"]);
+/** Which page of a public creator profile (/ugc-creators/<slug>...), the `creatorPage` of `creator_profile_view`. */
+export const CREATOR_PAGES = ["profile", "kit", "availability"] as const;
+export type CreatorPage = typeof CREATOR_PAGES[number];
+const CREATOR_ROUTES = new Map<CreatorPage, string>([["profile", "/ugc-creators/:slug"], ["kit", "/ugc-creators/:slug/kit"], ["availability", "/ugc-creators/:slug/availability"]]);
+/** A public creator profile page: the creator's public slug (already in the URL, never an account ID) and which page. */
+export function creatorProfilePage(value: string): { slug: string; page: CreatorPage } | null {
+  const match = value.split(/[?#]/)[0].replace(/\/$/, "").match(/^\/ugc-creators\/([a-z0-9-]{1,60})(?:\/(kit|availability))?$/);
+  return match ? { slug: match[1], page: (match[2] as CreatorPage | undefined) || "profile" } : null;
+}
+const ROUTE_TEMPLATES = new Set(["/jobs/:id", "/jobs/:id/apply", "/creator-profile/:id", "/guide/:slug", "/docs/:slug", ...CREATOR_ROUTES.values()]);
 // An allowlist of route templates prevents tokens, usernames, and share IDs being stored.
 export function analyticsPath(value: string): string | null {
   const path = value.split(/[?#]/)[0].replace(/\/$/, "") || "/";
@@ -45,6 +56,9 @@ export function analyticsPath(value: string): string | null {
   if (/^\/jobs\/[^/]+\/apply$/.test(path)) return "/jobs/:id/apply";
   if (/^\/jobs\/[a-zA-Z0-9-]+$/.test(path) && path !== "/jobs/sitemap.xml") return "/jobs/:id";
   if (/^\/creator-profile\/[^/]+$/.test(path)) return "/creator-profile/:id";
+  if (path === "/ugc-creators") return path;
+  const creator = creatorProfilePage(path);
+  if (creator) return CREATOR_ROUTES.get(creator.page)!;
   if (/^\/(guide|docs)\/[a-z0-9-]+$/.test(path)) return `/${path.split("/")[1]}/:slug`;
   return null;
 }

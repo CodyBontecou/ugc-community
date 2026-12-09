@@ -9,6 +9,14 @@
 - Exception (approved by the owner on 2026-12-04): the glaze arm of the design experiment (`docs/experiments.md`) shows glaze-gradient buttons, scoped to `:root[data-design="glaze"]`. Control visitors, and everyone outside the experiment, see the ink buttons. Check with `?design=control` and with no preview.
 - Dark mode (approved by the owner on 2026-12-06): no gradients or glows. The sunset accents are flat coral `#FF9A8B`, and the grounds are neutral Geist black (`#0A0A0A` page, `#111111` surfaces). The overrides live in `:root[data-theme="dark"]` in `app/globals.css`. Shadow values live in `--ugc-shadow-*` because Tailwind bakes literal `@theme` shadows into its utilities.
 
+## Specs for spec-driven work are temporary
+
+Decided by the owner on 2026-12-08.
+
+- A spec written to plan a feature (`docs/specs/<feature>.md`) is a working file. Don't commit it. Keep it in the checkout while the feature is being built, and build against it.
+- When the implementation is done, which means merged, delete the spec. Before deleting, move anything that should outlast the work into the lasting docs: behavior and limits go in the matching `docs/*.md` (for example `docs/job-board.md` or `docs/email-lists.md`), and code comments link there instead of to the spec.
+- Owner decisions recorded in a spec (for example "decided against: …") go into those lasting docs too, so they aren't lost with it.
+
 ## Landing the Plane (Session Completion)
 
 **When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.

@@ -146,9 +146,39 @@ async function getJson(fetcher: Fetch, url: string) {
   return await response.json() as Record<string, unknown>;
 }
 
+const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+const PREVIEW_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+
+async function getHtml(fetcher: Fetch, url: string, userAgent: string) {
+  const response = await fetcher(url, { signal: AbortSignal.timeout(8000), headers: { "User-Agent": userAgent, Accept: "text/html" } });
+  return response.ok ? await response.text() : "";
+}
+
+const decodeEntities = (text: string) => text.replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#x27;|&#39;/g, "'");
+const httpsOnly = (url: string | null | undefined) => url && url.startsWith("https://") ? url : null;
+
+/** The page's og:image, as link previews (Messages, Slack) read it. */
+export function ogImage(html: string) {
+  const tag = html.match(/<meta[^>]+(?:property|name)=["']og:image["'][^>]*>/i)?.[0];
+  const content = tag?.match(/content=["']([^"']+)["']/i)?.[1];
+  return httpsOnly(content ? decodeEntities(content) : null);
+}
+
+/** A TikTok page's portrait video cover and caption, from the data the page hydrates from. */
+export function tiktokPageCover(html: string) {
+  const unescape = (value: string) => { try { return JSON.parse(`"${value}"`) as string; } catch { return ""; } };
+  const cover = html.match(/"(?:originCover|cover)":"(https:[^"]+)"/)?.[1];
+  const desc = html.match(/"desc":"((?:[^"\\]|\\.)*)"/)?.[1];
+  return { cover: httpsOnly(cover ? unescape(cover) : null), desc: desc ? unescape(desc) : "" };
+}
+
 /**
- * A video link's title and thumbnail URL from its platform (YouTube, Vimeo and TikTok; Instagram has no public
- * thumbnail). A platform that can't be reached gives an empty title and no thumbnail.
+ * A video link's title and thumbnail URL from its platform. A platform that can't be reached gives an empty title and
+ * no thumbnail.
+ * - YouTube and Vimeo: oEmbed.
+ * - TikTok: its oEmbed stopped returning a thumbnail or title (seen 2026-12-09), so the video page's portrait cover,
+ *   else the og:image link-preview card.
+ * - Instagram: no public oEmbed; the og:image link previews get.
  */
 export async function videoDetails(link: VideoLink, fetcher: Fetch = fetch) {
   let title = "", thumbnail: string | null = null;
@@ -156,11 +186,16 @@ export async function videoDetails(link: VideoLink, fetcher: Fetch = fetch) {
     if (link.platform === "youtube") {
       thumbnail = `https://i.ytimg.com/vi/${link.id}/hqdefault.jpg`;
       title = String((await getJson(fetcher, `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(link.url)}`))?.title ?? "");
-    } else if (link.platform === "vimeo" || link.platform === "tiktok") {
-      const endpoint = link.platform === "vimeo" ? "https://vimeo.com/api/oembed.json?url=" : "https://www.tiktok.com/oembed?url=";
-      const data = await getJson(fetcher, endpoint + encodeURIComponent(link.url));
+    } else if (link.platform === "vimeo") {
+      const data = await getJson(fetcher, `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(link.url)}`);
       title = String(data?.title ?? "");
-      thumbnail = typeof data?.thumbnail_url === "string" && data.thumbnail_url.startsWith("https://") ? data.thumbnail_url : null;
+      thumbnail = httpsOnly(typeof data?.thumbnail_url === "string" ? data.thumbnail_url : null);
+    } else if (link.platform === "tiktok") {
+      const page = tiktokPageCover(await getHtml(fetcher, link.url, BROWSER_UA).catch(() => ""));
+      title = page.desc;
+      thumbnail = page.cover ?? ogImage(await getHtml(fetcher, link.url, PREVIEW_UA));
+    } else if (link.platform === "instagram") {
+      thumbnail = ogImage(await getHtml(fetcher, link.url, PREVIEW_UA));
     }
   } catch { /* No title: the card says "Watch on <platform>". */ }
   return { title: title.replace(/\s+/g, " ").trim().slice(0, 140), thumbnail };
@@ -176,7 +211,7 @@ export async function getImage(fetcher: Fetch, url: string) {
 
 /**
  * The video map for a saved space. Videos already resolved keep their entry; new ones get a title and a thumbnail
- * saved to our storage (YouTube, Vimeo and TikTok; Instagram has no public thumbnail, so its card has none).
+ * saved to our storage (see videoDetails).
  * Thumbnails no longer linked are deleted. A platform that can't be reached gives a card without a thumbnail.
  */
 export async function resolveSpaceVideos(db: D1Database, bucket: R2Bucket, userId: string, urls: string[], previous: VideoMap, fetcher: Fetch = fetch, now = Date.now()) {

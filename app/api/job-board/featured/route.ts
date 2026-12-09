@@ -2,15 +2,17 @@ import { getServerSession } from "@/lib/auth/session";
 import { boardBindings } from "@/lib/job-board/access";
 import { clampSpots, createFeaturedCheckout, featuredQuote, featurableJob, FeatureUnavailable, FEATURED_DAYS, FEATURED_SPOTS, priceLabel, spotsLeft } from "@/lib/job-board/featured";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
+import { featuredLift } from "@/lib/job-board/featured-lift";
+import { BOOST_EXTRAS_CENTS, BOOST_SAVING_CENTS, boostPriceCents } from "@/lib/job-board/boost-terms";
 
 // Current price of a featured spot, and of each spot after it (`each`: one per spot left, so a buyer can price
 // several). It changes with demand, so never cache it.
 export async function GET() {
   try {
     const { JOB_BOARD } = await boardBindings();
-    const quote = await featuredQuote(JOB_BOARD, FEATURED_SPOTS);
+    const [quote, lift] = await Promise.all([featuredQuote(JOB_BOARD, FEATURED_SPOTS), featuredLift(JOB_BOARD)]);
     const left = spotsLeft(quote.activeFeatured), cents = quote.each[0];
-    return Response.json({ cents, label: priceLabel(cents), each: quote.each.slice(0, left), days: FEATURED_DAYS, activeFeatured: quote.activeFeatured, spots: FEATURED_SPOTS, spotsLeft: left, available: Boolean(process.env.STRIPE_SECRET_KEY) },
+    return Response.json({ cents, label: priceLabel(cents), each: quote.each.slice(0, left), days: FEATURED_DAYS, activeFeatured: quote.activeFeatured, spots: FEATURED_SPOTS, spotsLeft: left, boostExtrasCents: BOOST_EXTRAS_CENTS, boostSavingCents: BOOST_SAVING_CENTS, lift, available: Boolean(process.env.STRIPE_SECRET_KEY) },
       { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ error: "Price unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
 }
@@ -30,6 +32,8 @@ export async function POST(request: Request) {
   const wanted = typeof input === "object" && input && "spots" in input ? Number(input.spots) : 1;
   // "add": more spots for a listing that is already featured and live.
   const mode = typeof input === "object" && input && "mode" in input && input.mode === "add" ? "add" as const : "feature" as const;
+  // Boost: the feature plus a highlighted row and auto-bump in one payment. Only for a first feature, not extra spots.
+  const boost = mode === "feature" && typeof input === "object" && input !== null && "boost" in input && input.boost === true;
   try {
     const { JOB_BOARD } = await boardBindings();
     const job = await featurableJob(JOB_BOARD, jobId, session.user.id, undefined, mode);
@@ -41,8 +45,9 @@ export async function POST(request: Request) {
     if (Number.isFinite(wanted) && Math.floor(wanted) > left) throw new FeatureUnavailable(`Only ${left} featured ${left === 1 ? "spot is" : "spots are"} left.`);
     const spots = clampSpots(wanted, left);
     const { total } = await featuredQuote(JOB_BOARD, spots);
-    const checkout = await createFeaturedCheckout(secretKey, { job, email: session.user.email, origin, priceCents: total, spots, mode });
-    return Response.json({ url: checkout.url, cents: total, spots });
+    const cents = boost ? boostPriceCents(total) : total;
+    const checkout = await createFeaturedCheckout(secretKey, { job, email: session.user.email, origin, priceCents: cents, spots, mode, boost, featuredCents: total });
+    return Response.json({ url: checkout.url, cents, spots, boost });
   } catch (error) {
     if (error instanceof FeatureUnavailable) return Response.json({ error: error.message }, { status: error.message === "Listing not found" ? 404 : 409 });
     console.error("Featured checkout failed", error);

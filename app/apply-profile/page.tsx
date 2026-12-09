@@ -15,6 +15,7 @@ import { users } from "@/lib/auth/schema";
 import { eq } from "drizzle-orm";
 import { FormPage } from "@/components/showcase/page-shell";
 import { calendarCard } from "@/lib/job-board/availability-links";
+import { listPortfolio } from "@/lib/job-board/portfolio";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your quick-apply profile — ugc.community", robots: { index: false, follow: false } };
 export default async function ApplyProfilePage({ searchParams }: { searchParams: Promise<{ job?: string }> }) {
@@ -36,6 +37,8 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
     instagram: "", tiktok: "", youtube: "", portfolio: account?.websiteUrl || "",
   };
   const calendar = saved ? await calendarCard(board, user.id).catch(() => null) : undefined;
+  // Only videos brands can see count toward "Get picked by brands" (moderation-hidden ones don't).
+  const videos = saved ? await listPortfolio(board, user.id).then(items => items.filter(item => !item.hidden).length).catch(() => 0) : 0;
   const returnTo = job && /^[a-zA-Z0-9-]+$/.test(job) ? `/jobs/${job}/apply` : undefined;
   return <FormPage wide>
     <main className="mx-auto max-w-[1200px] px-4 pt-2 sm:px-6">
@@ -47,7 +50,7 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
         </div>
         <a href="/dashboard#applications" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900">Your applications →</a>
       </div>
-      <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialPublicSlug={saved?.publicSlug} returnTo={returnTo} calendar={calendar} initialBrand={brand ? shownBrand(brand) : null} />
+      <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialInvitesOff={saved?.invitesOff} initialPublicSlug={saved?.publicSlug} returnTo={returnTo} calendar={calendar} initialBrand={brand ? shownBrand(brand) : null} videos={videos} />
       {brand && <div className="mt-10"><BrandKitEditor initial={brand} name={saved?.profile.name ?? ""} /></div>}
       {space !== undefined && <div className="mt-10"><SpaceEditor initial={space} initialUploads={uploads} name={saved?.profile.name ?? ""} /></div>}
     </main></FormPage>;

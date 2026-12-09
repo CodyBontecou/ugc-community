@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { BROWSER_EVENTS, SOURCES, SESSION_COOKIE, analyticsPath } from "./browser";
-import { DESIGN_EXPERIMENT } from "../experiments/design";
+import { EXPERIMENT } from "../experiments/experiment";
 import { EMAIL_SOURCES } from "../email-list/lists";
+import { CREATOR_PAGES, LISTING_PROMPTS } from "./browser";
 export { CONSENT_KEY, REGION_KEY, OPT_IN_COUNTRIES, regionRule, SESSION_COOKIE, SESSION_SECONDS, RETENTION_DAYS, BROWSER_EVENTS, SERVER_EVENTS, SOURCES, analyticsPath, referralSource } from "./browser";
 export type { Source, Device, BrowserEvent, ServerEvent, RegionRule, ConsentMode } from "./browser";
 
@@ -27,6 +28,14 @@ export const propertiesSchema = z.object({
   // 1-based rank in the feed across pages (feed rows only). Says nothing about the visitor.
   featured: z.boolean().optional(),
   position: z.number().int().min(1).max(200000).optional(),
+  // rail_impression / rail_click: which rail showed the card (the side rails or the narrow-screen strips). The card is a
+  // paid listing when it has a jobId (featured: true) and the "+ Advertise" card otherwise (featured: false).
+  rail: z.enum(["side", "strip"]).optional(),
+  // creator_listed: which prompt the creator listed themselves from.
+  prompt: z.enum(LISTING_PROMPTS).optional(),
+  // creator_profile_view: the creator's public slug (shown in their profile URL; never an account ID) and which page.
+  creator: z.string().regex(/^[a-z0-9-]{1,60}$/).optional(),
+  creatorPage: z.enum(CREATOR_PAGES).optional(),
 }).strict();
 export type EventProperties = z.infer<typeof propertiesSchema>;
 export const eventSchema = z.object({
@@ -34,6 +43,8 @@ export const eventSchema = z.object({
   properties: propertiesSchema.default({}),
 }).strict().superRefine((event, ctx) => {
   if (event.name === "web_vital" && (!event.properties.metric || event.properties.value === undefined || !event.properties.sample || (event.properties.metric === "CLS" && event.properties.value > 100))) ctx.addIssue({ code: "custom", path: ["properties"], message: "A bounded metric, value and anonymous sample are required" });
+  if ((event.name === "rail_impression" || event.name === "rail_click") && (!event.properties.rail || event.properties.featured === undefined || event.properties.featured !== Boolean(event.properties.jobId))) ctx.addIssue({ code: "custom", path: ["properties", "rail"], message: "Rail events require a rail, and a jobId exactly when the card is featured" });
+  if (event.name === "creator_profile_view" && (!event.properties.creator || !event.properties.creatorPage)) ctx.addIssue({ code: "custom", path: ["properties", "creator"], message: "Creator profile views require the creator's public slug and page" });
   if (event.name === "job_impression" && !event.properties.jobId) ctx.addIssue({ code: "custom", path: ["properties", "jobId"], message: "Listing impressions require a job ID" });
 });
 export const batchSchema = z.object({
@@ -41,8 +52,8 @@ export const batchSchema = z.object({
   // Pages cached before default-on send `true`, which only ever meant explicit consent.
   consent: z.union([z.literal(true), z.enum(["explicit", "default"])]), sessionId: z.uuid(), source: z.enum(SOURCES),
   device: z.enum(["mobile", "tablet", "desktop"]), events: z.array(eventSchema).min(1).max(20),
-  // Design experiment arm the page was shown with (docs/experiments.md). Absent when not exposed.
-  arm: z.enum(DESIGN_EXPERIMENT.arms).optional(),
+  // Experiment arm the page was shown with (docs/experiments.md). Absent when not exposed.
+  arm: z.enum(EXPERIMENT.arms).optional(),
 }).strict();
 export type EventBatch = z.infer<typeof batchSchema>;
 export function reportDays(value: string | null | undefined): number {

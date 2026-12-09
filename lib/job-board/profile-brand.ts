@@ -1,7 +1,7 @@
 import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { ApplicationError } from "./applications";
 import { IMAGE_TYPES, detectImage, stripImageMetadata } from "./space-media";
-import { NO_BRAND, PROFILE_IMAGE, isAccent, type AccentId, type OwnBrand, type ProfileImageKind, type PublicBrand } from "./profile-brand-shared";
+import { NO_BRAND, PROFILE_IMAGE, brandFromRow, isAccent, profileMediaUrl, type AccentId, type BrandRow, type OwnBrand, type ProfileImageKind, type PublicBrand } from "./profile-brand-shared";
 
 /**
  * Creator brand kit storage (migration 0029). Photo and header live in CREATOR_MEDIA under profile-media/ and go live
@@ -12,16 +12,11 @@ import { NO_BRAND, PROFILE_IMAGE, isAccent, type AccentId, type OwnBrand, type P
 const FILE = /^[a-f0-9]{32}\.(png|jpg|webp)$/;
 type Ext = keyof typeof IMAGE_TYPES;
 const KEY = (file: string) => `profile-media/${file}`;
-const url = (file: string | null) => file && FILE.test(file) ? `/profile-media/${file}` : null;
+const url = profileMediaUrl;
 
-interface Row { user_id: string; photo_file: string | null; header_file: string | null; accent: string | null; photo_hidden_at: number | null; header_hidden_at: number | null }
+interface Row extends BrandRow { user_id: string }
 const COLUMNS = "user_id, photo_file, header_file, accent, photo_hidden_at, header_hidden_at";
-
-const toPublic = (row: Row | null): PublicBrand => ({
-  photo: row && row.photo_hidden_at === null ? url(row.photo_file) : null,
-  header: row && row.header_hidden_at === null ? url(row.header_file) : null,
-  accent: row && isAccent(row.accent) ? row.accent : null,
-});
+const toPublic = brandFromRow;
 
 async function row(db: D1Database, userId: string) {
   return db.prepare(`SELECT ${COLUMNS} FROM board_creator_profiles WHERE user_id=?`).bind(userId).first<Row>();

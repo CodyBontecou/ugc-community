@@ -8,6 +8,7 @@ import {
 import { MAX_NICHES, NICHES } from "./tags";
 import { cadenceMismatch } from "./cadence";
 import { LOGO_FILE } from "./company-logo-path";
+import { exampleVideosSchema } from "./example-videos-shared";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const notes = z.string().trim().max(1000).default("");
@@ -23,6 +24,8 @@ export const structuredSubmissionSchema = z.object({
   companyLogo: z.union([z.string().regex(LOGO_FILE, "Upload your logo again"), z.literal("")]).optional(),
   title: text(200),
   description: text(12_000),
+  /** Up to 3 TikTok, Instagram, YouTube or Vimeo links that show the style the brand wants, each with an optional note. */
+  exampleVideos: exampleVideosSchema,
   niches: z.array(z.enum(NICHES)).min(1, "Choose your brand's niche").max(MAX_NICHES, `Choose up to ${MAX_NICHES} niches`),
   pay: z.object({
     type: z.enum(SUBMIT_PAY_TYPES),

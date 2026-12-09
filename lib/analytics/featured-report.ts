@@ -15,18 +15,24 @@ export type Metrics = { impressions: number; briefs: number; clicks: number; sen
 export type GroupStats = Metrics & { listingDays: number; listings: number };
 export type FeaturedPurchase = {
   id: string; title: string; company: string; status: string; paidAt: string; featuredFrom: string | null; featuredUntil: string | null;
-  amountCents: number; refundedAt: string | null;
+  /** The whole checkout: for a Boost, the feature plus the highlight and auto-bump it includes. */
+  amountCents: number; refundedAt: string | null; boost: boolean;
   /** Inside the report window, split by whether the listing was featured that day. */
   featured: GroupStats; unfeatured: GroupStats;
 };
 export type PlacementRow = { via: "feed" | "email"; featured: boolean; impressions: number; briefs: number; averagePosition: number | null };
+/** Rail cards (side rails and narrow-screen strips): a paid listing's card, or the "+ Advertise" card when jobId is null. */
+export type RailRow = { rail: "side" | "strip"; jobId: string | null; company: string | null; impressions: number; sessions: number; clicks: number };
 export type FeaturedReport = {
   days: number; startsAt: string; endsAt: string;
+  /** Every paid checkout: features (a Boost counts once), extra rail spots, and add-ons bought on their own. */
   revenue: { purchases: number; grossCents: number; refundedCents: number; netCents: number; activeNow: number };
   featured: GroupStats; unfeatured: GroupStats;
   purchases: FeaturedPurchase[];
   /** From events that carry `featured` (feed and Monday email since this was added); empty for older data. */
   placement: PlacementRow[];
+  /** From rail_impression / rail_click (since rail tracking shipped); empty for older data. */
+  rail: RailRow[];
   daily: { day: string; featuredLive: number; unfeaturedLive: number; featuredImpressions: number; unfeaturedImpressions: number }[];
 };
 
@@ -53,7 +59,7 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
   const days = reportDays(String(options.days));
   const end = now.toISOString(), start = new Date(now.getTime() - days * DAY).toISOString();
   const firstDay = localDay(start), today = localDay(end);
-  const [jobs, events, clicks, placement, purchases] = await Promise.all([
+  const [jobs, events, clicks, placement, purchases, boosts, rail] = await Promise.all([
     db.prepare(`SELECT id,title,company,status,published_at,closing_at,updated_at,featured_paid_at,featured_until,featured_amount_cents,featured_refunded_at
       FROM board_jobs WHERE status IN ('published','closed') AND published_at IS NOT NULL AND published_at<?`).bind(end).all<JobRow>(),
     db.prepare(`SELECT json_extract(properties,'$.jobId') AS jobId,date(received_at,'-4 hours') AS day,
@@ -71,11 +77,26 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
         AVG(CASE WHEN name='job_impression' THEN json_extract(properties,'$.position') END) AS averagePosition
       FROM analytics_events WHERE origin='browser' AND name IN ('job_impression','job_brief_open') AND json_extract(properties,'$.featured') IS NOT NULL
         AND received_at>=? AND received_at<? GROUP BY via,featured ORDER BY via DESC,featured DESC`).bind(start, end).all<{ via: "feed" | "email"; featured: number; impressions: number; briefs: number; averagePosition: number | null }>(),
-    db.prepare(`SELECT COUNT(*) AS purchases,COALESCE(SUM(featured_amount_cents),0) AS grossCents,
-        COALESCE(SUM(CASE WHEN featured_refunded_at IS NOT NULL THEN featured_amount_cents END),0) AS refundedCents,
-        COALESCE(SUM(featured_refunded_at IS NULL AND featured_until>?),0) AS activeNow
-      FROM board_jobs WHERE featured_paid_at IS NOT NULL`).bind(end).first<{ purchases: number; grossCents: number; refundedCents: number; activeNow: number }>(),
+    // Add-ons inside a Boost have no payment intent of their own: their money counts, but the Boost is one purchase.
+    db.prepare(`WITH paid(purchase, cents, refunded, active) AS (
+        SELECT 1, featured_amount_cents, featured_refunded_at IS NOT NULL, featured_refunded_at IS NULL AND featured_until>?1 FROM board_jobs WHERE featured_paid_at IS NOT NULL
+        UNION ALL SELECT 1, amount_cents, refunded_at IS NOT NULL, 0 FROM board_featured_spots
+        UNION ALL SELECT payment_intent IS NOT NULL, amount_cents, refunded_at IS NOT NULL, 0 FROM board_job_upgrades)
+      SELECT COALESCE(SUM(purchase),0) AS purchases, COALESCE(SUM(cents),0) AS grossCents,
+        COALESCE(SUM(CASE WHEN refunded THEN cents END),0) AS refundedCents, COALESCE(SUM(active),0) AS activeNow FROM paid`)
+      .bind(end).first<{ purchases: number; grossCents: number; refundedCents: number; activeNow: number }>(),
+    db.prepare("SELECT job_id AS jobId, SUM(amount_cents) AS cents FROM board_job_upgrades WHERE payment_intent IS NULL GROUP BY job_id").all<{ jobId: string; cents: number }>(),
+    db.prepare(`SELECT json_extract(e.properties,'$.rail') AS rail, json_extract(e.properties,'$.jobId') AS jobId, j.company AS company,
+        COALESCE(SUM(e.name='rail_impression'),0) AS impressions,
+        COUNT(DISTINCT CASE WHEN e.name='rail_impression' THEN e.session_id END) AS sessions,
+        COALESCE(SUM(e.name='rail_click'),0) AS clicks
+      FROM analytics_events e LEFT JOIN board_jobs j ON j.id=json_extract(e.properties,'$.jobId')
+      WHERE e.origin='browser' AND e.name IN ('rail_impression','rail_click') AND e.received_at>=? AND e.received_at<?
+      GROUP BY rail, jobId ORDER BY rail, jobId IS NULL, impressions DESC`).bind(start, end)
+      .all<{ rail: "side" | "strip"; jobId: string | null; company: string | null; impressions: number; sessions: number; clicks: number }>(),
   ]);
+  const boostExtras = new Map(boosts.results.map(row => [row.jobId, Number(row.cents || 0)]));
+  const paidCents = (job: JobRow) => Number(job.featured_amount_cents || 0) + (boostExtras.get(job.id) || 0);
 
   const metrics = new Map<string, Metrics>();
   const at = (jobId: string, day: string) => {
@@ -111,7 +132,7 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
       if (group === "featured") { d.featuredLive++; d.featuredImpressions += m.impressions; } else { d.unfeaturedLive++; d.unfeaturedImpressions += m.impressions; }
     }
     if (job.featured_paid_at) purchaseRows.push({ id: job.id, title: job.title, company: job.company, status: job.status, paidAt: job.featured_paid_at,
-      featuredFrom, featuredUntil: job.featured_refunded_at ? null : job.featured_until, amountCents: Number(job.featured_amount_cents || 0), refundedAt: job.featured_refunded_at, ...own });
+      featuredFrom, featuredUntil: job.featured_refunded_at ? null : job.featured_until, amountCents: paidCents(job), refundedAt: job.featured_refunded_at, boost: boostExtras.has(job.id), ...own });
   }
   totals.featured.listings = seen.featured.size; totals.unfeatured.listings = seen.unfeatured.size;
   // Paid listings that never went live (still in review, or rejected and refunded) still belong in the revenue list.
@@ -119,7 +140,7 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
   const unpublished = await db.prepare(`SELECT id,title,company,status,featured_paid_at,featured_until,featured_amount_cents,featured_refunded_at FROM board_jobs
     WHERE featured_paid_at IS NOT NULL AND status NOT IN ('published','closed')`).all<JobRow>();
   for (const job of unpublished.results) if (!listed.has(job.id)) purchaseRows.push({ id: job.id, title: job.title, company: job.company, status: job.status, paidAt: job.featured_paid_at!,
-    featuredFrom: null, featuredUntil: null, amountCents: Number(job.featured_amount_cents || 0), refundedAt: job.featured_refunded_at, featured: empty(), unfeatured: empty() });
+    featuredFrom: null, featuredUntil: null, amountCents: paidCents(job), refundedAt: job.featured_refunded_at, boost: boostExtras.has(job.id), featured: empty(), unfeatured: empty() });
   purchaseRows.sort((a, b) => b.paidAt.localeCompare(a.paidAt));
 
   const gross = Number(purchases?.grossCents || 0), refunded = Number(purchases?.refundedCents || 0);
@@ -128,6 +149,7 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
     revenue: { purchases: Number(purchases?.purchases || 0), grossCents: gross, refundedCents: refunded, netCents: gross - refunded, activeNow: Number(purchases?.activeNow || 0) },
     ...totals, purchases: purchaseRows,
     placement: placement.results.map(row => ({ via: row.via, featured: Boolean(row.featured), impressions: Number(row.impressions), briefs: Number(row.briefs), averagePosition: row.averagePosition == null ? null : Number(row.averagePosition) })),
+    rail: rail.results.map(row => ({ rail: row.rail, jobId: row.jobId ?? null, company: row.company ?? null, impressions: Number(row.impressions), sessions: Number(row.sessions), clicks: Number(row.clicks) })),
     daily: [...daily.values()],
   };
 }

@@ -8,13 +8,13 @@ import {
 } from "@/lib/job-board/structured-terms";
 import { PayType } from "./pay-type";
 import { FeatureButton } from "./feature-button";
-import { UpgradeButton } from "./upgrade-button";
 import { MAX_NICHES, NICHES, TAG_INFO } from "@/lib/job-board/tags";
 import { cadenceMismatch } from "@/lib/job-board/cadence";
 import { Spinner } from "./apply-panels";
 import { AccountOptIn } from "@/components/email/account-opt-in";
 import { LogoField } from "./logo-field";
 import { CompanyLogo } from "./company-logo";
+import { EXAMPLE_VIDEO_LIMITS, exampleVideoProblem } from "@/lib/job-board/example-videos-shared";
 
 const STEPS = ["The brief", "Pay & terms", "How to apply"] as const;
 const PAY_HINTS: Record<string, string> = {
@@ -28,6 +28,10 @@ const DATE_CHIPS = [["2 weeks", 14], ["30 days", 30], ["60 days", 60]] as const;
 // Brands kept missing the empty closing date and had to submit twice, so it starts 30 days out.
 const DEFAULT_CLOSING_DAYS = 30;
 const DRAFT_KEY = "ugc.post-job.draft";
+/** When this device last saved its draft (epoch ms), to pick the newer of it and the account's server draft. */
+const DRAFT_AT_KEY = "ugc.post-job.draft.at";
+/** How long typing has to pause before the draft goes to the server. */
+const SERVER_SAVE_DELAY = 3000;
 
 // Canvas controls: 40px fields, 6px corners, hairline borders, a red ring when invalid.
 const input = "mt-1.5 block w-full rounded-[6px] border border-field-line bg-surface px-3 py-2 text-base text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong focus:border-field-line-strong min-h-10 aria-[invalid=true]:border-[#E5484D] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(229,72,77,0.12)]";
@@ -53,6 +57,7 @@ const words = (value: string) => value.split(",").map(item => item.trim()).filte
 const today = () => new Date().toISOString().slice(0, 10);
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 // Which step holds a server-reported field, so the brand lands where the fix is.
+const VIDEO_SLOTS = Array.from({ length: EXAMPLE_VIDEO_LIMITS.max }, (_, index) => index + 1);
 const STEP_OF = (field: string) => /^(applicationUrl|applicationEmail|closingAt)/.test(field) ? 2 : /^(pay|deliverables|eligibility|usage)/.test(field) ? 1 : 0;
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 type Problem = { name: string; message: string };
@@ -65,6 +70,7 @@ const NAMES: Record<string, string> = {
   videos: "how many videos", minSeconds: "the shortest length", maxSeconds: "the longest length", platforms: "at least one platform", postedFrom: "who posts the videos",
   revisions: "the rounds of revisions", deliveryDays: "the delivery time", countries: "the countries creators can apply from", otherCountries: "the other countries",
   minAge: "a minimum age", languages: "the languages", usageDuration: "how long you'll use the content", exclusivityDays: "the exclusivity period",
+  ...Object.fromEntries(VIDEO_SLOTS.flatMap(slot => [[`exampleVideo${slot}`, "the example video link"], [`exampleVideoNote${slot}`, "the note on the example video"]])),
   applicationUrl: "where creators apply", applicationEmail: "the application email", closingDate: "a closing date",
 };
 function messageFor(field: Field) {
@@ -88,6 +94,7 @@ function structuredBody(form: FormData) {
   const countries = [...new Set([...all("countries"), ...words(value("otherCountries")).map(code => code.toUpperCase())])];
   return {
     contactEmail: value("contactEmail"), company: value("company"), companyWebsite: value("companyWebsite"), companyLogo: value("companyLogo"), title: value("title"), description: value("description"),
+    exampleVideos: VIDEO_SLOTS.map(slot => ({ url: value(`exampleVideo${slot}`), note: value(`exampleVideoNote${slot}`) })).filter(video => video.url),
     niches: all("niches"),
     pay: {
       type, amount: guaranteed ? num(form, "payAmount") : null, upTo: type === "performance_only" ? num(form, "payUpTo") : null,
@@ -111,18 +118,24 @@ function structuredBody(form: FormData) {
 function ErrorIcon() { return <AlertCircle size={14} aria-hidden="true" className="shrink-0" />; }
 
 /** `initialDraft`: fields to start from instead of a saved draft, e.g. when posting a closed listing again. */
-export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [string, string][]; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string } } = {}) {
+export function SubmissionForm({ initialDraft, savedDraft, changes }: { initialDraft?: [string, string][]; savedDraft?: { fields: [string, string][]; updatedAt: string }; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string } } = {}) {
   const [state, setState] = useState<Submit>("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
   const [preview, setPreview] = useState({ company: "", title: "", payAmount: "", payUpTo: "", commissionPercent: "", payUnit: "per_video", currency: "USD", description: "", videos: "", videosPer: "campaign", minSeconds: "", maxSeconds: "" });
   const [worldwide, setWorldwide] = useState(false);
   const [logo, setLogo] = useState("");
+  // Example video rows: one to start, another each time the brand asks, up to the limit.
+  const [videoRows, setVideoRows] = useState(1);
   const logoTouched = useRef(false);
   const [problems, setProblems] = useState<Problem[]>([]), [showSummary, setShowSummary] = useState(false);
   const [parts, setParts] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState(false), [submittedAt, setSubmittedAt] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
+  // A new listing's draft is also kept on the server (lib/job-board/post-drafts.ts): it opens on any device, and a
+  // draft left for a day gets one reminder email. Listings posted again or being fixed stay on this device only.
+  const syncs = !initialDraft && !changes;
+  const serverTimer = useRef<ReturnType<typeof setTimeout> | null>(null), serverSent = useRef("");
   const topRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLElement>(null);
   const steps = useRef<(HTMLFieldSetElement | null)[]>([]);
@@ -137,8 +150,15 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
   useEffect(() => {
     const form = formRef.current;
     let draft: [string, string][] | null = null;
+    let fromServer = false;
     if (initialDraft) draft = initialDraft;
     else try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { /* no draft */ }
+    // The server draft wins when it's newer than this device's (or this device has none).
+    if (!initialDraft && savedDraft) {
+      let localAt = 0;
+      try { localAt = Number(localStorage.getItem(DRAFT_AT_KEY)) || 0; } catch { /* storage blocked */ }
+      if (!Array.isArray(draft) || Date.parse(savedDraft.updatedAt) > localAt) { draft = savedDraft.fields; fromServer = true; }
+    }
     // Without a draft, still tick the parts that start filled in (the default closing date).
     if (!form || !Array.isArray(draft)) { refreshParts(); return; }
     const values = new Map<string, string[]>();
@@ -147,6 +167,7 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
     if (type) setPayType(type);
     setWorldwide(values.get("worldwide")?.[0] === "on");
     setLogo(values.get("companyLogo")?.[0] || "");
+    setVideoRows(Math.max(1, ...VIDEO_SLOTS.filter(slot => values.get(`exampleVideo${slot}`)?.[0] || values.get(`exampleVideoNote${slot}`)?.[0])));
     // Wait a frame so fields that depend on the pay type exist before filling them in.
     requestAnimationFrame(() => {
       for (const field of form.querySelectorAll<Field>("input[name], textarea[name], select[name]")) {
@@ -160,7 +181,9 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
       const data = new FormData(form);
       setPreview(current => Object.fromEntries(Object.keys(current).map(key => [key, String(data.get(key) ?? (current as Record<string, string>)[key])])) as typeof current);
       // A listing being posted again becomes this device's draft, so "Draft saved" is true and a reload keeps it.
-      if (initialDraft) saveDraft(); else setSaved(true);
+      // A server draft is copied to this device without saving it back, so opening the page doesn't count as an edit.
+      if (initialDraft) saveDraft(); else if (fromServer) saveDraft(false); else setSaved(true);
+      serverSent.current = JSON.stringify(draftPairs());
       // Mark the fields the reviewer asked about.
       for (const question of changes?.questions || []) for (const field of form.querySelectorAll<Field>(`[name="${question.field}"]`)) { field.style.outline = "2px solid #D9A24A"; field.style.outlineOffset = "2px"; field.dataset.asked = "true"; }
       refreshParts();
@@ -175,11 +198,38 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
   useEffect(() => { if (logoTouched.current) saveDraft(); }, [logo]);
   function changeLogo(file: string) { logoTouched.current = true; setLogo(file); }
 
-  function saveDraft() {
+  function draftPairs() {
     const form = formRef.current;
-    if (!form) return;
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify([...new FormData(form)].map(([name, value]) => [name, String(value)]))); setSaved(true); } catch { /* storage full or blocked */ }
+    return form ? [...new FormData(form)].map(([name, value]) => [name, String(value)]) : [];
   }
+
+  function saveDraft(toServer = true) {
+    if (!formRef.current) return;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draftPairs())); localStorage.setItem(DRAFT_AT_KEY, String(Date.now())); setSaved(true); } catch { /* storage full or blocked */ }
+    if (!toServer || !syncs) return;
+    if (serverTimer.current) clearTimeout(serverTimer.current);
+    serverTimer.current = setTimeout(() => sendDraft(), SERVER_SAVE_DELAY);
+  }
+
+  /** Sends the draft to the server if it changed since the last send. keepalive lets it finish while the page closes. */
+  function sendDraft(keepalive = false) {
+    if (serverTimer.current) { clearTimeout(serverTimer.current); serverTimer.current = null; }
+    const body = JSON.stringify(draftPairs());
+    if (!syncs || body === "[]" || body === serverSent.current) return;
+    serverSent.current = body;
+    fetch("/api/job-board/post-drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: `{"fields":${body}}`, keepalive })
+      .then(response => { if (!response.ok) serverSent.current = ""; }, () => { serverSent.current = ""; });
+  }
+
+  // Leaving or hiding the page sends a pending draft right away instead of waiting for the timer.
+  useEffect(() => {
+    if (!syncs) return;
+    const flush = () => { if (serverTimer.current) sendDraft(true); };
+    const hidden = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", hidden);
+    return () => { window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", hidden); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Rules the browser can't express on one input: checkbox groups and fields that depend on each other.
   function crossChecks() {
@@ -197,6 +247,10 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
     set("otherCountries", words(String(data.get("otherCountries") || "")).every(code => /^[A-Za-z]{2}$/.test(code)) ? "" : "Use two-letter country codes, like SE, PL");
     const reuse = ["usageOrganic", "usagePaid", "usageWhitelisting"].some(name => data.get(name) === "on"), duration = String(data.get("usageDuration") || "");
     set("usageDuration", !duration ? "" : reuse && duration === "none" ? "Say how long you'll use the content" : !reuse && duration !== "none" ? "Choose organic or paid usage, or \"No brand usage\"" : "");
+    for (const slot of VIDEO_SLOTS) {
+      const url = String(data.get(`exampleVideo${slot}`) || ""), note = String(data.get(`exampleVideoNote${slot}`) || "").trim();
+      set(`exampleVideo${slot}`, !url.trim() && note ? "Add the video link for this note" : exampleVideoProblem(url));
+    }
     const date = String(data.get("closingDate") || "");
     set("closingDate", date && date < today() ? "Pick a closing date in the future" : "");
   }
@@ -260,6 +314,8 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
     const firstInvalid = STEPS.findIndex((_, index) => fieldsOf(index).some(field => !field.checkValidity()));
     if (firstInvalid !== -1) { setStep(firstInvalid); requestAnimationFrame(() => validStep(firstInvalid)); return; }
     setState("saving"); setError("");
+    // The submission closes the server draft; a late draft save must not reopen it.
+    if (serverTimer.current) { clearTimeout(serverTimer.current); serverTimer.current = null; }
     try {
       const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...structuredBody(new FormData(event.currentTarget)), ...(changes ? { resubmitJobId: changes.jobId } : {}) }) });
       const result = await response.json().catch(() => ({})) as { id?: string; error?: string; field?: string };
@@ -271,7 +327,7 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
       }
       setJobId(typeof result.id === "string" ? result.id : "");
       setSubmittedAt(new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
-      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      try { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(DRAFT_AT_KEY); } catch { /* ignore */ }
       setState("success");
       window.scrollTo({ top: 0 });
     } catch { setState("failed"); }
@@ -338,8 +394,19 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
             </fieldset>
             <label className={label}>What’s the job?
               <textarea name="description" required maxLength={12000} rows={6} placeholder="The product, the vibe you’re after, and what a great video looks like." aria-describedby={describe("description")} className={`${input} resize-y`} />
-              {err("description") || <span className="flex justify-between gap-3"><span className={hint}>Tip: link one example video you love.</span><span className={`${hint} font-mono`}>{preview.description.length.toLocaleString()} / 12,000</span></span>}
+              {err("description") || <span className="flex justify-between gap-3"><span className={hint}>Tip: describe what a great video looks like, and add examples below.</span><span className={`${hint} font-mono`}>{preview.description.length.toLocaleString()} / 12,000</span></span>}
             </label>
+            <fieldset className="min-w-0"><legend className={`${label} mb-1`}>Example videos <span className="font-normal text-warm-gray-600">(optional, up to {EXAMPLE_VIDEO_LIMITS.max})</span></legend>
+              <span className="mb-2 block text-[13px] font-normal text-warm-gray-600">Show creators the style you want: a video you love, a past ad that worked, or the format to copy. Paste a TikTok, Instagram, YouTube or Vimeo link.</span>
+              <div className="space-y-3">
+                {VIDEO_SLOTS.slice(0, videoRows).map(slot => <div key={slot} className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                  <label className="min-w-0"><span className="sr-only">Example video {slot} link</span><input name={`exampleVideo${slot}`} type="url" inputMode="url" maxLength={2000} autoComplete="off" placeholder="https://www.tiktok.com/@brand/video/…" aria-describedby={describe(`exampleVideo${slot}`)} className={input} /></label>
+                  <label className="min-w-0"><span className="sr-only">What to notice in example video {slot}</span><input name={`exampleVideoNote${slot}`} maxLength={EXAMPLE_VIDEO_LIMITS.maxNote} autoComplete="off" placeholder="What to notice (optional)" aria-describedby={describe(`exampleVideoNote${slot}`)} className={input} /></label>
+                  {err(`exampleVideo${slot}`)}
+                </div>)}
+              </div>
+              {videoRows < EXAMPLE_VIDEO_LIMITS.max && <button type="button" onClick={() => setVideoRows(rows => rows + 1)} className="mt-3 text-sm font-medium text-warm-gray-900 underline underline-offset-4 hover:no-underline">Add another video</button>}
+            </fieldset>
           </fieldset>
 
           <fieldset ref={el => { steps.current[1] = el; }} hidden={step !== 1} className="min-w-0 space-y-6">
@@ -430,7 +497,7 @@ export function SubmissionForm({ initialDraft, changes }: { initialDraft?: [stri
         {state === "signed-out" && <div role="alert" className="flex items-start gap-3 border-t border-[#F6DDA8] bg-[#FFF8EC] px-5 py-3.5 dark:border-[#4A3A14] dark:bg-[#2A2210] sm:px-7"><Lock size={18} aria-hidden="true" className="mt-px shrink-0 text-[#8A5300] dark:text-[#FCD34D]" /><span><span className="block text-sm font-semibold text-[#7A4A00] dark:text-[#FCD34D]">Sign in to submit</span><span className="block text-sm text-warm-gray-600">Your session ended. Sign in and you’ll come back to this form with your answers.</span></span></div>}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-field-line bg-warm-white px-5 py-4 sm:px-7">
-          <span role="status" className="text-sm text-warm-gray-600">{busy ? "Submitting your job…" : state === "failed" ? "Nothing was posted" : state === "signed-out" ? "Draft kept on this device" : saved ? "Draft saved on this device" : "All fields required unless marked optional"}</span>
+          <span role="status" className="text-sm text-warm-gray-600">{busy ? "Submitting your job…" : state === "failed" ? "Nothing was posted" : state === "signed-out" ? "Draft kept on this device" : saved ? (syncs ? "Draft saved" : "Draft saved on this device") : "All fields required unless marked optional"}</span>
           <span className="flex gap-2">
             {step > 0 && state !== "signed-out" && <button type="button" disabled={busy} onClick={() => go(step - 1)} className={secondary}>Back</button>}
             {state === "signed-out"
@@ -511,10 +578,8 @@ function Submitted({ jobId, submittedAt, title, company, deliverables, pay }: { 
       </div>
       {jobId && <div className="rounded-[12px] border border-field-line bg-surface px-[22px] py-5">
         <h3 className="mb-1 text-[17px] font-semibold">Want more creators to see it?</h3>
-        <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval and lead the Monday jobs email. Not approved? You’re refunded automatically.</p>
+        <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval and lead the Monday jobs email. Everything starts when the listing is published.</p>
         <FeatureButton jobId={jobId} />
-        <div className="mt-4 flex flex-col gap-3 border-t border-field-line pt-4"><UpgradeButton jobId={jobId} kind="highlight" /><UpgradeButton jobId={jobId} kind="bump" /></div>
-        <p className="mt-3 text-xs text-warm-gray-600">Add-ons also start when the listing is published and are refunded if it isn’t approved.</p>
       </div>}
       <AccountOptIn list="creators" source="posted" framed />
     </div>

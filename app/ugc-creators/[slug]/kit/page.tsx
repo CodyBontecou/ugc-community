@@ -11,6 +11,7 @@ import { creatorLinks, nicheList } from "@/components/job-board/creator-display"
 import { rateLines } from "@/lib/job-board/rates";
 import { PrintButton } from "@/components/community/print-button";
 import { FormPage } from "@/components/showcase/form-page";
+import { OwnProfileMarker } from "@/components/analytics/own-profile-marker";
 export const dynamic = "force-dynamic";
 
 /**
@@ -34,6 +35,7 @@ export default async function MediaKitPage({ params }: { params: Promise<{ slug:
   const profileUrl = `https://ugc.community/ugc-creators/${creator.slug}`;
   const label = "mb-1.5 text-xs font-semibold uppercase tracking-wide text-warm-gray-500";
   return <FormPage><main className="mx-auto max-w-[820px] px-4 pt-2 print:max-w-none print:p-0 sm:px-6">
+    <OwnProfileMarker creatorUserId={creator.userId} />
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
       <a href={`/ugc-creators/${creator.slug}`} className="text-sm text-warm-gray-700 underline underline-offset-4">← Back to profile</a>
       <PrintButton />

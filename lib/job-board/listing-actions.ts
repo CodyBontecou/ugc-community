@@ -3,6 +3,7 @@ import type { D1Database } from "@/cloudflare-env";
 import { extendedClosing, listingPhase, type ListingFacts } from "./listing-state";
 import { COMMON_COUNTRIES } from "./structured-terms";
 import type { StructuredSubmission } from "./structured";
+import { parseExampleVideos } from "./example-videos-shared";
 
 export class ListingActionError extends Error {}
 
@@ -43,14 +44,15 @@ export async function extendListing(db: D1Database, jobId: string, userId: strin
  * It becomes a new submission that goes through review; the closing date is left blank because the old one has passed.
  */
 export async function relistDraft(db: D1Database, jobId: string, userId: string): Promise<[string, string][] | null> {
-  const row = await db.prepare(`SELECT status,closing_at,company,title,description,application_url,application_email,submitter_email,company_website,submission_terms,company_logo
+  const row = await db.prepare(`SELECT status,closing_at,company,title,description,application_url,application_email,submitter_email,company_website,submission_terms,company_logo,example_videos
     FROM board_jobs WHERE id=? AND submitter_user_id=?`).bind(jobId, userId)
-    .first<{ status: string; closing_at: string | null; company: string; title: string; description: string; application_url: string; application_email: string | null; submitter_email: string | null; company_website: string | null; submission_terms: string | null; company_logo: string | null }>();
+    .first<{ status: string; closing_at: string | null; company: string; title: string; description: string; application_url: string; application_email: string | null; submitter_email: string | null; company_website: string | null; submission_terms: string | null; company_logo: string | null; example_videos: string | null }>();
   if (!row) return null;
   const out: [string, string][] = [];
   const put = (name: string, value: unknown) => { if (value !== null && value !== undefined && value !== "") out.push([name, String(value)]); };
   put("contactEmail", row.submitter_email); put("company", row.company); put("companyWebsite", row.company_website); put("companyLogo", row.company_logo);
   put("title", row.title); put("description", row.description);
+  parseExampleVideos(row.example_videos).forEach((video, index) => { put(`exampleVideo${index + 1}`, video.url); put(`exampleVideoNote${index + 1}`, video.note); });
   // A listing being fixed keeps its closing date while it is still ahead; reposting a closed one leaves it blank.
   if (row.status === "needs_changes" && row.closing_at && row.closing_at > new Date().toISOString()) put("closingDate", row.closing_at.slice(0, 10));
   let terms: Omit<StructuredSubmission, "contactEmail" | "applicationEmail"> | null = null;
