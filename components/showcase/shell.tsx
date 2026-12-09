@@ -6,11 +6,13 @@ import { Plus, Search } from "lucide-react";
  * variant): no rails, a full-width sticky header, the page below it. The owner picked RemoteOK's model: visitors land on
  * the feed, Featured listings are pinned at its top, and the asks (job alerts, profile, post a job) come once they are
  * on it. Plain markup, so the public Worker can render it: lib/public-site/browser.ts (Worker) and
- * components/showcase/rail-script.tsx (Next) swap "Log in" for "Dashboard" when a session cookie is present.
+ * components/showcase/rail-script.tsx (Next) swap "Log in" for the signed-in user's name (lib/public-site/account-link.ts).
  *
  * `sub` is an optional second header row that sticks with it (the homepage's Jobs / Creators tabs and filters).
+ * `session` is whether the request carried a session cookie, which is HttpOnly so script can't see it. The Worker knows
+ * and passes it (false skips the session lookup); Next pages leave it out and the script always asks.
  */
-export function SiteHeader({ sub }: { sub?: ReactNode }) {
+export function SiteHeader({ sub, session }: { sub?: ReactNode; session?: boolean }) {
   return <header className="sticky top-0 z-30 border-b border-field-line bg-warm-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm print:static">
     <div className="flex min-h-14 items-center gap-3 px-4 sm:min-h-16 sm:gap-6 sm:px-8">
       <a href="/" className="inline-flex shrink-0 items-center gap-2 text-[15px] font-bold text-warm-gray-900">
@@ -28,7 +30,7 @@ export function SiteHeader({ sub }: { sub?: ReactNode }) {
         <a href="/jobs" aria-label="Search jobs" className="grid size-11 place-items-center rounded-[8px] hover:text-warm-gray-900 md:hidden"><Search size={18} aria-hidden="true" /></a>
         <a href="/ugc-creators" className="hidden min-h-11 items-center hover:text-warm-gray-900 lg:inline-flex">Creators</a>
         <a href="/tutorials" className="hidden min-h-11 items-center hover:text-warm-gray-900 lg:inline-flex">Tutorials</a>
-        <a id="public-account" href="/sign-in" className="hidden min-h-11 items-center hover:text-warm-gray-900 sm:inline-flex">Log in</a>
+        <a id="public-account" href="/sign-in" data-session={session === undefined ? undefined : session ? "1" : "0"} className="hidden min-h-11 max-w-[180px] items-center hover:text-warm-gray-900 sm:inline-flex"><span className="truncate">Log in</span></a>
         <a href="/post-job" className="primary-action inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-bold sm:h-10 sm:px-4"><Plus size={15} aria-hidden="true" className="max-sm:hidden" />Post a job</a>
       </nav>
     </div>
@@ -37,9 +39,9 @@ export function SiteHeader({ sub }: { sub?: ReactNode }) {
 }
 
 /** The whole page: the header, then `children`. `sub` goes to the header (see SiteHeader). */
-export function Shell({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+export function Shell({ children, sub, session }: { children: ReactNode; sub?: ReactNode; session?: boolean }) {
   return <div className="mono-shell min-h-screen bg-warm-white text-warm-gray-900">
-    <SiteHeader sub={sub} />
+    <SiteHeader sub={sub} session={session} />
     <main>{children}</main>
   </div>;
 }

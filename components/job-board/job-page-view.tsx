@@ -45,7 +45,7 @@ export function SignedOutApply({ job }: { job: PublicJob }) {
 
 export interface JobPageData { job: PublicJob; saved: boolean; stats: JobStats | null; more: ShowcaseJob[]; applyPanel: ReactNode }
 
-export function JobPageView({ job, saved, stats, more, applyPanel, now }: JobPageData & { now: string }) {
+export function JobPageView({ job, saved, stats, more, applyPanel, now, session }: JobPageData & { now: string; session?: boolean }) {
   const countries = applicantCountries(job.applicant_countries);
   const structured = jobPostingData(job);
   const applicationUrl = applyLink(job.application_url, job.id) ? goPath(job.id) : null;
@@ -79,7 +79,7 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now }: JobPag
     ["Reviewed", reviewed || "—"],
     ["How to apply", job.email_apply_enabled ? "Quick apply by email" : applicationUrl ? "On the brand’s site" : "See the brief"],
   ];
-  return <Shell>
+  return <Shell session={session}>
   <div className="mx-auto max-w-5xl px-4 py-6 @container md:py-8">
     {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />}
     {/* The hiring banner (TrustMRR's "This startup is for sale" strip). */}
