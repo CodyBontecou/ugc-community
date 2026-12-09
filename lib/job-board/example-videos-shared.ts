@@ -1,9 +1,9 @@
-import { z } from "zod";
 import { VIDEO_PLATFORMS, parseVideoUrl, type VideoPlatform } from "./space-video";
 
 /**
  * Example videos on a job listing: links to videos the brand likes or wants creators to match. Client-safe: the
- * /post-job form checks links with the same rules the server uses. Server side: example-videos.ts.
+ * /post-job form checks links with the same rules the server uses. Server side: example-videos.ts. No zod here (the
+ * public Worker renders job pages with it): the form schema is in example-videos-schema.ts.
  */
 
 export const EXAMPLE_VIDEO_LIMITS = { max: 3, maxNote: 200 } as const;
@@ -26,17 +26,6 @@ export function exampleVideoProblem(raw: string) {
     : "Use a TikTok, Instagram, YouTube or Vimeo video link";
 }
 
-/** What the form sends: up to 3 links, each with an optional note. Links are stored in their canonical form, once each. */
-export const exampleVideosSchema = z.array(z.object({
-  url: z.string().trim().min(1).max(2000).transform((value, ctx) => {
-    const link = parseVideoUrl(value);
-    if (!link) { ctx.addIssue({ code: "custom", message: exampleVideoProblem(value) }); return z.NEVER; }
-    return link.url;
-  }),
-  note: z.string().trim().max(EXAMPLE_VIDEO_LIMITS.maxNote, `Keep each note under ${EXAMPLE_VIDEO_LIMITS.maxNote} characters`).default(""),
-})).max(EXAMPLE_VIDEO_LIMITS.max, `Add up to ${EXAMPLE_VIDEO_LIMITS.max} example videos`).default([])
-  .transform(videos => videos.filter((video, index) => videos.findIndex(other => other.url === video.url) === index));
-export type ExampleVideoInput = z.infer<typeof exampleVideosSchema>[number];
 
 /** The stored column, read defensively: anything malformed is left out. */
 export function parseExampleVideos(json: string | null | undefined): ExampleVideo[] {

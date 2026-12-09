@@ -1,4 +1,4 @@
-import { applicantCountries } from "@/lib/job-board/model";
+import { applicantCountries } from "@/lib/job-board/countries";
 import type { PublicJob } from "@/lib/job-board/job-page";
 import { companyLogoPath } from "@/lib/job-board/company-logo-path";
 
