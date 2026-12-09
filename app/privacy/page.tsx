@@ -41,7 +41,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Job listings">
-            <P>Posting a job requires an account. We store the listing terms you submit, your contact email, the account that submitted it, and our review notes and decisions. Your contact email is used to administer the submission and is not shown in the public listing. We use the account link to enforce daily submission limits.</P>
+            <P>Posting a job requires an account. We store the listing terms you submit, your contact email, the account that submitted it, and our review notes and decisions. While you fill in the job form, we also save what you have typed to your account as a draft, so it opens on any device; posting the listing deletes the draft&apos;s contents, and a draft nobody edits for 30 days is deleted too. If you leave a draft for a day without posting it, we send you one reminder email with a link back to it and a one-click link that turns these reminders off. We don&apos;t send it to an address that has unsubscribed from our email. Your contact email is used to administer the submission and is not shown in the public listing. We use the account link to enforce daily submission limits.</P>
             <P>Featured listings are paid through Stripe&apos;s checkout page. Stripe receives your email address and your payment details; we never see your card number. We keep the payment reference, amount, featured period and any refund.</P>
             <P>Legal basis (EU and UK): providing the service; for payment records, our legal obligation to keep accounting records.</P>
           </Section>
