@@ -27,7 +27,9 @@ export function ExperimentReportView({ report }: { report: ExperimentReport }) {
         <div><dt className="inline text-warm-gray-500">Status </dt><dd className="inline font-medium">{report.status}</dd></div>
         <div><dt className="inline text-warm-gray-500">Since </dt><dd className="inline font-medium">{started}</dd></div>
         <div><dt className="inline text-warm-gray-500">Decide on </dt><dd className="inline font-medium">{planned}</dd></div>
+        <div><dt className="inline text-warm-gray-500">Rule says </dt><dd className="inline font-medium">{report.recommendation.action}</dd></div>
       </dl>
+      <p className="mt-2 text-sm text-warm-gray-600">{report.recommendation.reason} isobot acts on this rule (docs/experiments.md).</p>
       <p className="mt-3 text-sm text-warm-gray-600">Preview either arm without being counted: <a className="underline underline-offset-4" href="/?exp=variant">{report.labels.variant}</a> · <a className="underline underline-offset-4" href="/?exp=control">{report.labels.control}</a> · <a className="underline underline-offset-4" href="/?exp=off">end preview</a></p>
     </header>
 
