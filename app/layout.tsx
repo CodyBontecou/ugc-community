@@ -7,7 +7,7 @@ import { EmailSignupScript } from "@/components/email/email-signup-script";
 import { CLOUDFLARE_BEACON_CONFIG, CLOUDFLARE_BEACON_SRC } from "@/lib/analytics/cloudflare";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { HOME_VIEW_SCRIPT } from "@/lib/home-view";
-import { EXPERIMENT_SCRIPT } from "@/lib/experiments/design";
+import { EXPERIMENT_SCRIPT } from "@/lib/experiments/experiment";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { InlineScript } from "@/components/inline-script";
 import "./globals.css";
@@ -30,8 +30,8 @@ const geistMono = localFont({
   preload: false,
 });
 
-// Glaze design experiment fonts (lib/experiments/design.ts). Not preloaded:
-// browsers fetch them only when the glaze skin uses them.
+// Fonts of the ended glaze design experiment (docs/experiments.md). Nothing sets data-design="glaze" any more, so
+// browsers never fetch them; they go when the glaze skin is removed from app/globals.css.
 const glazeDisplay = localFont({
   src: "./fonts/inter-tight-latin.woff2",
   weight: "100 900",

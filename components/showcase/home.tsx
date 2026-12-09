@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { BadgeCheck, ChevronRight } from "lucide-react";
 import type { ShowcaseJob, homeShowcase } from "@/lib/job-board/showcase";
-import { brandSwatch, oneLiner, payFigure, totalLabel, videosLabel } from "@/lib/job-board/showcase-display";
+import { brandSwatch, heroStats, oneLiner, payFigure, totalLabel, videosLabel } from "@/lib/job-board/showcase-display";
 import { isFeatured } from "@/lib/job-board/featured-terms";
 import { isNew } from "@/lib/job-board/freshness";
 import { NICHES, PLATFORM_TAGS, TAG_INFO, tagPath } from "@/lib/job-board/tags";
@@ -218,6 +218,19 @@ function ViewToggle({ jobs, creators }: { jobs?: number; creators?: number }) {
   </div>;
 }
 
+/** The open board in a line under the headline, live from D1; stats too small to help are left out (showcase-display.ts). */
+function HeroStats({ stats }: { stats?: Showcase["stats"] }) {
+  const line = heroStats(stats);
+  if (!line.length) return null;
+  // Phones wrap the line, so the dots go below sm: a dot at the end of a wrapped line reads as a stray mark.
+  return <p data-exp-show="variant" className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 font-mono text-[13px] text-warm-gray-600 sm:gap-x-3.5">
+    {line.map((stat, i) => <span key={stat.after || stat.before} className="contents">
+      {i > 0 && <span aria-hidden="true" className="max-sm:hidden">·</span>}
+      <span>{stat.before && `${stat.before} `}<strong className="font-bold text-warm-gray-900 tabular-nums">{stat.value}</strong>{stat.after && ` ${stat.after}`}</span>
+    </span>)}
+  </p>;
+}
+
 export function HomeShowcase({ data, creators = null }: { data: Showcase | null; creators?: Creators | null }) {
   const now = new Date().toISOString();
   return <div id="jobs" className="mx-auto max-w-5xl px-4 py-8 md:py-12">
@@ -227,7 +240,9 @@ export function HomeShowcase({ data, creators = null }: { data: Showcase | null;
         <img src="/brand/icon.svg" alt="" width={22} height={22} />ugc.community
       </a>
       <h1 className="max-w-[900px] text-[clamp(2rem,4.4vw,2.75rem)] font-bold leading-[1.08] tracking-[-0.03em]">The database of paid UGC jobs</h1>
-      <p className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">Brands post paid video work for creators: pay per video, how many videos and the deadline, reviewed before it’s listed.</p>
+      {/* A/B test hero-stats-2026-12 (lib/experiments/experiment.ts): both arms are in the HTML, CSS shows one. */}
+      <p data-exp-show="control" className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">Brands post paid video work for creators: pay per video, how many videos and the deadline, reviewed before it’s listed.</p>
+      <HeroStats stats={data?.stats} />
       <div className="mt-8 flex w-full justify-center"><SearchBar big /></div>
       <p className="mt-4 flex flex-wrap justify-center gap-x-3 text-[13px] text-warm-gray-600">
         {/* One Browse link: it opens the filterable list for whichever view (jobs or creators) the table below shows. */}

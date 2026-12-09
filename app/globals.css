@@ -480,8 +480,18 @@ html[data-analytics-preference="set"] .analytics-consent-prompt:not([data-editin
 }
 
 /* =====================================================
-   Glaze design (experiment, lib/experiments/design.ts and docs/experiments.md).
-   EXPERIMENT_SCRIPT sets data-design="glaze" on <html> for the glaze arm. Like
+   Experiment (lib/experiments/experiment.ts, docs/experiments.md). Pages carry
+   both arms; EXPERIMENT_SCRIPT sets data-exp-view on <html> before first paint.
+   Without it (not assigned, not measured, or no experiment) control shows.
+   ===================================================== */
+:root[data-exp-view="variant"] [data-exp-show="control"],
+:root:not([data-exp-view="variant"]) [data-exp-show="variant"] {
+  display: none !important;
+}
+
+/* =====================================================
+   Glaze design (ended experiment, docs/experiments.md). Dormant: nothing sets
+   data-design="glaze" any more. It used to set it on <html> for the glaze arm. Like
    dark mode, the skin overrides tokens, so every page follows. Espresso and
    milk neutrals, a dusty pink accent, lowercase Inter Tight headings, tighter
    radii and a pale glaze gradient on primary actions. Control is untouched.
