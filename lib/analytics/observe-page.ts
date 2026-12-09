@@ -1,7 +1,6 @@
 import { analyticsPath, creatorProfilePage, type EventProperties } from "./browser";
 import { observeListingImpressions, rowPlacement } from "./impressions";
 import { track, flush } from "./client";
-import { observeRailImpressions, railLink, type RailSighting } from "./rail-impressions";
 function formType(path: string, form: HTMLFormElement): EventProperties["form"] {
   if (form.getAttribute("role") === "search") return "search";
   if (form.hasAttribute("data-email-signup")) return "email";
@@ -33,8 +32,6 @@ export function observePage(pathname: string, query: string) {
     const stopImpressions = ["/", "/jobs"].includes(pathname)
       ? observeListingImpressions((jobId, placement) => track("job_impression", { jobId, ...placement }, pathname))
       : () => {};
-    const railProps = ({ rail, jobId }: RailSighting) => jobId ? { rail, featured: true, jobId } : { rail, featured: false };
-    const stopRails = observeRailImpressions(sighting => track("rail_impression", railProps(sighting), pathname));
     let activeSeconds = 0;
     const depths = new Set<number>();
     const started = new WeakSet<HTMLFormElement>();
@@ -48,9 +45,6 @@ export function observePage(pathname: string, query: string) {
         return;
       }
       if (target instanceof HTMLAnchorElement) {
-        // Rail cards and strip chips: a paid listing's card or "+ Advertise". Counted as a rail click, not a feed open.
-        const rail = railLink(target, location.origin);
-        if (rail) { track("rail_click", railProps(rail)); void flush(true); return; }
         const url = new URL(target.href, location.origin);
         const row = target.closest("[data-analytics-job-id]");
         const jobId = row?.getAttribute("data-analytics-job-id")
@@ -159,7 +153,6 @@ export function observePage(pathname: string, query: string) {
       clearInterval(timer); clearInterval(sender);
       observer.disconnect();
       stopImpressions();
-      stopRails();
       document.removeEventListener("invalid", invalid, true);
       document.removeEventListener("toggle", disclosure, true);
       document.removeEventListener("click", clicked, true);

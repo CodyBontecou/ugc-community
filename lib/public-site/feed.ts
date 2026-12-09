@@ -3,8 +3,7 @@ import { boardFilterSnapshot, facetCounts, listBoardJobs, type JobFilters } from
 import { PAY_TYPES } from "@/lib/job-board/display";
 import { isTag } from "@/lib/job-board/tags";
 import { payRange, sortValue } from "@/lib/job-board/pay";
-import { homeShowcase, railSource, type TopOptions } from "@/lib/job-board/showcase";
-import { railPool } from "@/components/showcase/rail";
+import { homeShowcase, featuredWindow, type TopOptions } from "@/lib/job-board/showcase";
 import { homeCreators } from "./creators";
 /** Feed filters from a query string. A tag page passes its own tag, which a ?tag= parameter can't override. */
 export function feedFilters(params: Record<string, string | string[] | undefined>, fixedTag?: string): JobFilters {
@@ -26,14 +25,15 @@ export async function publicFeed(db: D1Database, filters: JobFilters) {
 export { hasSessionCookie } from "./request";
 
 /**
- * The rail (every v3 page) and, on the homepage, the card rows and ranked table plus the Creators view's cards. The
- * creators are extras: if they can't load, the jobs still show and the Creators view says so.
+ * The homepage feed (Featured pinned, then newest) and its Creators view. The creators are extras: if they can't load,
+ * the jobs still show and the Creators view says so. `validUntil` is when the next feature ends, which unpins it, so
+ * the edge page cache never serves a pin past its end.
  */
 export async function showcaseData(db: D1Database, home: boolean, top: TopOptions = {}) {
   const now = new Date().toISOString();
-  const [rail, showcase, creators] = await Promise.all([railSource(db, now), home ? homeShowcase(db, now, top) : null,
+  const [window, showcase, creators] = await Promise.all([featuredWindow(db, now), home ? homeShowcase(db, now, top) : null,
     home ? homeCreators(db).catch(error => { console.error("Homepage creators unavailable", error); return null; }) : null]);
-  return { pool: railPool(rail.featured, rail.held), home: showcase, creators, validUntil: rail.validUntil };
+  return { home: showcase, creators, validUntil: window.validUntil };
 }
 
 /** No search, filter, sort or page: the homepage shows the v3 showcase. Tracking parameters (utm_*, fbclid) don't count. */

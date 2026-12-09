@@ -15,11 +15,11 @@ export type AlertSearch = { q: string; pay: string; tag: string; minPay: number 
  * `instance` keeps field ids unique when one page renders the same source twice (the job page shows the card under
  * the mobile Apply button and in the desktop sidebar). `copy` replaces the variant's title and body.
  */
-export function EmailSignup({ source, list = "jobs", variant = "band", id, alert, instance, copy: override }: { source: EmailSource; list?: EmailList; variant?: "band" | "card" | "guide"; id?: string; alert?: AlertSearch; instance?: string; copy?: { title: string; body: string } }) {
+export function EmailSignup({ source, list = "jobs", variant = "band", id, alert, instance, copy: override }: { source: EmailSource; list?: EmailList; variant?: "band" | "strip" | "card" | "guide"; id?: string; alert?: AlertSearch; instance?: string; copy?: { title: string; body: string } }) {
   const field = `email-${source}${instance ? `-${instance}` : ""}`;
   const copy = alert
     ? { eyebrow: "FOR THIS SEARCH", title: "Get new jobs like these by email.", body: `${alert.label}. Daily or weekly, and only when something new matches.` }
-    : variant === "band"
+    : variant === "band" || variant === "strip"
     ? { eyebrow: "EVERY MONDAY", title: "New UGC jobs in your inbox.", body: "One email with the week’s reviewed briefs: pay, deliverables and closing date up front. If nothing new was posted, we don’t send it." }
     : variant === "guide"
       ? { eyebrow: "PUT THIS GUIDE TO WORK", title: "Get paid UGC jobs every Monday", body: "Every brief is reviewed, with pay, deliverables and usage rights stated." }
@@ -62,7 +62,8 @@ export function EmailSignup({ source, list = "jobs", variant = "band", id, alert
     </span>
   </div>;
 
-  if (variant === "band") return <section id={id} aria-labelledby={heading} className="relative mt-6 flex scroll-mt-20 flex-wrap items-center gap-x-12 gap-y-6 overflow-hidden rounded-[12px] border border-field-line bg-surface px-5 py-6 sm:px-8 sm:py-7">
+  // "strip": the band without its card, for a full-width row of the homepage feed (components/showcase/home.tsx).
+  if (variant === "band" || variant === "strip") return <section id={id} aria-labelledby={heading} className={variant === "strip" ? "relative flex scroll-mt-20 flex-wrap items-center gap-x-12 gap-y-5 px-4 py-7 sm:px-8" : "relative mt-6 flex scroll-mt-20 flex-wrap items-center gap-x-12 gap-y-6 overflow-hidden rounded-[12px] border border-field-line bg-surface px-5 py-6 sm:px-8 sm:py-7"}>
     <div className="min-w-0 flex-[1_1_360px]">
       <p className="mb-2.5 font-mono text-xs text-[#7A3412] dark:text-warm-gray-600">{copy.eyebrow}</p>
       <h2 id={heading} className="mb-2 text-2xl tracking-[-0.03em]">{copy.title}</h2>

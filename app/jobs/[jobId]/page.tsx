@@ -2,7 +2,6 @@ import { cache, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { jobStats, moreJobs } from "@/lib/job-board/showcase";
-import { showcaseData } from "@/lib/public-site/feed";
 import { DialogScript } from "@/components/showcase/dialog-script";
 import { ShowcaseScript } from "@/components/showcase/rail-script";
 import { ApplyPanel } from "@/components/job-board/apply-panel";
@@ -37,10 +36,9 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   if (!job) notFound();
   const db = (await boardBindings()).JOB_BOARD, now = new Date().toISOString();
   const session = await getServerSession().catch(() => null);
-  const [saved, stats, shown, more] = await Promise.all([
+  const [saved, stats, more] = await Promise.all([
     session ? isSaved(db, session.user.id, job.id).catch(() => false) : false,
     jobStats(db, job).catch(() => null),
-    showcaseData(db, false).catch(() => null),
     moreJobs(db, job.id, 3, now).catch(() => []),
   ]);
   // Quick apply opens in a pop-up (v3 "Job", after TrustMRR's Contact seller). Link jobs go straight to the brand.
@@ -51,7 +49,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       : <SignedOutApply job={job} />;
   }
   return <>
-    <JobPageView job={job} saved={saved} stats={stats} pool={shown?.pool || null} more={more} applyPanel={applyPanel} now={now} />
+    <JobPageView job={job} saved={saved} stats={stats} more={more} applyPanel={applyPanel} now={now} />
     <DialogScript /><ShowcaseScript />
   </>;
 }

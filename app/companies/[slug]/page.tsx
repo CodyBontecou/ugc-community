@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
-import { RailPage } from "@/components/showcase/page-shell";
+import { SitePage } from "@/components/showcase/page-shell";
 import { JobTable } from "@/components/job-board/job-table";
 import { CompanyLogo } from "@/components/job-board/company-logo";
 import { boardBindings } from "@/lib/job-board/bindings";
@@ -26,7 +26,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
   const company = await load((await params).slug);
   if (!company) notFound();
   const website = company.website ? safeLink(company.website) : null;
-  return <RailPage>
+  return <SitePage>
     <main className="pt-2">
       <a href="/jobs" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 underline-offset-4 hover:underline">All UGC jobs</a>
       <div className="mb-2 mt-2 flex min-w-0 items-center gap-4">
@@ -46,5 +46,5 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
         <ul className="divide-y divide-field-line rounded-[12px] border border-field-line bg-surface">{company.past.map((job, index) => <li key={`${job.title}-${index}`} className="flex flex-wrap justify-between gap-2 px-5 py-3 text-sm"><span className="break-words text-warm-gray-800">{job.title}</span><span className="font-mono text-xs text-warm-gray-600">{month(job.published_at)}</span></li>)}</ul>
       </section>}
       <p className="mt-8 text-xs text-warm-gray-600">Listings are reviewed before publication. The employer is not independently verified.</p>
-    </main></RailPage>;
+    </main></SitePage>;
 }

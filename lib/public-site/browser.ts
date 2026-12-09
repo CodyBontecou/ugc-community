@@ -29,20 +29,14 @@ function start() {
   if (document.querySelector("#jobs")) void import("./feed-enhance").then(({ installFeedFiltering }) => installFeedFiltering(() => void update()));
   // Select menus in a form[data-autosubmit] (the homepage table) apply as soon as they change.
   document.addEventListener("change", event => { const form = event.target instanceof HTMLSelectElement ? event.target.closest<HTMLFormElement>("form[data-autosubmit]") : null; if (form) form.requestSubmit(); });
-  // The v3 rail flips its featured cards; the email box opens once the visitor scrolls into the job list.
-  if (document.querySelector("[data-rail]")) void import("./rail").then(({ installRails }) => installRails());
+  // The email box opens once the visitor scrolls into the job list.
   if (document.querySelector("dialog[data-email-modal]")) void import("./email-modal").then(({ installEmailModal }) => installEmailModal());
   // Job pages: the Apply dialog, Share, and the "Report this listing" form.
   if (document.querySelector("[data-open-dialog], [data-share]")) void import("./dialogs").then(({ installDialogs }) => installDialogs());
   if (document.querySelector("[data-report-job]")) void import("../job-board/report-job-enhance").then(({ installReportJob }) => installReportJob());
   // The Monday jobs sign-up posts as a plain form until this loads, then stays on the page.
   if (document.querySelector("form[data-email-signup]")) void import("../email-list/enhance").then(({ installEmailSignups }) => installEmailSignups());
-  if (document.cookie.split(";").some(c => /^(?:__Secure-)?better-auth\.session_token=/.test(c.trim()))) {
-    void fetch("/api/auth/get-session", { credentials: "same-origin", cache: "no-store" }).then(r => r.ok ? r.json() : null).then(session => {
-      const link = document.querySelector<HTMLAnchorElement>("#public-account");
-      if (link && session?.user) { link.href = "/dashboard"; link.textContent = "Dashboard"; link.setAttribute("aria-label", "Open your dashboard"); }
-    }).catch(() => {});
-  }
+  void import("./account-link").then(({ showAccountLink }) => showAccountLink());
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
 else start();

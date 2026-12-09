@@ -1,4 +1,4 @@
-// Browser-safe labels and colors for the v3 cards, rails and ranked rows (lib/job-board/showcase.ts).
+// Browser-safe labels and colors for the feed rows and job cards (lib/job-board/showcase.ts).
 
 /** Brand tiles until listings carry logos: a solid color for the initial, plus light and dark card tints. */
 const SWATCHES = [
@@ -57,21 +57,4 @@ export function totalLabel(job: Counted) {
 export function oneLiner(job: { deliverables: string | null; description: string }) {
   const text = (job.deliverables || job.description || "").replace(/\s+/g, " ").trim();
   return text.length > 120 ? `${text.slice(0, 119).replace(/\s+\S*$/, "")}…` : text;
-}
-
-/** Below these the hero leaves a stat out rather than show a small number (owner decision 2026-12-09). */
-export const HERO_MIN = { jobs: 10, cash: 3, monthly: 500 };
-type HeroStatsInput = { total: number; cash: number; minPay: number | null; maxPay: number | null; maxMonthly: number | null };
-export type HeroStat = { before?: string; value: string; after?: string };
-/** The hero's stat line: "14 open jobs · 9 pay cash · $5–$100 per video · up to $1,500/mo". Empty on a thin board. */
-export function heroStats(stats: HeroStatsInput | null | undefined): HeroStat[] {
-  if (!stats || stats.total < HERO_MIN.jobs) return [];
-  const line: HeroStat[] = [{ value: String(stats.total), after: "open jobs" }];
-  if (stats.cash >= HERO_MIN.cash) line.push({ value: String(stats.cash), after: "pay cash" });
-  if (stats.minPay && stats.maxPay) {
-    const lo = usdShort(Math.round(stats.minPay)), hi = usdShort(Math.round(stats.maxPay));
-    line.push({ value: lo === hi ? hi : `${lo}–${hi}`, after: "per video" });
-  }
-  if (stats.maxMonthly && stats.maxMonthly >= HERO_MIN.monthly) line.push({ before: "up to", value: `$${Math.round(stats.maxMonthly).toLocaleString("en-US")}/mo` });
-  return line;
 }

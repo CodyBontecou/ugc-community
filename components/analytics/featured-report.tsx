@@ -56,8 +56,8 @@ function Placement({ report }: { report: FeaturedReport }) {
 function Rails({ report }: { report: FeaturedReport }) {
   const label = { side: "Side rails", strip: "Phone strips" } as const;
   return <section className={`${card} overflow-x-auto px-[22px] py-5`}>
-    <h2 className="mb-0.5 text-[17px]">Rail cards</h2>
-    <p className="mb-4 text-xs text-warm-gray-600">Each card counts once per page view, after a full second at least half on screen in a focused tab. Side rails show from 1024px wide; narrower screens get the scrolling strips.</p>
+    <h2 className="mb-0.5 text-[17px]">Rail cards (retired)</h2>
+    <p className="mb-4 text-xs text-warm-gray-600">The rails were removed on 2026-12-09 (feed-first homepage); this is their history. Each card counted once per page view, after a full second at least half on screen in a focused tab. Side rails show from 1024px wide; narrower screens get the scrolling strips.</p>
     {report.rail.length ? <table className="w-full min-w-[480px] text-sm">
       <thead className="text-left text-xs text-warm-gray-600"><tr><th className="py-2 font-normal">Card</th><th className="py-2 font-normal">Where</th><th className="py-2 text-right font-normal">Impressions</th><th className="py-2 text-right font-normal">Sessions</th><th className="py-2 text-right font-normal">Clicks</th></tr></thead>
       <tbody className="font-mono">

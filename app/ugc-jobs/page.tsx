@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { RailPage } from "@/components/showcase/page-shell";
+import { SitePage } from "@/components/showcase/page-shell";
 import { boardBindings } from "@/lib/job-board/bindings";
 import { boardFilterCounts } from "@/lib/job-board/search";
 import { NICHES, PLATFORM_TAGS, REACH_TAGS, TAG_INFO, tagPath, type Tag } from "@/lib/job-board/tags";
@@ -22,12 +22,12 @@ export default async function TagIndexPage() {
         <span className="shrink-0 font-mono text-xs tabular-nums text-warm-gray-600">{counts[tag] || 0} open</span>
       </a></li>)}</ul>
   </section>;
-  return <RailPage>
+  return <SitePage>
     <main className="pt-6">
       <h1 className="mb-2 text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">Browse UGC jobs</h1>
       <p className="mb-10 max-w-2xl text-[15px] leading-[1.6] text-warm-gray-600">Find briefs for the platform you create on and the niche you know. Every listing is reviewed and shows the pay up front.</p>
       {group("By platform", PLATFORM_TAGS)}{group("By niche", NICHES)}{group("Where you live", REACH_TAGS)}
       <a href="/jobs" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-900 underline-offset-4 hover:underline">All UGC jobs <span aria-hidden="true">→</span></a>
     </main>
-  </RailPage>;
+  </SitePage>;
 }

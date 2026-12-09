@@ -25,7 +25,8 @@ export const EXPERIMENT = {
   arms: ["control", "variant"] as const,
   labels: { control: "Subhead (current)", variant: "Stat line" },
   // "running" assigns and tags; "paused" or "ended" shows control to everyone and stops tagging. Change it and deploy.
-  status: "running" as "running" | "paused" | "ended",
+  // Ended 2026-12-09 (owner decision): the feed-first homepage removed the hero this test compared.
+  status: "ended" as "running" | "paused" | "ended",
   startedAt: "2026-12-09T00:00:00Z",
   // A two-week check for a large loss or gain (owner decision 2026-12-09): ~43 homepage sessions a day can't resolve
   // a small difference. No clear difference by then ships the variant.

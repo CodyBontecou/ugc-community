@@ -3,26 +3,12 @@
 The site runs one experiment at a time: control against a variant, measured
 with the first-party analytics in `docs/analytics.md`.
 
-## Running: `hero-stats-2026-12`
+## Running: none
 
-**Homepage hero: subhead or live stat line.** Control keeps the subhead
-("Brands post paid video work for creators…"). The variant replaces it with a
-stat line read from D1 on every render: open jobs, jobs that pay cash, the
-per-video pay range and the best monthly pay ("14 open jobs · 9 pay cash ·
-$5–$100 per video · up to $1,500/mo"). Stats too small to help are left out
-(`heroStats` in `lib/job-board/showcase-display.ts`).
-
-- **Started** 2026-12-09, **decide on** 2026-12-24.
-- **Decides:** "Opened a job" (a homepage session that went on to view a job
-  page, expand a brief or click apply). Baseline before the test: 24% of
-  homepage sessions (36 of 151, 2026-12-06 to 12-09, bot burst removed).
-- **What it can show:** about 43 homepage sessions a day gives roughly 300 per
-  arm in two weeks. That resolves only a large change (24% to about 36%, or a
-  similar drop). Telling 24% from 30% would take about 40 days. The owner chose
-  a two-week harm check on 2026-12-09.
-- **Decision rule:** "Control likely better" on Opened a job: end it and keep
-  the subhead. Anything else ("Variant likely better", "No clear difference" or
-  "Not enough data yet"): ship the stat line.
+`hero-stats-2026-12` ended on 2026-12-09 (status `ended` in
+`lib/experiments/experiment.ts`): the owner replaced the homepage hero it
+tested with the feed-first homepage, so there was nothing left to compare. Its
+past entry is below. The next experiment reuses the same machinery.
 
 ## Who is in it
 
@@ -137,8 +123,10 @@ posted to the staff channel.
 
 ## Past experiments
 
-- `hero-stats-2026-12` (from 2026-12-09, running): the hero subhead against a
-  live stat line. Primary: Opened a job (baseline 24%).
+- `hero-stats-2026-12` (2026-12-09, ended the same day): the hero subhead
+  against a live stat line of open jobs and pay. Primary: Opened a job
+  (baseline 24%). Ended by the owner, undecided, when the feed-first homepage
+  (no hero, RemoteOK-style feed with Featured pinned on top) replaced the hero.
 
 - `design-glaze-2026-12` (2026-12-05 to 12-07): the sunset design against
   **glaze**, a rhode-inspired skin. Ended by the owner to ship the v3 redesign.

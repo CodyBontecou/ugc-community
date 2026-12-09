@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { RailPage } from "@/components/showcase/page-shell";
+import { SitePage } from "@/components/showcase/page-shell";
 import { CreatorProfilePage } from "@/components/job-board/creator-profile-page";
 import { firstName } from "@/components/job-board/creator-display";
 import { boardBindings } from "@/lib/job-board/access";
@@ -45,7 +45,7 @@ export default async function CreatorPage({ params }: { params: Promise<{ slug: 
   // A signed-in brand with a live listing can invite this creator (unless they turned invites off).
   const session = await getServerSession().catch(() => null);
   const listings = session && await creatorTakesInvites(db, creator.userId) ? await invitableListings(db, session.user.id, creator.userId) : [];
-  return <RailPage><main className="pt-2">
+  return <SitePage><main className="pt-2">
     <OwnProfileMarker creatorUserId={creator.userId} viewerId={session?.user.id ?? null} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(creatorProfileData(creator.profile, creator.slug, creator.updatedAt)) }} />
     <a href="/ugc-creators" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-warm-gray-700 hover:text-warm-gray-900"><ArrowLeft size={16} aria-hidden="true" />All UGC creators</a>
@@ -56,5 +56,5 @@ export default async function CreatorPage({ params }: { params: Promise<{ slug: 
       </>}
       <a href={`/ugc-creators/${creator.slug}/kit`} className="inline-flex h-11 items-center justify-center rounded-[8px] border border-field-line bg-surface px-[18px] text-[15px] font-semibold text-warm-gray-900 hover:bg-peach-100">Media kit</a>
     </>} />
-  </main></RailPage>;
+  </main></SitePage>;
 }

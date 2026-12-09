@@ -700,11 +700,8 @@ button.avail-day { cursor: pointer; transition: transform .12s; }
 .pay-range-input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-ink, #1A1614); outline-offset: 2px; }
 .pay-range-input:focus-visible::-moz-range-thumb { outline: 2px solid var(--color-ink, #1A1614); outline-offset: 2px; }
 
-/* v3 rotating rail (components/showcase/rail.tsx): the narrow-screen logo strips scroll as a loop of two copies. */
-@keyframes rail-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@keyframes rail-marquee-reverse { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 
-/* TrustMRR's shell (components/showcase/rail.tsx Shell). The mono face and neutral palette are site-wide now; this keeps the tighter tracking. */
+/* The site shell (components/showcase/shell.tsx). The mono face and neutral palette are site-wide now; this keeps the tighter tracking. */
 .mono-shell {
   --font-display: var(--font-mono);
   --font-body: var(--font-mono);

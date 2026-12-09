@@ -7,7 +7,6 @@ import type { boardFilterCounts, listBoardJobs, JobFilters } from "@/lib/job-boa
 import { PAY_LABELS, PAY_TYPES } from "@/lib/job-board/display";
 import { JobTable } from "./job-table";
 import { JobGrid } from "@/components/showcase/job-grid";
-import { SearchBar } from "@/components/showcase/shell-footer";
 import { EmailSignup } from "@/components/email/email-signup";
 import { describeAlert } from "@/lib/job-board/alert-terms";
 import { PAY_RANGE_SCRIPT } from "@/lib/job-board/pay-range-script";
@@ -66,16 +65,21 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
     const side = "flex min-h-9 items-center justify-between gap-2 rounded-[6px] px-2.5 text-[13px]";
     const sideOn = "bg-peach-100 font-bold text-warm-gray-900", sideOff = "text-warm-gray-700 hover:bg-peach-100 hover:text-warm-gray-900";
     const label = "mb-2 block text-[13px] font-bold text-warm-gray-900";
-    return <section id="jobs" aria-label="Browse UGC jobs" className="mx-auto max-w-5xl scroll-mt-4 px-4 py-8 @container md:py-12">
-      <header className="mb-10 flex flex-col items-center text-center">
-        <a href="/" className="mb-6 inline-flex items-center gap-2 text-[20px] font-bold text-warm-gray-600">
-          {/* eslint-disable-next-line @next/next/no-img-element -- Static public asset; the Worker HTML has no image optimizer. */}
-          <img src="/brand/icon.svg" alt="" width={22} height={22} />ugc.community
-        </a>
+    // The site header (components/showcase/shell.tsx) carries the logo, search and Post a job; this heading stays short
+    // so the jobs start high on the page. Below @3xl the filter column (which has its own search) is a dropdown row, so
+    // a search box sits above it.
+    return <section id="jobs" aria-label="Browse UGC jobs" className="mx-auto max-w-5xl scroll-mt-20 px-4 py-6 @container md:py-8">
+      <header className="mb-6">
         {crumbs}
-        <h1 className="text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em]">{title}</h1>
-        <p className="mt-4 max-w-[600px] text-[15px] leading-[1.6] text-warm-gray-600">{intro}</p>
-        <div className="mt-8 flex w-full justify-center"><SearchBar big /></div>
+        <h1 className="text-[clamp(1.5rem,3.5vw,2rem)] font-bold leading-[1.12] tracking-[-0.03em]">{title}</h1>
+        <p className="mt-2 max-w-[640px] text-[14px] leading-[1.6] text-warm-gray-600">{intro}</p>
+        <form action={`${basePath}#jobs`} role="search" className="relative mt-5 @3xl:hidden">
+          <label><span className="sr-only">Search jobs</span>
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-warm-gray-500" />
+            <input type="search" name="q" defaultValue={filters.q} maxLength={100} enterKeyHint="search" autoComplete="off" placeholder={'"TikTok over $20/video"'} className="h-11 w-full rounded-[8px] border border-field-line bg-surface pl-10 pr-3 text-[15px] text-warm-gray-900 placeholder:text-warm-gray-500 hover:border-field-line-strong" />
+          </label>
+          <button type="submit" className="sr-only">Search</button>
+        </form>
       </header>
       <div className="@3xl:grid @3xl:grid-cols-[220px_minmax(0,1fr)] @3xl:gap-6">
         {/* The full filter column needs @3xl; narrower, the same filters sit in one row of dropdowns above the list. */}

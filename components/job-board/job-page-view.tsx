@@ -2,9 +2,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { Check, ExternalLink, Share2, X } from "lucide-react";
 import type { JobStats, ShowcaseJob } from "@/lib/job-board/showcase";
 import type { PublicJob } from "@/lib/job-board/job-page";
-import type { RailPool } from "@/lib/job-board/rail-plan";
 import { brandSwatch, payFigure, totalLabel, videosLabel } from "@/lib/job-board/showcase-display";
-import { Shell } from "@/components/showcase/rail";
+import { Shell } from "@/components/showcase/shell";
 import { BrandTile, JobCard } from "@/components/showcase/home";
 import { ShellFooter } from "@/components/showcase/shell-footer";
 import { JobStatsChart } from "@/components/showcase/job-stats";
@@ -44,9 +43,9 @@ export function SignedOutApply({ job }: { job: PublicJob }) {
   return <><ApplyHeading job={job} /><ApplyNotice title="Sign in to apply" actions={<a href={`/sign-in?callbackUrl=${encodeURIComponent(`/jobs/${job.id}/apply`)}`} className={primaryButton}>Sign in with email</a>}>We’ll email you a sign-in link that brings you straight to the application. Your profile and a short note go to {job.company} by email.</ApplyNotice></>;
 }
 
-export interface JobPageData { job: PublicJob; saved: boolean; stats: JobStats | null; pool: RailPool | null; more: ShowcaseJob[]; applyPanel: ReactNode }
+export interface JobPageData { job: PublicJob; saved: boolean; stats: JobStats | null; more: ShowcaseJob[]; applyPanel: ReactNode }
 
-export function JobPageView({ job, saved, stats, pool, more, applyPanel, now }: JobPageData & { now: string }) {
+export function JobPageView({ job, saved, stats, more, applyPanel, now }: JobPageData & { now: string }) {
   const countries = applicantCountries(job.applicant_countries);
   const structured = jobPostingData(job);
   const applicationUrl = applyLink(job.application_url, job.id) ? goPath(job.id) : null;
@@ -80,7 +79,7 @@ export function JobPageView({ job, saved, stats, pool, more, applyPanel, now }: 
     ["Reviewed", reviewed || "—"],
     ["How to apply", job.email_apply_enabled ? "Quick apply by email" : applicationUrl ? "On the brand’s site" : "See the brief"],
   ];
-  return <Shell pool={pool}>
+  return <Shell>
   <div className="mx-auto max-w-5xl px-4 py-6 @container md:py-8">
     {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />}
     {/* The hiring banner (TrustMRR's "This startup is for sale" strip). */}
