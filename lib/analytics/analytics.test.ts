@@ -1,7 +1,7 @@
 import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
-import { analyticsPath, batchSchema, referralSource, regionRule, reportDays, SESSION_COOKIE, type EventBatch, type EventProperties } from "./model";
+import { analyticsPath, batchSchema, referralSource, regionRule, reportDays, requestAsn, SESSION_COOKIE, type EventBatch, type EventProperties } from "./model";
 import { writeEvents, writeServerEvent, pruneEvents } from "./store";
 import { analyticsReport, reportCsv } from "./report";
 import { collectEvents } from "./ingest";
@@ -118,6 +118,20 @@ test("default-on batches are stored only outside opt-in regions", async () => {
   assert.equal((await collectEvents(request(explicit), bindings, true, "DE")).status, 204);
   assert.equal(await count(), 2, "explicit opt-in is stored everywhere");
   assert.equal(regionRule("us"), "opt-out"); assert.equal(regionRule("FR"), "opt-in"); assert.equal(regionRule(""), "opt-in");
+});
+test("collector drops events from cloud and hosting networks without reading the database", async () => {
+  const payload = batch([{ name: "page_view" }]);
+  let calls = 0;
+  const counted = async () => { calls++; return bindings(); };
+  for (const asn of [132203, 16509, 8075, 24940]) assert.equal((await collectEvents(request(payload), counted, true, "SG", asn)).status, 204);
+  assert.equal(calls, 0, "hosting networks never reach the store");
+  // Home ISPs, mobile carriers and privacy relays (Cloudflare WARP) are kept.
+  for (const asn of [7922, 21928, 13335, null]) assert.equal((await collectEvents(request(payload), counted, true, "US", asn)).status, 204);
+  assert.equal(calls, 4);
+  assert.equal(requestAsn({ asn: 132203 }), 132203);
+  assert.equal(requestAsn({ asn: "16509" }), 16509);
+  assert.equal(requestAsn({}), null);
+  assert.equal(requestAsn(undefined), null);
 });
 test("collector rate limits and fails closed without production protections", async () => {
   const payload = batch([{ name: "page_view" }]);

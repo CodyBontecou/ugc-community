@@ -64,6 +64,34 @@ export function requestCountry(headers: Headers, cf?: { country?: unknown } | nu
   const value = headers.get("cf-ipcountry") || (typeof cf?.country === "string" ? cf.country : null);
   return value || null;
 }
+/**
+ * Cloud and hosting networks: browsers here are crawlers and automation, not visitors. On 2026-12-08 a headless
+ * Chrome from Tencent Cloud Singapore (AS132203) made ~135 one-page, zero-second "visits" in 40 minutes, rotating IPs
+ * and Chrome versions, and ran our script, so the user-agent check could not catch it.
+ * Consumer VPN and privacy-relay networks (Cloudflare WARP 13335, iCloud Private Relay, M247 and the like) are left
+ * out on purpose: real people browse through them. The ASN is only compared here; it is never stored.
+ */
+export const HOSTING_ASNS: ReadonlySet<number> = new Set([
+  132203, 45090, // Tencent Cloud
+  45102, 37963, // Alibaba Cloud
+  136907, 55990, // Huawei Cloud
+  16509, 14618, // Amazon AWS
+  396982, // Google Cloud
+  8075, // Microsoft Azure
+  31898, // Oracle Cloud
+  14061, // DigitalOcean
+  16276, // OVH
+  24940, // Hetzner
+  63949, // Akamai Linode
+  20473, // Vultr
+  51167, // Contabo
+  212238, // Datacamp (crawler proxies)
+]);
+/** Cloudflare's `request.cf.asn`, as a number; null when unknown (local development). */
+export function requestAsn(cf?: { asn?: unknown } | null): number | null {
+  const asn = typeof cf?.asn === "number" ? cf.asn : Number(cf?.asn);
+  return Number.isInteger(asn) && asn > 0 ? asn : null;
+}
 export function privacySignal(headers: Headers) {
   return headers.get("dnt") === "1" || headers.get("sec-gpc") === "1";
 }
