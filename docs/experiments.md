@@ -98,7 +98,47 @@ either way.
   ignored), a new `startedAt`, labels, `exposurePath` and `primaryMetric`, and
   mark the arms in the page with `data-exp-show`.
 
+## isobot runs experiments
+
+Decided by the owner on 2026-12-09: isobot monitors, decides and starts
+experiments on its own, like its pricing train does with prices. Every step is
+posted to the staff channel.
+
+- **Results:** `GET /api/experiments/report` with
+  `Authorization: Bearer $EXPERIMENTS_REPORT_TOKEN` (a secret on the app Worker;
+  isobot holds the same value). It returns the admin page's numbers as JSON plus
+  `recommendation`. Aggregate counts only.
+- **The rule** (`decide` in `lib/experiments/report.ts`, the same for every
+  experiment): the primary metric says "Control likely better" at any time →
+  `stop-keep-control`; otherwise the planned end has passed → `ship-variant`;
+  otherwise `continue`. isobot acts on `recommendation` and doesn't judge the
+  numbers itself.
+- **Acting:** `stop-keep-control` removes the variant markup and sets `status`
+  to `"ended"`; `ship-variant` removes the control markup and the
+  `data-exp-show` attributes and sets `status` to `"ended"` (see "Pausing,
+  ending, shipping"). Either way, add the result to "Past experiments" below.
+- **Starting the next one:** once nothing is running, isobot may design and
+  start a new experiment, one at a time, by following "A new experiment" and
+  these bounds:
+  - **May change:** copy, layout, order and visibility of existing elements on
+    public pages (`/`, `/jobs`, job pages, tag pages, `/ugc-creators`,
+    `/advertise`, `/tutorials`), built from data the page already has or a
+    read-only D1 query.
+  - **Never:** prices or anything paid (Featured, Boost, checkout), the privacy
+    policy, consent and analytics behaviour, sign-in and accounts, emails,
+    posting or applying flows' fields and validation, admin pages, migrations,
+    or claims that aren't true (every number shown comes from live data).
+  - **Each experiment:** one change, a hypothesis, a primary metric from
+    `METRICS` that the change could move, `exposurePath` the page it changes,
+    and a `plannedEnd` 14 days out unless traffic says otherwise. Note the
+    baseline and the smallest effect two weeks can detect in the PR.
+  - **The same rule** decides it. Don't extend a test because the result is
+    unclear.
+
 ## Past experiments
+
+- `hero-stats-2026-12` (from 2026-12-09, running): the hero subhead against a
+  live stat line. Primary: Opened a job (baseline 24%).
 
 - `design-glaze-2026-12` (2026-12-05 to 12-07): the sunset design against
   **glaze**, a rhode-inspired skin. Ended by the owner to ship the v3 redesign.

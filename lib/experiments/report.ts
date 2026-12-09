@@ -35,7 +35,24 @@ export type ExperimentReport = {
   status: string; startedAt: string; plannedEnd: string; endsAt: string; exposurePath: string;
   arms: Record<ExperimentArm, ArmCounts>; metrics: MetricResult[];
   minimumSessions: number;
+  /** What the experiment's own rule says to do now (decide), for isobot and the admin page. */
+  recommendation: Recommendation;
 };
+
+/**
+ * The decision rule every experiment here follows (docs/experiments.md):
+ * - the primary metric says control is likely better, at any time: stop and keep control (harm);
+ * - otherwise, once plannedEnd has passed: ship the variant ("no clear difference" ships it too);
+ * - otherwise keep running. A paused or ended experiment has nothing to decide.
+ */
+export type Recommendation = { action: "continue" | "stop-keep-control" | "ship-variant" | "none"; reason: string };
+export function decide(report: { status: string; plannedEnd: string; metrics: Pick<MetricResult, "primary" | "verdict" | "label">[] }, now: Date): Recommendation {
+  if (report.status !== "running") return { action: "none", reason: `The experiment is ${report.status}.` };
+  const primary = report.metrics.find(metric => metric.primary);
+  if (primary?.verdict === "control-likely-better") return { action: "stop-keep-control", reason: `${primary.label}: control is likely better.` };
+  if (now.getTime() >= Date.parse(report.plannedEnd)) return { action: "ship-variant", reason: `The planned end passed and ${primary?.label ?? "the primary metric"} shows no harm (${primary?.verdict ?? "no primary metric"}).` };
+  return { action: "continue", reason: `Running until ${report.plannedEnd}; ${primary?.label ?? "the primary metric"}: ${primary?.verdict ?? "none"}.` };
+}
 
 /** Per arm, enough sessions and outcomes before a verdict is shown. */
 export const MINIMUM_SESSIONS = 100;
@@ -78,10 +95,12 @@ export async function experimentReport(db: D1Database, now = new Date()): Promis
     if (row.arm !== "control" && row.arm !== "variant") continue;
     for (const key of Object.keys(arms[row.arm]) as (keyof ArmCounts)[]) arms[row.arm][key] = Number(row[key] || 0);
   }
+  const metrics = METRICS.map(metric => compare(metric, arms.control, arms.variant));
   return {
     key: EXPERIMENT.key, title: EXPERIMENT.title, description: EXPERIMENT.description, labels: EXPERIMENT.labels,
     status: EXPERIMENT.status, startedAt: EXPERIMENT.startedAt, plannedEnd: EXPERIMENT.plannedEnd, endsAt: now.toISOString(), exposurePath: EXPERIMENT.exposurePath,
-    arms, metrics: METRICS.map(metric => compare(metric, arms.control, arms.variant)), minimumSessions: MINIMUM_SESSIONS,
+    arms, metrics, minimumSessions: MINIMUM_SESSIONS,
+    recommendation: decide({ status: EXPERIMENT.status, plannedEnd: EXPERIMENT.plannedEnd, metrics }, now),
   };
 }
 

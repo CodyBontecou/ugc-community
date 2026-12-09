@@ -6,7 +6,8 @@ import { applyJobBoardMigrations } from "../job-board/test-migrations";
 import { batchSchema, type EventBatch } from "../analytics/model";
 import { writeEvents, writeServerEvent } from "../analytics/store";
 import { EXPERIMENT, EXPERIMENT_COOKIE, EXPERIMENT_SCRIPT, REGION_COOKIE, requestArm, withRegionCookie } from "./experiment";
-import { compare, experimentReport, METRICS, normalCdf, type ArmCounts } from "./report";
+import { compare, decide, experimentReport, METRICS, normalCdf, type ArmCounts } from "./report";
+import { reportTokenOk } from "./access";
 
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
 const db = await mf.getD1Database("JOB_BOARD") as unknown as D1Database;
@@ -105,4 +106,26 @@ test("comparison is symmetric and only gives a verdict with enough data", () => 
   assert.equal(small.verdict, "not-enough-data");
   assert.ok(small.probabilityVariantBetter! > 0.9);
   assert.equal(compare(opened, counts(0, 0), counts(10, 3)).probabilityVariantBetter, null);
+});
+
+test("the decision rule: harm stops at any time, the planned end ships the variant", () => {
+  const at = (verdict: string) => ({ status: "running", plannedEnd: "2026-12-24T00:00:00Z", metrics: [{ primary: true, label: "Opened a job", verdict }, { primary: false, label: "Clicked apply", verdict: "control-likely-better" }] }) as Parameters<typeof decide>[0];
+  const before = new Date("2026-12-16T00:00:00Z"), after = new Date("2026-12-24T00:00:00Z");
+  assert.equal(decide(at("control-likely-better"), before).action, "stop-keep-control");
+  assert.equal(decide(at("control-likely-better"), after).action, "stop-keep-control");
+  assert.equal(decide(at("not-enough-data"), before).action, "continue", "a secondary metric never decides");
+  for (const verdict of ["not-enough-data", "no-clear-difference", "variant-likely-better"]) assert.equal(decide(at(verdict), after).action, "ship-variant");
+  assert.equal(decide({ ...at("variant-likely-better"), status: "ended" }, after).action, "none");
+});
+
+test("the report endpoint needs the configured bearer token", () => {
+  const token = "t".repeat(40);
+  const auth = (value?: string) => new Headers(value ? { authorization: value } : {});
+  assert.equal(reportTokenOk(auth(`Bearer ${token}`), token), true);
+  assert.equal(reportTokenOk(auth(`bearer ${token}`), token), true);
+  assert.equal(reportTokenOk(auth(`Bearer ${token}x`), token), false);
+  assert.equal(reportTokenOk(auth(`Bearer ${"u".repeat(40)}`), token), false);
+  assert.equal(reportTokenOk(auth(), token), false);
+  assert.equal(reportTokenOk(auth("Bearer "), ""), false, "no token configured: closed");
+  assert.equal(reportTokenOk(auth("Bearer short"), "short"), false, "a short token is refused");
 });
