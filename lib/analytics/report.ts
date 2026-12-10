@@ -50,14 +50,15 @@ async function funnel(db: D1Database, start: string, end: string, steps: { label
   const rows = await db.prepare(`WITH ${ctes.join(",")} ${steps.map((_, i) => `SELECT ${i} AS step, COUNT(*) AS sessions FROM s${i}`).join(" UNION ALL ")}`).bind(start, end).all<{ step: number; sessions: number }>();
   return steps.map((step, i) => ({ label: step.label, sessions: rows.results.find(r => r.step === i)?.sessions || 0 }));
 }
-export async function analyticsReport(db: D1Database, requestedDays = 30, now = new Date()): Promise<AnalyticsReport> {
-  const days = reportDays(String(requestedDays));
-  const end = now.toISOString(), start = new Date(now.getTime() - days * 86400_000).toISOString();
-  const prior = new Date(now.getTime() - days * 2 * 86400_000).toISOString();
+/** The instants a report covers, the comparison window before it, and the whole local days (UTC−4) for server-counted clicks. */
+export type ReportWindow = { start: string; end: string; prevStart: string; prevEnd: string; sentDays: [string, string]; prevSentDays: [string, string] };
+export type WindowReport = Omit<AnalyticsReport, "days" | "daily">;
+/** Everything in the admin report that depends only on the time window: the rolling report and the single-day report share it. */
+export async function windowReport(db: D1Database, w: ReportWindow): Promise<WindowReport> {
+  const { start, end } = w;
   const breakdown = (column: "path" | "name") => db.prepare(`SELECT ${column} AS label, COUNT(*) AS events, COUNT(DISTINCT session_id) AS sessions FROM analytics_events WHERE received_at >= ? AND received_at < ? ${column === "path" ? "AND name='page_view'" : ""} GROUP BY ${column} ORDER BY events DESC, label LIMIT 20`).bind(start, end).all<MetricRow>();
-  const [current, previous, dailyRows, pages, events, dimensions, jobs, browserFunnel, applicationFunnel, employerFunnel] = await Promise.all([
-    db.prepare(SUMMARY).bind(start, end).first<Summary>(), db.prepare(SUMMARY).bind(prior, start).first<Summary>(),
-    db.prepare(`SELECT date(received_at, '-4 hours') AS day, COUNT(DISTINCT CASE WHEN origin='browser' THEN session_id END) AS sessions, SUM(name='page_view') AS pageviews, SUM(name='application_sent') AS applications FROM analytics_events WHERE received_at >= ? AND received_at < ? GROUP BY day ORDER BY day`).bind(start, end).all<{ day: string; sessions: number; pageviews: number; applications: number }>(),
+  const [current, previous, pages, events, dimensions, jobs, browserFunnel, applicationFunnel, employerFunnel] = await Promise.all([
+    db.prepare(SUMMARY).bind(start, end).first<Summary>(), db.prepare(SUMMARY).bind(w.prevStart, w.prevEnd).first<Summary>(),
     breakdown("path"), breakdown("name"),
     // Attribute a session once, using its first browser event in the selected window.
     db.prepare(`WITH first_events AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY occurred_at,sequence) AS n FROM analytics_events WHERE origin='browser' AND received_at >= ?1 AND received_at < ?2)
@@ -72,25 +73,36 @@ export async function analyticsReport(db: D1Database, requestedDays = 30, now = 
     funnel(db, start, end, [{ label: "Viewed email application", predicate: "name='page_view' AND path='/jobs/:id/apply'" }, { label: "Started application", predicate: "name='form_start' AND json_extract(properties,'$.form')='application'" }, { label: "Previewed application", predicate: "name='application_preview'" }, { label: "Application accepted by email provider", predicate: "name='application_sent' AND origin='server'" }]),
     funnel(db, start, end, [{ label: "Viewed post a job", predicate: "name='page_view' AND path='/post-job'" }, { label: "Started job form", predicate: "name='form_start' AND json_extract(properties,'$.form')='job'" }, { label: "Job saved for review", predicate: "name='job_submitted' AND origin='server'" }]),
   ]);
-  const dayBefore = (iso: string) => clickDay(new Date(new Date(iso).getTime() - 86400_000));
-  const [sentRows, sentPrevious, creators] = await Promise.all([
+  const [sentRows, sentPrevious, creators, performance] = await Promise.all([
     db.prepare(`SELECT c.job_id AS id, COALESCE(j.title, 'Unavailable listing') AS title, SUM(c.clicks) AS clicks FROM board_apply_clicks c LEFT JOIN board_jobs j ON j.id=c.job_id
-      WHERE c.day >= ? AND c.day <= ? GROUP BY c.job_id ORDER BY clicks DESC, c.job_id`).bind(clickDay(new Date(start)), clickDay(now)).all<{ id: string; title: string; clicks: number }>(),
-    db.prepare(`SELECT COALESCE(SUM(clicks),0) AS clicks FROM board_apply_clicks WHERE day >= ? AND day <= ?`).bind(clickDay(new Date(prior)), dayBefore(start)).first<{ clicks: number }>(),
+      WHERE c.day >= ? AND c.day <= ? GROUP BY c.job_id ORDER BY clicks DESC, c.job_id`).bind(...w.sentDays).all<{ id: string; title: string; clicks: number }>(),
+    db.prepare(`SELECT COALESCE(SUM(clicks),0) AS clicks FROM board_apply_clicks WHERE day >= ? AND day <= ?`).bind(...w.prevSentDays).first<{ clicks: number }>(),
     topCreatorProfiles(db, start, end),
+    performanceReport(db, start, end),
   ]);
   const sentByJob = new Map(sentRows.results.map(row => [row.id, Number(row.clicks)]));
   const jobRows = jobs.results.map(job => ({ ...job, sentToSite: sentByJob.get(job.id) || 0 }));
   for (const row of sentRows.results) if (!jobRows.some(job => job.id === row.id)) jobRows.push({ id: row.id, title: row.title, briefs: 0, clicks: 0, sent: 0, sentToSite: Number(row.clicks) });
   const topJobs = jobRows.sort((a, b) => Math.max(b.clicks, b.sentToSite) - Math.max(a.clicks, a.sentToSite) || b.briefs - a.briefs || a.id.localeCompare(b.id)).slice(0, 20);
+  const dimension = (type: string) => dimensions.results.filter(r => r.dimension === type).map(r => ({ label: r.label, events: r.sessions, sessions: r.sessions, engaged: Number(r.engaged || 0) })).sort((a, b) => b.sessions - a.sessions);
+  return { performance, startsAt: start, endsAt: end, current: summary(current), previous: summary(previous), pages: pages.results, events: events.results, sources: dimension("source"), devices: dimension("device"), jobs: topJobs, creators, sentToSite: { current: [...sentByJob.values()].reduce((a, b) => a + b, 0), previous: Number(sentPrevious?.clicks || 0) }, browserFunnel, applicationFunnel, employerFunnel };
+}
+export async function analyticsReport(db: D1Database, requestedDays = 30, now = new Date()): Promise<AnalyticsReport> {
+  const days = reportDays(String(requestedDays));
+  const end = now.toISOString(), start = new Date(now.getTime() - days * 86400_000).toISOString();
+  const prior = new Date(now.getTime() - days * 2 * 86400_000).toISOString();
+  const dayBefore = (iso: string) => clickDay(new Date(new Date(iso).getTime() - 86400_000));
+  const [base, dailyRows] = await Promise.all([
+    windowReport(db, { start, end, prevStart: prior, prevEnd: start, sentDays: [clickDay(new Date(start)), clickDay(now)], prevSentDays: [clickDay(new Date(prior)), dayBefore(start)] }),
+    db.prepare(`SELECT date(received_at, '-4 hours') AS day, COUNT(DISTINCT CASE WHEN origin='browser' THEN session_id END) AS sessions, SUM(name='page_view') AS pageviews, SUM(name='application_sent') AS applications FROM analytics_events WHERE received_at >= ? AND received_at < ? GROUP BY day ORDER BY day`).bind(start, end).all<{ day: string; sessions: number; pageviews: number; applications: number }>(),
+  ]);
   const daily = [];
   // Include both boundary days, because rolling windows can span days + 1 local dates.
   for (let t = now.getTime() - days * 86400_000; t <= now.getTime(); t += 86400_000) {
     const day = new Date(t - 4 * 3600_000).toISOString().slice(0, 10);
     daily.push(dailyRows.results.find(row => row.day === day) || { day, sessions: 0, pageviews: 0, applications: 0 });
   }
-  const dimension = (type: string) => dimensions.results.filter(r => r.dimension === type).map(r => ({ label: r.label, events: r.sessions, sessions: r.sessions, engaged: Number(r.engaged || 0) })).sort((a, b) => b.sessions - a.sessions);
-  return { performance: await performanceReport(db, start, end), days, startsAt: start, endsAt: end, current: summary(current), previous: summary(previous), daily, pages: pages.results, events: events.results, sources: dimension("source"), devices: dimension("device"), jobs: topJobs, creators, sentToSite: { current: [...sentByJob.values()].reduce((a, b) => a + b, 0), previous: Number(sentPrevious?.clicks || 0) }, browserFunnel, applicationFunnel, employerFunnel };
+  return { ...base, days, daily };
 }
 export function reportCsv(report: AnalyticsReport) {
   const cell = (value: string | number) => `"${String(value).replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`;
