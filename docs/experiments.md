@@ -3,12 +3,14 @@
 The site runs one experiment at a time: control against a variant, measured
 with the first-party analytics in `docs/analytics.md`.
 
-## Running: none
+## Running: `feed-mobile-brief-2026-12`
 
-`hero-stats-2026-12` ended on 2026-12-09 (status `ended` in
-`lib/experiments/experiment.ts`): the owner replaced the homepage hero it
-tested with the feed-first homepage, so there was nothing left to compare. Its
-past entry is below. The next experiment reuses the same machinery.
+Started 2026-12-10, planned end 2026-12-24, exposure `/`, primary metric Opened
+a job. On phones (feed narrower than 768px) a feed row shows company and volume
+(control) against company and the one-line brief, clamped to two lines, plus up
+to three platform/niche pills (variant). The desktop row is the same in both
+arms. Baseline about 24%; at about 43 sessions a day (roughly 300 per arm) only
+a swing of about 12 points or more is detectable.
 
 ## Who is in it
 
@@ -29,7 +31,7 @@ past entry is below. The next experiment reuses the same machinery.
 | --- | --- |
 | Config, kill switch, head script, cookies | `lib/experiments/experiment.ts` |
 | Showing one arm (`data-exp-show`) | `app/globals.css`, "Experiment" section |
-| The arms in the page | `components/showcase/home.tsx` (hero) |
+| The arms in the page | `components/showcase/home.tsx` (`FeedRow`) |
 | Region cookie on the first page | `public-worker.ts` → `withRegionCookie` |
 | Arm on browser event batches | `lib/analytics/client.ts`, `model.ts` (`arm`), `store.ts` |
 | Arm on server outcomes (profile saved, application sent, job submitted) | `lib/analytics/server.ts` via the `ugc_exp` cookie |
@@ -122,6 +124,12 @@ posted to the staff channel.
     unclear.
 
 ## Past experiments
+
+- `feed-mobile-brief-2026-12` (2026-12-10, running, planned end 2026-12-24):
+  phone feed rows with company and volume against company, the one-line brief
+  and up to three platform/niche pills. Primary: Opened a job (baseline 24%;
+  only a swing of about 12 points or more is detectable at ~300 sessions per
+  arm).
 
 - `hero-stats-2026-12` (2026-12-09, ended the same day): the hero subhead
   against a live stat line of open jobs and pay. Primary: Opened a job
