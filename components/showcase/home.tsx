@@ -99,9 +99,16 @@ function FeedRow({ job, now, position, featured }: { job: ShowcaseJob; now: stri
           <span className="line-clamp-2 text-[14px] font-bold leading-[1.3] group-hover:underline group-hover:underline-offset-4 @3xl:line-clamp-1 @3xl:text-[15px]">{job.title}</span>
           <span className="hidden @3xl:contents"><Badge featured={featured} fresh={fresh} /></span>
         </span>
-        <span className="mt-0.5 block truncate text-[12px] text-warm-gray-600">
-          {job.company}<span className="@3xl:hidden">{volume !== "—" ? ` · ${volume}` : tags.length ? ` · ${tags.slice(0, 2).join(", ")}` : ""}</span><span className="hidden @3xl:inline"> · {oneLiner(job)}</span>
+        {/* Phones, control: company and volume (or tags). */}
+        <span data-exp-show="control" className="mt-0.5 block truncate text-[12px] text-warm-gray-600 @3xl:hidden">
+          {job.company}{volume !== "—" ? ` · ${volume}` : tags.length ? ` · ${tags.slice(0, 2).join(", ")}` : ""}
         </span>
+        {/* Phones, variant (feed-mobile-brief-2026-12): company and the brief, two lines, then the platform/niche pills. */}
+        <span data-exp-show="variant" className="@3xl:hidden">
+          <span className="mt-0.5 line-clamp-2 text-[12px] text-warm-gray-600">{job.company} · {oneLiner(job)}</span>
+          {tags.length > 0 && <span className="mt-1.5 flex flex-wrap gap-1.5">{tags.map(tag => <span key={tag} className={`rounded-full border px-2 py-0.5 text-[11px] text-warm-gray-700 ${featured ? "border-[#E8C877] dark:border-[#4A3A15]" : "border-field-line"}`}>{tag}</span>)}</span>}
+        </span>
+        <span className="mt-0.5 hidden truncate text-[12px] text-warm-gray-600 @3xl:block">{job.company} · {oneLiner(job)}</span>
       </span>
       <span className="hidden flex-wrap gap-1.5 @3xl:flex">{tags.map(tag => <span key={tag} className={`rounded-full border px-2 py-0.5 text-[11px] text-warm-gray-700 ${featured ? "border-[#E8C877] dark:border-[#4A3A15]" : "border-field-line"}`}>{tag}</span>)}</span>
       <span className="max-w-[96px] text-right leading-[1.1] @3xl:max-w-none">
