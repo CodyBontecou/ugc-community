@@ -40,6 +40,8 @@ test("our own email and social links are labeled by campaign, even when webmail 
   assert.equal(referralSource("https://mail.google.com/", origin, `${origin}/jobs/abc?utm_source=email&utm_medium=email`), "email");
   assert.equal(referralSource("https://mail.google.com/", origin, `${origin}/jobs`), "email");
   assert.equal(referralSource("https://www.google.com/", origin, `${origin}/jobs`), "google");
+  // Returning from "Sign in with Google" is our own sign-in flow, not a Google search.
+  assert.equal(referralSource("https://accounts.google.com/", origin, `${origin}/apply-profile`), "internal");
   for (const channel of ["discord", "telegram", "bluesky", "x"]) assert.equal(referralSource("", origin, `${origin}/jobs/abc?utm_source=${channel}&utm_medium=social`), "social", channel);
   for (const host of ["https://discord.com/channels/1/2", "https://t.me/ugcjobs", "https://bsky.app/profile/ugc", "https://t.co/abc"]) assert.equal(referralSource(host, origin, `${origin}/jobs`), "social", host);
   assert.equal(referralSource("", origin, "https://evil.example/?utm_source=email"), "direct");
