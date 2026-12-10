@@ -148,7 +148,7 @@ function JobsFeed({ data, now }: { data: Showcase; now: string }) {
         <li className="border-b border-field-line bg-peach-100 dark:bg-surface"><EmailSignup source="feed" variant="strip" instance="home" copy={{ title: "Get new jobs before they fill up", body: "One email on Mondays with every new paid job. Or create a free creator profile and apply in one tap." }} /></li>
         {rest.map((job, i) => row(job, i + head.length))}
       </ol> : <p className={`${PAD} py-12 text-center text-[13px] text-warm-gray-600`}>No open {platform} jobs right now. <a href="/" className="font-medium text-warm-gray-900 underline underline-offset-4">Show every platform</a></p>}
-      {data.total > shown.length && <a href="/jobs" className="flex h-13 items-center justify-center border-b border-field-line text-[14px] font-medium hover:bg-surface">Show all {data.total} jobs →</a>}
+      {data.total > shown.length && <a href="/jobs" className="flex min-h-13 items-center justify-center border-b border-field-line px-4 py-2 text-center text-[14px] font-medium hover:bg-surface">Show all {data.total} jobs →</a>}
     </div>
     <BrandBand />
   </div>;

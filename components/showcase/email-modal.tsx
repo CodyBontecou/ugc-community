@@ -31,7 +31,7 @@ export function EmailModal() {
             <form data-email-signup="" data-email-kind="list" method="post" action="/api/email/subscribe" className="m-0 flex flex-col gap-2.5">
               <input type="hidden" name="list" value="jobs" /><input type="hidden" name="source" value="popup" />{honeypot}
               {email("email-modal-digest")}
-              <button type="submit" className="primary-action h-11 rounded-[10px] text-[15px] font-bold disabled:cursor-progress disabled:opacity-70">Send me the jobs →</button>
+              <button type="submit" className="primary-action min-h-11 rounded-[10px] px-4 py-2 text-[15px] leading-snug font-bold disabled:cursor-progress disabled:opacity-70">Send me the jobs →</button>
               <p data-email-error="" id="email-modal-digest-error" role="alert" hidden className="text-[12px] text-error" />
             </form>
             {done}
@@ -47,7 +47,7 @@ export function EmailModal() {
                 <label className="ml-auto"><span className="sr-only">Minimum pay per video</span><select name="minPay" defaultValue="" className="h-8 rounded-full border border-field-line bg-surface px-2.5 text-[12px]"><option value="">Any pay</option><option value="25">$25+</option><option value="50">$50+</option><option value="100">$100+</option></select></label>
               </fieldset>
               {email("email-modal-alert")}
-              <button type="submit" className="primary-action h-11 rounded-[10px] text-[15px] font-bold disabled:cursor-progress disabled:opacity-70">Email me matching jobs →</button>
+              <button type="submit" className="primary-action min-h-11 rounded-[10px] px-4 py-2 text-[15px] leading-snug font-bold disabled:cursor-progress disabled:opacity-70">Email me matching jobs →</button>
               <p data-email-error="" id="email-modal-alert-error" role="alert" hidden className="text-[12px] text-error" />
             </form>
             {done}

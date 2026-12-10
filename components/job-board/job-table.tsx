@@ -54,7 +54,7 @@ export function JobTable({ jobs, sort = "", sortUrl, offset, lockAfter, lockedTo
         <div className="sticky top-24 w-full max-w-[400px] rounded-[16px] border border-field-line bg-surface p-6 text-center shadow-[0_20px_50px_rgba(26,22,20,0.15)]">
           <p className="mb-1.5 text-xl font-semibold tracking-[-0.02em]">See every open job</p>
           <p className="mb-5 text-sm text-warm-gray-600">{lockedTotal ? <><span className="tabular-nums">{lockedTotal}</span> reviewed jobs match. </> : null}Free, with a sign-in link by email.</p>
-          <a href={signInHref} className="primary-action flex h-11 items-center justify-center rounded-[8px] text-[15px] font-semibold">Create free account</a>
+          <a href={signInHref} className="primary-action flex min-h-11 items-center justify-center rounded-[8px] px-4 py-2 text-center text-[15px] font-semibold">Create free account</a>
           <a href={signInHref} className="mt-2 inline-flex min-h-10 items-center text-sm text-warm-gray-600 underline underline-offset-4 hover:text-warm-gray-900">I already have an account</a>
         </div>
       </div>}
