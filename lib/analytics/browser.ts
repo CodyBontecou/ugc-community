@@ -67,6 +67,9 @@ export function analyticsPath(value: string): string | null {
 const OWN_CAMPAIGNS: Record<string, Source> = { email: "email", newsletter: "email", discord: "social", telegram: "social", bluesky: "social", x: "social", twitter: "social", reddit: "social", instagram: "social", tiktok: "social", linkedin: "social", facebook: "social", social: "social" };
 const AI_CAMPAIGNS: Record<string, Source> = { "chatgpt.com": "chatgpt", chatgpt: "chatgpt", "perplexity.ai": "perplexity", perplexity: "perplexity", "claude.ai": "claude", claude: "claude", "copilot.microsoft.com": "copilot", copilot: "copilot", "gemini.google.com": "gemini", gemini: "gemini" };
 const SOCIAL_HOSTS = ["instagram.com", "tiktok.com", "youtube.com", "reddit.com", "facebook.com", "linkedin.com", "twitter.com", "x.com", "t.co", "threads.net", "pinterest.com", "discord.com", "discord.gg", "discordapp.com", "t.me", "telegram.org", "bsky.app"];
+// Coming back from our own "Sign in with Google" sends accounts.google.com as the referrer: that's our sign-in flow,
+// not a Google search, so it counts as internal.
+const SIGN_IN_HOSTS = ["accounts.google.com"];
 const WEBMAIL_HOSTS = ["mail.google.com", "outlook.live.com", "outlook.office.com", "outlook.office365.com", "mail.yahoo.com", "mail.proton.me", "mail.aol.com", "icloud.com"];
 
 /** A coarse label for where a session came from; never the referrer or query itself. */
@@ -96,6 +99,7 @@ export function referralSource(referrer: string, origin: string, landingUrl?: st
     if (matches(["claude.ai"])) return "claude";
     if (matches(["copilot.microsoft.com"])) return "copilot";
     if (matches(["gemini.google.com"])) return "gemini";
+    if (matches(SIGN_IN_HOSTS)) return "internal";
     if (matches(WEBMAIL_HOSTS)) return "email";
     if (matches(["google.com"])) return "google";
     if (matches(["bing.com"])) return "bing";
