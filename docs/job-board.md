@@ -74,6 +74,14 @@ When a submission is plausible but can't be published as written, a reviewer ask
 - **Visibility.** The admin page shows each listing's clarification history and a "Needs changes" count. `pnpm jobs:review queue` adds `clarifications` to each listing (round, questions, whether answered; no emails, account ids or who asked) so the agent doesn't repeat itself.
 - **Measurement.** `pnpm db:jobs:clarification-report` (`scripts/clarification-report.sql`, read-only) counts clarifications asked, sent, answered, published after an answer, expired and still open, overall and by round and asker.
 
+## "Your listing is live" email
+
+When a listing is published, the brand gets one transactional email saying it's live: a link to the listing, its closing date, a note that reviewers may have tidied the wording, a link to its dashboard analytics, and that the day-3 results email follows. Code: `lib/job-board/live-email.ts`; migration `0038_listing_live_email.sql`.
+
+- **Who sends it.** Admin review and the review agent only publish the row; the 10-minute cron (`sendDueLiveEmails` in `cloudflare-worker.ts`) sends for listings published in the last 2 days with `live_email_sent_at` unset and a submitter email, and not yet closed. It needs only the `EMAIL` binding: there is no offer, so no postal address or unsubscribe link. From `jobs@ugc.community`, replies to `CLARIFICATION_REPLY_TO`.
+- **Once per listing.** `live_email_sent_at` is claimed before sending, so overlapping runs never send twice, and released if the send fails, so the next run retries. A listing closed and published again isn't announced again. The migration marks every listing already published when it shipped as sent.
+- **Measurement.** Links carry `utm_campaign=listing-live`.
+
 ## Decision-model shadow scores
 
 A decision model (TypeSafe's Jev, `typesafe/jev-1.13` through OpenRouter's alpha Decisions endpoint; client in `lib/decisions/jev.ts`) scores each new listing when it is submitted, and a creator space when it gets its first open report. It answers fixed questions (`lib/job-board/decision-shadow.ts`): for listings, the probability that it is a scam, asks creators to pay, moves applicants to a messaging app, or isn't a real UGC job, plus a publish/review/reject recommendation; for spaces, which kind of violation fits the page and how severe it is.

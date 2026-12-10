@@ -85,6 +85,11 @@ const worker = {
         const { deliverEmail } = await import("./lib/email/delivery");
         await sendPendingClarifications(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO })
           .catch(error => console.error("Clarification email sweep failed", error));
+        // "Your listing is live": tell the brand once its listing is published (transactional, so no postal address needed).
+        const [{ sendDueLiveEmails }, { DEFAULT_REPLY_TO }] = await Promise.all([import("./lib/job-board/live-email"), import("./lib/job-board/clarifications")]);
+        await sendDueLiveEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Live emails", result); })
+          .catch(error => console.error("Live email sweep failed", error));
       }
       // Daily and weekly job alert emails. Like the Monday email, they don't send until EMAIL_POSTAL_ADDRESS is set.
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
