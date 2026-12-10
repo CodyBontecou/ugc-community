@@ -8,6 +8,8 @@ import { creatorProfileSchema, generateProfile, type CreatorProfile } from "@/li
 import { BRAND_KIT_EVENT, accentVars, type PublicBrand } from "@/lib/job-board/profile-brand-shared";
 import { CreatorAvatar, CreatorCover } from "./creator-identity";
 import { ShowcaseSteps } from "./showcase-steps";
+import { pickSuggestions, type SuggestedJob } from "@/lib/job-board/profile-suggestions";
+import { payFigure } from "@/lib/job-board/showcase-display";
 
 type Key = keyof CreatorProfile | "links" | "consent";
 const LABEL: Partial<Record<Key, string>> = { name: "Name", headline: "Headline", bio: "About you", links: "work links", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", portfolio: "Portfolio", consent: "sharing consent" };
@@ -56,14 +58,40 @@ function PreviewCard({ profile, brand, shadow = false }: { profile: CreatorProfi
   </div>;
 }
 
+/** Up to three open jobs that fit the saved niches, so a new profile has a next step. Clicks count as brief opens on
+ *  /apply-profile, with the card's position. */
+function JobSuggestions({ jobs }: { jobs: SuggestedJob[] }) {
+  if (!jobs.length) return null;
+  return <section aria-labelledby="suggested-heading" className="mb-6">
+    <h3 id="suggested-heading" className="mb-2.5 text-[15px] font-semibold">Jobs you can apply to now</h3>
+    <ul className="flex flex-col gap-2">
+      {jobs.map((job, index) => {
+        const pay = payFigure(job);
+        return <li key={job.id}>
+          <a href={`/jobs/${job.id}`} onClick={() => track("job_brief_open", { jobId: job.id, position: index + 1, featured: job.featured })}
+            className="flex min-h-[60px] items-center justify-between gap-3 rounded-[10px] border border-field-line px-3.5 py-2.5 hover:border-field-line-strong hover:bg-peach-100">
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{job.title}</span>
+              <span className="block truncate text-[13px] text-warm-gray-600">{job.company}{job.quick ? " · Quick apply" : ""}</span>
+            </span>
+            <span className="shrink-0 text-right text-sm font-semibold">{pay.value}{pay.unit && <span className="block text-[11px] font-normal text-warm-gray-600">{pay.unit}</span>}</span>
+          </a>
+        </li>;
+      })}
+    </ul>
+  </section>;
+}
+
 /** The calendar card's data: two weeks of painted days from this Monday, the next opening and a summary. */
 export type CalendarCard = { strip: ("open" | "limited" | "booked" | "away" | "past" | null)[]; next: string | null; summary: string } | null;
 const STRIP: Record<string, string> = { open: "bg-warm-gray-500", limited: "bg-[#FFE1B0]", booked: "bg-[#3A302B] dark:bg-[#E5E5E5]", away: "bg-[#EAE1DB] dark:bg-[#333333]", past: "bg-transparent", none: "bg-warm-gray-100 dark:bg-[#262626]" };
 
-export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialInvitesOff = false, initialPublicSlug, returnTo, calendar, initialBrand = null, videos = 0 }: {
+export function ProfileEditor({ initial, initialShareId, initialSearchable = false, initialInvitesOff = false, initialPublicSlug, returnTo, calendar, suggestions = [], initialBrand = null, videos = 0 }: {
   initial: CreatorProfile; initialShareId?: string; initialSearchable?: boolean; initialInvitesOff?: boolean; initialPublicSlug?: string | null;
   /** The application to go back to after saving, when the creator came here from one. */
   returnTo?: string;
+  /** Open jobs to suggest after saving when there's no application to return to (ranked by the saved niches). */
+  suggestions?: SuggestedJob[];
   /** undefined: no saved profile yet, so no calendar; null: none set up. */
   calendar?: CalendarCard;
   /** Their saved brand kit; the kit editor below the form updates it live (BRAND_KIT_EVENT). */
@@ -150,8 +178,9 @@ export function ProfileEditor({ initial, initialShareId, initialSearchable = fal
           </div>
         </div>
         <div className="mb-6"><ShowcaseSteps hasPhoto={Boolean(brand?.photo)} videos={videos} /></div>
+        {!returnTo && <JobSuggestions jobs={pickSuggestions(suggestions, profile.niches)} />}
         <div className="flex flex-wrap gap-2">
-          {returnTo ? <a href={returnTo} className={primary}>Back to your application</a> : <Link href="/jobs" className={primary}>Browse jobs</Link>}
+          {returnTo ? <a href={returnTo} className={primary}>Back to your application</a> : <Link href="/jobs" className={primary}>Browse all jobs</Link>}
           <button type="button" className={secondary} onClick={() => setState("editing")}>Keep editing</button>
         </div>
       </div>

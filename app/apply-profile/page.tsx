@@ -16,6 +16,7 @@ import { eq } from "drizzle-orm";
 import { FormPage } from "@/components/showcase/page-shell";
 import { calendarCard } from "@/lib/job-board/availability-links";
 import { listPortfolio } from "@/lib/job-board/portfolio";
+import { suggestionCandidates } from "@/lib/job-board/profile-suggestions-store";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your quick-apply profile — ugc.community", robots: { index: false, follow: false } };
 export default async function ApplyProfilePage({ searchParams }: { searchParams: Promise<{ job?: string }> }) {
@@ -40,6 +41,8 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
   // Only videos brands can see count toward "Get picked by brands" (moderation-hidden ones don't).
   const videos = saved ? await listPortfolio(board, user.id).then(items => items.filter(item => !item.hidden).length).catch(() => 0) : 0;
   const returnTo = job && /^[a-zA-Z0-9-]+$/.test(job) ? `/jobs/${job}/apply` : undefined;
+  // Shown after saving when there is no application to go back to. A failed read just leaves them out.
+  const suggestions = returnTo ? [] : await suggestionCandidates(board, user.id).catch(() => []);
   return <FormPage wide>
     <main className="mx-auto max-w-[1200px] px-4 pt-2 sm:px-6">
       {returnTo && <p className="mb-5 rounded-[10px] border border-[#FFD0B8] bg-[#FFF3EC] px-4 py-3 text-sm dark:border-[#5A3A30] dark:bg-[#2A1C18]">Save your profile, then <a href={returnTo} className="font-medium underline underline-offset-4">go back to your application</a>.</p>}
@@ -50,7 +53,7 @@ export default async function ApplyProfilePage({ searchParams }: { searchParams:
         </div>
         <a href="/dashboard#applications" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900">Your applications →</a>
       </div>
-      <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialInvitesOff={saved?.invitesOff} initialPublicSlug={saved?.publicSlug} returnTo={returnTo} calendar={calendar} initialBrand={brand ? shownBrand(brand) : null} videos={videos} />
+      <ProfileEditor initial={initial} initialShareId={saved?.shareId} initialSearchable={saved?.searchable} initialInvitesOff={saved?.invitesOff} initialPublicSlug={saved?.publicSlug} returnTo={returnTo} calendar={calendar} suggestions={suggestions} initialBrand={brand ? shownBrand(brand) : null} videos={videos} />
       {brand && <div className="mt-10"><BrandKitEditor initial={brand} name={saved?.profile.name ?? ""} /></div>}
       {space !== undefined && <div className="mt-10"><SpaceEditor initial={space} initialUploads={uploads} name={saved?.profile.name ?? ""} /></div>}
     </main></FormPage>;
