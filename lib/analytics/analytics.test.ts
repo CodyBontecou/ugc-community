@@ -119,6 +119,19 @@ test("default-on batches are stored only outside opt-in regions", async () => {
   assert.equal(await count(), 2, "explicit opt-in is stored everywhere");
   assert.equal(regionRule("us"), "opt-out"); assert.equal(regionRule("FR"), "opt-in"); assert.equal(regionRule(""), "opt-in");
 });
+test("an admin's browser is not counted, including what its session recorded before signing in", async () => {
+  const count = async (id: string) => (await db.prepare("SELECT COUNT(*) AS n FROM analytics_events WHERE session_id = ?").bind(id).first<{ n: number }>())?.n;
+  const visitor = crypto.randomUUID();
+  await writeEvents(db, batch([{ name: "page_view" }], visitor));
+  await writeEvents(db, batch([{ name: "page_view" }, { name: "job_brief_open", properties: { jobId: "job-1" } }]));
+  assert.equal(await count(sessionId), 2, "signed out: counted");
+  const admin = async () => true;
+  assert.equal((await collectEvents(request(batch([{ name: "page_view" }])), bindings, true, "US", null, admin)).status, 204);
+  assert.equal(await count(sessionId), 0, "signed in as admin: nothing stored, earlier pages deleted");
+  assert.equal(await count(visitor), 1, "other sessions are untouched");
+  assert.equal((await collectEvents(request(batch([{ name: "page_view" }])), bindings, true, "US", null, async () => false)).status, 204);
+  assert.equal(await count(sessionId), 1);
+});
 test("collector drops events from cloud and hosting networks without reading the database", async () => {
   const payload = batch([{ name: "page_view" }]);
   let calls = 0;
