@@ -6,7 +6,6 @@ import { brandSwatch, payFigure, totalLabel, videosLabel } from "@/lib/job-board
 import { Shell } from "@/components/showcase/shell";
 import { BrandTile, JobCard } from "@/components/showcase/home";
 import { ShellFooter } from "@/components/showcase/shell-footer";
-import { JobStatsChart } from "@/components/showcase/job-stats";
 import { ApplyHeading, ApplyNotice, primaryButton } from "@/components/job-board/apply-panels";
 import { PayType, shortDate } from "@/components/job-board/pay-type";
 import { applicantCountries } from "@/lib/job-board/countries";
@@ -128,7 +127,6 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now, session 
         {note && <dd className="mt-0.5 line-clamp-1 text-xs text-warm-gray-500">{note}</dd>}
       </div>)}
     </dl>
-    {stats && <div className="mb-4"><JobStatsChart stats={stats} /></div>}
 
     <section aria-labelledby="insights-heading" className={`mb-4 p-5 sm:p-6 ${card}`}>
       <h2 id="insights-heading" className="mb-5 text-[16px] font-bold">Job details</h2>

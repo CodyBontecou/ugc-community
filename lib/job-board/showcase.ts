@@ -1,7 +1,6 @@
 import type { D1Database } from "@/cloudflare-env";
 import type { BoardJob } from "./model";
 import { PUBLIC_FIELDS, RECENCY, VISIBLE, visibleBindings } from "./search";
-import { clickDay } from "./apply-clicks";
 import { FEATURED_SPOTS, isFeatured } from "./featured-terms";
 
 /**
@@ -67,7 +66,6 @@ export async function homeShowcase(db: D1Database, now = new Date().toISOString(
   return { feed, total: stats.total, stats, options: { platform: options.platform || "" } };
 }
 
-export type DayCount = { day: string; views: number; applies: number };
 export interface JobStats {
   /** Distinct sessions that opened the listing (analytics, consented visitors only, kept 90 days). */
   views: number;
@@ -76,31 +74,23 @@ export interface JobStats {
   /** Rank by guaranteed pay per video among open listings, or null when the listing states no per-video pay. */
   payRank: number | null;
   openJobs: number;
-  /** The last 30 local days, oldest first. */
-  daily: DayCount[];
 }
 
 /** Public interest in one listing. Shown on its page (owner decision 2026-12-07: always, even when small). */
 export async function jobStats(db: D1Database, job: { id: string; pay_per_video_usd?: number | null }, now = new Date()): Promise<JobStats> {
-  const iso = now.toISOString(), start = new Date(now.getTime() - 29 * 86400_000);
-  const days = Array.from({ length: 30 }, (_, i) => clickDay(new Date(start.getTime() + i * 86400_000)));
-  const [views, viewDays, clicks, clickDays, sent, rank] = await Promise.all([
+  const iso = now.toISOString();
+  const [views, clicks, sent, rank] = await Promise.all([
     db.prepare(`SELECT COUNT(DISTINCT session_id) AS n FROM analytics_events WHERE json_extract(properties,'$.jobId')=? AND name='job_brief_open'`).bind(job.id).first<{ n: number }>(),
-    db.prepare(`SELECT date(received_at,'-4 hours') AS day, COUNT(DISTINCT session_id) AS n FROM analytics_events
-      WHERE json_extract(properties,'$.jobId')=? AND name='job_brief_open' AND received_at>=? GROUP BY day`).bind(job.id, new Date(start.getTime() - 86400_000).toISOString()).all<{ day: string; n: number }>(),
     db.prepare(`SELECT COALESCE(SUM(clicks),0) AS n FROM board_apply_clicks WHERE job_id=?`).bind(job.id).first<{ n: number }>(),
-    db.prepare(`SELECT day, clicks AS n FROM board_apply_clicks WHERE job_id=? AND day>=?`).bind(job.id, days[0]).all<{ day: string; n: number }>(),
     db.prepare(`SELECT COUNT(*) AS n FROM board_applications WHERE job_id=? AND status='sent'`).bind(job.id).first<{ n: number }>(),
     db.prepare(`SELECT COUNT(*) AS open, SUM(CASE WHEN pay_per_video_usd>? THEN 1 ELSE 0 END) AS above FROM board_jobs WHERE ${VISIBLE}`)
       .bind(job.pay_per_video_usd ?? 0, ...visibleBindings(iso)).first<{ open: number; above: number | null }>(),
   ]);
-  const viewMap = new Map(viewDays.results.map(r => [r.day, Number(r.n)])), clickMap = new Map(clickDays.results.map(r => [r.day, Number(r.n)]));
   return {
     views: Number(views?.n || 0),
     applies: Number(clicks?.n || 0) + Number(sent?.n || 0),
     payRank: job.pay_per_video_usd ? Number(rank?.above || 0) + 1 : null,
     openJobs: Number(rank?.open || 0),
-    daily: days.map(day => ({ day, views: viewMap.get(day) || 0, applies: clickMap.get(day) || 0 })),
   };
 }
 
