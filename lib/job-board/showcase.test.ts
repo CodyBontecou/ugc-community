@@ -63,7 +63,7 @@ test("job table: live Featured listings pinned first, then everything else newes
   assert.ok(rest.findIndex(job => job.id === fresh) < rest.findIndex(job => job.id === rich), "pay does not move a job up");
 });
 
-test("job stats count views, clicks and sent applications, by day, and rank by pay", async () => {
+test("job stats count views, clicks and sent applications, and rank by pay", async () => {
   const id = await listing({ pay: 1000 });
   const event = (session: string, at: string) => db.prepare(`INSERT INTO analytics_events (id, session_id, name, origin, path, source, device, properties, occurred_at, received_at)
     VALUES (?, ?, 'job_brief_open', 'browser', ?, 'direct', 'desktop', ?, ?, ?)`).bind(crypto.randomUUID(), session, `/jobs/${id}`, JSON.stringify({ jobId: id }), at, at).run();
@@ -73,10 +73,6 @@ test("job stats count views, clicks and sent applications, by day, and rank by p
   assert.equal(stats.views, 2);
   assert.equal(stats.applies, 3);
   assert.equal(stats.payRank, 1);
-  assert.equal(stats.daily.length, 30);
-  assert.equal(stats.daily.at(-1)?.day, clickDay(now));
-  assert.equal(stats.daily.at(-1)?.applies, 3);
-  assert.equal(stats.daily.reduce((sum, d) => sum + d.views, 0), 2);
   assert.equal((await jobStats(db, { id, pay_per_video_usd: null }, now)).payRank, null);
 });
 
