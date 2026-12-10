@@ -46,9 +46,9 @@ export default async function AdvertisePage() {
           <p className="mt-1 text-sm text-warm-gray-600">{left ? `Today’s price. ${left} ${left === 1 ? "place" : "places"} left at the top.` : "All featured places are taken. One opens when a feature ends."}</p>
           <p className="mt-4 rounded-[10px] border border-field-line px-3.5 py-3 text-sm text-warm-gray-700"><span className="font-semibold text-warm-gray-900">Boost</span> adds a highlighted row and a bump back to the top every week for 30 days, for <span className="font-mono">{priceLabel(BOOST_EXTRAS_CENTS)}</span> more ({priceLabel(BOOST_SAVING_CENTS)} less than buying them separately). Choose it at checkout.</p>
           <ul className="mt-6 flex flex-col gap-2.5">{perks.map(perk => <li key={perk} className="flex gap-2.5 text-[15px]"><Check size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-[#1F9D55]" />{perk}</li>)}</ul>
-          <div className="mt-7 flex flex-col gap-2 sm:flex-row">
-            <a href="/post-job" className="primary-action inline-flex h-12 flex-1 items-center justify-center rounded-[10px] text-[15px] font-semibold">Post a job, then feature it</a>
-            <a href="/dashboard/postings" className="inline-flex h-12 flex-1 items-center justify-center rounded-[10px] border border-field-line bg-surface text-[15px] font-medium hover:bg-peach-100">Feature a posted job</a>
+          <div className="mt-7 flex flex-wrap gap-2">
+            <a href="/post-job" className="primary-action inline-flex min-h-12 flex-auto items-center justify-center rounded-[10px] px-4 py-2 text-center text-[15px] leading-snug font-semibold">Post a job, then feature it</a>
+            <a href="/dashboard/postings" className="inline-flex min-h-12 flex-auto items-center justify-center rounded-[10px] border border-field-line bg-surface px-4 py-2 text-center text-[15px] leading-snug font-medium hover:bg-peach-100">Feature a posted job</a>
           </div>
         </section>
         <section aria-labelledby="ladder-heading" className="rounded-[18px] border border-field-line bg-surface p-6 sm:p-8">

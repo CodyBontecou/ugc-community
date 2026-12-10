@@ -51,7 +51,7 @@ export function JobGrid({ jobs, offset, lockAfter, lockedTotal, signInHref = "/s
       <div className="sticky top-24 w-full max-w-[420px] rounded-[14px] border border-field-line bg-surface p-6 text-center shadow-[0_20px_50px_rgba(0,0,0,0.25)]">
         <p className="mb-1.5 text-[20px] font-bold">Browse every open job</p>
         <p className="mb-5 text-[13px] text-warm-gray-600">Create a free account to see {lockedTotal ? <span className="font-bold text-warm-gray-900 tabular-nums">all {lockedTotal} jobs</span> : "every reviewed job"}.</p>
-        <a href={signInHref} className="primary-action flex h-11 items-center justify-center rounded-[8px] text-[15px] font-bold">Create free account</a>
+        <a href={signInHref} className="primary-action flex min-h-11 items-center justify-center rounded-[8px] px-4 py-2 text-center text-[15px] font-bold">Create free account</a>
         <a href={signInHref} className="mt-2 inline-flex min-h-10 items-center text-[13px] text-warm-gray-600 underline underline-offset-4 hover:text-warm-gray-900">I already have an account</a>
       </div>
     </div>}

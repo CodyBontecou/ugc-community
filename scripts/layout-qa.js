@@ -27,6 +27,29 @@
         if (!clipped && (r.right > cr.right + 2 || r.left < cr.left - 2)) issues.push(`spills out of card: ${name(t)} in ${name(card)}`);
       }
     }
+    // Buttons and links must hold their own text: a fixed height or no side padding lets a wrapped label spill out or touch the edge.
+    for (const el of d.querySelectorAll('a,button,summary,label,[role=button]')) {
+      const r = vis(el); if (!r || !el.textContent.trim()) continue;
+      const cs = win.getComputedStyle(el);
+      if (cs.overflow !== 'visible' || el.closest('aside.fixed')) continue;
+      // Only text a visitor can see: skip screen-reader text, form fields and anything a child clips on purpose (truncate, line-clamp).
+      if (el.querySelector('input,select,textarea')) continue;
+      const tr = { top: Infinity, left: Infinity, bottom: -Infinity, right: -Infinity };
+      const walker = d.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!n.textContent.trim()) continue;
+        let hidden = false; for (let a = n.parentElement; a && a !== el; a = a.parentElement) { const s = win.getComputedStyle(a); if (s.overflow !== 'visible' || s.position === 'absolute' || a.matches('.sr-only,[aria-hidden=true]')) { hidden = true; break; } }
+        if (hidden) continue;
+        const range = d.createRange(); range.selectNodeContents(n);
+        for (const q of range.getClientRects()) if (q.width > 0) { tr.top = Math.min(tr.top, q.top); tr.left = Math.min(tr.left, q.left); tr.bottom = Math.max(tr.bottom, q.bottom); tr.right = Math.max(tr.right, q.right); }
+      }
+      if (tr.top === Infinity) continue;
+      tr.height = tr.bottom - tr.top;
+      if (tr.top < r.top - 2 || tr.bottom > r.bottom + 2 || tr.left < r.left - 2 || tr.right > r.right + 2) { issues.push(`text leaves its box: ${name(el)} (${Math.round(tr.height)}px text in ${Math.round(r.height)}px box)`); continue; }
+      // A filled or bordered box needs room between its text and its edge.
+      const boxed = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || parseFloat(cs.borderLeftWidth) > 0;
+      if (boxed && parseFloat(cs.paddingLeft) < 4 && tr.left - r.left < 4 && r.width > 48) issues.push(`text touches its edge: ${name(el)}`);
+    }
     // Center content must not run under the fixed rails.
     const rails = [...d.querySelectorAll('aside.fixed')].map(vis).filter(Boolean);
     if (rails.length) for (const el of d.querySelectorAll('main *')) { if (el.closest('aside,dialog')) continue; const r = vis(el); if (r && el.children.length === 0 && rails.some(x => hit(x, r))) { issues.push(`under rail: ${name(el)}`); break; } }
