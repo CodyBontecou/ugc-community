@@ -6,7 +6,9 @@ import { readBody, sameOrigin } from "../job-board/http";
 export type AnalyticsBindings = { JOB_BOARD: D1Database; PUBLIC_API_RATE_LIMITER?: { limit(input: { key: string }): Promise<{ success: boolean }> } };
 // `country` is the visitor's ISO country from Cloudflare; null when unknown (local development).
 // `asn` is the network the request came from (Cloudflare's cf.asn); events from cloud/hosting networks are dropped.
-export async function collectEvents(request: Request, bindings: () => Promise<AnalyticsBindings>, production = true, country: string | null = request.headers.get("cf-ipcountry"), asn: number | null = null) {
+// `excluded` says the browser is signed in as an admin: the site's own team isn't traffic. Its events are not stored, and
+// what this analytics session already recorded (pages seen before signing in) is deleted.
+export async function collectEvents(request: Request, bindings: () => Promise<AnalyticsBindings>, production = true, country: string | null = request.headers.get("cf-ipcountry"), asn: number | null = null, excluded: () => Promise<boolean> = async () => false) {
   const headers = { "Cache-Control": "no-store" };
   if (!request.headers.get("origin") || !sameOrigin(request) || request.headers.get("sec-fetch-site") === "cross-site") return new Response(null, { status: 403, headers });
   if (privacySignal(request.headers) || /bot|spider|crawler|headless/i.test(request.headers.get("user-agent") || "")) return new Response(null, { status: 204, headers });
@@ -20,6 +22,10 @@ export async function collectEvents(request: Request, bindings: () => Promise<An
   if (batch.consent === "default" && (country || production) && regionRule(country) === "opt-in") return new Response(null, { status: 204, headers });
   try {
     const env = await bindings();
+    if (await excluded()) {
+      await env.JOB_BOARD.prepare("DELETE FROM analytics_events WHERE session_id = ?").bind(batch.sessionId).run();
+      return new Response(null, { status: 204, headers });
+    }
     // Do not persist or log the IP; the edge limiter uses it only as an opaque key.
     const key = request.headers.get("cf-connecting-ip");
     if (!env.PUBLIC_API_RATE_LIMITER || !key) {
