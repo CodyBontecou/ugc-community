@@ -28,6 +28,7 @@ Public access uses the website and its Markdown representations through normal H
 ## Creator and brand guides
 
 - [How to become a UGC creator (no followers needed)](https://ugc.community/tutorials/getting-started): Step-by-step path from niche and practice samples to a first application, with pay types, disclosure, taxes and scam checks.
+- [What is a UGC creator? Meaning, what they do and how they get paid](https://ugc.community/tutorials/what-is-a-ugc-creator): Plain definition, what the work involves, pay types, usage rights, UGC vs influencer, FTC disclosure and scam red flags.
 - [Best UGC job boards and websites to find UGC gigs](https://ugc.community/tutorials/find-paid-ugc-jobs): Best UGC job boards and websites to find UGC gigs: job boards, marketplace gig feeds, freelance sites and communities compared by cost, follower rules and how you apply.
 - [Best UGC platforms for creators, compared](https://ugc.community/tutorials/ugc-platforms-for-creators): How Billo, JoinBrands, Insense, Collabstr, Cohley, Upwork, Fiverr and ugc.community pay creators, their fees, and which fits a beginner.
 - [Free UGC platforms for creators: what each one really costs you](https://ugc.community/tutorials/free-ugc-platforms-for-creators): Which UGC platforms are free to join, which take a cut of your pay, and which charge for extras, with a sourced cost table.
