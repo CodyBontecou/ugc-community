@@ -16,7 +16,7 @@ const day = (value: string) => new Intl.DateTimeFormat("en", { month: "short", d
 const percent = (value: number | null) => value === null ? "—" : `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
 const facts = (job: PostingRow): ListingFacts => ({ status: job.status, closingAt: job.closingAt, featuredPaidAt: job.featuredPaidAt, featuredUntil: job.featuredUntil, featuredRefundedAt: job.featuredRefundedAt });
 const changeQuestions = (json?: string | null): { field: string; message: string }[] => { try { const value = JSON.parse(json || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } };
-const silent = (m: PostingMetrics) => !m.impressions && !m.briefs && !m.clicks && !m.sent && !m.sentToSite;
+const silent = (m: PostingMetrics) => !m.impressions && !m.briefs && !m.clicks && !m.sent && !m.sentToSite && !m.applications && !m.saves;
 
 function Change({ now, before, days }: { now: number; before: number; days: number }) {
   if (!before) return <span className="block text-xs leading-snug text-warm-gray-600">{now ? `New: nothing in the prior ${days} days` : "No change"}</span>;
@@ -41,21 +41,21 @@ function Note({ tone, children }: { tone: "paid" | "cancelled"; children: React.
   </aside>;
 }
 
-/** Daily impressions as a soft area, email applications as bars, on one shared scale per series. */
+/** Daily impressions as a soft area, applications as bars, on one shared scale per series. */
 function DailyChart({ daily }: { daily: PostingReport["daily"] }) {
   const w = 640, h = 220, base = 200, top = 20, n = Math.max(1, daily.length - 1);
-  const maxViews = Math.max(1, ...daily.map(d => d.impressions)), maxSent = Math.max(1, ...daily.map(d => d.sent));
+  const maxViews = Math.max(1, ...daily.map(d => d.impressions)), maxSent = Math.max(1, ...daily.map(d => d.applications));
   const x = (i: number) => Math.round(i / n * w);
   const line = daily.map((d, i) => `${i ? "L" : "M"}${x(i)} ${Math.round(base - (base - top) * d.impressions / maxViews)}`).join(" ");
   const bar = Math.max(3, Math.min(10, w / daily.length * 0.5));
   const peak = daily.reduce((best, d) => d.impressions > best.impressions ? d : best, daily[0] || { day: "", impressions: 0 });
-  const label = `Daily impressions and email applications, ${daily.length} days. ${peak?.impressions ? `Most impressions on ${day(peak.day)}: ${number(peak.impressions)}.` : "No impressions recorded."} ${number(daily.reduce((sum, d) => sum + d.sent, 0))} applications in total.`;
+  const label = `Daily impressions and applications, ${daily.length} days. ${peak?.impressions ? `Most impressions on ${day(peak.day)}: ${number(peak.impressions)}.` : "No impressions recorded."} ${number(daily.reduce((sum, d) => sum + d.applications, 0))} applications in total.`;
   return <>
     <svg role="img" aria-label={label} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="block h-[220px] w-full">
       <g className="stroke-warm-gray-100 dark:stroke-[#262626]" strokeWidth="1"><path d={`M0 ${top + 20}H${w}M0 100H${w}M0 160H${w}`} /></g>
       {daily.length > 1 && <><path d={`${line} L${w} ${base} L0 ${base} Z`} className="fill-warm-gray-100 dark:fill-[#1F1F1F]" />
         <path d={line} fill="none" className="stroke-warm-gray-300 dark:stroke-[#525252]" strokeWidth="2" vectorEffect="non-scaling-stroke" /></>}
-      <g className="fill-ink">{daily.map((d, i) => d.sent ? <rect key={d.day} x={Math.min(w - bar, Math.max(0, x(i) - bar / 2))} y={base - Math.max(4, 60 * d.sent / maxSent)} width={bar} height={Math.max(4, 60 * d.sent / maxSent)} /> : null)}</g>
+      <g className="fill-ink">{daily.map((d, i) => d.applications ? <rect key={d.day} x={Math.min(w - bar, Math.max(0, x(i) - bar / 2))} y={base - Math.max(4, 60 * d.applications / maxSent)} width={bar} height={Math.max(4, 60 * d.applications / maxSent)} /> : null)}</g>
     </svg>
     <p className="mt-1.5 flex justify-between font-mono text-xs text-warm-gray-600"><span>{daily[0] && day(daily[0].day)}</span>{daily.length > 2 && <span>{day(daily[Math.floor(daily.length / 2)].day)}</span>}<span>{daily.at(-1) && `${day(daily.at(-1)!.day)} (partial)`}</span></p>
   </>;
@@ -101,9 +101,9 @@ function DailyTable({ report }: { report: PostingReport }) {
   return <details className={`${card} px-[22px] py-4`} open={report.days === 7}>
     <summary className="min-h-7 cursor-pointer text-[15px] font-semibold">Daily totals table</summary>
     <p className="mt-2.5 text-[13px] text-warm-gray-600">Puerto Rico calendar days. The first and last day may be partial.</p>
-    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[480px] border-collapse text-sm">
-      <thead><tr className="text-left text-xs text-warm-gray-500">{["Date", "Impressions", "Brief opens", "Apply clicks", "Emails sent"].map((label, index) => <th key={label} scope="col" className={`py-2 font-medium ${index ? "text-right" : ""}`}>{label}</th>)}</tr></thead>
-      <tbody>{report.daily.map(d => <tr key={d.day} className="border-t border-field-line dark:border-field-line"><th scope="row" className="whitespace-nowrap py-2 text-left font-mono font-normal">{d.day}</th>{[d.impressions, d.briefs, d.clicks, d.sent].map((value, index) => <td key={index} className="py-2 text-right font-mono">{number(value)}</td>)}</tr>)}</tbody>
+    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] border-collapse text-sm">
+      <thead><tr className="text-left text-xs text-warm-gray-500">{["Date", "Impressions", "Brief opens", "Apply clicks", "Sent to your site", "Applications", "Saves"].map((label, index) => <th key={label} scope="col" className={`py-2 font-medium ${index ? "text-right" : ""}`}>{label}</th>)}</tr></thead>
+      <tbody>{report.daily.map(d => <tr key={d.day} className="border-t border-field-line dark:border-field-line"><th scope="row" className="whitespace-nowrap py-2 text-left font-mono font-normal">{d.day}</th>{[d.impressions, d.briefs, d.clicks, d.sentToSite, d.applications, d.saves].map((value, index) => <td key={index} className="py-2 text-right font-mono">{number(value)}</td>)}</tr>)}</tbody>
     </table></div>
   </details>;
 }
@@ -118,7 +118,7 @@ function Quiet({ report, featureHref }: { report: PostingReport; featureHref?: s
   </aside>;
 }
 
-const FOOTNOTE = "Metrics show consented activity for your own postings. Sessions are anonymous browser sessions, not people. Impressions count once per listing and session; brief opens and clicks can repeat. An external apply click shows intent; completion on another website is unknown. Email sends mean the provider accepted the email, not a hire. Activity is kept for 90 days. “Sent to your site” counts every click through to your application page, including visitors we don’t otherwise measure, by whole days; those visits arrive tagged utm_source=ugc.community.";
+const FOOTNOTE = "Metrics show consented activity for your own postings. Sessions are anonymous browser sessions, not people. Impressions count once per listing and session; brief opens and clicks can repeat. An external apply click shows intent; completion on another website is unknown. Applications and saves count every creator who applied through ugc.community or saved the listing, whether or not they allow analytics; an application is a message in your inbox, not a hire. Activity is kept for 90 days. “Sent to your site” counts every click through to your application page, including visitors we don’t otherwise measure, by whole days; those visits arrive tagged utm_source=ugc.community.";
 
 /** `offer` opens the Boost/Featured offer on a single listing (the link in the day-3 results email). */
 export function PostingReportView({ report, featured, upgrade, offer }: { report: PostingReport; featured?: string; upgrade?: string; offer?: boolean }) {
@@ -151,17 +151,17 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
       <div className="flex-[1_1_240px]"><h2 className="mb-1.5 text-xl">Your first posting starts here</h2><p className="mb-3.5 text-sm text-warm-gray-600">Jobs you submit appear here, including those awaiting review. Post one to start measuring interest.</p><Link href="/post-job" className={primary}>Post a free job</Link></div>
     </section>
   </>;
-  const up = previous.sent ? Math.round((current.sent - previous.sent) / previous.sent * 100) : null;
+  const up = previous.applications ? Math.round((current.applications - previous.applications) / previous.applications * 100) : null;
   return <>
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="mb-1.5 text-[34px] leading-[1.05] tracking-[-0.035em]">{current.sent ? <><span className="font-mono tracking-[-0.02em]">{number(current.sent)}</span> {current.sent === 1 ? "application" : "applications"} from <span className="font-mono tracking-[-0.02em]">{number(report.totalJobs)}</span> {report.totalJobs === 1 ? "listing" : "listings"}</> : "Your job postings"}</h1>
+        <h1 className="mb-1.5 text-[34px] leading-[1.05] tracking-[-0.035em]">{current.applications ? <><span className="font-mono tracking-[-0.02em]">{number(current.applications)}</span> {current.applications === 1 ? "application" : "applications"} from <span className="font-mono tracking-[-0.02em]">{number(report.totalJobs)}</span> {report.totalJobs === 1 ? "listing" : "listings"}</> : "Your job postings"}</h1>
         <p className="text-sm text-warm-gray-600">Last <span className="font-mono">{report.days}</span> days{up !== null && up !== 0 ? `, ${up > 0 ? "up" : "down"} ${Math.abs(up)}% on the ${report.days} days before` : ""}. Rolling window ending <span className="font-mono">{new Date(report.endsAt).toLocaleString("en-US", { timeZone: "America/Puerto_Rico", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span> Puerto Rico time.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2"><Period report={report} href={days => url(days)} /><Link href="/post-job" className={secondary}><Plus size={15} aria-hidden="true" />Post a job</Link></div>
     </div>
-    <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-      {([["Listing impressions", "impressions"], ["Brief opens", "briefs"], ["Apply clicks", "clicks"], ["Sent to your site", "sentToSite"], ["Email applications sent", "sent"]] as const).map(([label, metric]) => <section key={metric} className={`${card} px-5 py-[18px] ${metric === "sent" ? "border-ink" : ""}`}>
+    <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+      {([["Listing impressions", "impressions"], ["Brief opens", "briefs"], ["Apply clicks", "clicks"], ["Sent to your site", "sentToSite"], ["Applications", "applications"], ["Saves", "saves"]] as const).map(([label, metric]) => <section key={metric} className={`${card} px-5 py-[18px] ${metric === "applications" ? "border-ink" : ""}`}>
         <h2 className="text-[13px] font-medium tracking-normal text-warm-gray-600">{label}</h2>
         <p className={`my-1.5 font-mono text-[30px] font-medium tracking-[-0.02em] ${""}`}>{number(current[metric])}</p>
         <Change now={current[metric]} before={previous[metric]} days={report.days} />
@@ -191,14 +191,14 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
         return <li key={job.id} className="border-t border-field-line px-[18px] py-3.5 first:border-t-0 [overflow-wrap:anywhere] dark:border-field-line">
           <Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4">{job.title}</Link>
           <span className="mt-1.5 block"><ListingPills job={facts(job)} now={now} compact /></span>
-          <span className={`mt-1.5 block text-[13px] text-warm-gray-600 ${pending ? "" : "font-mono"}`}>{pending ? "Not live, nothing measured" : `${number(job.impressions)} views · ${number(job.clicks)} clicks · ${number(job.sentToSite)} to your site · ${number(job.sent)} sent`}</span>
+          <span className={`mt-1.5 block text-[13px] text-warm-gray-600 ${pending ? "" : "font-mono"}`}>{pending ? "Not live, nothing measured" : `${number(job.impressions)} views · ${number(job.clicks)} clicks · ${number(job.sentToSite)} to your site · ${number(job.applications)} applied`}</span>
         </li>;
       })}</ul>
       <div className="overflow-x-auto max-sm:hidden"><table className="w-full min-w-[820px] border-collapse text-sm">
         <caption className="sr-only">Your listings with activity in the last {report.days} days</caption>
         <thead><tr className="text-xs text-warm-gray-500">
           <th scope="col" className="px-[22px] py-2.5 text-left font-medium">Listing</th>
-          {["Impressions", "Brief opens", "Apply clicks", "Sent to your site", "Emails sent"].map(label => <th key={label} scope="col" className="px-3 py-2.5 text-right font-medium">{label}</th>)}
+          {["Impressions", "Brief opens", "Apply clicks", "Sent to your site", "Applications"].map(label => <th key={label} scope="col" className="px-3 py-2.5 text-right font-medium">{label}</th>)}
           <th scope="col" className="py-2.5 pl-3 pr-[22px] text-right font-medium">View → sent</th>
         </tr></thead>
         <tbody>{report.jobs.map(job => {
@@ -209,7 +209,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700">{job.title}</Link><ListingPills job={facts(job)} now={now} compact /></span>
               <span className="block text-[13px] text-warm-gray-500">{job.company}</span>
             </td>
-            {cell(number(job.impressions))}{cell(number(job.briefs))}{cell(number(job.clicks))}{cell(number(job.sentToSite))}{cell(number(job.sent))}
+            {cell(number(job.impressions))}{cell(number(job.briefs))}{cell(number(job.clicks))}{cell(number(job.sentToSite))}{cell(number(job.applications))}
             <td className={`py-3.5 pl-3 pr-[22px] text-right font-mono ${pending ? "text-[#857A70]" : ""}`}>{pending ? "—" : percent(job.conversions.emailRate)}</td>
           </tr>;
         })}</tbody>
@@ -230,7 +230,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
 }
 
 function statusLine(job: PostingRow, now: string) {
-  const phase = listingPhase(facts(job), now), sent = <><span className="font-mono">{number(job.sent)}</span> {job.sent === 1 ? "application" : "applications"}</>;
+  const phase = listingPhase(facts(job), now), sent = <><span className="font-mono">{number(job.applications)}</span> {job.applications === 1 ? "application" : "applications"}</>;
   switch (phase) {
     case "review": return <>Submitted <span className="font-mono">{day(job.createdAt)}</span>. It goes live once it passes our daily review. Creators can’t see it yet.</>;
     case "changes": return <>We need a few changes before this can be published. It stays off the board until you update it{job.changesExpiresAt && <> (by <span className="font-mono">{day(job.changesExpiresAt)}</span>)</>}.</>;
@@ -285,12 +285,15 @@ function ListingView({ report, job, url, offer }: { report: PostingReport; job: 
       <p className="text-sm text-warm-gray-600">It never reached the feed. Edit and resubmit it to start over, and it goes back through review.</p>
     </section> : <>
       {silent(m) && <Quiet report={report} featureHref={["live", "closing"].includes(phase) && ["none", "ended"].includes(featurePhase(facts(job), now)) ? "#listing-actions" : undefined} />}
-      <section aria-label="From view to application" className={`${card} mb-4 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] overflow-hidden`}>
+      <section aria-label="From view to application" className={`${card} mb-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] overflow-hidden`}>
         {([["Impressions", m.impressions, <Change key="c" now={m.impressions} before={report.previous.impressions} days={report.days} />],
-          ["Brief opens", m.briefs, rate(report.conversions.briefRate)], ["Apply clicks", m.clicks, rate(report.conversions.applyRate)], ["Emails sent", m.sent, rate(report.conversions.emailRate)]] as const).map(([label, value, sub], index) =>
-          <div key={label} className={`border-field-line px-5 py-[18px] [&:not(:first-child)]:border-l ${index === 3 ? "bg-warm-gray-50 dark:bg-[#171717]" : ""}`}>
+          ["Brief opens", m.briefs, rate(report.conversions.briefRate)], ["Apply clicks", m.clicks, rate(report.conversions.applyRate)],
+          ["Sent to your site", m.sentToSite, <Change key="s" now={m.sentToSite} before={report.previous.sentToSite} days={report.days} />],
+          ["Applications", m.applications, <Change key="a" now={m.applications} before={report.previous.applications} days={report.days} />],
+          ["Saves", m.saves, "Creators who saved it"]] as const).map(([label, value, sub], index) =>
+          <div key={label} className={`border-field-line px-5 py-[18px] [&:not(:first-child)]:border-l ${index === 4 ? "bg-warm-gray-50 dark:bg-[#171717]" : ""}`}>
             <h2 className="text-[13px] font-medium tracking-normal text-warm-gray-600">{label}</h2>
-            <p className={`my-1.5 font-mono text-[30px] font-medium tracking-[-0.02em] ${index === 3 ? "text-warm-gray-900" : silent(m) ? "text-[#857A70]" : ""}`}>{number(value)}</p>
+            <p className={`my-1.5 font-mono text-[30px] font-medium tracking-[-0.02em] ${index === 4 ? "text-warm-gray-900" : silent(m) ? "text-[#857A70]" : ""}`}>{number(value)}</p>
             {typeof sub === "string" ? <span className="font-mono text-xs text-warm-gray-600">{sub}</span> : sub}
           </div>)}
       </section>
