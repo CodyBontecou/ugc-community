@@ -1,6 +1,7 @@
 import type { D1Database } from "@/cloudflare-env";
 import { VISIBLE, visibleBindings } from "@/lib/job-board/search";
-import { PUBLIC_CREATOR, creatorProfileSchema } from "@/lib/job-board/profiles";
+import { PUBLIC_CREATOR } from "@/lib/job-board/public-creator-sql";
+import { readProfile } from "@/lib/job-board/profile-read";
 import { addDays, fromRow, todayIn, type AvailabilityRow } from "@/lib/job-board/availability";
 import { creatorsEmail, digestEmail, LIST_SENDER, unsubscribeHeaders, type DigestCreator, type DigestJob, type DigestSpotlight } from "./emails";
 import type { EmailList } from "./lists";
@@ -53,10 +54,10 @@ export async function digestSpotlight(db: D1Database, edition: string): Promise<
     WHERE s.edition=? AND p.searchable=1 AND p.public_slug IS NOT NULL AND u.status='active'`).bind(edition)
     .first<{ blurb: string; profile_json: string; public_slug: string; image: string | null }>();
   if (!row) return null;
-  const profile = creatorProfileSchema.safeParse(JSON.parse(row.profile_json));
-  if (!profile.success) return null;
+  const profile = readProfile(row.profile_json);
+  if (!profile) return null;
   const image = row.image && /^https:\/\//.test(row.image) ? row.image : null;
-  return { name: profile.data.name, niches: profile.data.niches, headline: profile.data.headline, slug: row.public_slug, blurb: row.blurb, image };
+  return { name: profile.name, niches: profile.niches, headline: profile.headline, slug: row.public_slug, blurb: row.blurb, image };
 }
 
 /**
@@ -70,10 +71,10 @@ export async function digestCreators(db: D1Database, start: Date): Promise<Diges
   const creators: (DigestCreator & { first: string })[] = [];
   for (const row of results) {
     try {
-      const availability = fromRow(row), profile = creatorProfileSchema.parse(JSON.parse(row.profile_json));
+      const availability = fromRow(row), profile = readProfile(row.profile_json);
       const from = todayIn(availability.timezone, start);
       const openDays = Array.from({ length: 7 }, (_, i) => addDays(from, i)).filter(key => availability.days[key] === "open" || availability.days[key] === "limited");
-      if (openDays.length) creators.push({ name: profile.name, headline: profile.headline, niches: profile.niches, location: profile.location, slug: row.public_slug, openDays, first: openDays[0] });
+      if (profile && openDays.length) creators.push({ name: profile.name, headline: profile.headline, niches: profile.niches, location: profile.location, slug: row.public_slug, openDays, first: openDays[0] });
     } catch { /* A bad row is left out, not the whole email. */ }
   }
   return creators.sort((a, b) => a.first.localeCompare(b.first) || b.openDays.length - a.openDays.length || a.slug.localeCompare(b.slug))
