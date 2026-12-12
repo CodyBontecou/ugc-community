@@ -10,6 +10,7 @@ const STATUS: Record<string, { title: string; body: string }> = {
   "check-email": { title: "Check your inbox", body: "We sent you an email. Confirm your alert from it and we’ll start sending new jobs that match." },
   active: { title: "Your alert is on", body: "You’re signed in with that address, so there’s nothing to confirm. New matching jobs will arrive by email." },
   invalid: { title: "That alert couldn’t be saved", body: "Check the email address and try again from the job board." },
+  verify: { title: "Turn on JavaScript to sign up", body: "We check that sign-ups come from a person, and that check needs JavaScript. Turn it on, or sign in, and try again from the job board." },
   busy: { title: "Try again in a minute", body: "We couldn’t save your alert just now. Please try again shortly." },
   "invalid-link": { title: "This link doesn’t work", body: "It may be incomplete. Open the latest alert email we sent and use its link." },
 };
