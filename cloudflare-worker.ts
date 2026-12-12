@@ -147,6 +147,14 @@ const worker = {
             .catch(error => console.error("Invite review sweep failed", error));
         }
       }
+      // Listing report to brands: 14 days after a listing went live, its stats and "did you hire anyone?".
+      // It is about the brand's own listing, so unlike the lists above it doesn't wait for EMAIL_POSTAL_ADDRESS.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET) {
+        const [{ sendListingReports }, { deliverEmail }] = await Promise.all([import("./lib/job-board/listing-reports"), import("./lib/email/delivery")]);
+        await sendListingReports(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), env.BETTER_AUTH_SECRET, { postalAddress: env.EMAIL_POSTAL_ADDRESS })
+          .then(result => { if (result.sent || result.failed || result.status === "throttled") console.log("Listing reports", result); })
+          .catch(error => console.error("Listing report sweep failed", error));
+      }
       // New listings to the social channels that are configured.
       const { postNewListings } = await import("./lib/job-board/social");
       await postNewListings(env.JOB_BOARD, env).catch(error => console.error("Social post sweep failed", error));

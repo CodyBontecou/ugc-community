@@ -148,3 +148,15 @@ Decided by the owner on 2026-12-09, after RemoteOK: the homepage is the feed. Th
 - **Asks come after the feed:** the Monday-jobs sign-up sits in the list after six unpinned jobs; the brand band (Post a job, Feature a job) follows the list. The floating email box is not shown on the homepage, since the list already asks.
 - **Featured = one pin.** A feature pins one listing for `FEATURED_DAYS`. Extra spots per listing were rail cards and are no longer sold (the API answers 410 to `mode: "add"`); spots bought before 2026-12-09 still count until they end. At most `FEATURED_SPOTS` (10) listings are pinned at once, and the price ladder still climbs with each one.
 - The rail events (`rail_impression`, `rail_click`) are no longer sent; the admin Featured report keeps their history.
+
+## Listing reports
+
+`lib/job-board/listing-reports.ts`, run from the 10-minute cron, sends one email to the account that posted a listing (`submitter_user_id`; imported listings and their contacts never get it), **14 days after the listing went live**:
+
+- **Final stats:** clicks through to their application page (`board_apply_clicks`, server-counted, every visitor), email applications sent (`board_applications`), and listing opens (browser analytics, measured visitors only). External listings also get the utm tip (`utm_source=ugc.community`, `utm_content=<jobId>`).
+- **One question:** "Did you hire anyone through ugc.community?" with three answers (`hired`, `not_yet`, `no`).
+- Decided 2026-12-12: no separate day-7 stats email. Brands already get early numbers and the Boost offer in the day-3 results email, so a brand gets three emails per listing: live (day 0), results (day 3), this report (day 14).
+- It is sent once per listing, only within 3 days of its due time (a cron outage doesn't send stale ones), and only for listings that went live from `REPORTS_FROM` (2026-12-07), when server click counts existed. Sends are recorded in `board_listing_reports` (migration `0039_listing_reports.sql`), sent or not, so a bad address isn't retried; a rate-limit refusal leaves the rest for the next run.
+- Links carry a token signed with `BETTER_AUTH_SECRET` (`listing-report:<jobId>`). They open `/listing-report`, which records nothing until a button is pressed (mail scanners open links). `POST /api/job-board/listing-report` records the answer or the opt-out, and takes the RFC 8058 one-click unsubscribe from the `List-Unsubscribe` header.
+- "Stop these emails" opts the whole account out (`board_report_optouts`). This email is about the poster's own listing, so unlike the Monday email and job alerts they don't wait for `EMAIL_POSTAL_ADDRESS`; the address is included when set.
+- Answers show in the admin analytics page under "Listing outcomes".
