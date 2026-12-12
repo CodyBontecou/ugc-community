@@ -74,7 +74,8 @@ test("tags are stored and the report counts homepage sessions per arm", async ()
 
   const stored = await db.prepare("SELECT properties FROM analytics_events WHERE session_id = ? AND name = 'page_view' AND path = '/'").bind(variantSession).first<{ properties: string }>();
   assert.deepEqual(JSON.parse(stored!.properties), { exp: EXPERIMENT.key, arm: "variant" });
-  const report = await experimentReport(db, new Date(now.getTime() + 60_000));
+  // Server events are stamped with the real clock (writeServerEvent), so the window must reach today, not just `now`.
+  const report = await experimentReport(db, new Date(Math.max(now.getTime(), Date.now()) + 60_000));
   assert.equal(report.arms.control.sessions, 2);
   assert.equal(report.arms.control.engaged, 1);
   assert.equal(report.arms.control.openedJob, 0);
