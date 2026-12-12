@@ -36,6 +36,9 @@ export const propertiesSchema = z.object({
   // creator_profile_view: the creator's public slug (shown in their profile URL; never an account ID) and which page.
   creator: z.string().regex(/^[a-z0-9-]{1,60}$/).optional(),
   creatorPage: z.enum(CREATOR_PAGES).optional(),
+  // listing_tip: a tip on the post-job form (lib/job-board/listing-tips.ts), shown once per page or used.
+  tip: z.enum(["base_pay", "pay_in_title"]).optional(),
+  action: z.enum(["shown", "used"]).optional(),
 }).strict();
 export type EventProperties = z.infer<typeof propertiesSchema>;
 export const eventSchema = z.object({
@@ -45,6 +48,7 @@ export const eventSchema = z.object({
   if (event.name === "web_vital" && (!event.properties.metric || event.properties.value === undefined || !event.properties.sample || (event.properties.metric === "CLS" && event.properties.value > 100))) ctx.addIssue({ code: "custom", path: ["properties"], message: "A bounded metric, value and anonymous sample are required" });
   if ((event.name === "rail_impression" || event.name === "rail_click") && (!event.properties.rail || event.properties.featured === undefined || event.properties.featured !== Boolean(event.properties.jobId))) ctx.addIssue({ code: "custom", path: ["properties", "rail"], message: "Rail events require a rail, and a jobId exactly when the card is featured" });
   if (event.name === "creator_profile_view" && (!event.properties.creator || !event.properties.creatorPage)) ctx.addIssue({ code: "custom", path: ["properties", "creator"], message: "Creator profile views require the creator's public slug and page" });
+  if (event.name === "listing_tip" && (!event.properties.tip || !event.properties.action)) ctx.addIssue({ code: "custom", path: ["properties", "tip"], message: "Listing tips require a tip and an action" });
   if (event.name === "job_impression" && !event.properties.jobId) ctx.addIssue({ code: "custom", path: ["properties", "jobId"], message: "Listing impressions require a job ID" });
 });
 export const batchSchema = z.object({
