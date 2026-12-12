@@ -7,9 +7,9 @@ export const metadata: Metadata = { title: "Check your inbox — ugc.community",
 /** Where the sign-up form lands when it posts without scripts. */
 export default async function CheckInboxPage({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   const { state } = await searchParams;
-  if (state === "invalid" || state === "error") return <EmailPage>
-    <h1 className="mb-2 text-[32px] tracking-[-0.035em]">{state === "invalid" ? "That address didn’t look right" : "We couldn’t add you just now"}</h1>
-    <p className="mb-6 text-[15px] text-warm-gray-600">{state === "invalid" ? "Enter a full email address, like name@example.com." : "Try again in a moment."}</p>
+  if (state === "invalid" || state === "error" || state === "verify") return <EmailPage>
+    <h1 className="mb-2 text-[32px] tracking-[-0.035em]">{state === "invalid" ? "That address didn’t look right" : state === "verify" ? "Turn on JavaScript to sign up" : "We couldn’t add you just now"}</h1>
+    <p className="mb-6 text-[15px] text-warm-gray-600">{state === "invalid" ? "Enter a full email address, like name@example.com." : state === "verify" ? "We check that sign-ups come from a person, and that check needs JavaScript. Turn it on, or sign in, and try again." : "Try again in a moment."}</p>
     <EmailSignup source="feed" variant="card" />
   </EmailPage>;
   const on = state === "subscribed" || state === "already";
