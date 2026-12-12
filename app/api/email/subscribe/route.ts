@@ -3,6 +3,7 @@ import { boardBindings } from "@/lib/job-board/access";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 import { normalizeEmail, subscribe } from "@/lib/email-list/store";
 import { accountOf, listOf, recordSignup, sendConfirmation, sourceOf } from "@/lib/email-list/http";
+import { signupFromHostingNetwork } from "@/lib/email-list/abuse";
 
 /**
  * Sign-up for an email list. Takes JSON from the enhanced form, or a plain form post when scripts haven't loaded
@@ -22,6 +23,8 @@ export async function POST(request: Request) {
     : Response.json({ state }, { status });
   // Bots fill every field; people never see this one.
   if (typeof body.website === "string" && body.website) return reply("check-inbox");
+  // Servers don't sign up for job emails: scripts posting strangers' addresses do (lib/email-list/abuse.ts).
+  if (await signupFromHostingNetwork("subscribe")) return reply("check-inbox");
   const account = await accountOf();
   const email = normalizeEmail(body.email ?? (body.useAccount ? account?.email : undefined));
   if (!email) {
