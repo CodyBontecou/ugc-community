@@ -4,7 +4,9 @@ import { reportDays } from "./model";
 import { clickDay } from "../job-board/apply-clicks";
 export class PostingNotFound extends Error {}
 /** `clicks` are consented browser apply clicks; `sentToSite` are clicks through /go to the brand's site, counted on the server for every visitor (whole local days). */
-export type PostingMetrics = { impressions: number; briefs: number; clicks: number; sent: number; sessions: number; sentToSite: number };
+/** `applications` and `saves` come from the application and saved-job records, so they count every creator, not only those who allow analytics. */
+export type PostingMetrics = { impressions: number; briefs: number; clicks: number; sent: number; sessions: number; sentToSite: number; applications: number; saves: number };
+export type PostingDay = { day: string; impressions: number; briefs: number; clicks: number; sent: number; sentToSite: number; applications: number; saves: number };
 export type PostingRow = PostingMetrics & { id: string; title: string; company: string; status: string; closingAt: string | null; createdAt: string; featuredPaidAt?: string | null; featuredUntil?: string | null; featuredRefundedAt?: string | null; extraSpots?: number;
   /** The open "needs changes" questions (JSON [{field,message}]) and when they lapse, for a listing in that status. */
   changesQuestions?: string | null; changesExpiresAt?: string | null;
@@ -14,7 +16,7 @@ export type PostingReport = {
   days: number; startsAt: string; endsAt: string; jobId: string | null;
   totalJobs: number; page: number; pageSize: number;
   current: PostingMetrics; previous: PostingMetrics; conversions: PostingConversions; previousConversions: PostingConversions; jobs: PostingRow[];
-  daily: { day: string; impressions: number; briefs: number; clicks: number; sent: number }[];
+  daily: PostingDay[];
   sources: { label: string; sessions: number }[]; devices: { label: string; sessions: number }[];
 };
 const METRICS = `COUNT(DISTINCT CASE WHEN e.name='job_impression' AND e.origin='browser' THEN e.session_id || ':' || j.id END) AS impressions,
@@ -22,7 +24,7 @@ const METRICS = `COUNT(DISTINCT CASE WHEN e.name='job_impression' AND e.origin='
   COALESCE(SUM(e.name='apply_click'),0) AS clicks,
   COALESCE(SUM(e.name='application_sent' AND e.origin='server'),0) AS sent,
   COUNT(DISTINCT CASE WHEN e.origin='browser' THEN e.session_id END) AS sessions`;
-const EMPTY: PostingMetrics = { impressions: 0, briefs: 0, clicks: 0, sent: 0, sessions: 0, sentToSite: 0 };
+const EMPTY: PostingMetrics = { impressions: 0, briefs: 0, clicks: 0, sent: 0, sessions: 0, sentToSite: 0, applications: 0, saves: 0 };
 export function postingPage(value: unknown) {
   const n = Number(value);
   return Number.isFinite(n) ? Math.min(10000, Math.max(1, Math.floor(n))) : 1;
@@ -60,7 +62,15 @@ export async function postingReport(db: D1Database, userId: string, options: { d
       FROM converted GROUP BY jobId`).bind(...scopeValues, from, to).all<ConversionCounts & { jobId: string }>();
   const sentToSite = (from: string, to: string) => db.prepare(`SELECT c.job_id AS jobId, SUM(c.clicks) AS clicks FROM board_apply_clicks c JOIN board_jobs j ON j.id=c.job_id
     WHERE ${scope} AND c.day>=? AND c.day<=? GROUP BY c.job_id`).bind(...scopeValues, clickDay(new Date(from)), clickDay(new Date(to))).all<{ jobId: string; clicks: number }>();
-  const [current, previous, jobs, daily, sources, devices, conversions, previousConversions, sentNow, sentBefore] = await Promise.all([
+  // Applications (not failed sends) and saves by listing and local day (UTC−4), from their own tables.
+  const records = (table: "board_applications" | "board_saved_jobs", from: string, to: string) => db.prepare(`SELECT r.job_id AS jobId, date(r.created_at,'-4 hours') AS day, COUNT(*) AS n
+    FROM ${table} r JOIN board_jobs j ON j.id=r.job_id WHERE ${scope} AND r.created_at>=? AND r.created_at<?${table === "board_applications" ? " AND r.status!='failed'" : ""} GROUP BY r.job_id, day`)
+    .bind(...scopeValues, from, to).all<{ jobId: string; day: string; n: number }>();
+  const sentDaily = db.prepare(`SELECT c.day, SUM(c.clicks) AS clicks FROM board_apply_clicks c JOIN board_jobs j ON j.id=c.job_id WHERE ${scope} AND c.day>=? AND c.day<=? GROUP BY c.day`)
+    .bind(...scopeValues, clickDay(new Date(start)), clickDay(now)).all<{ day: string; clicks: number }>();
+  const [[appsNow, appsBefore, savesNow, savesBefore, sentByDay], [current, previous, jobs, daily, sources, devices, conversions, previousConversions, sentNow, sentBefore]] = await Promise.all([Promise.all([
+    records("board_applications", start, end), records("board_applications", prior, start), records("board_saved_jobs", start, end), records("board_saved_jobs", prior, start), sentDaily,
+  ]), Promise.all([
     db.prepare(`SELECT ${METRICS} ${filtered}`).bind(...scopeValues, start, end).first<PostingMetrics>(),
     db.prepare(`SELECT ${METRICS} ${filtered}`).bind(...scopeValues, prior, start).first<PostingMetrics>(),
     // LEFT JOIN keeps submissions with zero activity visible in the owner's list.
@@ -76,13 +86,16 @@ export async function postingReport(db: D1Database, userId: string, options: { d
     cohorts(start, end), cohorts(prior, start),
     // The previous window ends the day before this one starts, so a boundary day is not counted twice.
     sentToSite(start, end), sentToSite(prior, new Date(new Date(start).getTime() - 86400_000).toISOString()),
-  ]);
+  ])]);
+  type Count = { jobId: string; day: string; n: number };
+  const sum = (rows: Count[], match: (row: Count) => boolean = () => true) => rows.reduce((total, row) => total + (match(row) ? Number(row.n) : 0), 0);
   const total = (rows: { clicks: number }[]) => rows.reduce((sum, row) => sum + Number(row.clicks), 0);
   for (let t = now.getTime() - days * 86400_000; t <= now.getTime(); t += 86400_000) {
     const day = new Date(t - 4 * 3600_000).toISOString().slice(0, 10);
     const match = daily.results.find(row => row.day === day);
-    base.daily.push({ day, impressions: match?.impressions || 0, briefs: match?.briefs || 0, clicks: match?.clicks || 0, sent: match?.sent || 0 });
+    base.daily.push({ day, impressions: match?.impressions || 0, briefs: match?.briefs || 0, clicks: match?.clicks || 0, sent: match?.sent || 0,
+      sentToSite: Number(sentByDay.results.find(row => row.day === day)?.clicks || 0), applications: sum(appsNow.results, row => row.day === day), saves: sum(savesNow.results, row => row.day === day) });
   }
-  return { ...base, current: { ...EMPTY, ...current, sentToSite: total(sentNow.results) }, previous: { ...EMPTY, ...previous, sentToSite: total(sentBefore.results) }, conversions: combineConversions(conversions.results), previousConversions: combineConversions(previousConversions.results),
-    jobs: jobs.results.map(job => ({ ...job, sentToSite: Number(sentNow.results.find(row => row.jobId === job.id)?.clicks || 0), conversions: conversionRates(conversions.results.find(row => row.jobId === job.id) || { impressions: 0, opened: 0, applied: 0, sent: 0 }) })), sources: sources.results, devices: devices.results };
+  return { ...base, current: { ...EMPTY, ...current, sentToSite: total(sentNow.results), applications: sum(appsNow.results), saves: sum(savesNow.results) }, previous: { ...EMPTY, ...previous, sentToSite: total(sentBefore.results), applications: sum(appsBefore.results), saves: sum(savesBefore.results) }, conversions: combineConversions(conversions.results), previousConversions: combineConversions(previousConversions.results),
+    jobs: jobs.results.map(job => ({ ...job, applications: sum(appsNow.results, row => row.jobId === job.id), saves: sum(savesNow.results, row => row.jobId === job.id), sentToSite: Number(sentNow.results.find(row => row.jobId === job.id)?.clicks || 0), conversions: conversionRates(conversions.results.find(row => row.jobId === job.id) || { impressions: 0, opened: 0, applied: 0, sent: 0 }) })), sources: sources.results, devices: devices.results };
 }

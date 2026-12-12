@@ -137,3 +137,21 @@ test("prior-period conversion cohorts are separate from the current window", asy
   const report = await postingReport(db, "alice", { days: 7 }, now);
   assert.equal(report.previousConversions.applyRate, 100); assert.equal(report.conversions.applyRate, null);
 });
+test("applications and saves count every creator from their records, not only consenting visitors", async () => {
+  const application = (id: string, jobId: string, status: string, at = recent) => db.prepare(`INSERT INTO board_applications(id,job_id,user_id,recipient,reply_email,job_title,company,profile_json,message,status,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)`).bind(id, jobId, `creator-${id}`, "brand@example.com", "creator@example.com", "Listing", "Test company", "{}", "Hello", status, at.toISOString()).run();
+  await db.prepare("DELETE FROM board_applications").run(); await db.prepare("DELETE FROM board_saved_jobs").run(); await db.prepare("DELETE FROM board_apply_clicks").run();
+  await application("a1", "alice-job", "sent"); await application("a2", "alice-job", "pending");
+  await application("a3", "alice-job", "failed"); await application("b1", "bob-job", "sent");
+  await application("old", "alice-job", "sent", new Date(now.getTime() - 9 * 86400_000));
+  await db.prepare("INSERT INTO board_saved_jobs(user_id,job_id,created_at) VALUES ('c1','alice-job',?),('c2','bob-job',?)").bind(recent.toISOString(), recent.toISOString()).run();
+  await db.prepare("INSERT INTO board_apply_clicks(job_id,day,clicks) VALUES ('alice-job','2026-10-25',3),('bob-job','2026-10-25',5)").run();
+  const report = await postingReport(db, "alice", { jobId: "alice-job", days: 7 }, now);
+  assert.equal(report.current.applications, 2); assert.equal(report.previous.applications, 1);
+  assert.equal(report.current.saves, 1); assert.equal(report.current.sentToSite, 3);
+  assert.equal(report.jobs[0].applications, 2); assert.equal(report.jobs[0].saves, 1);
+  const today = report.daily.at(-1)!;
+  assert.equal(today.day, "2026-10-25"); assert.equal(today.applications, 2); assert.equal(today.saves, 1); assert.equal(today.sentToSite, 3);
+  assert.doesNotMatch(JSON.stringify(report), /creator@example|brand@example|Hello/);
+  await db.prepare("DELETE FROM board_applications").run(); await db.prepare("DELETE FROM board_saved_jobs").run();
+});
