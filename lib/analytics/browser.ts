@@ -25,7 +25,7 @@ export const RETENTION_DAYS = 90;
 export const BROWSER_EVENTS = [
   "web_vital", "page_view", "page_engagement", "scroll_depth", "job_impression", "job_brief_open", "apply_click",
   "source_click", "navigation_click", "form_start", "form_submit", "form_error",
-  "job_search", "profile_draft", "application_preview", "rail_impression", "rail_click", "creator_profile_view",
+  "job_search", "profile_draft", "application_preview", "rail_impression", "rail_click", "creator_profile_view", "listing_tip",
 ] as const;
 export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed", "creator_listed"] as const;
 /** Where a creator turned on the directory listing from (the `prompt` property of `creator_listed`). */

@@ -10,6 +10,8 @@ import { PayType } from "./pay-type";
 import { FeatureButton } from "./feature-button";
 import { MAX_NICHES, NICHES, TAG_INFO } from "@/lib/job-board/tags";
 import { cadenceMismatch } from "@/lib/job-board/cadence";
+import { basePayTip, statesPay, titlePay, withPay } from "@/lib/job-board/listing-tips";
+import { track } from "@/lib/analytics/client";
 import { Spinner } from "./apply-panels";
 import { AccountOptIn } from "@/components/email/account-opt-in";
 import { LogoField } from "./logo-field";
@@ -41,6 +43,8 @@ const check = "inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-fu
 const section = "space-y-4 border-t border-field-line pt-6";
 const sectionTitle = "mb-4 text-base font-semibold text-warm-gray-900";
 const secondary = "inline-flex h-11 items-center justify-center gap-2 rounded-[8px] border border-field-line bg-surface px-4 text-sm font-medium text-warm-gray-900 hover:bg-peach-100 disabled:opacity-50";
+// An amber advisory, as for the cadence hint: a suggestion, never an error.
+const tip = "flex items-start gap-2 rounded-[8px] border border-[#F6DDA8] bg-[#FFF8EC] px-3 py-2.5 text-[13px] text-[#7A4A00] dark:border-[#4A3A14] dark:bg-[#2A2210] dark:text-[#FCD34D]";
 const primary = "primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold";
 
 // The checklist under the preview: which fields belong to each required part of a listing.
@@ -145,6 +149,15 @@ export function SubmissionForm({ initialDraft, savedDraft, changes }: { initialD
   // The brief's posting rate ("1-2 TikToks a day") against the deliverables, so per-video pay isn't overstated.
   const cadence = cadenceMismatch(preview.description, Number(preview.videos), preview.videosPer as (typeof VIDEO_PERIODS)[number]);
   const errorFor = (name: string) => problems.find(problem => problem.name === name)?.message;
+  // Nudges from how listings did in the feed (lib/job-board/listing-tips.ts): guaranteed pay, and the pay in the title.
+  const payTip = basePayTip(payType);
+  const suggestedPay = cashRequired ? titlePay(preview.payAmount, preview.payUnit, preview.currency) : null;
+  const suggestedTitle = suggestedPay && preview.title.trim() && !statesPay(preview.title) ? withPay(preview.title, suggestedPay) : null;
+  const tipsShown = useRef(new Set<string>());
+  useEffect(() => {
+    const showing = [payTip && step === 1 && "base_pay", suggestedTitle && step === 1 && "pay_in_title"].filter(Boolean) as ("base_pay" | "pay_in_title")[];
+    for (const tip of showing) if (!tipsShown.current.has(tip)) { tipsShown.current.add(tip); track("listing_tip", { tip, action: "shown" }); }
+  }, [payTip, suggestedTitle, step]);
 
   // Bring back a draft saved on this device (for example after signing in again).
   useEffect(() => {
@@ -299,6 +312,27 @@ export function SubmissionForm({ initialDraft, savedDraft, changes }: { initialD
     field?.scrollIntoView({ block: "center", behavior: "smooth" });
     field?.focus({ preventScroll: true });
   }
+  /** Switch a commission or view-based listing to base + bonus, keeping the commission as the bonus. */
+  function addBasePay() {
+    const form = formRef.current, from = payType;
+    const commission = form ? String(new FormData(form).get("commissionPercent") || "").trim() : "";
+    track("listing_tip", { tip: "base_pay", action: "used" });
+    setPayType("mixed");
+    requestAnimationFrame(() => {
+      const bonus = form?.querySelector<HTMLTextAreaElement>('[name="payVariable"]');
+      if (bonus && !bonus.value.trim() && from === "affiliate" && commission) bonus.value = `${commission}% commission on sales through your link or code.`;
+      form?.querySelector<HTMLInputElement>('[name="payAmount"]')?.focus();
+      saveDraft(); refreshParts();
+    });
+  }
+  function applyPayInTitle(title: string) {
+    const field = formRef.current?.querySelector<HTMLInputElement>('[name="title"]');
+    if (!field) return;
+    field.value = title;
+    setPreview(value => ({ ...value, title }));
+    track("listing_tip", { tip: "pay_in_title", action: "used" });
+    saveDraft(); refreshParts();
+  }
   function setClosingIn(days: number) {
     if (!closing.current) return;
     closing.current.value = inDays(days);
@@ -384,7 +418,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes }: { initialD
             </label>
             <div className="grid gap-5 sm:grid-cols-2">
               <label className={label}>Brand or agency<input name="company" required maxLength={160} autoComplete="organization" placeholder="Acme Skincare…" aria-describedby={describe("company")} className={input} />{err("company")}</label>
-              <label className={label}>Job title<input name="title" required maxLength={200} autoComplete="off" placeholder="3 TikToks for our new serum" aria-describedby={describe("title")} className={input} />{err("title") || <span className={hint}>Lead with what gets made. Creators scan this line first.</span>}</label>
+              <label className={label}>Job title<input name="title" required maxLength={200} autoComplete="off" placeholder="3 TikToks for our new serum — $150/video" aria-describedby={describe("title")} className={input} />{err("title") || <span className={hint}>Lead with what gets made, then the pay. Creators scan this line first.</span>}</label>
             </div>
             <label className={label}>Brand website<input name="companyWebsite" type="url" inputMode="url" required maxLength={2000} placeholder="https://acmeskincare.com" aria-describedby={describe("companyWebsite")} className={input} />{err("companyWebsite") || <span className={hint}>Creators see your brand name; we use the website to check the listing.</span>}</label>
             <LogoField value={logo} onChange={changeLogo} company={preview.company} />
@@ -419,6 +453,8 @@ export function SubmissionForm({ initialDraft, savedDraft, changes }: { initialD
                   <span className="min-w-0"><span className="block text-sm font-medium text-warm-gray-900">{PAY_LABELS[type]}</span><span className="block text-xs text-warm-gray-600">{PAY_HINTS[type]}</span></span>
                 </label>)}
               </div>
+              {payTip && <div role="status" data-testid="base-pay-tip" className={`${tip} mt-3`}><AlertCircle size={14} aria-hidden="true" className="mt-0.5 shrink-0" /><span className="min-w-0"><span className="block">{payTip}</span>
+                {payType !== "gifted_or_unpaid" && <button type="button" onClick={addBasePay} className="mt-2 text-left font-semibold underline underline-offset-[3px] hover:no-underline">Add a base pay, keep the {payType === "affiliate" ? "commission" : "view pay"} as a bonus</button>}</span></div>}
             </fieldset>
             {hasUnit && <div className="grid gap-4 sm:grid-cols-3">
               {cashRequired && <label className={label}>{payType === "mixed" ? "Guaranteed base" : "Guaranteed amount"}<input name="payAmount" required type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" placeholder="450" aria-describedby={describe("payAmount")} className={`${input} font-mono`} />{err("payAmount")}</label>}
@@ -426,6 +462,9 @@ export function SubmissionForm({ initialDraft, savedDraft, changes }: { initialD
               <label className={label}>Paid<select name="payUnit" defaultValue="per_video" className={input}>{PAY_UNITS.map(unit => <option key={unit} value={unit}>{PAY_UNIT_LABELS[unit]}</option>)}</select></label>
               <label className={label}>Currency<select name="currency" defaultValue="USD" className={input}>{CURRENCIES.map(code => <option key={code}>{code}</option>)}</select></label>
             </div>}
+            {suggestedTitle && <div role="status" data-testid="pay-in-title-tip" className={tip}><AlertCircle size={14} aria-hidden="true" className="mt-0.5 shrink-0" /><span className="min-w-0"><span className="block">Put the pay in your title. Last week the most-opened listings said it up front, like “$500/month”. Creators decide from the title.</span>
+              <span className="mt-1.5 block break-words font-medium">{suggestedTitle}</span>
+              <button type="button" onClick={() => applyPayInTitle(suggestedTitle)} className="mt-2 text-left font-semibold underline underline-offset-[3px] hover:no-underline">Use this title</button></span></div>}
             {payType === "affiliate" && <label className={label}>Commission rate (%)<input name="commissionPercent" required type="number" inputMode="decimal" min="0.1" max="100" step="0.1" placeholder="20" aria-describedby={describe("commissionPercent")} className={`${input} font-mono`} />{err("commissionPercent") || <span className={hint}>The rate creators earn on sales through their link or code.</span>}</label>}
             {["mixed", "performance_only", "affiliate"].includes(payType) && <label className={label}>{payType === "mixed" ? "How the bonus is earned" : payType === "performance_only" ? "How the pay is earned" : "Anything else about the commission (optional)"}
               <textarea name="payVariable" required={payType !== "affiliate"} minLength={payType !== "affiliate" ? 10 : undefined} maxLength={1000} rows={2} placeholder={payType === "affiliate" ? "Paid monthly through PayPal, 30-day cookie." : "$10 per 10,000 views, up to $500 per video."} aria-describedby={describe("payVariable")} className={input} />{err("payVariable")}</label>}
