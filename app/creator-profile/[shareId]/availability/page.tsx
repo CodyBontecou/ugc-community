@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { FormPage } from "@/components/showcase/form-page";
 import { AvailabilityCalendar } from "@/components/job-board/availability-calendar";
 import { boardBindings } from "@/lib/job-board/access";
-import { creatorProfileSchema } from "@/lib/job-board/profiles";
+import { readProfile } from "@/lib/job-board/profile-read";
 import { sharedAvailability } from "@/lib/job-board/availability";
 import { publicBrand } from "@/lib/job-board/profile-brand";
 
@@ -15,7 +15,8 @@ export default async function SharedAvailabilityPage({ params }: { params: Promi
   const row = await db.prepare("SELECT user_id, profile_json FROM board_creator_profiles WHERE share_id=?").bind(shareId).first<{ user_id: string; profile_json: string }>();
   const availability = row ? await sharedAvailability(db, row.user_id) : null;
   if (!row || !availability) notFound();
-  const profile = creatorProfileSchema.parse(JSON.parse(row.profile_json));
+  const profile = readProfile(row.profile_json);
+  if (!profile) notFound();
   return <FormPage wide><main className="mx-auto max-w-[1200px] space-y-8 px-4 pt-2 sm:px-6">
     <AvailabilityCalendar brand={await publicBrand(db, row.user_id)} name={profile.name} headline={profile.headline} availability={availability} profileHref={`/creator-profile/${shareId}`} />
   </main></FormPage>;

@@ -33,6 +33,8 @@ function start() {
   if (document.querySelector("dialog[data-email-modal]")) void import("./email-modal").then(({ installEmailModal }) => installEmailModal());
   // Job pages: the Apply dialog, Share, and the "Report this listing" form.
   if (document.querySelector("[data-open-dialog], [data-share]")) void import("./dialogs").then(({ installDialogs }) => installDialogs());
+  // Creator profiles: the portfolio's format filter and the Report buttons.
+  if (document.querySelector("[data-portfolio-format], [data-community-report]")) void import("./profile-enhance").then(({ installProfile }) => installProfile());
   if (document.querySelector("[data-report-job]")) void import("../job-board/report-job-enhance").then(({ installReportJob }) => installReportJob());
   // The Monday jobs sign-up posts as a plain form until this loads, then stays on the page.
   if (document.querySelector("form[data-email-signup]")) void import("../email-list/enhance").then(({ installEmailSignups }) => installEmailSignups());

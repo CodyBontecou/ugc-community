@@ -4,6 +4,7 @@ import { safeLink } from "./model";
 import { RATE_VISIBILITY, ratesInputSchema, ratesSchema } from "./rates";
 import { ApplicationError } from "./applications";
 import { PUBLIC_CREATOR } from "./public-creator-sql";
+import { readProfile } from "./profile-read";
 const short = (max: number) => z.string().trim().max(max);
 const link = short(2000).refine(value => !value || Boolean(safeLink(value)), "Use a full HTTP or HTTPS link");
 export const creatorProfileSchema = z.object({
@@ -50,7 +51,8 @@ export function starterProfile(input: { name: string; link: string; niches: stri
 export async function getCreatorProfile(db: D1Database, userId: string) {
   const row = await db.prepare("SELECT profile_json, share_id, searchable, public_slug, invites_off FROM board_creator_profiles WHERE user_id=?").bind(userId)
     .first<{ profile_json: string; share_id: string; searchable: number; public_slug: string | null; invites_off: number }>();
-  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), shareId: row.share_id, searchable: row.searchable === 1, publicSlug: row.public_slug, invitesOff: row.invites_off === 1 } : null;
+  const profile = readProfile(row?.profile_json);
+  return row && profile ? { profile, shareId: row.share_id, searchable: row.searchable === 1, publicSlug: row.public_slug, invitesOff: row.invites_off === 1 } : null;
 }
 
 /** A readable, unique public URL part: the creator's name plus a short random suffix, e.g. "maya-lopez-4k9x2a". */
@@ -102,13 +104,17 @@ export async function publicCreator(db: D1Database, slug: string) {
   const row = await db.prepare(`SELECT p.user_id, p.profile_json, p.public_slug, p.updated_at ${PUBLIC_CREATOR} AND p.public_slug=?`).bind(slug)
     .first<{ user_id: string; profile_json: string; public_slug: string; updated_at: string }>();
   // userId is for server-side lookups (the creator's space); pages must not render it.
-  return row ? { profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), slug: row.public_slug, updatedAt: row.updated_at, userId: row.user_id } : null;
+  const profile = readProfile(row?.profile_json);
+  return row && profile ? { profile, slug: row.public_slug, updatedAt: row.updated_at, userId: row.user_id } : null;
 }
 
 export async function listPublicCreators(db: D1Database, limit = 500) {
   const rows = await db.prepare(`SELECT p.user_id, p.profile_json, p.public_slug, p.updated_at ${PUBLIC_CREATOR} ORDER BY p.updated_at DESC LIMIT ?`).bind(limit)
     .all<{ user_id: string; profile_json: string; public_slug: string; updated_at: string }>();
-  return rows.results.map(row => ({ profile: creatorProfileSchema.parse(JSON.parse(row.profile_json)), slug: row.public_slug, updatedAt: row.updated_at, userId: row.user_id }));
+  return rows.results.flatMap(row => {
+    const profile = readProfile(row.profile_json);
+    return profile ? [{ profile, slug: row.public_slug, updatedAt: row.updated_at, userId: row.user_id }] : [];
+  });
 }
 
 /** Saves the creator's rates and who sees them into their saved profile. Applications already sent keep theirs. */
@@ -121,10 +127,5 @@ export async function saveCreatorRates(db: D1Database, userId: string, input: un
   return { rates, visibility };
 }
 
-/** The rates a reader may see: public ones on public pages; on an application, unless the creator hid them. */
-export function visibleRates(profile: CreatorProfile, context: "public" | "application") {
-  const visibility = profile.ratesVisibility ?? "applications";
-  if (visibility === "hidden") return null;
-  if (context === "public" && visibility !== "public") return null;
-  return profile.rates ?? null;
-}
+/** The rates a reader may see (in ./rates-shared, so the public Worker can use it without zod). */
+export { visibleRates } from "./rates-shared";

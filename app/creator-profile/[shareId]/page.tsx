@@ -2,7 +2,7 @@ import { FormPage } from "@/components/showcase/form-page";
 import { notFound } from "next/navigation";
 import { boardBindings } from "@/lib/job-board/access";
 import { profileCalendar } from "@/lib/job-board/availability-links";
-import { creatorProfileSchema } from "@/lib/job-board/profiles";
+import { readProfile } from "@/lib/job-board/profile-read";
 import { visibleCreatorSpace } from "@/lib/job-board/spaces";
 import { CreatorProfilePage } from "@/components/job-board/creator-profile-page";
 import { profileCommunity } from "@/lib/job-board/profile-community";
@@ -14,7 +14,8 @@ export default async function SharedProfilePage({ params }: { params: Promise<{ 
   const db = (await boardBindings()).JOB_BOARD;
   const row = await db.prepare("SELECT user_id, profile_json FROM board_creator_profiles WHERE share_id=?").bind(shareId).first<{ user_id: string; profile_json: string }>();
   if (!row) notFound();
-  const profile = creatorProfileSchema.parse(JSON.parse(row.profile_json));
+  const profile = readProfile(row.profile_json);
+  if (!profile) notFound();
   const [space, calendar, community, brand] = await Promise.all([visibleCreatorSpace(db, row.user_id), profileCalendar(db, row.user_id), profileCommunity(db, row.user_id, profile, "public"), publicBrand(db, row.user_id)]);
   return <FormPage wide><main className="mx-auto max-w-[1200px] space-y-6 px-4 pt-2 sm:px-6">
     <div><CreatorProfilePage brand={brand} calendar={calendar} profile={profile} community={community} space={space} reportTarget={{ source: "share", id: shareId }} eyebrowText="Creator profile" contact={<>

@@ -1,13 +1,15 @@
 import type { D1Database } from "@/cloudflare-env";
 import type { ProfileCommunity } from "@/components/community/profile-sections";
-import { publicCollabs } from "./collabs";
-import { publicPortfolio } from "./portfolio";
-import { visibleRates, type CreatorProfile } from "./profiles";
+import { publicCollabs } from "./collabs-public";
+import { publicPortfolio } from "./portfolio-public";
+import { visibleRates } from "./rates-shared";
+import type { CreatorProfile } from "./profiles";
 
 /**
  * Portfolio, verified work and rates for a profile page. Portfolio and verified work are always the creator's
  * current ones. Rates come from `profile`: the saved profile on public pages, the snapshot sent with an application.
- * Missing tables (before the migration runs) give an empty result rather than a broken page.
+ * Missing tables (before the migration runs) give an empty result rather than a broken page. Free of zod: the public
+ * Worker renders profiles with it too (lib/public-site/creator-page.ts).
  */
 export async function profileCommunity(db: D1Database, userId: string, profile: CreatorProfile, context: "public" | "application", appliedAt?: string): Promise<ProfileCommunity> {
   const [portfolio, collabs] = await Promise.all([

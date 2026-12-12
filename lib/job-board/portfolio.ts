@@ -3,8 +3,9 @@ import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { ApplicationError } from "./applications";
 import { IMAGE_TYPES, detectImage, getImage, stripImageMetadata, videoDetails } from "./space-media";
 import { parseVideoUrl } from "./space-video";
+import { PUBLIC_ITEM, SELECT, parseFormats, thumbnailOf, type Row } from "./portfolio-public";
 import {
-  PLATFORM_LABELS, PORTFOLIO_FORMATS, PORTFOLIO_LIMITS, type PortfolioFormat, type PortfolioItem, type PublicPortfolioItem,
+  PLATFORM_LABELS, PORTFOLIO_FORMATS, PORTFOLIO_LIMITS, type PortfolioFormat, type PortfolioItem,
 } from "./portfolio-shared";
 
 /**
@@ -12,13 +13,6 @@ import {
  * YouTube, Vimeo). The platform's thumbnail is stored in CREATOR_MEDIA under portfolio-media/. Public pages show only
  * items that aren't hidden by moderation. Uploads (A1b) are paused: the table's kind/stream columns are unused.
  */
-
-interface Row {
-  id: string; user_id: string; url: string; platform: string; media_file: string | null;
-  title: string; formats_json: string; made_for: string | null; featured: number; position: number;
-  hidden_at: number | null; hidden_note: string | null; created_at: number; updated_at: number;
-  verified_company?: string | null;
-}
 
 const MEDIA_FILE = /^[a-f0-9]{32}\.(png|jpg|gif|webp)$/;
 type Ext = keyof typeof IMAGE_TYPES;
@@ -41,39 +35,17 @@ export const itemUpdateSchema = z.object({
   featured: z.boolean().optional(),
 });
 
-const parseFormats = (json: string): PortfolioFormat[] => {
-  try { return (JSON.parse(json) as string[]).filter((format): format is PortfolioFormat => (PORTFOLIO_FORMATS as readonly string[]).includes(format)); } catch { return []; }
-};
-const thumbnailOf = (row: Row) => row.media_file ? `/portfolio-media/${row.media_file}` : null;
-
 const toItem = (row: Row): PortfolioItem => ({
   id: row.id, url: row.url, platform: row.platform, thumbnail: thumbnailOf(row), title: row.title, formats: parseFormats(row.formats_json),
   madeFor: row.made_for, featured: Boolean(row.featured), position: row.position, hidden: row.hidden_at !== null, hiddenNote: row.hidden_note,
   verifiedCompany: row.verified_company ?? null,
 });
 
-const toPublic = (row: Row): PublicPortfolioItem => ({
-  id: row.id, url: row.url, platformLabel: PLATFORM_LABELS[row.platform] ?? "Video", thumbnail: thumbnailOf(row),
-  title: row.title, formats: parseFormats(row.formats_json), madeFor: row.made_for, featured: Boolean(row.featured),
-  verifiedCompany: row.verified_company ?? null,
-});
-
-// A confirmed job shown on the profile can point at one item; the brand's name shows only if they allowed it.
-const SELECT = `SELECT i.*, (SELECT CASE WHEN c.show_company=1 THEN c.company ELSE 'A brand' END FROM board_collabs c
-  WHERE c.portfolio_item_id=i.id AND c.user_id=i.user_id AND c.status='confirmed' AND c.hidden_by_creator=0 LIMIT 1) AS verified_company
-  FROM creator_portfolio_items i`;
+export { PUBLIC_ITEM, publicPortfolio } from "./portfolio-public";
 
 export async function listPortfolio(db: D1Database, userId: string) {
   const rows = (await db.prepare(`${SELECT} WHERE i.user_id=? AND i.kind='link' ORDER BY i.position, i.created_at`).bind(userId).all<Row>()).results;
   return rows.map(toItem);
-}
-
-/** Items shown on public pages: links not hidden by moderation. */
-export const PUBLIC_ITEM = "i.hidden_at IS NULL AND i.kind='link'";
-
-export async function publicPortfolio(db: D1Database, userId: string): Promise<PublicPortfolioItem[]> {
-  const rows = (await db.prepare(`${SELECT} WHERE i.user_id=? AND ${PUBLIC_ITEM} ORDER BY i.position, i.created_at`).bind(userId).all<Row>()).results;
-  return rows.map(toPublic);
 }
 
 /** Per creator: how many public items, which formats, and up to three thumbnails (featured first) for directory cards. */
