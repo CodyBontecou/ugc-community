@@ -43,15 +43,15 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  return htmlResponse(html);
 }
 
-const htmlResponse = (html: string) => new Response("<!doctype html>"+html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Vary": "Accept, Cookie, RSC", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "frame-ancestors *", "X-XSS-Protection": "1; mode=block", "Referrer-Policy": "strict-origin-when-cross-origin" } });
+export const htmlResponse = (html: string) => new Response("<!doctype html>"+html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Vary": "Accept, Cookie, RSC", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "frame-ancestors *", "X-XSS-Protection": "1; mode=block", "Referrer-Policy": "strict-origin-when-cross-origin" } });
 
 /** The head every Worker page shares: theme and experiment scripts before paint, metadata, fonts, CSS. */
-function PublicHead({ title, description, canonical, robots, assets, children }: { title: string; description: string; canonical: string; robots?: string | null; assets: PublicAssets; children?: ReactNode }) {
+export function PublicHead({ title, description, canonical, robots, assets, children, ogType = "website" }: { title: string; description: string; canonical: string; robots?: string | null; assets: PublicAssets; children?: ReactNode; ogType?: string }) {
  return <>
  <meta charSet="utf-8"/><script dangerouslySetInnerHTML={{__html: THEME_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: EXPERIMENT_SCRIPT}}/><script dangerouslySetInnerHTML={{__html: HOME_VIEW_SCRIPT}}/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
  <title>{title}</title><meta name="description" content={description}/><meta name="is-agentic-site-type" content="app"/>{robots && <meta name="robots" content={robots}/>}
  <link rel="canonical" href={`https://ugc.community${canonical}`}/><link rel="icon" href="/favicon.ico"/>{children}
- <meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={`https://ugc.community${canonical}`}/><meta property="og:type" content="website"/><meta property="og:image" content="https://ugc.community/social-preview.png?v=brand-icon"/><meta name="twitter:card" content="summary_large_image"/>
+ <meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={`https://ugc.community${canonical}`}/><meta property="og:type" content={ogType}/><meta property="og:image" content="https://ugc.community/social-preview.png?v=brand-icon"/><meta name="twitter:card" content="summary_large_image"/>
  {assets.fonts.map((font: string) => <link key={font} rel="preload" href={font} as="font" type="font/woff2" crossOrigin="anonymous"/>)}
  <style dangerouslySetInnerHTML={{__html: assets.css}}/><script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData)}}/>
  </>;
@@ -78,3 +78,4 @@ export async function publicJobDocument(env: Pick<CloudflareEnv, "JOB_BOARD">, a
  <PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
  return htmlResponse(html);
 }
+

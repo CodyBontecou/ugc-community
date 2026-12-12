@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { ApplicationError } from "./applications";
+import { byline } from "./collabs-public";
 import { confirmationReminderEmail, confirmationRequestEmail, confirmedEmail, declinedEmail, type CollabMailer } from "./collab-email";
 
 /**
@@ -27,8 +28,6 @@ export interface CreatorCollab {
   showCompany: boolean; hidden: boolean; portfolioItemId: string | null; revokedNote: string | null;
 }
 
-export interface PublicCollab { id: string; company: string; companyHidden: boolean; jobTitle: string; decidedAt: number; testimonial: string | null; byline: string | null }
-
 const toCreator = (row: Row): CreatorCollab => ({
   id: row.id, applicationId: row.application_id, company: row.company, jobTitle: row.job_title, status: row.status,
   createdAt: row.created_at, expiresAt: row.expires_at, remindedAt: row.reminded_at, decidedAt: row.decided_at,
@@ -36,8 +35,8 @@ const toCreator = (row: Row): CreatorCollab => ({
   showCompany: Boolean(row.show_company), hidden: Boolean(row.hidden_by_creator), portfolioItemId: row.portfolio_item_id, revokedNote: row.revoked_note,
 });
 
-export const byline = (row: { testimonial_name: string | null; testimonial_role: string | null }) =>
-  [row.testimonial_name, row.testimonial_role].filter(Boolean).join(", ") || null;
+/** Confirmed jobs the creator shows on their profile, newest first (in ./collabs-public, which has no zod). */
+export { byline, publicCollabs, type PublicCollab } from "./collabs-public";
 
 export function newToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -179,15 +178,6 @@ export async function updateCreatorCollab(db: D1Database, userId: string, id: st
   await db.prepare("UPDATE board_collabs SET hidden_by_creator=?, portfolio_item_id=? WHERE id=?")
     .bind(input.shown === undefined ? row.hidden_by_creator : (input.shown ? 0 : 1), input.portfolioItemId === undefined ? row.portfolio_item_id : input.portfolioItemId, id).run();
   return toCreator((await db.prepare("SELECT * FROM board_collabs WHERE id=?").bind(id).first<Row>())!);
-}
-
-/** Confirmed jobs the creator shows on their profile, newest first. */
-export async function publicCollabs(db: D1Database, userId: string): Promise<PublicCollab[]> {
-  const rows = (await db.prepare("SELECT * FROM board_collabs WHERE user_id=? AND status='confirmed' AND hidden_by_creator=0 ORDER BY decided_at DESC").bind(userId).all<Row>()).results;
-  return rows.map(row => ({
-    id: row.id, company: row.show_company ? row.company : "A brand", companyHidden: !row.show_company, jobTitle: row.job_title,
-    decidedAt: row.decided_at ?? row.created_at, testimonial: row.testimonial, byline: byline(row),
-  }));
 }
 
 export async function verifiedCounts(db: D1Database, userIds: string[]) {

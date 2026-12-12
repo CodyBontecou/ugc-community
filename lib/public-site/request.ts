@@ -11,9 +11,19 @@ export function publicJobId(request: Request): string | null {
  return match && !hasSessionCookie(request) ? match[1] : null;
 }
 
+/**
+ * The slug of a creator profile the public Worker renders: signed-out visitors only. Signed in, the page can offer a
+ * brand "Invite to apply" and hide the creator's own visit from their view count, which need the session, so Next
+ * serves it. The Worker hands unknown creators, and ones whose page needs Next, back to Next.
+ */
+export function publicCreatorSlug(request: Request): string | null {
+ const match = /^\/ugc-creators\/([a-z0-9-]{1,60})$/.exec(new URL(request.url).pathname);
+ return match && !hasSessionCookie(request) ? match[1] : null;
+}
+
 export function publicDocumentRequest(request: Request) {
  const url = new URL(request.url);
- return request.method === "GET" && (["/", "/jobs"].includes(url.pathname) || publicJobId(request) !== null) && !url.searchParams.has("subdomain") && !prefersMarkdown(request.headers.get("Accept")) && !["RSC", "Next-Router-State-Tree", "Next-Action", "Next-Url", "Next-Router-Prefetch", "Next-Router-Segment-Prefetch", "X-Nextjs-Data"].some(h => request.headers.has(h));
+ return request.method === "GET" && (["/", "/jobs"].includes(url.pathname) || publicJobId(request) !== null || publicCreatorSlug(request) !== null) && !url.searchParams.has("subdomain") && !prefersMarkdown(request.headers.get("Accept")) && !["RSC", "Next-Router-State-Tree", "Next-Action", "Next-Url", "Next-Router-Prefetch", "Next-Router-Segment-Prefetch", "X-Nextjs-Data"].some(h => request.headers.has(h));
 }
 
 /**

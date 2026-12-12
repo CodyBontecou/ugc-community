@@ -121,10 +121,5 @@ export async function saveCreatorRates(db: D1Database, userId: string, input: un
   return { rates, visibility };
 }
 
-/** The rates a reader may see: public ones on public pages; on an application, unless the creator hid them. */
-export function visibleRates(profile: CreatorProfile, context: "public" | "application") {
-  const visibility = profile.ratesVisibility ?? "applications";
-  if (visibility === "hidden") return null;
-  if (context === "public" && visibility !== "public") return null;
-  return profile.rates ?? null;
-}
+/** The rates a reader may see (in ./rates-shared, so the public Worker can use it without zod). */
+export { visibleRates } from "./rates-shared";
