@@ -22,12 +22,12 @@ export default async function ProductAnalyticsPage({ searchParams }: { searchPar
 }
 
 /** Answers to the two-week "did you hire anyone?" email (lib/job-board/listing-reports.ts), by when it was sent. */
-function ListingOutcomes({ days, statsSent, asked, hired, notYet, no }: { days: number; statsSent: number; asked: number; hired: number; notYet: number; no: number }) {
+function ListingOutcomes({ days, asked, hired, notYet, no }: { days: number; asked: number; hired: number; notYet: number; no: number }) {
   const answered = hired + notYet + no;
-  const rows: [string, number][] = [["Stats emails sent", statsSent], ["Asked whether they hired", asked], ["Answered", answered], ["Hired someone", hired], ["Not yet", notYet], ["No one suitable", no]];
+  const rows: [string, number][] = [["Report emails sent", asked], ["Answered", answered], ["Hired someone", hired], ["Not yet", notYet], ["No one suitable", no]];
   return <section className="rounded-2xl border border-warm-gray-200 bg-surface p-6">
     <h3 className="text-xl font-semibold">Listing outcomes</h3>
-    <p className="mt-2 text-sm text-warm-gray-600">From the listing report emails to brands, last {days} days. Only listings posted from an account get them. {asked ? `${Math.round(answered / asked * 100)}% answered.` : ""}</p>
+    <p className="mt-2 text-sm text-warm-gray-600">From the day-14 listing report emails to brands, last {days} days. Only listings posted from an account get them. {asked ? `${Math.round(answered / asked * 100)}% answered.` : ""}</p>
     <dl className="mt-4 grid gap-4 sm:grid-cols-3">{rows.map(([label, value]) => <div key={label}><dt className="text-sm text-warm-gray-600">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{value.toLocaleString("en-US")}</dd></div>)}</dl>
   </section>;
 }

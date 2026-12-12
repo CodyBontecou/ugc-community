@@ -2,13 +2,13 @@ import type { D1Database } from "@/cloudflare-env";
 import { buttonStyle, escape, LIST_SENDER, shell, unsubscribeHeaders } from "@/lib/email-list/emails";
 
 /**
- * Emails to whoever posted a listing from their account (board_jobs.submitter_user_id), never to imported listings'
- * contacts: a stats report REPORT_DAYS.stats after the listing went live, and a "did you hire anyone?" question
- * REPORT_DAYS.outcome after. Each is sent once per listing, within a short window so a cron outage doesn't send stale
- * ones. Answers and "stop these emails" go through a page with a POST button, because mail scanners open links.
- * See docs/job-board.md, "Listing reports".
+ * One email to whoever posted a listing from their account (board_jobs.submitter_user_id), never to imported listings'
+ * contacts: REPORT_DAYS after the listing went live, its final stats and a "did you hire anyone?" question. Brands
+ * already get early numbers in the day-3 results email (results-email.ts), so this is the only listing report.
+ * Sent once per listing, within a short window so a cron outage doesn't send stale ones. Answers and "stop these
+ * emails" go through a page with a POST button, because mail scanners open links. See docs/job-board.md, "Listing reports".
  */
-export const REPORT_DAYS = { stats: 7, outcome: 14 } as const;
+export const REPORT_DAYS = 14;
 const WINDOW_DAYS = 3;
 /** Listings that went live before server click counts (/go) existed aren't reported on: their numbers would be partial. */
 export const REPORTS_FROM = "2026-12-07T00:00:00.000Z";
@@ -62,68 +62,52 @@ const firstName = (name: string) => oneLine(name).split(/\s+/)[0] || "there";
 function footer(token: string, postalAddress?: string) {
   const stop = reportPageUrl(token, "stop");
   return {
-    html: `You get this because you posted this listing on ugc.community. We send two emails per listing: stats after a week, and one question after two weeks.<br><a href="${escape(stop)}" style="color:#625850">Stop these emails</a>${postalAddress ? `<br>ugc.community · ${escape(postalAddress)}` : ""}`,
-    text: `You get this because you posted this listing on ugc.community. We send two emails per listing: stats after a week, and one question after two weeks.\nStop these emails: ${stop}${postalAddress ? `\nugc.community · ${postalAddress}` : ""}`,
+    html: `You get this because you posted this listing on ugc.community. We send this once per listing, two weeks after it went live.<br><a href="${escape(stop)}" style="color:#625850">Stop these emails</a>${postalAddress ? `<br>ugc.community · ${escape(postalAddress)}` : ""}`,
+    text: `You get this because you posted this listing on ugc.community. We send this once per listing, two weeks after it went live.\nStop these emails: ${stop}${postalAddress ? `\nugc.community · ${postalAddress}` : ""}`,
   };
 }
 const brandLine = `<p style="margin:0 0 24px;font-size:16px;font-weight:600;color:#1A1614"><img src="${SITE}/icon.png" alt="" width="24" height="24" style="vertical-align:middle;border:0;margin-right:8px">ugc.community</p>`;
 const statRow = (value: number, label: string, note = "") => `<tr><td style="padding:12px 0;border-top:1px solid #F4EAE5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:500;width:96px;vertical-align:top">${n(value)}</td><td style="padding:16px 0 12px 12px;border-top:1px solid #F4EAE5;font-size:15px;line-height:1.5;color:#453D37">${label}${note ? `<br><span style="font-size:13px;color:#625850">${note}</span>` : ""}</td></tr>`;
 
-function headline(stats: ListingStats) {
-  return stats.emailApply ? plural(stats.emailApplications, "creator applied", "creators applied") : plural(stats.sentToSite, "creator went to your application page", "creators went to your application page");
-}
-
-export function statsEmail(job: Pick<Due, "id" | "title" | "company" | "name">, stats: ListingStats, token: string, postalAddress?: string) {
+/** Two weeks after a listing went live: its stats since then, then one question with three one-click answers. */
+export function reportEmail(job: Pick<Due, "id" | "title" | "company" | "name">, stats: ListingStats, token: string, postalAddress?: string) {
   const dashboard = `${SITE}/dashboard/postings?job=${encodeURIComponent(job.id)}`;
-  const subject = oneLine(`Your first week on ugc.community: ${headline(stats)} (${job.title})`).slice(0, 200);
+  const subject = oneLine(`Your listing's two weeks, and did you hire anyone? (${job.title})`).slice(0, 200);
   const rows = [
     stats.emailApply ? statRow(stats.emailApplications, "applied by email", "Each application is in your inbox, from the creator's address.") : statRow(stats.sentToSite, "clicked through to your application page", "Every visitor, counted on our server."),
     stats.emailApply && stats.sentToSite ? statRow(stats.sentToSite, "clicked through to your site") : "",
     statRow(stats.opened, "opened the full listing", "Visitors who allow analytics only, so the real number is higher."),
   ].join("");
   const tracking = stats.emailApply ? "" : `<p style="margin:20px 0 0;font-size:14px;line-height:1.6;color:#453D37">In your own analytics these visits show up with <strong>utm_source=ugc.community</strong> (and <strong>utm_content=${escape(job.id)}</strong> for this listing), with ugc.community as the referrer.</p>`;
+  const answer = (outcome: Outcome) => `<a href="${escape(reportPageUrl(token, outcome))}" style="${buttonStyle};margin:0 8px 8px 0">${OUTCOME_LABELS[outcome]}</a>`;
   const f = footer(token, postalAddress);
   const html = shell(`<tr><td style="padding:32px 36px 28px">${brandLine}
-<h1 style="margin:0 0 8px;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-0.03em">Hi ${escape(firstName(job.name))}, here’s your first week</h1>
-<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#453D37">${escape(job.title)} at ${escape(job.company)}, since it went live.</p>
+<h1 style="margin:0 0 8px;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-0.03em">Hi ${escape(firstName(job.name))}, here’s how your listing did</h1>
+<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#453D37">${escape(job.title)} at ${escape(job.company)}, in the two weeks since it went live.</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${rows}</table>${tracking}
-<p style="margin:24px 0 0"><a href="${escape(dashboard)}" style="${buttonStyle}">See Full Stats</a></p>
-<p style="margin:20px 0 0;font-size:14px;color:#453D37">Hiring for something else? <a href="${SITE}/post-job" style="color:#1A1614">Post another job</a>, it’s free.</p>
+<h2 style="margin:28px 0 8px;font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-0.02em">Did you hire anyone through ugc.community?</h2>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#453D37">One click tells us whether it worked, which helps us send you better creators.</p>
+<p style="margin:0">${OUTCOMES.map(answer).join("")}</p>
+<p style="margin:20px 0 0;font-size:14px;color:#453D37"><a href="${escape(dashboard)}" style="color:#1A1614">See full stats</a> · Hiring for something else? <a href="${SITE}/post-job" style="color:#1A1614">Post another job</a>, it’s free.</p>
 </td></tr>`, f.html);
-  const text = [`Hi ${firstName(job.name)}, here’s your first week for ${job.title} at ${job.company}.`, "",
+  const text = [`Hi ${firstName(job.name)}, here’s how ${job.title} at ${job.company} did in the two weeks since it went live.`, "",
     stats.emailApply ? `${n(stats.emailApplications)} applied by email.` : `${n(stats.sentToSite)} clicked through to your application page (every visitor, counted on our server).`,
     stats.emailApply && stats.sentToSite ? `${n(stats.sentToSite)} clicked through to your site.` : "",
     `${n(stats.opened)} opened the full listing (visitors who allow analytics only).`, "",
-    stats.emailApply ? "" : `In your analytics these visits show up with utm_source=ugc.community (utm_content=${job.id}).`,
+    stats.emailApply ? "" : `In your analytics these visits show up with utm_source=ugc.community (utm_content=${job.id}).`, "",
+    "Did you hire anyone through ugc.community?",
+    ...OUTCOMES.map(outcome => `${OUTCOME_LABELS[outcome]}: ${reportPageUrl(token, outcome)}`), "",
     `Full stats: ${dashboard}`, `Post another job: ${SITE}/post-job`, "", f.text].filter((line, i, all) => line || all[i - 1]).join("\n");
   return { subject, html, text };
 }
 
-export function outcomeEmail(job: Pick<Due, "id" | "title" | "company" | "name">, stats: ListingStats, token: string, postalAddress?: string) {
-  const subject = oneLine(`Did you hire anyone for ${job.title}?`).slice(0, 200);
-  const sofar = stats.emailApply
-    ? `So far ${plural(stats.emailApplications, "creator has", "creators have")} applied by email${stats.sentToSite ? ` and ${plural(stats.sentToSite, "has", "have")} clicked through to your site` : ""}.`
-    : `So far ${plural(stats.sentToSite, "creator has", "creators have")} clicked through to your application page.`;
-  const answer = (outcome: Outcome) => `<a href="${escape(reportPageUrl(token, outcome))}" style="${buttonStyle};margin:0 8px 8px 0">${OUTCOME_LABELS[outcome]}</a>`;
-  const f = footer(token, postalAddress);
-  const html = shell(`<tr><td style="padding:32px 36px 28px">${brandLine}
-<h1 style="margin:0 0 8px;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-0.03em">Did you hire anyone through ugc.community?</h1>
-<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#453D37">Hi ${escape(firstName(job.name))}, it’s been two weeks since ${escape(job.title)} at ${escape(job.company)} went live. ${escape(sofar)} One click tells us whether it worked, which helps us send you better creators.</p>
-<p style="margin:0">${OUTCOMES.map(answer).join("")}</p>
-</td></tr>`, f.html);
-  const text = [`Hi ${firstName(job.name)}, it’s been two weeks since ${job.title} at ${job.company} went live. ${sofar}`, "", "Did you hire anyone through ugc.community?",
-    ...OUTCOMES.map(outcome => `${OUTCOME_LABELS[outcome]}: ${reportPageUrl(token, outcome)}`), "", f.text].join("\n");
-  return { subject, html, text };
-}
-
-async function dueListings(db: D1Database, kind: keyof typeof REPORT_DAYS, now: Date, limit: number) {
-  const latest = new Date(now.getTime() - REPORT_DAYS[kind] * 86400_000).toISOString();
-  const earliest = new Date(now.getTime() - (REPORT_DAYS[kind] + WINDOW_DAYS) * 86400_000).toISOString();
-  const sent = kind === "stats" ? "r.stats_sent_at" : "r.outcome_sent_at";
+async function dueListings(db: D1Database, now: Date, limit: number) {
+  const latest = new Date(now.getTime() - REPORT_DAYS * 86400_000).toISOString();
+  const earliest = new Date(now.getTime() - (REPORT_DAYS + WINDOW_DAYS) * 86400_000).toISOString();
   return (await db.prepare(`SELECT j.id, j.title, j.company, j.published_at, j.application_email, u.id AS user_id, u.email, u.name
     FROM board_jobs j JOIN users u ON u.id=j.submitter_user_id LEFT JOIN board_listing_reports r ON r.job_id=j.id
     WHERE j.status IN ('published','closed') AND j.published_at IS NOT NULL AND j.published_at<=? AND j.published_at>? AND j.published_at>=?
-      AND ${sent} IS NULL ${kind === "outcome" ? "AND r.outcome IS NULL" : ""}
+      AND r.sent_at IS NULL AND r.outcome IS NULL
       AND NOT EXISTS (SELECT 1 FROM board_report_optouts o WHERE o.user_id=u.id)
     ORDER BY j.published_at LIMIT ?`).bind(latest, earliest, REPORTS_FROM, limit).all<Due>()).results;
 }
@@ -133,23 +117,19 @@ export type ReportMessage = { to: string; from: typeof LIST_SENDER; subject: str
 /** Sends the listing reports that are due, a batch per cron run. Each listing is marked sent before the next, whether or not delivery worked, so a bad address isn't retried every 10 minutes; a rate-limit refusal leaves the rest for the next run. */
 export async function sendListingReports(db: D1Database, send: (message: ReportMessage) => Promise<unknown>, secret: string, options: { postalAddress?: string; now?: Date; limit?: number } = {}) {
   const now = options.now ?? new Date(), limit = options.limit ?? 20;
-  const result = { stats: 0, outcome: 0, failed: 0, status: "ok" as "ok" | "throttled" };
-  for (const kind of ["stats", "outcome"] as const) {
-    for (const job of await dueListings(db, kind, now, limit)) {
-      const token = await reportToken(secret, job.id);
-      const stats = await listingStats(db, job);
-      const message = (kind === "stats" ? statsEmail : outcomeEmail)(job, stats, token, options.postalAddress);
-      try {
-        await send({ to: job.email, from: LIST_SENDER, headers: unsubscribeHeaders(reportUnsubscribeUrl(token)), ...message });
-        result[kind]++;
-      } catch (error) {
-        const code = (error as { code?: string } | null)?.code;
-        if (code === "E_RATE_LIMIT_EXCEEDED" || code === "E_DAILY_LIMIT_EXCEEDED") return { ...result, status: "throttled" as const };
-        result.failed++;
-      }
-      const column = kind === "stats" ? "stats_sent_at" : "outcome_sent_at";
-      await db.prepare(`INSERT INTO board_listing_reports (job_id, ${column}) VALUES (?, ?) ON CONFLICT (job_id) DO UPDATE SET ${column}=excluded.${column}`).bind(job.id, now.toISOString()).run();
+  const result = { sent: 0, failed: 0, status: "ok" as "ok" | "throttled" };
+  for (const job of await dueListings(db, now, limit)) {
+    const token = await reportToken(secret, job.id);
+    const message = reportEmail(job, await listingStats(db, job), token, options.postalAddress);
+    try {
+      await send({ to: job.email, from: LIST_SENDER, headers: unsubscribeHeaders(reportUnsubscribeUrl(token)), ...message });
+      result.sent++;
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (code === "E_RATE_LIMIT_EXCEEDED" || code === "E_DAILY_LIMIT_EXCEEDED") return { ...result, status: "throttled" as const };
+      result.failed++;
     }
+    await db.prepare("INSERT INTO board_listing_reports (job_id, sent_at) VALUES (?, ?) ON CONFLICT (job_id) DO UPDATE SET sent_at=excluded.sent_at").bind(job.id, now.toISOString()).run();
   }
   return result;
 }
@@ -177,10 +157,9 @@ export async function answerReport(db: D1Database, secret: string, token: string
   return true;
 }
 
-/** Admin summary: how many listings were asked, and how they answered, in a window (by when the question was sent). */
+/** Admin summary: how many listings were asked, and how they answered, in a window (by when the email was sent). */
 export async function outcomeSummary(db: D1Database, start: string, end: string) {
   const row = await db.prepare(`SELECT COUNT(*) AS asked, COALESCE(SUM(outcome='hired'),0) AS hired, COALESCE(SUM(outcome='not_yet'),0) AS notYet, COALESCE(SUM(outcome='no'),0) AS no
-    FROM board_listing_reports WHERE outcome_sent_at>=? AND outcome_sent_at<?`).bind(start, end).first<{ asked: number; hired: number; notYet: number; no: number }>();
-  const stats = await db.prepare("SELECT COUNT(*) AS n FROM board_listing_reports WHERE stats_sent_at>=? AND stats_sent_at<?").bind(start, end).first<{ n: number }>();
-  return { statsSent: Number(stats?.n || 0), asked: Number(row?.asked || 0), hired: Number(row?.hired || 0), notYet: Number(row?.notYet || 0), no: Number(row?.no || 0) };
+    FROM board_listing_reports WHERE sent_at>=? AND sent_at<?`).bind(start, end).first<{ asked: number; hired: number; notYet: number; no: number }>();
+  return { asked: Number(row?.asked || 0), hired: Number(row?.hired || 0), notYet: Number(row?.notYet || 0), no: Number(row?.no || 0) };
 }

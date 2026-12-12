@@ -38,71 +38,68 @@ test("tokens are signed per listing", async () => {
   assert.equal(await verifyReportToken(SECRET, "nodot"), null);
 });
 
-test("a week in, account-posted listings get one stats email with server counts and the utm tip", async () => {
-  await job("week", 7.5);
-  await job("fresh", 3);                      // too early
-  await job("stale", 12);                     // missed the window: not sent late
-  await job("imported", 7.5, { owner: null }); // no account: never emailed
-  await job("rejected", 7.5, { status: "rejected" });
-  await recordApplyClick(db, "week", new Date(daysAgo(5)));
-  await recordApplyClick(db, "week", new Date(daysAgo(4)));
+test("two weeks in, account-posted listings get one email: server counts, the utm tip and the hire question", async () => {
+  await job("due", 14.5);
+  await job("week", 7.5);                      // no day-7 email any more
+  await job("stale", 19);                      // missed the window: not sent late
+  await job("imported", 14.5, { owner: null }); // no account: never emailed
+  await job("rejected", 14.5, { status: "rejected" });
+  await recordApplyClick(db, "due", new Date(daysAgo(10)));
+  await recordApplyClick(db, "due", new Date(daysAgo(4)));
   const mail = mailer();
   const result = await sendListingReports(db, mail.send, SECRET, { now, postalAddress: "1 Main St" });
-  assert.deepEqual([result.stats, result.outcome, result.failed], [1, 0, 0]);
+  assert.deepEqual([result.sent, result.failed], [1, 0]);
   const [message] = mail.sent;
   assert.equal(message.to, "poster@brand.example");
-  assert.match(message.subject, /2 creators went to your application page \(Listing week\)/);
-  assert.match(message.html, /Hi Dana/);
+  assert.match(message.subject, /did you hire anyone\? \(Listing due\)/);
+  assert.match(message.html, /Hi Dana, here’s how your listing did/);
   assert.match(message.text, /2 clicked through to your application page/);
-  assert.match(message.text, /utm_source=ugc\.community \(utm_content=week\)/);
+  assert.match(message.text, /utm_source=ugc\.community \(utm_content=due\)/);
+  assert.match(message.text, /Did you hire anyone through ugc\.community\?/);
+  const token = await reportToken(SECRET, "due");
+  assert.ok(message.text.includes(`/listing-report?token=${encodeURIComponent(token)}&answer=hired`));
   assert.match(message.text, /1 Main St/);
-  assert.match(message.headers["List-Unsubscribe"], /^<https:\/\/ugc\.community\/api\/job-board\/listing-report\?token=week\./);
-  assert.equal((await sendListingReports(db, mail.send, SECRET, { now })).stats, 0, "sent once");
+  assert.match(message.headers["List-Unsubscribe"], /^<https:\/\/ugc\.community\/api\/job-board\/listing-report\?token=due\./);
+  assert.equal((await sendListingReports(db, mail.send, SECRET, { now })).sent, 0, "sent once");
 });
 
 test("email-apply listings lead with applications, not clicks", async () => {
-  await job("emailed", 8, { email: "jobs@acme.example" });
+  await job("emailed", 15, { email: "jobs@acme.example" });
   const mail = mailer();
   await sendListingReports(db, mail.send, SECRET, { now });
-  assert.match(mail.sent[0].subject, /0 creators applied/);
+  assert.match(mail.sent[0].text, /0 applied by email/);
   assert.doesNotMatch(mail.sent[0].text, /utm_source/);
 });
 
-test("two weeks in, the poster is asked once; answers and stop links need a button press", async () => {
+test("answers and stop links need a button press; stop covers every listing of the account", async () => {
   await job("two-weeks", 14.5);
-  const mail = mailer();
-  const result = await sendListingReports(db, mail.send, SECRET, { now });
-  assert.equal(result.outcome, 1);
-  const message = mail.sent[0];
-  assert.match(message.subject, /Did you hire anyone for Listing two-weeks\?/);
+  await sendListingReports(db, mailer().send, SECRET, { now });
   const token = await reportToken(SECRET, "two-weeks");
-  assert.ok(message.text.includes(`/listing-report?token=${encodeURIComponent(token)}&answer=hired`));
-
   assert.equal((await reportForToken(db, SECRET, token))?.outcome, null);
   assert.equal(await answerReport(db, SECRET, token, "hired", now), true);
   assert.equal((await reportForToken(db, SECRET, token))?.outcome, "hired");
   assert.equal(await answerReport(db, SECRET, "two-weeks.forged", "no", now), false);
-  assert.deepEqual(await outcomeSummary(db, daysAgo(1), daysAgo(-1)), { statsSent: 0, asked: 1, hired: 1, notYet: 0, no: 0 });
+  assert.deepEqual(await outcomeSummary(db, daysAgo(1), daysAgo(-1)), { asked: 1, hired: 1, notYet: 0, no: 0 });
 
   // Stop: no more emails for any of this account's listings.
-  await job("next", 7.5);
+  await job("next", 14.2);
   assert.equal(await answerReport(db, SECRET, token, "stop", now), true);
   assert.equal((await reportForToken(db, SECRET, token))?.stopped, 1);
-  assert.equal((await sendListingReports(db, mail.send, SECRET, { now })).stats, 0);
+  assert.equal((await sendListingReports(db, mailer().send, SECRET, { now })).sent, 0);
 });
 
 test("a rate-limit refusal leaves the rest for the next run; other failures are not retried", async () => {
-  await job("a", 7.2); await job("b", 7.4);
+  await job("a", 14.2); await job("b", 14.4);
   const throttled = await sendListingReports(db, async () => { throw Object.assign(new Error("limit"), { code: "E_RATE_LIMIT_EXCEEDED" }); }, SECRET, { now });
   assert.equal(throttled.status, "throttled");
   const failed = await sendListingReports(db, async () => { throw Object.assign(new Error("bad"), { code: "E_RECIPIENT_NOT_ALLOWED" }); }, SECRET, { now });
   assert.equal(failed.failed, 2);
-  assert.equal((await sendListingReports(db, mailer().send, SECRET, { now })).stats, 0);
+  assert.equal((await sendListingReports(db, mailer().send, SECRET, { now })).sent, 0);
 });
 
 test("listings that went live before server click counts existed are skipped", async () => {
-  await job("old", 7.5);
-  const early = new Date("2026-12-10T12:00:00Z");
+  await job("old", 14.5);
+  const early = new Date("2026-12-17T12:00:00Z");
   await db.prepare("UPDATE board_jobs SET published_at=? WHERE id='old'").bind("2026-12-02T12:00:00.000Z").run();
-  assert.equal((await sendListingReports(db, mailer().send, SECRET, { now: early })).stats, 0);
+  assert.equal((await sendListingReports(db, mailer().send, SECRET, { now: early })).sent, 0);
 });

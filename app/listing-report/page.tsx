@@ -31,7 +31,7 @@ export default async function ListingReportPage({ searchParams }: { searchParams
     {done === "stop" && <DoneIcon />}
     <h1 className="mb-1 text-[28px] tracking-[-0.03em]">{done === "stop" || report.stopped ? "Listing emails are off" : "Stop listing emails?"}</h1>
     {listing}
-    <p className="mb-6 text-[15px] text-warm-gray-700">{done === "stop" || report.stopped ? "We won’t send stats or follow-up questions about any of your listings. Your stats stay in the dashboard." : "We send two emails per listing: stats after a week, and one question after two weeks. This stops both, for all your listings."}</p>
+    <p className="mb-6 text-[15px] text-warm-gray-700">{done === "stop" || report.stopped ? "We won’t send these emails about any of your listings. Your stats stay in the dashboard." : "We send one email per listing, two weeks after it goes live, with its stats and one question. This stops it for all your listings."}</p>
     {done === "stop" || report.stopped ? <a href="/dashboard/postings" className={secondary}>See Your Stats</a> : <Action token={token} action="stop" main>Stop These Emails</Action>}
   </section></EmailPage>;
 
