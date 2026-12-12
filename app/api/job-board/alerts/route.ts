@@ -5,6 +5,7 @@ import { sendEmail } from "@/lib/email/transport";
 import { LIST_SENDER } from "@/lib/email-list/emails";
 import { accountOf, recordSignup, sendConfirmation } from "@/lib/email-list/http";
 import { subscribe } from "@/lib/email-list/store";
+import { signupFromHostingNetwork } from "@/lib/email-list/abuse";
 import { boardBindings } from "@/lib/job-board/access";
 import { alertInputSchema, alertToken, confirmationEmail, createAlert, markConfirmationSent } from "@/lib/job-board/alerts";
 import { readJsonOrForm, seeOther } from "@/lib/job-board/form-body";
@@ -23,6 +24,8 @@ export async function POST(request: Request) {
     : Response.json(error ? { error } : { state }, { status: httpStatus });
   // Bots fill every field; people never see this one.
   if (typeof body.input.website === "string" && body.input.website) return reply("check-inbox");
+  // Same as /api/email/subscribe: no confirmation emails for sign-ups from servers (lib/email-list/abuse.ts).
+  if (await signupFromHostingNetwork("alerts")) return reply("check-inbox");
   const parsed = alertInputSchema.safeParse(body.input);
   if (!parsed.success) return reply("invalid", 400, parsed.error.issues[0]?.message || "Check the alert details");
   try {
