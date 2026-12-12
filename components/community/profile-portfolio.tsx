@@ -9,6 +9,9 @@ const label = "mb-2.5 text-sm font-medium text-warm-gray-600";
 /**
  * A creator's portfolio on their profile (design "Creator profile with portfolio"): up to three featured videos
  * large, then every video in a grid with a filter by format. Videos open on their platform.
+ *
+ * The public Worker renders this without React in the browser (lib/public-site/creator-page.ts): the data-* attributes
+ * on the format chips, grid items and Report buttons let lib/public-site/profile-enhance.ts do the same there.
  */
 export function ProfilePortfolio({ items, name }: { items: PublicPortfolioItem[]; name: string }) {
   const [format, setFormat] = useState<string>("All");
@@ -22,24 +25,24 @@ export function ProfilePortfolio({ items, name }: { items: PublicPortfolioItem[]
   return <>
     {featured.length > 0 && <section aria-labelledby="featured-heading" className="mb-10">
       <h2 id="featured-heading" className={label}>Featured</h2>
-      <ul className="grid gap-4 sm:grid-cols-3">{featured.map(item => <li key={item.id}><VideoCard item={item} large onReport={setReporting} /></li>)}</ul>
+      <ul className="grid gap-4 sm:grid-cols-3">{featured.map(item => <li key={item.id}><VideoCard item={item} name={name} large onReport={setReporting} /></li>)}</ul>
     </section>}
     <section aria-labelledby="portfolio-heading" className="mb-10">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="portfolio-heading" className="text-sm font-medium text-warm-gray-600">Portfolio <span className="font-mono text-warm-gray-500">{items.length}</span></h2>
       </div>
       {chips.length > 2 && <div role="group" aria-label="Filter by format" className="mb-4 flex flex-wrap gap-1.5">
-        {chips.map(([chip, count]) => <button key={chip} type="button" aria-pressed={format === chip} onClick={() => setFormat(chip)}
+        {chips.map(([chip, count]) => <button key={chip} type="button" aria-pressed={format === chip} onClick={() => setFormat(chip)} data-portfolio-format={chip}
           className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] ${format === chip ? "border-warm-gray-900 bg-warm-gray-900 text-warm-white dark:border-[#EDEDED] dark:bg-[#EDEDED] dark:text-[#0A0A0A]" : "border-field-line bg-surface text-warm-gray-800 hover:bg-peach-100"}`}>
           {chip}<span className="font-mono text-xs opacity-70">{count}</span></button>)}
       </div>}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{shown.map(item => <li key={item.id}><VideoCard item={item} onReport={setReporting} /></li>)}</ul>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{shown.map(item => <li key={item.id} data-formats={item.formats.join("|")}><VideoCard item={item} name={name} onReport={setReporting} /></li>)}</ul>
     </section>
     {reporting && <ReportDialog subjectType="portfolio_item" subjectId={reporting.id} heading="Report this video" context={`“${reporting.title}” on ${name}’s profile`} onClose={() => setReporting(null)} />}
   </>;
 }
 
-function VideoCard({ item, large = false, onReport }: { item: PublicPortfolioItem; large?: boolean; onReport: (item: PublicPortfolioItem) => void }) {
+function VideoCard({ item, name, large = false, onReport }: { item: PublicPortfolioItem; name: string; large?: boolean; onReport: (item: PublicPortfolioItem) => void }) {
   const thumb = <div className={`relative overflow-hidden rounded-[10px] bg-peach-100 ${large ? "aspect-[9/14]" : "aspect-[9/13]"}`}>
     {/* eslint-disable-next-line @next/next/no-img-element -- Thumbnails from R2; the Worker has no image optimizer. */}
     {item.thumbnail ? <img src={item.thumbnail} alt="" loading="lazy" className="absolute inset-0 size-full !h-full object-cover" /> : <span aria-hidden="true" className="flex size-full items-center justify-center text-warm-gray-500"><Play size={28} /></span>}
@@ -55,9 +58,17 @@ function VideoCard({ item, large = false, onReport }: { item: PublicPortfolioIte
     {item.verifiedCompany
       ? <p className="mt-1.5 flex items-start gap-1 text-xs text-[#0F5C2E] dark:text-[#8FE0B5]"><BadgeCheck size={14} aria-hidden="true" className="mt-px shrink-0" />Hired by {item.verifiedCompany} through ugc.community</p>
       : item.madeFor ? <p className="mt-1.5 text-xs text-warm-gray-600">Made for {item.madeFor}</p> : null}
-    <button type="button" onClick={() => onReport(item)} className="mt-1 inline-flex min-h-8 items-center gap-1 text-xs text-warm-gray-500 opacity-80 hover:text-warm-gray-900 hover:underline">
+    <button type="button" onClick={() => onReport(item)} {...reportData("portfolio_item", item.id, "Report this video", `“${item.title}” on ${name}’s profile`)} className="mt-1 inline-flex min-h-8 items-center gap-1 text-xs text-warm-gray-500 opacity-80 hover:text-warm-gray-900 hover:underline">
       <Flag size={12} aria-hidden="true" />Report<span className="sr-only"> {item.title}</span></button>
   </div>;
+}
+
+/**
+ * What a Report button reports, read by the Worker page's enhancer (lib/public-site/profile-enhance.ts), which opens
+ * the same dialog as ReportDialog.
+ */
+export function reportData(subject: CommunitySubject, id: string, heading: string, context: string) {
+  return { "data-community-report": subject, "data-report-id": id, "data-report-heading": heading, "data-report-context": context };
 }
 
 /** The report dialog for a portfolio video, a testimonial or a confirmation request. */
@@ -103,7 +114,7 @@ export function ReportDialog({ subjectType, subjectId, heading, context, onClose
 export function ReportTestimonial({ collabId, company, label: text = "Report" }: { collabId: string; company: string; label?: string }) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-8 items-center gap-1 text-left text-xs text-warm-gray-500 hover:text-warm-gray-900 hover:underline"><Flag size={12} aria-hidden="true" className="shrink-0" />{text}</button>
+    <button type="button" onClick={() => setOpen(true)} {...reportData("testimonial", collabId, "Report this testimonial", `The testimonial from ${company}`)} className="inline-flex min-h-8 items-center gap-1 text-left text-xs text-warm-gray-500 hover:text-warm-gray-900 hover:underline"><Flag size={12} aria-hidden="true" className="shrink-0" />{text}</button>
     {open && <ReportDialog subjectType="testimonial" subjectId={collabId} heading="Report this testimonial" context={`The testimonial from ${company}`} onClose={() => setOpen(false)} />}
   </>;
 }

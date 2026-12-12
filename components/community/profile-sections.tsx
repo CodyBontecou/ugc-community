@@ -1,7 +1,7 @@
 import { BadgeCheck } from "lucide-react";
-import type { PublicCollab } from "@/lib/job-board/collabs";
+import type { PublicCollab } from "@/lib/job-board/collabs-public";
 import type { PublicPortfolioItem } from "@/lib/job-board/portfolio-shared";
-import { rateLines, startingRate, formatRate, type Rates } from "@/lib/job-board/rates";
+import { rateLines, startingRate, formatRate, type Rates } from "@/lib/job-board/rates-shared";
 import { ProfilePortfolio, ReportTestimonial } from "./profile-portfolio";
 
 /** What the community features add to a creator's profile. Every part is left out when it is empty. */

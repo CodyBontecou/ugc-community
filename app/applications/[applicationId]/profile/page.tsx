@@ -2,7 +2,7 @@ import { FormPage } from "@/components/showcase/form-page";
 import { notFound } from "next/navigation";
 import { boardBindings } from "@/lib/job-board/access";
 import { profileCalendar } from "@/lib/job-board/availability-links";
-import { creatorProfileSchema } from "@/lib/job-board/profiles";
+import { readProfile } from "@/lib/job-board/profile-read";
 import { visibleCreatorSpace } from "@/lib/job-board/spaces";
 import { CreatorProfilePage } from "@/components/job-board/creator-profile-page";
 import { profileCommunity } from "@/lib/job-board/profile-community";
@@ -15,7 +15,8 @@ export default async function ApplicantProfilePage({ params }: { params: Promise
   const application = await db.prepare("SELECT user_id, profile_json, message, job_title, company, created_at FROM board_applications WHERE id=? AND status='sent'").bind(applicationId)
     .first<{ user_id: string; profile_json: string; message: string; job_title: string; company: string; created_at: string }>();
   if (!application) notFound();
-  const profile = creatorProfileSchema.parse(JSON.parse(application.profile_json));
+  const profile = readProfile(application.profile_json);
+  if (!profile) notFound();
   // The space, portfolio and verified work are the creator's current ones: removing something takes it off every page.
   // Rates and the message are what was sent.
   const [space, calendar, community, brand] = await Promise.all([visibleCreatorSpace(db, application.user_id), profileCalendar(db, application.user_id),

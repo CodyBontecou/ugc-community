@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { D1Database } from "@/cloudflare-env";
-import { PUBLIC_CREATOR, creatorProfileSchema } from "@/lib/job-board/profiles";
+import { PUBLIC_CREATOR } from "@/lib/job-board/public-creator-sql";
+import { readProfile } from "@/lib/job-board/profile-read";
 
 import { SPOTLIGHT_BLURB_MAX } from "./spotlight-terms";
 export { SPOTLIGHT_BLURB_MAX };
@@ -24,8 +25,8 @@ export async function spotlightCandidates(db: D1Database, limit = 200) {
   const { results } = await db.prepare(`SELECT p.profile_json, p.public_slug ${PUBLIC_CREATOR} ORDER BY p.updated_at DESC LIMIT ?`).bind(limit)
     .all<{ profile_json: string; public_slug: string }>();
   return results.flatMap(row => {
-    const profile = creatorProfileSchema.safeParse(JSON.parse(row.profile_json));
-    return profile.success ? [{ slug: row.public_slug, name: profile.data.name, niches: profile.data.niches }] : [];
+    const profile = readProfile(row.profile_json);
+    return profile ? [{ slug: row.public_slug, name: profile.name, niches: profile.niches }] : [];
   });
 }
 
@@ -37,8 +38,8 @@ export async function upcomingSpotlights(db: D1Database, from: string) {
     WHERE s.edition>=? ORDER BY s.edition`).bind(from)
     .all<{ edition: string; blurb: string; consented_at: string; public_slug: string | null; profile_json: string | null; listed: number | null }>();
   return results.map(row => {
-    const profile = row.profile_json ? creatorProfileSchema.safeParse(JSON.parse(row.profile_json)) : null;
-    return { edition: row.edition, blurb: row.blurb, consentedAt: row.consented_at, slug: row.public_slug, name: profile?.success ? profile.data.name : "Removed creator", listed: row.listed === 1 };
+    const profile = readProfile(row.profile_json);
+    return { edition: row.edition, blurb: row.blurb, consentedAt: row.consented_at, slug: row.public_slug, name: profile?.name ?? "Removed creator", listed: row.listed === 1 };
   });
 }
 
