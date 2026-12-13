@@ -8,6 +8,7 @@ import { storedPayTerms } from "@/lib/job-board/pay";
 import { CompanyLogo } from "./company-logo";
 import { parseExampleVideos, platformLabel } from "@/lib/job-board/example-videos-shared";
 import { MAX_QUESTIONS, QUESTION_FIELDS } from "@/lib/job-board/clarifications";
+import { MAX_REJECTION_REASON } from "@/lib/job-board/rejection-email";
 
 export function ReviewForm({ job }: { job: BoardJob }) {
   const tags = parseTags(job.tags);
@@ -31,7 +32,7 @@ export function ReviewForm({ job }: { job: BoardJob }) {
         id: job.id, expectedUpdatedAt: job.updated_at, action, company: value("company"), title: value("title"), description: value("description"),
         compensationType: value("compensationType"), compensationText: value("compensationText"), cashAmount: value("cashAmount") ? Number(value("cashAmount")) : null,
         deliverables: value("deliverables"), eligibility: value("eligibility"), usageRights: value("usageRights"), applicationUrl: value("applicationUrl"), applicationEmail: value("applicationEmail"),
-        closingAt: value("closingDate") ? `${value("closingDate")}T23:59:59.000Z` : null, applicantCountries: countries, campaignKey: value("campaignKey"), notes: value("notes"), verified: form.get("verified") === "on",
+        closingAt: value("closingDate") ? `${value("closingDate")}T23:59:59.000Z` : null, applicantCountries: countries, campaignKey: value("campaignKey"), notes: value("notes"), verified: form.get("verified") === "on", rejectionReason: value("rejectionReason"),
         tags: form.getAll("tags").map(String), removeLogo: form.get("removeLogo") === "on", removeExampleVideos: form.get("removeExampleVideos") === "on", ...(action === "clarify" ? { questions } : {}),
         ...(structuredPay ? {} : { payPerVideoUsd: value("payPerVideoUsd") ? Number(value("payPerVideoUsd")) : null }),
       }) });
@@ -63,6 +64,7 @@ export function ReviewForm({ job }: { job: BoardJob }) {
     <label>Application link<input name="applicationUrl" defaultValue={job.application_url} maxLength={2000} className={input} /></label>
     <div className="grid sm:grid-cols-2 gap-4"><label>Closing date (UTC, if stated)<input name="closingDate" type="date" defaultValue={job.closing_at?.slice(0, 10) || ""} className={input} /></label><label>Unique campaign identifier<input name="campaignKey" defaultValue={job.campaign_key || ""} maxLength={200} placeholder="brand-role-brief-2026-10" className={input} /></label></div>
     <label>Private review notes<textarea name="notes" defaultValue={job.review_notes} maxLength={3000} className={input} /></label>
+    <label>Reason for the brand (emailed with a rejection and shown on their dashboard; leave empty for spam or scams to send a generic one)<textarea name="rejectionReason" defaultValue={job.rejection_reason ?? ""} maxLength={MAX_REJECTION_REASON} className={input} /></label>
     <label className="flex items-start gap-2"><input type="checkbox" name="verified" className="mt-1 accent-rose" /><span>I checked the employer, current application availability, pay terms, and destination. I reviewed duplicate campaigns.</span></label>
     {job.status === "pending_review" && <details className="rounded-xl border border-warm-gray-200 p-4"><summary className="cursor-pointer font-medium">Ask for changes: email the brand questions (max {MAX_QUESTIONS}; the notes above are kept)</summary>
       <p className="mt-2 text-xs text-warm-gray-600">The listing leaves the queue as “needs changes” and the brand gets one email. Two rounds at most, 72 hours apart. Not for paid Featured listings.</p>
