@@ -17,15 +17,15 @@ after(async () => { await mf.dispose(); });
 
 let n = 0;
 /** A published listing, `age` days old, paying `pay` USD per video. */
-async function listing({ pay = null as number | null, age = 1, featuredDays = 0, paidAt = iso(-1), videos = null as number | null } = {}) {
+async function listing({ pay = null as number | null, age = 1, featuredDays = 0, paidAt = iso(-1), videos = null as number | null, type = "cash" } = {}) {
   n++;
   const id = await submitDirectJob(db, {
     contactEmail: "brand@example.com", company: `Brand ${n}`, title: `Role ${n}`, description: "Make a product video",
     compensationType: "cash", compensationText: "USD $300 per video", cashAmount: 300, deliverables: "One video", eligibility: "US",
     usageRights: "Organic 30 days", applicationUrl: "https://example.com/apply", applicationEmail: "", closingAt: iso(30),
   }, { id: `brand-${n}`, email: "brand@example.com" });
-  await db.prepare(`UPDATE board_jobs SET status='published', published_at=?, pay_per_video_usd=?, featured_until=?, featured_paid_at=?, submission_terms=? WHERE id=?`)
-    .bind(iso(-age), pay, featuredDays ? iso(featuredDays) : null, featuredDays ? paidAt : null, videos ? JSON.stringify({ deliverables: { videos, per: "month" } }) : null, id).run();
+  await db.prepare(`UPDATE board_jobs SET status='published', published_at=?, pay_per_video_usd=?, featured_until=?, featured_paid_at=?, submission_terms=?, compensation_type=? WHERE id=?`)
+    .bind(iso(-age), pay, featuredDays ? iso(featuredDays) : null, featuredDays ? paidAt : null, videos ? JSON.stringify({ deliverables: { videos, per: "month" } }) : null, type, id).run();
   return id;
 }
 
@@ -48,19 +48,28 @@ test("homepage feed rows carry their video counts", async () => {
   assert.ok(show.total >= 6);
 });
 
-test("job table: live Featured listings pinned first, then everything else newest first, whatever the pay", async () => {
+test("job table: live Featured listings pinned first, then guaranteed pay newest first, then the rest newest first", async () => {
   const oldFeatured = await listing({ age: 20, featuredDays: 5 });
   const rich = await listing({ pay: 500, age: 10 });
   const fresh = await listing({ age: 0.1 });
-  await listing({ age: 0.2, featuredDays: -1 }); // feature ended: back in date order
+  const commission = await listing({ age: 0.05, type: "affiliate" });
+  const featuredCommission = await listing({ age: 15, featuredDays: 5, type: "affiliate" });
+  const base = await listing({ age: 12, type: "mixed" });
+  await listing({ age: 0.2, featuredDays: -1 }); // feature ended: back in the normal order
   const { feed } = await homeShowcase(db, now.toISOString());
   const featured = feed.filter(job => job.featured_until && job.featured_until > now.toISOString());
   assert.ok(featured.some(job => job.id === oldFeatured));
+  assert.ok(featured.some(job => job.id === featuredCommission), "Featured pins whatever the pay type");
   assert.deepEqual(feed.slice(0, featured.length).map(job => job.id), featured.map(job => job.id));
   const rest = feed.slice(featured.length);
+  const guaranteed = (job: (typeof rest)[number]) => job.compensation_type === "cash" || job.compensation_type === "mixed";
+  const split = rest.findIndex(job => !guaranteed(job));
+  assert.ok(split > 0 && rest.slice(split).every(job => !guaranteed(job)), "guaranteed pay comes before the rest");
   const at = (job: (typeof rest)[number]) => Date.parse(job.bumped_at || job.published_at!);
-  assert.ok(rest.every((job, i) => i === 0 || at(rest[i - 1]) >= at(job)), "the rest is newest first");
-  assert.ok(rest.findIndex(job => job.id === fresh) < rest.findIndex(job => job.id === rich), "pay does not move a job up");
+  const newestFirst = (list: typeof rest) => list.every((job, i) => i === 0 || at(list[i - 1]) >= at(job));
+  assert.ok(newestFirst(rest.slice(0, split)) && newestFirst(rest.slice(split)), "each group is newest first");
+  assert.ok(rest.findIndex(job => job.id === base) < rest.findIndex(job => job.id === commission), "base + bonus counts as guaranteed");
+  assert.ok(rest.findIndex(job => job.id === fresh) < rest.findIndex(job => job.id === rich), "the amount does not move a job up");
 });
 
 test("job stats count views, clicks and sent applications, and rank by pay", async () => {

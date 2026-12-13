@@ -125,7 +125,7 @@ function FeedRow({ job, now, position, featured }: { job: ShowcaseJob; now: stri
 const SIGNUP_AFTER = 6;
 
 /**
- * Every open job, full width: Featured (paid) listings pinned on top, then newest first. The Monday-jobs sign-up sits
+ * Every open job, full width: Featured (paid) listings pinned on top, then guaranteed pay, then newest first. The Monday-jobs sign-up sits
  * in the list after a few jobs; the brand band follows it. The platform pills above swap the list (?platform=).
  */
 function JobsFeed({ data, now }: { data: Showcase; now: string }) {
@@ -143,7 +143,7 @@ function JobsFeed({ data, now }: { data: Showcase; now: string }) {
       <div aria-hidden="true" className={`${COLS} ${PAD} hidden border-b border-field-line py-2.5 text-[11px] font-medium tracking-[0.04em] text-warm-gray-500 @3xl:grid`}>
         <span /><span>JOB</span><span>PLATFORMS &amp; NICHE</span><span className="text-right">PAY</span><span className="text-right">POSTED</span><span />
       </div>
-      {shown.length ? <ol aria-label="UGC jobs: Featured first, then newest first">
+      {shown.length ? <ol aria-label="UGC jobs: Featured first, then guaranteed pay, then newest first">
         {head.map(row)}
         <li className="border-b border-field-line bg-peach-100 dark:bg-surface"><EmailSignup source="feed" variant="strip" instance="home" copy={{ title: "Get new jobs before they fill up", body: "One email on Mondays with every new paid job. Or create a free creator profile and apply in one tap." }} /></li>
         {rest.map((job, i) => row(job, i + head.length))}
