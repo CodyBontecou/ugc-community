@@ -1,6 +1,6 @@
 import type { D1Database } from "@/cloudflare-env";
 import type { BoardJob } from "./model";
-import { PUBLIC_FIELDS, RECENCY, VISIBLE, visibleBindings } from "./search";
+import { GUARANTEED_FIRST, PUBLIC_FIELDS, RECENCY, VISIBLE, visibleBindings } from "./search";
 import { FEATURED_SPOTS, isFeatured } from "./featured-terms";
 
 /**
@@ -29,7 +29,7 @@ export async function featuredJobs(db: D1Database, limit: number, now = new Date
 
 /** The homepage feed lists every open job up to this many (the board has well under it). */
 export const FEED_LIMIT = 200;
-/** How the homepage's job table is narrowed (its platform menu). The order is fixed: Featured first, then newest. */
+/** How the homepage's job table is narrowed (its platform menu). The order is fixed: Featured first, then guaranteed pay, then newest. */
 export type TopOptions = { platform?: string };
 export const topOptions = (params: Record<string, string | string[] | undefined>): TopOptions => {
   const one = (key: string) => typeof params[key] === "string" ? params[key] as string : "";
@@ -48,18 +48,18 @@ const BOARD_STATS = `COUNT(*) AS total,
   MAX(pay_per_video_usd * json_extract(submission_terms,'$.deliverables.videos')
     * CASE json_extract(submission_terms,'$.deliverables.per') WHEN 'month' THEN 1 WHEN 'week' THEN 4 WHEN 'day' THEN 30 END) AS maxMonthly`;
 
-/** The homepage feed (Featured pinned, then newest first) and the board's size. */
+/** The homepage feed (Featured pinned, then guaranteed pay, then newest first) and the board's size. */
 export async function homeShowcase(db: D1Database, now = new Date().toISOString(), options: TopOptions = {}) {
   const select = (where: string, order: string, limit: number, ...extra: (string | number)[]) =>
     db.prepare(`SELECT ${SHOWCASE_FIELDS} FROM board_jobs WHERE ${VISIBLE}${where} ORDER BY ${order} LIMIT ?`).bind(...visibleBindings(now), ...extra, limit).all<ShowcaseJob>().then(r => r.results);
   const [newest, count] = await Promise.all([
-    // The full feed, newest first (bumps count as new); Featured listings are pinned above it below.
+    // The full feed, guaranteed pay first, then newest (bumps count as new); Featured listings are pinned above it below.
     options.platform
-      ? select(" AND id IN (SELECT job_id FROM board_job_tags WHERE tag=?)", `${RECENCY} DESC, id`, FEED_LIMIT, options.platform)
-      : select("", `${RECENCY} DESC, id`, FEED_LIMIT),
+      ? select(" AND id IN (SELECT job_id FROM board_job_tags WHERE tag=?)", `${GUARANTEED_FIRST}, ${RECENCY} DESC, id`, FEED_LIMIT, options.platform)
+      : select("", `${GUARANTEED_FIRST}, ${RECENCY} DESC, id`, FEED_LIMIT),
     db.prepare(`SELECT ${BOARD_STATS} FROM board_jobs WHERE ${VISIBLE}`).bind(...visibleBindings(now)).first<BoardStats>(),
   ]);
-  // Paid (Featured) listings are pinned at the top; the rest stay in date order.
+  // Paid (Featured) listings are pinned at the top; the rest keep the order above.
   const live = (job: ShowcaseJob) => isFeatured(job, now);
   const feed = [...newest.filter(live), ...newest.filter(job => !live(job))];
   const stats: BoardStats = { total: Number(count?.total || 0), cash: Number(count?.cash || 0), minPay: count?.minPay ?? null, maxPay: count?.maxPay ?? null, maxMonthly: count?.maxMonthly ?? null };

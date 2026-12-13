@@ -45,14 +45,15 @@ test("the feed sorts by newest, highest pay and closing soon, and counts each fa
       ["a", "cash", "2026-10-20T00:00:00.000Z", "2026-12-01T00:00:00.000Z", 100, "2026-11-01T00:00:00.000Z"],
       ["b", "cash", "2026-10-24T00:00:00.000Z", null, 300, null],
       ["c", "affiliate", "2026-10-22T00:00:00.000Z", "2026-10-27T00:00:00.000Z", null, null],
+      ["d", "mixed", "2026-10-21T00:00:00.000Z", null, null, null],
     ];
     await db.batch(rows.map(([id, type, published, closing, pay, featured]) => db.prepare("INSERT INTO board_jobs (id, status, company, title, description, compensation_type, created_at, updated_at, published_at, closing_at, pay_per_video_usd, featured_until) VALUES (?, 'published', 'Example', 'UGC opportunity', 'Create one product video.', ?, ?, ?, ?, ?, ?, ?)").bind(id, type, published, published, published, closing, pay, featured)));
     await db.batch([db.prepare("INSERT INTO board_job_tags (job_id, tag) VALUES ('a','tiktok'),('b','tiktok'),('c','instagram')")]);
     const order = async (sort: string) => (await listBoardJobs(db, { q: "", pay: "", page: 1, sort }, now)).jobs.map(job => job.id);
-    assert.deepEqual(await order(""), ["a", "b", "c"], "featured first, then newest");
-    assert.deepEqual(await order("new"), ["b", "c", "a"]);
-    assert.deepEqual(await order("pay"), ["b", "a", "c"]);
-    assert.deepEqual(await order("closing"), ["c", "a", "b"], "open-ended listings last");
+    assert.deepEqual(await order(""), ["a", "b", "d", "c"], "featured first, then guaranteed pay newest first, then the rest");
+    assert.deepEqual(await order("new"), ["b", "c", "d", "a"]);
+    assert.deepEqual(await order("pay"), ["b", "a", "c", "d"]);
+    assert.deepEqual(await order("closing"), ["c", "a", "b", "d"], "open-ended listings last");
     assert.equal(feedFilters({ sort: "closing" }).sort, "closing");
     assert.equal(feedFilters({ sort: "bogus" }).sort, "");
     const facets = await facetCounts(db, { pay: "cash", tag: "tiktok" }, now);
