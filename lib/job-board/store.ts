@@ -129,6 +129,8 @@ export interface ReviewInput {
   deliverables: string; eligibility: string; usageRights: string; applicationUrl: string; closingAt: string | null;
   applicationEmail?: string;
   campaignKey: string; notes: string; verified: boolean;
+  /** For "reject": the reason the brand is emailed and sees on its dashboard (lib/job-board/rejection-email.ts). */
+  rejectionReason?: string;
   /** Omitted: keep the stored countries. Empty: clear them. */
   applicantCountries?: string[];
   /** Omitted: keep the stored tags. Empty: clear them. */
@@ -180,7 +182,13 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
       input.eligibility, input.usageRights, input.applicationUrl, applicationEmail, countries, input.closingAt,
       input.action === "publish" ? input.campaignKey.trim().toLowerCase() : job.campaign_key, input.notes,
       input.action === "publish" ? now : null, companySlug(input.company) ?? "", payPerVideo, input.removeLogo ? null : job.company_logo ?? null, input.removeExampleVideos ? 1 : 0, status, now, status, featuredUntil(now), status, now, job.id, input.expectedUpdatedAt);
-  const result = await update.run();
+  // A rejection is emailed to the brand once (lib/job-board/rejection-email.ts). Rejecting an already rejected listing
+  // again only updates the reason; any other review leaves the last rejection's record alone.
+  const rejection = status === "rejected" ? db.prepare(`UPDATE board_jobs SET rejection_reason=?,
+      rejected_at=CASE WHEN ?='rejected' THEN COALESCE(rejected_at, ?) ELSE ? END,
+      rejection_email_sent_at=CASE WHEN ?='rejected' THEN rejection_email_sent_at ELSE NULL END WHERE id=? AND updated_at=?`)
+    .bind(input.rejectionReason?.trim() || null, job.status, now, now, job.status, job.id, now) : null;
+  const [result] = await db.batch(rejection ? [update, rejection] : [update]);
   if (!result.meta.changes) throw new Error("Listing changed; reload before reviewing");
   if (input.tags !== undefined) await setJobTags(db, job.id, input.tags);
   if (job.status === "needs_changes") await closeOpenRound(db, job.id, status as "published" | "rejected" | "closed");

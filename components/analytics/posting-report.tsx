@@ -282,6 +282,8 @@ function ListingView({ report, job, url, offer }: { report: PostingReport; job: 
       <p className="text-sm text-warm-gray-600">“{job.title}” is waiting for our daily review. Creators can’t see it until it’s approved, so there’s nothing to measure yet.</p>
     </section> : phase === "rejected" ? <section className={`${card} border-[#F5C2C4] p-7 dark:border-[#5A2A2D]`}>
       <h2 className="mb-1.5 text-xl">Nothing to measure</h2>
+      {job.rejectionReason && <><p className="mb-1.5 text-sm font-medium text-warm-gray-900">From our reviewer:</p>
+        <p className="mb-3 whitespace-pre-line border-l-2 border-warm-gray-200 pl-3 text-sm text-warm-gray-900">{job.rejectionReason}</p></>}
       <p className="text-sm text-warm-gray-600">It never reached the feed. Edit and resubmit it to start over, and it goes back through review.</p>
     </section> : <>
       {silent(m) && <Quiet report={report} featureHref={["live", "closing"].includes(phase) && ["none", "ended"].includes(featurePhase(facts(job), now)) ? "#listing-actions" : undefined} />}

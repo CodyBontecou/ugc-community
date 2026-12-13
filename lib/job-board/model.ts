@@ -26,6 +26,8 @@ export interface BoardJob {
   verified_at: string | null;
   submitter_email?: string;
   review_notes: string; created_at: string; updated_at: string; published_at: string | null;
+  /** The last rejection (lib/job-board/rejection-email.ts): when, the brand-facing reason, and when it was emailed. */
+  rejected_at?: string | null; rejection_reason?: string | null; rejection_email_sent_at?: string | null;
   featured_until?: string | null;
   company_website?: string | null; review_flags?: string; submission_terms?: string | null;
   /** JSON array of ISO country codes creators may apply from; NULL when worldwide or not set. */
