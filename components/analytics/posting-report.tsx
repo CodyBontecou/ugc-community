@@ -120,7 +120,7 @@ function Quiet({ report, featureHref }: { report: PostingReport; featureHref?: s
 
 const FOOTNOTE = "Metrics show consented activity for your own postings. Sessions are anonymous browser sessions, not people. Impressions count once per listing and session; brief opens and clicks can repeat. An external apply click shows intent; completion on another website is unknown. Applications and saves count every creator who applied through ugc.community or saved the listing, whether or not they allow analytics; an application is a message in your inbox, not a hire. Activity is kept for 90 days. “Sent to your site” counts every click through to your application page, including visitors we don’t otherwise measure, by whole days; those visits arrive tagged utm_source=ugc.community.";
 
-/** `offer` opens the Boost/Featured offer on a single listing (the link in the day-3 results email). */
+/** `offer` opens the Boost/Featured offer on a single listing (the link in the day-3 results email), or the renewal offer on a featured one (the renewal email). */
 export function PostingReportView({ report, featured, upgrade, offer }: { report: PostingReport; featured?: string; upgrade?: string; offer?: boolean }) {
   const url = (days = report.days, page = 1, job: string | null = report.jobId) => {
     const params = new URLSearchParams({ days: String(days) });
@@ -132,6 +132,7 @@ export function PostingReportView({ report, featured, upgrade, offer }: { report
     {featured === "success" && <Note tone="paid">Payment received. Your listing will be featured for its first 14 days after it’s published, and refunded automatically if it isn’t approved. It can take a minute to show here.</Note>}
     {upgrade === "success" && <Note tone="paid">Payment received. Your add-on starts when the listing is published (right away if it already is), and is refunded automatically if it isn’t approved. It can take a minute to show here.</Note>}
     {featured === "boost" && <Note tone="paid">Payment received. Your Boost (featured for 14 days, highlight and auto-bump for 30) starts when the listing is published, right away if it already is. Refunded in full if it isn’t approved. It can take a minute to show here.</Note>}
+    {featured === "renewed" && <Note tone="paid">Payment received. Your listing stays featured for 14 more days, starting when the current feature ends (right away if it already ended). It can take a minute to show here.</Note>}
     {featured === "added" && <Note tone="paid">Payment received. Your extra featured spots are live for the next 14 days. It can take a minute to show here.</Note>}
     {(featured === "cancelled" || upgrade === "cancelled") && <Note tone="cancelled">Checkout cancelled. You weren’t charged, and your listing is unchanged.</Note>}
   </>;

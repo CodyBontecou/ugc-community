@@ -1,5 +1,5 @@
 import { boardBindings } from "@/lib/job-board/access";
-import { markAddedSpotsRefunded, markFeaturedRefunded, recordFeaturedPayment, refundFeatured, verifyStripeSignature, type CheckoutSession } from "@/lib/job-board/featured";
+import { markAddedSpotsRefunded, markFeaturedRefunded, markRenewalRefunded, recordFeaturedPayment, refundFeatured, verifyStripeSignature, type CheckoutSession } from "@/lib/job-board/featured";
 import { recordBoostExtras } from "@/lib/job-board/boost";
 import { markUpgradeRefunded, recordUpgradePayment, refundUpgrade, UPGRADE_KIND } from "@/lib/job-board/upgrades";
 
@@ -30,8 +30,9 @@ export async function POST(request: Request) {
     // Paid for a listing that was rejected, closed, or already featured meanwhile.
     await refundFeatured(secretKey, result.refund, result.jobId);
     if ("added" in result) await markAddedSpotsRefunded(JOB_BOARD, result.added);
+    else if ("renewed" in result) await markRenewalRefunded(JOB_BOARD, result.renewed);
     else if (!result.duplicate) await markFeaturedRefunded(JOB_BOARD, result.jobId);
-  } else if (result.handled && !("added" in result) && !result.duplicate) {
+  } else if (result.handled && !("added" in result) && !("renewed" in result) && !result.duplicate) {
     // A Boost also carries a highlight and auto-bump, kept only with its featured part.
     await recordBoostExtras(JOB_BOARD, event.data.object, result.jobId);
   }

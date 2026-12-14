@@ -5,7 +5,7 @@ import type { D1Database } from "@/cloudflare-env";
 import { applyJobBoardMigrations } from "./test-migrations";
 import { submitDirectJob } from "./store";
 import { closeListingEarly, extendListing, ListingActionError, relistDraft } from "./listing-actions";
-import { canFeature, closesLabel, extendedClosing, featureLabel, featurePhase, listingPhase } from "./listing-state";
+import { canFeature, canRenew, closesLabel, extendedClosing, featureLabel, featurePhase, listingPhase } from "./listing-state";
 
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
 const db = (await mf.getBindings<{ JOB_BOARD: D1Database }>()).JOB_BOARD;
@@ -38,7 +38,12 @@ test("featuring reads as pending, active with days left, ended or refunded", () 
   assert.equal(featureLabel(base, NOW), null);
   assert.equal(canFeature(base, NOW), true);
   assert.equal(canFeature({ ...base, featuredPaidAt: NOW }, NOW), false, "already paid");
-  assert.equal(canFeature({ ...base, featuredUntil: inDays(-1), featuredPaidAt: NOW }, NOW), true, "can feature again once it ended");
+  assert.equal(canFeature({ ...base, featuredUntil: inDays(-1), featuredPaidAt: NOW }, NOW), false, "a listing that was featured renews instead");
+  assert.equal(canRenew({ ...base, featuredUntil: inDays(-1), featuredPaidAt: NOW }, NOW), true, "renews after it ended");
+  assert.equal(canRenew({ ...base, featuredUntil: inDays(2), featuredPaidAt: NOW }, NOW), true, "renews while it runs");
+  assert.equal(canRenew({ ...base, featuredPaidAt: NOW }, NOW), false, "paid, still in review: nothing to renew yet");
+  assert.equal(canRenew({ ...base, featuredUntil: inDays(2), featuredPaidAt: NOW, featuredRefundedAt: NOW }, NOW), false, "refunded");
+  assert.equal(canRenew(base, NOW), false, "never featured");
   assert.equal(canFeature({ status: "rejected", closingAt: inDays(20) }, NOW), false);
 });
 

@@ -93,3 +93,44 @@ export function FeatureButton({ jobId, title, className = "" }: { jobId: string;
       : <p className="mt-2.5 text-xs text-warm-gray-600">The price rises as the top of the feed fills up. Today’s price is locked when you check out. Not approved? You’re refunded in full.</p>}
   </div>;
 }
+
+type RenewQuote = { cents: number; keepsPrice: boolean; holding: boolean; spotFree: boolean; featuredUntil: string | null };
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+
+/**
+ * Renews a featured listing for FEATURED_DAYS more, from where its feature ends. The price is the listing's own (kept
+ * while the feature runs and for a week after) or today's; the server quotes it and charges that.
+ */
+export function RenewButton({ jobId, title, className = "" }: { jobId: string; title?: string; className?: string }) {
+  const [state, setState] = useState<"idle" | "loading">("idle"), [error, setError] = useState("");
+  const [quote, setQuote] = useState<RenewQuote | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/job-board/featured?renew=${encodeURIComponent(jobId)}`, { cache: "no-store" })
+      .then(async response => { const body = await response.json().catch(() => ({})); if (!live) return; if (response.ok && typeof body.cents === "number") setQuote(body); else if (body.error) setError(body.error); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [jobId]);
+  async function start() {
+    setState("loading"); setError("");
+    try {
+      const response = await fetch("/api/job-board/featured", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, mode: "renew" }) });
+      const result = await response.json().catch(() => ({})) as { url?: string; error?: string };
+      if (!response.ok || !result.url) throw new Error(result.error || "Could not start checkout. Please try again.");
+      window.location.assign(result.url);
+    } catch (error) { setState("idle"); setError(error instanceof Error ? error.message : "Could not start checkout. Please try again."); }
+  }
+  const full = quote ? !quote.spotFree : false;
+  return <div className={className}>
+    {title && <h3 className="mb-1.5 text-lg font-semibold [overflow-wrap:anywhere]">Keep “{title}” featured</h3>}
+    <p className="mb-4 text-sm text-warm-gray-600">{quote?.holding && quote.featuredUntil
+      ? <>{FEATURED_DAYS} more days at the top of the feed and first in the Monday jobs email, starting {shortDay(quote.featuredUntil)} when the current feature ends. Your listing stays open at least that long.</>
+      : <>{FEATURED_DAYS} more days at the top of the feed and first in the Monday jobs email, starting now. Your listing stays open at least that long.</>}</p>
+    <button type="button" onClick={start} aria-disabled={state === "loading" || full} disabled={state === "loading" || full}
+      className={`primary-action inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[8px] px-[18px] py-2 text-[15px] font-semibold disabled:opacity-60 ${state === "loading" ? "cursor-progress opacity-85" : ""}`}>
+      {state === "loading" ? <><LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" />Opening checkout…</> : <>Renew for {FEATURED_DAYS} days{quote && <> · <span className="font-mono">{priceLabel(quote.cents)}</span></>}</>}
+    </button>
+    {error ? <p role="alert" className="mt-2.5 flex items-center gap-1.5 text-[13px] text-[#C4262F] dark:text-[#FF8A8F]"><AlertCircle size={14} aria-hidden="true" className="shrink-0" />{error}</p>
+      : <p className="mt-2.5 text-xs text-warm-gray-600">{full ? "All featured places are taken. One opens when a feature ends." : quote?.keepsPrice ? "You keep the price you paid, whatever new listings pay today." : "Today’s price is locked when you check out."}</p>}
+  </div>;
+}

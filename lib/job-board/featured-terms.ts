@@ -13,6 +13,11 @@ export const FEATURED_DAYS = 14;
 export const FEATURED_KIND = "featured_listing";
 /** Featured spots in the rotation (owner decision 2026-12-07: 10, down from TrustMRR's 20). Checkout closes when all are held. */
 export const FEATURED_SPOTS = 10;
+/**
+ * Renewing a feature (another FEATURED_DAYS, from where the running one ends): a listing renewed while featured, or
+ * within this many days after its feature ended, keeps the price it paid per spot; later renewals pay today's price.
+ */
+export const RENEW_KEEP_PRICE_DAYS = 7;
 export const spotsLeft = (held: number) => Math.max(0, FEATURED_SPOTS - Math.max(0, Math.floor(held)));
 
 export function featuredPriceCents(activeFeatured: number, highestHeldCents = 0) {
