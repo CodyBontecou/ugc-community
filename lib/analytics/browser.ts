@@ -27,7 +27,8 @@ export const BROWSER_EVENTS = [
   "source_click", "navigation_click", "form_start", "form_submit", "form_error",
   "job_search", "profile_draft", "application_preview", "rail_impression", "rail_click", "creator_profile_view", "listing_tip",
 ] as const;
-export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed", "creator_listed"] as const;
+// featured_checkout: a brand opened Stripe Checkout for Featured or Boost (properties: jobId, boost). Paid or not.
+export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed", "creator_listed", "featured_checkout"] as const;
 /** Where a creator turned on the directory listing from (the `prompt` property of `creator_listed`). */
 export const LISTING_PROMPTS = ["profile", "portfolio", "applied"] as const;
 export const SOURCES = ["direct", "internal", "chatgpt", "perplexity", "claude", "copilot", "gemini", "google", "bing", "social", "email", "other"] as const;
@@ -45,22 +46,41 @@ export function creatorProfilePage(value: string): { slug: string; page: Creator
   const match = value.split(/[?#]/)[0].replace(/\/$/, "").match(/^\/ugc-creators\/([a-z0-9-]{1,60})(?:\/(kit|availability))?$/);
   return match ? { slug: match[1], page: (match[2] as CreatorPage | undefined) || "profile" } : null;
 }
-const ROUTE_TEMPLATES = new Set(["/jobs/:id", "/jobs/:id/apply", "/creator-profile/:id", "/guide/:slug", "/docs/:slug", ...CREATOR_ROUTES.values()]);
+// Every page the app serves (app/**/page.tsx; lib/analytics/routes.test.ts checks none is missing), except
+// /dashboard/admin/*: admin accounts are never recorded. Dynamic segments become templates, so IDs, share IDs and
+// tokens in paths are never stored; queries and fragments are always dropped.
+const STATIC_PATHS = new Set([
+  "/", "/jobs", "/post-job", "/apply-profile", "/apply-profile/availability", "/sign-in", "/sign-up", "/about", "/contact",
+  "/guide", "/docs", "/database", "/privacy", "/terms", "/tutorials", "/ugc-creators", "/ugc-jobs", "/advertise", "/alerts",
+  "/changelog", "/listing-report", "/account-suspended", "/auth/error",
+  "/dashboard", "/dashboard/settings", "/dashboard/jobs", "/dashboard/postings", "/dashboard/portfolio", "/dashboard/saved",
+  "/dashboard/verified", "/dashboard/analytics/example",
+  "/email/check-inbox", "/email/confirmed", "/email/creator-tips", "/email/invites", "/email/listing-reminders",
+  "/email/listing-results", "/email/unsubscribe",
+]);
+// [pattern, template], first match wins. Templates are also accepted as-is (the browser normalizes before sending
+// and the server checks the same value again).
+const DYNAMIC_ROUTES: [RegExp, string][] = [
+  [/^\/jobs\/[^/]+\/apply$/, "/jobs/:id/apply"],
+  [/^\/jobs\/[a-zA-Z0-9-]+$/, "/jobs/:id"], // Not /jobs/sitemap.xml: the dot never matches.
+  [/^\/creator-profile\/[^/]+\/availability$/, "/creator-profile/:id/availability"],
+  [/^\/creator-profile\/[^/]+$/, "/creator-profile/:id"],
+  [/^\/applications\/[^/]+\/profile$/, "/applications/:id/profile"],
+  [/^\/collabs\/confirm\/[^/]+$/, "/collabs/confirm/:token"],
+  [/^\/companies\/[a-z0-9-]{1,100}$/, "/companies/:slug"],
+  [/^\/ugc-jobs\/[a-z0-9-]{1,60}$/, "/ugc-jobs/:tag"],
+  [/^\/dashboard\/jobs\/[^/]+$/, "/dashboard/jobs/:id"],
+  [/^\/guide\/[a-z0-9-]+$/, "/guide/:slug"],
+  [/^\/docs\/[a-z0-9-]+$/, "/docs/:slug"],
+];
+const ROUTE_TEMPLATES = new Set([...DYNAMIC_ROUTES.map(([, template]) => template), ...CREATOR_ROUTES.values()]);
 // An allowlist of route templates prevents tokens, usernames, and share IDs being stored.
 export function analyticsPath(value: string): string | null {
   const path = value.split(/[?#]/)[0].replace(/\/$/, "") || "/";
-  // Already a template: the browser normalizes before sending and the server checks the same value again.
-  if (ROUTE_TEMPLATES.has(path)) return path;
-  if (path === "/tutorials" || publicTutorialPaths.has(path)) return path;
-  if (["/", "/jobs", "/post-job", "/apply-profile", "/sign-in", "/sign-up", "/about", "/contact", "/guide", "/docs", "/database", "/privacy", "/terms", "/dashboard", "/dashboard/settings"].includes(path)) return path;
-  if (/^\/jobs\/[^/]+\/apply$/.test(path)) return "/jobs/:id/apply";
-  if (/^\/jobs\/[a-zA-Z0-9-]+$/.test(path) && path !== "/jobs/sitemap.xml") return "/jobs/:id";
-  if (/^\/creator-profile\/[^/]+$/.test(path)) return "/creator-profile/:id";
-  if (path === "/ugc-creators") return path;
+  if (ROUTE_TEMPLATES.has(path) || STATIC_PATHS.has(path) || publicTutorialPaths.has(path)) return path;
   const creator = creatorProfilePage(path);
   if (creator) return CREATOR_ROUTES.get(creator.page)!;
-  if (/^\/(guide|docs)\/[a-z0-9-]+$/.test(path)) return `/${path.split("/")[1]}/:slug`;
-  return null;
+  return DYNAMIC_ROUTES.find(([pattern]) => pattern.test(path))?.[1] ?? null;
 }
 // utm_source values our own links use: emails and job alerts (lib/email-list, lib/job-board/alerts.ts) and the
 // social channels (lib/job-board/social.ts). Email apps rarely send a referrer, and webmail sends its own host.
