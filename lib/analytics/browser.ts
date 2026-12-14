@@ -27,7 +27,7 @@ export const BROWSER_EVENTS = [
   "source_click", "navigation_click", "form_start", "form_submit", "form_error",
   "job_search", "profile_draft", "application_preview", "rail_impression", "rail_click", "creator_profile_view", "listing_tip",
 ] as const;
-// featured_checkout: a brand opened Stripe Checkout for Featured or Boost (properties: jobId, boost). Paid or not.
+// featured_checkout: a brand opened Stripe Checkout for Featured or Boost (properties: jobId, boost, renew). Paid or not.
 export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed", "creator_listed", "featured_checkout"] as const;
 /** Where a creator turned on the directory listing from (the `prompt` property of `creator_listed`). */
 export const LISTING_PROMPTS = ["profile", "portfolio", "applied"] as const;

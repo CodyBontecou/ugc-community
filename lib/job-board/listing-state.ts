@@ -62,10 +62,15 @@ export function canAddSpots(job: ListingFacts, now = new Date().toISOString()) {
   return ["live", "closing"].includes(listingPhase(job, now)) && featurePhase(job, now) === "active";
 }
 
-/** A listing can be featured while it is waiting for review or live, and not already paid for. */
+/** A listing can be featured while it is waiting for review or live, and not already paid for (a featured one renews instead). */
 export function canFeature(job: ListingFacts, now = new Date().toISOString()) {
   const phase = listingPhase(job, now);
-  return ["review", "live", "closing"].includes(phase) && ["none", "ended"].includes(featurePhase(job, now));
+  return ["review", "live", "closing"].includes(phase) && featurePhase(job, now) === "none";
+}
+
+/** A live listing that was featured can renew: while its feature runs (the new days start where it ends) or after it ended. */
+export function canRenew(job: ListingFacts, now = new Date().toISOString()) {
+  return ["live", "closing"].includes(listingPhase(job, now)) && ["active", "ended"].includes(featurePhase(job, now));
 }
 
 /** The closing date one extension would set, or null when it can't be extended. */

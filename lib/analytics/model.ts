@@ -40,6 +40,8 @@ export const propertiesSchema = z.object({
   tip: z.enum(["base_pay", "pay_in_title"]).optional(),
   // featured_checkout: Boost (Featured + highlight + bump) rather than Featured alone.
   boost: z.boolean().optional(),
+  // featured_checkout: renewing a feature that ran (or runs) on this listing, rather than featuring it for the first time.
+  renew: z.boolean().optional(),
   action: z.enum(["shown", "used"]).optional(),
 }).strict();
 export type EventProperties = z.infer<typeof propertiesSchema>;

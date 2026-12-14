@@ -2,14 +2,16 @@ import { getServerSession } from "@/lib/auth/session";
 import { recordOutcome } from "@/lib/analytics/server";
 import { analyticsPath } from "@/lib/analytics/model";
 import { boardBindings } from "@/lib/job-board/access";
-import { createFeaturedCheckout, featuredQuote, featurableJob, FeatureUnavailable, FEATURED_DAYS, FEATURED_SPOTS, priceLabel, spotsLeft } from "@/lib/job-board/featured";
+import { createFeaturedCheckout, featuredQuote, featurableJob, FeatureUnavailable, renewableJob, renewalQuote, FEATURED_DAYS, FEATURED_SPOTS, priceLabel, spotsLeft } from "@/lib/job-board/featured";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 import { featuredLift } from "@/lib/job-board/featured-lift";
 import { BOOST_EXTRAS_CENTS, BOOST_SAVING_CENTS, boostPriceCents } from "@/lib/job-board/boost-terms";
 
 // Current price of a feature, and of each one after it (`each`: one per place left at the top of the feed). It
-// changes with demand, so never cache it.
-export async function GET() {
+// changes with demand, so never cache it. `?renew=<jobId>` instead quotes renewing the signed-in owner's featured listing.
+export async function GET(request: Request) {
+  const renewId = new URL(request.url).searchParams.get("renew")?.slice(0, 100);
+  if (renewId) return renewalPrice(renewId);
   try {
     const { JOB_BOARD } = await boardBindings();
     const [quote, lift] = await Promise.all([featuredQuote(JOB_BOARD, FEATURED_SPOTS), featuredLift(JOB_BOARD)]);
@@ -17,6 +19,35 @@ export async function GET() {
     return Response.json({ cents, label: priceLabel(cents), each: quote.each.slice(0, left), days: FEATURED_DAYS, activeFeatured: quote.activeFeatured, spots: FEATURED_SPOTS, spotsLeft: left, boostExtrasCents: BOOST_EXTRAS_CENTS, boostSavingCents: BOOST_SAVING_CENTS, lift, available: Boolean(process.env.STRIPE_SECRET_KEY) },
       { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ error: "Price unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
+}
+
+async function renewalPrice(jobId: string) {
+  const headers = { "Cache-Control": "no-store" };
+  const session = await getServerSession();
+  if (!session) return Response.json({ error: "Sign in to renew" }, { status: 401, headers });
+  try {
+    const { JOB_BOARD } = await boardBindings();
+    const job = await renewableJob(JOB_BOARD, jobId, session.user.id);
+    const quote = await renewalQuote(JOB_BOARD, job);
+    return Response.json({ ...quote, label: priceLabel(quote.cents), days: FEATURED_DAYS, featuredUntil: job.featured_until, available: Boolean(process.env.STRIPE_SECRET_KEY) }, { headers });
+  } catch (error) {
+    if (error instanceof FeatureUnavailable) return Response.json({ error: error.message }, { status: error.message === "Listing not found" ? 404 : 409, headers });
+    return Response.json({ error: "Price unavailable" }, { status: 503, headers });
+  }
+}
+
+/** Renewing: the listing's locked or current price, charged as one more FEATURED_DAYS from where its feature ends. */
+async function startRenewal(request: Request, secretKey: string, jobId: string, user: { id: string; email: string }) {
+  const { JOB_BOARD } = await boardBindings();
+  const job = await renewableJob(JOB_BOARD, jobId, user.id);
+  const quote = await renewalQuote(JOB_BOARD, job);
+  if (!quote.spotFree) throw new FeatureUnavailable(`All ${FEATURED_SPOTS} featured places are taken. One opens when a feature ends.`);
+  const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+  const checkout = await createFeaturedCheckout(secretKey, { job, email: user.email, origin, priceCents: quote.cents, mode: "renew" });
+  let from: string | null = null;
+  try { from = analyticsPath(new URL(request.headers.get("Referer") || "").pathname); } catch {}
+  await recordOutcome(request, "featured_checkout", from || "/dashboard/postings", { jobId, boost: false, renew: true });
+  return Response.json({ url: checkout.url, cents: quote.cents, renew: true });
 }
 
 // Starts a Stripe Checkout for the featured-listing upgrade on one of the
@@ -33,6 +64,13 @@ export async function POST(request: Request) {
   if (!jobId) return Response.json({ error: "Missing listing" }, { status: 400 });
   // One feature pins one listing (owner decision 2026-12-09): extra spots were rail cards, and the rails are gone.
   if (typeof input === "object" && input && "mode" in input && input.mode === "add") return Response.json({ error: "Extra featured spots are no longer sold. A featured listing is pinned at the top of the feed." }, { status: 410 });
+  if (typeof input === "object" && input && "mode" in input && input.mode === "renew") {
+    try { return await startRenewal(request, secretKey, jobId, session.user); } catch (error) {
+      if (error instanceof FeatureUnavailable) return Response.json({ error: error.message }, { status: error.message === "Listing not found" ? 404 : 409 });
+      console.error("Featured renewal checkout failed", error);
+      return Response.json({ error: "Could not start checkout. Please try again." }, { status: 503 });
+    }
+  }
   const mode = "feature" as const, spots = 1;
   // Boost: the feature plus a highlighted row and auto-bump in one payment.
   const boost = typeof input === "object" && input !== null && "boost" in input && input.boost === true;
