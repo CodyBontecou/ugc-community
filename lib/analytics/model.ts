@@ -11,7 +11,7 @@ export const propertiesSchema = z.object({
   value: z.number().finite().min(0).max(600000).optional(),
   sample: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
   jobId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).optional(),
-  destination: z.enum(["external", "email", "profile", "jobs", "post-job", "sign-in", "sign-up", "other"]).optional(),
+  destination: z.enum(["external", "email", "profile", "jobs", "post-job", "sign-in", "sign-up", "advertise", "other"]).optional(),
   form: z.enum(["search", "profile", "application", "job", "sign-in", "sign-up", "contact", "email"]).optional(),
   // form_error: the names of the fields that were invalid (field names only, never what was typed).
   fields: z.array(z.string().regex(/^[a-zA-Z0-9_.-]{1,60}$/)).max(20).optional(),
@@ -38,6 +38,8 @@ export const propertiesSchema = z.object({
   creatorPage: z.enum(CREATOR_PAGES).optional(),
   // listing_tip: a tip on the post-job form (lib/job-board/listing-tips.ts), shown once per page or used.
   tip: z.enum(["base_pay", "pay_in_title"]).optional(),
+  // featured_checkout: Boost (Featured + highlight + bump) rather than Featured alone.
+  boost: z.boolean().optional(),
   action: z.enum(["shown", "used"]).optional(),
 }).strict();
 export type EventProperties = z.infer<typeof propertiesSchema>;

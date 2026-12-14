@@ -1,4 +1,6 @@
 import { getServerSession } from "@/lib/auth/session";
+import { recordOutcome } from "@/lib/analytics/server";
+import { analyticsPath } from "@/lib/analytics/model";
 import { boardBindings } from "@/lib/job-board/access";
 import { createFeaturedCheckout, featuredQuote, featurableJob, FeatureUnavailable, FEATURED_DAYS, FEATURED_SPOTS, priceLabel, spotsLeft } from "@/lib/job-board/featured";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
@@ -45,6 +47,10 @@ export async function POST(request: Request) {
     const { total } = await featuredQuote(JOB_BOARD, spots);
     const cents = boost ? boostPriceCents(total) : total;
     const checkout = await createFeaturedCheckout(secretKey, { job, email: session.user.email, origin, priceCents: cents, spots, mode, boost, featuredCents: total });
+    // Counts checkouts opened, paid or not (payments are board_jobs.featured_paid_at). Path = the page with the button.
+    let from: string | null = null;
+    try { from = analyticsPath(new URL(request.headers.get("Referer") || "").pathname); } catch {}
+    await recordOutcome(request, "featured_checkout", from || "/dashboard/postings", { jobId, boost });
     return Response.json({ url: checkout.url, cents, spots, boost });
   } catch (error) {
     if (error instanceof FeatureUnavailable) return Response.json({ error: error.message }, { status: error.message === "Listing not found" ? 404 : 409 });
