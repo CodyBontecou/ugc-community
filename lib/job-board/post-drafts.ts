@@ -22,14 +22,15 @@ const encoder = new TextEncoder();
 
 export type DraftFields = [string, string][];
 
-/** The form's [name, value] pairs, or null when it isn't shaped like one. Only field names the form could send. */
+/** The form's [name, value] pairs, or null when it isn't shaped like one. Only field names the form could send: letters,
+ * then letters or digits (numbered fields like exampleVideo1). */
 export function parseDraftFields(input: unknown): DraftFields | null {
   if (!Array.isArray(input) || input.length > MAX_PAIRS) return null;
   const pairs: DraftFields = [];
   for (const pair of input) {
     if (!Array.isArray(pair) || pair.length !== 2) return null;
     const [name, value] = pair;
-    if (typeof name !== "string" || typeof value !== "string" || !/^[a-zA-Z]{1,40}$/.test(name) || value.length > MAX_VALUE) return null;
+    if (typeof name !== "string" || typeof value !== "string" || !/^[a-zA-Z][a-zA-Z0-9]{0,39}$/.test(name) || value.length > MAX_VALUE) return null;
     pairs.push([name, value]);
   }
   return JSON.stringify(pairs).length > MAX_BYTES ? null : pairs;
