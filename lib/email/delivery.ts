@@ -15,7 +15,12 @@ export class EmailDeliveryError extends Error {
     this.retryable = rejectedBeforeAcceptance.has(code);
   }
 }
+// Accounts from providers without an email (TikTok) get a non-routable placeholder address.
+const placeholderRecipient = /\.placeholder\.invalid$/i;
+
 export async function deliverEmail(binding: EmailBinding, message: NativeEmail): Promise<string> {
+  const recipients = [message.to].flat().map((r) => (typeof r === "string" ? r : (r as { email?: string })?.email ?? ""));
+  if (recipients.some((r) => placeholderRecipient.test(r.trim()))) throw new EmailDeliveryError("E_RECIPIENT_PLACEHOLDER");
   try {
     const result = await binding.send(message);
     if (!result.messageId) throw new EmailDeliveryError("E_UNKNOWN_RESULT");

@@ -18,3 +18,9 @@ test("only definite pre-acceptance rejections permit retry", async () => {
 test("plain-text alternatives preserve CTA links and omit HTML boilerplate", () => {
   assert.equal(emailPlainText('<head><style>secret-css</style></head><p>Hello &amp; welcome</p><a href="https://ugc.community/apply-profile">View profile</a>'), "Hello & welcome\n\nView profile (https://ugc.community/apply-profile)");
 });
+test("never sends to the placeholder address of an account without an email", async () => {
+  let sent = false;
+  const to = "abc123@tiktok.placeholder.invalid";
+  await assert.rejects(() => deliverEmail(binding(async () => { sent = true; return { messageId: "x" }; }), { ...message, to }), error => error instanceof EmailDeliveryError && error.code === "E_RECIPIENT_PLACEHOLDER");
+  assert.equal(sent, false);
+});
