@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { boardBindings } from "@/lib/job-board/access";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 import { accountLists, EMAIL_LISTS, EMAIL_SOURCES, setAccountList } from "@/lib/email-list/store";

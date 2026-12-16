@@ -8,6 +8,10 @@ const config = JSON.parse(await readFile("wrangler.jsonc", "utf8"));
 config.main = resolve(root, ".open-next/worker.js");
 config.assets.directory = resolve(root, config.assets.directory);
 config.find_additional_modules = false;
+// wrangler.jsonc aliases react-dom/server to lib/public-site/react-dom-server-static.js: our Worker code only calls
+// renderToStaticMarkup, and the full entry also bundles the 287 KB streaming renderer. Next streams HTML, so its
+// prebundle keeps the real react-dom/server.
+delete config.alias;
 delete config.base_dir;
 config.rules = [];
 const configPath = resolve(root, ".open-next/next-bundle.wrangler.json");

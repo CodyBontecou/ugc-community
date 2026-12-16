@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { PAY_TYPES, safeLink } from "./display";
 
 export { PAY_TYPES, PAY_LABELS, safeLink } from "./display";

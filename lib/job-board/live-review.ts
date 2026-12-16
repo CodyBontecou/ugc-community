@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { BoardJob } from "./model";
 import type { ReviewInput } from "./store";
 import { questionsSchema } from "./clarifications";

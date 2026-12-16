@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { safeLink } from "./display";
 import { submissionSchema, type Submission } from "./model";
 import {

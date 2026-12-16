@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { BROWSER_EVENTS, SOURCES, SESSION_COOKIE, analyticsPath } from "./browser";
 import { EXPERIMENT } from "../experiments/experiment";
 import { EMAIL_SOURCES } from "../email-list/lists";

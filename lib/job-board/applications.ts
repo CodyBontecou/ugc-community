@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { EmailDeliveryError } from "@/lib/email/delivery";
 import type { D1Database } from "@/cloudflare-env";
 import { VISIBLE, visibleBindings } from "./search";

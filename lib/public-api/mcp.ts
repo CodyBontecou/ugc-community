@@ -1,5 +1,5 @@
 import { createMcpHandler, hostHeaderValidationResponse, originValidationResponse, McpServer } from "@modelcontextprotocol/server";
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { getPublicJob, searchPublicJobs, searchSchema, jobsResultSchema, jobSchema } from "./jobs";
 import { limitPublicRequest, problem, type PublicApiBindings } from "./http";

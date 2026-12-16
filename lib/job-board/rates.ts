@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { RATE_FIELDS, RATE_VISIBILITY, type RateKey, type Rates } from "./rates-shared";
 
 /** Input schemas for a creator's starting rates. Fields, types and display helpers are in ./rates-shared (no zod). */

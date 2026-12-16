@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { applicantSession } from "@/lib/job-board/applicant-access";
 import { boardBindings, spaceMediaBucket } from "@/lib/job-board/bindings";
 import { ApplicationError } from "@/lib/job-board/applications";

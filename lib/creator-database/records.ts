@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 export const MATCH_TYPES = ["email", "instagram", "tiktok", "youtube", "portfolio", "url", "handle"] as const;
 export type MatchType = (typeof MATCH_TYPES)[number];
