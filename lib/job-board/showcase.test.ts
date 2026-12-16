@@ -4,7 +4,7 @@ import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
 import { submitDirectJob } from "./store";
 import { applyJobBoardMigrations } from "./test-migrations";
-import { featuredJobs, homeShowcase, jobStats } from "./showcase";
+import { featuredJobs, homeShowcase, jobStats, topOptions, type ShowcaseJob } from "./showcase";
 import { clickDay } from "./apply-clicks";
 import { FEATURED_SPOTS, spotsLeft } from "./featured-terms";
 
@@ -70,6 +70,22 @@ test("job table: live Featured listings pinned first, then guaranteed pay newest
   assert.ok(newestFirst(rest.slice(0, split)) && newestFirst(rest.slice(split)), "each group is newest first");
   assert.ok(rest.findIndex(job => job.id === base) < rest.findIndex(job => job.id === commission), "base + bonus counts as guaranteed");
   assert.ok(rest.findIndex(job => job.id === fresh) < rest.findIndex(job => job.id === rich), "the amount does not move a job up");
+});
+
+test("homepage feed sorts: newest, highest pay and closing soon pin nothing, like /jobs", async () => {
+  const featured = await listing({ age: 30, featuredDays: 5 });
+  const options = (sort: string) => topOptions({ sort });
+  const at = (job: ShowcaseJob) => Date.parse(job.bumped_at || job.published_at!);
+  const newest = (await homeShowcase(db, now.toISOString(), options("new"))).feed;
+  assert.ok(newest.every((job, i) => i === 0 || at(newest[i - 1]) >= at(job)), "newest first");
+  assert.ok(newest.findIndex(job => job.id === featured) > 0, "a Featured listing is not pinned");
+  const pay = (await homeShowcase(db, now.toISOString(), options("pay"))).feed.map(job => job.pay_per_video_usd);
+  const paid = pay.filter(value => value !== null);
+  assert.ok(paid.every((value, i) => i === 0 || paid[i - 1]! >= value!), "highest pay first");
+  assert.ok(pay.slice(paid.length).every(value => value === null), "listings without pay last");
+  const show = await homeShowcase(db, now.toISOString(), options("closing"));
+  assert.equal(show.options.sort, "closing");
+  assert.equal(topOptions({ sort: "bogus" }).sort, "", "unknown sorts fall back to the default");
 });
 
 test("job stats count views, clicks and sent applications, and rank by pay", async () => {

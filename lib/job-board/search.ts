@@ -39,6 +39,17 @@ export const RECENCY = "COALESCE(bumped_at, published_at)";
  */
 export const GUARANTEED_FIRST = `CASE WHEN compensation_type IN (${GUARANTEED_TYPES.map(t => `'${t}'`).join(",")}) THEN 0 ELSE 1 END`;
 
+/**
+ * ORDER BY for a feed sort (JobFilters.sort), shared by /jobs and the homepage feed. The chosen sorts ignore Featured;
+ * the default pins live Featured listings first, newest payment first.
+ */
+export function feedOrder(sort: string | undefined, now: string): { sql: string; values: string[] } {
+  if (sort === "pay") return { sql: `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, values: [] };
+  if (sort === "new") return { sql: `${RECENCY} DESC, id`, values: [] };
+  if (sort === "closing") return { sql: `closing_at IS NULL, closing_at, ${RECENCY} DESC, id`, values: [] };
+  return { sql: `CASE WHEN featured_until>? THEN 0 ELSE 1 END, CASE WHEN featured_until>? THEN featured_paid_at END DESC, ${GUARANTEED_FIRST}, ${RECENCY} DESC, id`, values: [now, now] };
+}
+
 /** The WHERE clause and bindings for a set of feed filters (also used by alerts and RSS). */
 export function filterClauses(filters: Partial<JobFilters>, now: string) {
   const clauses = [VISIBLE];
@@ -60,10 +71,7 @@ export async function listBoardJobs(db: D1Database, filters: JobFilters, now = n
   const { where, values } = filterClauses(filters, now);
   const pageSize = 20;
   const requestedPage = Math.max(1, Math.floor(filters.page) || 1);
-  const order = filters.sort === "pay" ? { sql: `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, values: [] as string[] }
-    : filters.sort === "new" ? { sql: `${RECENCY} DESC, id`, values: [] as string[] }
-    : filters.sort === "closing" ? { sql: `closing_at IS NULL, closing_at, ${RECENCY} DESC, id`, values: [] as string[] }
-    : { sql: `CASE WHEN featured_until>? THEN 0 ELSE 1 END, CASE WHEN featured_until>? THEN featured_paid_at END DESC, ${GUARANTEED_FIRST}, ${RECENCY} DESC, id`, values: [now, now] };
+  const order = feedOrder(filters.sort, now);
   const selectPage = (page: number) => db.prepare(`SELECT ${PUBLIC_FIELDS} FROM board_jobs WHERE ${where} ORDER BY ${order.sql} LIMIT ? OFFSET ?`)
     .bind(...values, ...order.values, pageSize, Math.min(Number.MAX_SAFE_INTEGER, (page - 1) * pageSize)).all<BoardJob>();
   // The normal page does not depend on the count. Start both reads together

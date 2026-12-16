@@ -25,7 +25,7 @@ export async function publicFeed(db: D1Database, filters: JobFilters) {
 export { hasSessionCookie } from "./request";
 
 /**
- * The homepage feed (Featured pinned, then newest) and its Creators view. The creators are extras: if they can't load,
+ * The homepage feed (Featured pinned, then newest, unless sorted) and its Creators view. The creators are extras: if they can't load,
  * the jobs still show and the Creators view says so. `validUntil` is when the next feature ends, which unpins it, so
  * the edge page cache never serves a pin past its end.
  */
@@ -36,5 +36,8 @@ export async function showcaseData(db: D1Database, home: boolean, top: TopOption
   return { home: showcase, creators, validUntil: window.validUntil };
 }
 
-/** No search, filter, sort or page: the homepage shows the v3 showcase. Tracking parameters (utm_*, fbclid) don't count. */
-export const unfiltered = (filters: JobFilters) => !filters.q && !filters.pay && !filters.tag && !filters.minPay && (filters.maxPay === null || filters.maxPay === undefined) && !filters.sort && (filters.page || 1) <= 1;
+/**
+ * No search, filter or page: the homepage shows the v3 showcase. A sort alone keeps it (the feed's sort links), and
+ * tracking parameters (utm_*, fbclid) don't count.
+ */
+export const unfiltered = (filters: JobFilters) => !filters.q && !filters.pay && !filters.tag && !filters.minPay && (filters.maxPay === null || filters.maxPay === undefined) && (filters.page || 1) <= 1;
