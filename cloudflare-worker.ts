@@ -118,6 +118,15 @@ const worker = {
           .then(result => { if (result.sent || result.failed) console.log("Renewal emails", result); })
           .catch(error => console.error("Renewal email sweep failed", error));
       }
+      // "Your listing closes soon": two days before a listing's closing date, its numbers and a link to extend it.
+      // Uses the listing-email opt-out and unsubscribe headers, so it needs the postal address like the emails above.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueClosingEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/closing-email"), import("./lib/email/delivery")]);
+        const started = Date.now();
+        await sendDueClosingEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Closing emails", { ...result, ms: Date.now() - started }); })
+          .catch(error => console.error("Closing email sweep failed", error));
+      }
       // Creator nudges: "create your profile" 3 days after sign-up, "add your photo and videos" 3 days after the profile.
       // Needs the postal address, like the other list-style emails.
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {

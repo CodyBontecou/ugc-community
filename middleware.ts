@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prefersMarkdown } from "./lib/agent-content/negotiation";
+import { RETURN_TO_HEADER } from "./lib/auth/callback";
 import type { NextRequest } from "next/server";
 
 // AI and scraper bots to block at the edge
@@ -74,7 +75,16 @@ export function middleware(request: NextRequest) {
     return NextResponse.rewrite(url);
   }
 
-  const response = NextResponse.next();
+  // The dashboard layout sends signed-out visitors to /sign-in with this as the return path (lib/auth/callback.ts),
+  // so a link from a brand email (e.g. /dashboard/postings?job=…) lands back on that page after sign-in.
+  let response: NextResponse;
+  if (pathname.startsWith("/dashboard")) {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set(RETURN_TO_HEADER, `${pathname}${request.nextUrl.search}`.slice(0, 500));
+    response = NextResponse.next({ request: { headers: requestHeaders } });
+  } else {
+    response = NextResponse.next();
+  }
 
   // Security headers
   response.headers.set("X-Content-Type-Options", "nosniff");
