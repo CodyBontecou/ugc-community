@@ -11,6 +11,9 @@
     }
   ],
   "main": "./cloudflare-worker.ts",
+  "alias": {
+    "react-dom/server": "./lib/public-site/react-dom-server-static.js"
+  },
   "name": "ugc-community",
   "workers_dev": true,
   "preview_urls": true,
