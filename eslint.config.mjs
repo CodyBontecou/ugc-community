@@ -10,6 +10,9 @@ export default defineConfig([
       "react-hooks/purity": "off",
       "react-hooks/set-state-in-effect": "off",
       "react-hooks/static-components": "off",
+      // esbuild (the Workers bundle) can't tree-shake `{ z }`: it keeps every zod locale, ~400 KB of the public
+      // Worker entry, which has a 2 MiB limit (scripts/build-lazy-next-worker.mjs). The namespace import shakes.
+      "no-restricted-syntax": ["error", { selector: "ImportDeclaration[source.value='zod'] > :matches(ImportSpecifier, ImportDefaultSpecifier)", message: "Use `import * as z from \"zod\"`: named and default imports keep every zod locale in the Worker bundle." }],
     },
   },
   globalIgnores([

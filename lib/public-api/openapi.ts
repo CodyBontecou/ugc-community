@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { searchSchema, jobSchema, jobsResultSchema } from "./jobs";
 
 const problemSchema = { type: "object", required: ["type", "title", "status", "code", "detail", "resolution"], properties: { type: { type: "string", format: "uri" }, title: { type: "string" }, status: { type: "integer" }, code: { type: "string" }, detail: { type: "string" }, resolution: { type: "string" } } };

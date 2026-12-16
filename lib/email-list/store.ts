@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { EMAIL_LISTS, type EmailList, type EmailSource } from "./lists";
 export { EMAIL_LISTS, EMAIL_SOURCES, type EmailList, type EmailSource } from "./lists";

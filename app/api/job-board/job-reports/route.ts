@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getServerSession } from "@/lib/auth/session";
 import { boardBindings } from "@/lib/job-board/access";

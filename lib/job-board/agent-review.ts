@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { safeLink } from "./model";
 import { reviewSchema } from "./review-schema";

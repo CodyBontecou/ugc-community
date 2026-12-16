@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 /**
  * Minimal client for a decision model (TypeSafe's Jev) through OpenRouter's Decisions endpoint. The endpoint is

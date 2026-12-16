@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { ApplicationError } from "./applications";
 import { moderationEmail, type CollabMailer } from "./collab-email";

@@ -1,5 +1,5 @@
 import { recordOutcome } from "@/lib/analytics/server";
-import { z } from "zod";
+import * as z from "zod";
 import { applicantSession } from "@/lib/job-board/applicant-access";
 import { boardBindings } from "@/lib/job-board/access";
 import { ApplicationError } from "@/lib/job-board/applications";

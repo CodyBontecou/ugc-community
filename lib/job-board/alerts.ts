@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { buttonStyle, escape, header, jobRowHtml, jobRowText, LIST_SENDER, shell, unsubscribeHeaders } from "@/lib/email-list/emails";
 import { PAY_TYPES } from "./display";

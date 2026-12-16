@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { boardAdmin, boardBindings } from "@/lib/job-board/access";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 import { removeSpotlight, saveSpotlight, SpotlightError } from "@/lib/email-list/spotlights";

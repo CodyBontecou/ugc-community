@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { PUBLIC_CREATOR } from "@/lib/job-board/public-creator-sql";
 import { readProfile } from "@/lib/job-board/profile-read";

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { listBoardJobs, PUBLIC_FIELDS, VISIBLE, visibleBindings } from "@/lib/job-board/search";
 import { PAY_TYPES, safeLink, type BoardJob } from "@/lib/job-board/model";

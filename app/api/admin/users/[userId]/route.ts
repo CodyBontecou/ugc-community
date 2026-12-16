@@ -4,7 +4,7 @@ import { isAdmin, type UserStatus } from "@/lib/admin";
 import { authDb as db } from "@/lib/auth/db";
 import { users } from "@/lib/auth/schema";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
+import * as z from "zod";
 
 const updateUserStatusSchema = z.object({
   status: z.enum(["active", "suspended", "banned"]),

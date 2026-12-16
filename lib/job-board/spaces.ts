@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { SPACE_LIMITS, cleanSpace } from "./profile-space";
 import { deleteAllSpaceMedia, listSpaceUploads, resolveSpaceVideos } from "./space-media";
