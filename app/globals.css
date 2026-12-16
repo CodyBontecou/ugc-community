@@ -657,13 +657,20 @@ html[data-analytics-preference="set"] .analytics-consent-prompt:not([data-editin
 :root[data-design="glaze"] .primary-action:focus-visible { outline-color: var(--color-rose-deep); }
 
 /* Availability calendar cells (redesign: AvailabilityEditor / AvailabilityShared). */
-.avail-day { position: relative; display: flex; height: 44px; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: space-between; border-radius: 8px; border: 1px solid var(--color-field-line); background: var(--color-surface); padding: 5px 6px; font-size: 13px; color: var(--color-warm-gray-900); text-align: left; touch-action: none; }
-@media (min-width: 640px) { .avail-day { height: 62px; padding: 6px 7px; font-size: 14px; } }
+/* Each month grid is a size container, so cells size to the month's width, not the viewport: two months side by side
+   in a mid-width card get the compact cells too. Hours wrap after the dash ("5:30–" / "6:30") rather than spill out;
+   below 340px the cells are too narrow for hours at all (the aria-label still has them). */
+.avail-grid { container-type: inline-size; }
+.avail-day { position: relative; display: flex; height: 44px; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: space-between; overflow: hidden; border-radius: 8px; border: 1px solid var(--color-field-line); background: var(--color-surface); padding: 5px 6px; font-size: 13px; line-height: 1.2; color: var(--color-warm-gray-900); text-align: left; touch-action: none; }
+.avail-day .h { display: none; max-width: 100%; font-family: var(--font-mono), ui-monospace, monospace; font-size: 10px; font-weight: 500; line-height: 1.15; letter-spacing: -0.03em; }
+@container (min-width: 340px) {
+  .avail-day { height: 62px; padding: 5px; font-size: 14px; }
+  .avail-day .h { display: block; font-size: 9.5px; }
+}
+@container (min-width: 460px) { .avail-day { padding: 6px 7px; } .avail-day .h { font-size: 10.5px; } }
 button.avail-day { cursor: pointer; transition: transform .12s; }
 @media (hover: hover) { button.avail-day:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 4px 10px -6px rgba(0,0,0,.25); } }
 .avail-day:disabled, .avail-day.is-past { cursor: default; background: transparent; border-color: transparent; color: #C4C4C4; }
-.avail-day .h { display: none; font-family: var(--font-mono), ui-monospace, monospace; font-size: 10.5px; font-weight: 500; letter-spacing: -0.02em; white-space: nowrap; }
-@media (min-width: 640px) { .avail-day .h { display: block; } }
 .avail-open { background: var(--color-success-soft); border-color: var(--color-success); color: var(--color-success); font-weight: 600; }
 .avail-limited { background: #FFF1DC; border: 1px dashed #D9A24A; color: #7A4A00; }
 .avail-booked { background: #262626; border-color: #262626; color: #FFFFFF; }
@@ -671,8 +678,9 @@ button.avail-day { cursor: pointer; transition: transform .12s; }
 .avail-un { background: #EDEDED; border-color: #EDEDED; color: #737373; }
 .avail-custom::before { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #171717; }
 .avail-booked.avail-custom::before { background: #FFFFFF; }
-.avail-today::after { content: ""; position: absolute; inset: -4px; border: 2px solid var(--color-ink); border-radius: 11px; pointer-events: none; }
-.avail-sel { box-shadow: 0 0 0 2px var(--color-warm-gray-900); z-index: 1; }
+/* Drawn inside the cell, so it never reaches into the gap or the next day. */
+.avail-today::after { content: ""; position: absolute; inset: -1px; border: 2px solid var(--color-ink); border-radius: 8px; pointer-events: none; }
+.avail-sel { box-shadow: inset 0 0 0 2px var(--color-warm-gray-900); z-index: 1; }
 .avail-sw { display: inline-block; width: 14px; height: 14px; flex-shrink: 0; border-radius: 4px; border: 1px solid var(--color-field-line); }
 [data-theme="dark"] .avail-limited { background: #3A2A12; color: #F5C46B; }
 [data-theme="dark"] .avail-away { background: repeating-linear-gradient(135deg, #1F1F1F 0 6px, #171717 6px 12px); color: #A1A1A1; }

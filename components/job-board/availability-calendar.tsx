@@ -43,7 +43,7 @@ export function AvailabilityCalendar({ name, headline, availability, profileHref
   return <div className="flex flex-wrap items-start gap-7">
     <section className="flex w-full min-w-0 flex-[1_1_320px] flex-col gap-4 md:max-w-[380px]">
       <div className="flex items-center gap-3.5">
-        <span style={accentVars(brand?.accent ?? null)}><CreatorAvatar name={name} brand={brand} className="size-14 text-xl" /></span>
+        <span className="flex shrink-0" style={accentVars(brand?.accent ?? null)}><CreatorAvatar name={name} brand={brand} className="size-14 text-xl" /></span>
         <span className="min-w-0 [overflow-wrap:anywhere]"><Link href={profileHref} className="block text-lg font-semibold hover:underline">{name}</Link><span className="block text-sm text-warm-gray-600">{headline}</span></span>
       </div>
       <div className={`${card} p-[22px] dark:bg-none`}>
@@ -77,12 +77,12 @@ export function AvailabilityCalendar({ name, headline, availability, profileHref
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className="avail-sw avail-limited" />Limited: small jobs only</span>
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className="avail-sw avail-un" />Unavailable</span>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-7">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-x-8 gap-y-7">
         {months.map(({ year, month }) => {
           const { lead, days } = monthGrid(year, month);
           return <div key={`${year}-${month}`}>
             <h2 className="mb-2.5 text-[17px]">{monthName(year, month)}</h2>
-            <div className="grid grid-cols-7 gap-1 sm:gap-[5px]">
+            <div className="avail-grid grid grid-cols-7 gap-1 sm:gap-[5px]">
               {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => <span key={day} aria-hidden="true" className="pb-1.5 text-center text-xs text-warm-gray-600"><span className="sm:hidden">{day.charAt(0)}</span><span className="max-sm:hidden">{day}</span></span>)}
               {Array.from({ length: lead }, (_, blank) => <span key={`blank-${blank}`} />)}
               {Array.from({ length: days }, (_, dayIndex) => {
