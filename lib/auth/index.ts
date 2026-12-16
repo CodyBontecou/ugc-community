@@ -121,6 +121,8 @@ export const auth = betterAuth({
     tiktok: {
       clientKey: process.env.TIKTOK_CLIENT_KEY || "",
       clientSecret: process.env.TIKTOK_CLIENT_SECRET || "",
+      // better-auth asks only for user.info.profile, but the open_id, name and avatar it reads need user.info.basic.
+      scope: ["user.info.basic"],
       enabled: socialProviders.includes("tiktok"),
     },
   },
