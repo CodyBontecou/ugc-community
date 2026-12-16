@@ -126,7 +126,7 @@ export function AvailabilityEditor({ initial, savedAt, shareUrl, previewHref }: 
     for (let day = 1; day <= days; day++) { const kind = value.days[dateKey(year, month, day)]; if (kind === "open") open++; if (kind === "limited") limited++; }
     return <div key={`${year}-${month}`} className={className}>
       <div className="mb-2.5 flex items-baseline justify-between gap-2"><h2 className="text-[17px]">{monthName(year, month)}</h2><span className="font-mono text-xs text-warm-gray-600">{open} open{limited ? ` · ${limited} limited` : ""}</span></div>
-      <div className="grid grid-cols-7 gap-1 sm:gap-[5px]" onPointerLeave={() => { painting.current = false; }}>
+      <div className="@container grid grid-cols-7 gap-1 sm:gap-[5px]" onPointerLeave={() => { painting.current = false; }}>
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(name => <span key={name} aria-hidden="true" className="pb-1.5 text-center text-xs text-warm-gray-600"><span className="sm:hidden">{name.charAt(0)}</span><span className="max-sm:hidden">{name}</span></span>)}
         {Array.from({ length: lead }, (_, index) => <span key={`blank-${index}`} />)}
         {Array.from({ length: days }, (_, index) => {
