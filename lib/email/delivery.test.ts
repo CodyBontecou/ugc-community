@@ -21,6 +21,6 @@ test("plain-text alternatives preserve CTA links and omit HTML boilerplate", () 
 test("never sends to the placeholder address of an account without an email", async () => {
   let sent = false;
   const to = "abc123@tiktok.placeholder.invalid";
-  await assert.rejects(() => deliverEmail(binding(async () => { sent = true; return { messageId: "x" }; }), { ...message, to }), error => error instanceof EmailDeliveryError && error.code === "E_RECIPIENT_PLACEHOLDER");
+  await assert.rejects(() => deliverEmail(binding(async () => { sent = true; return { messageId: "x" }; }), { ...message, to }), error => error instanceof EmailDeliveryError && error.code === "E_PLACEHOLDER");
   assert.equal(sent, false);
 });
