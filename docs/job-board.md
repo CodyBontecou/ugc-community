@@ -61,6 +61,12 @@ A decision file may contain one decision or an array of up to 100 (applied seque
 
 Stay quiet for unchanged/non-actionable runs. Report meaningful publication/removal changes, persistent evidence/access failures, or a backlog requiring attention. Never change application code, deploy, or alter approval rules as part of routine reviews.
 
+## Reviewing from the terminal (live view)
+
+`pnpm live` (the Rex "ugc live" tab, `scripts/live`) shows each listing waiting for review with its full text. Opening one (tap, click or ⏎) shows ✓ Approve, ✗ Reject and ? Ask for changes buttons (keys y, x, e while it is open). Approve is one tap and publishes the listing as submitted: the tap stands for the admin form's "I checked" box, and a listing without a campaign identifier gets `brand-title-yyyy-mm` (`suggestedCampaignKey`), so a second listing with the same brand, title and month is refused as a duplicate. Reject asks for an optional brand-facing reason; Ask for changes asks for 1 to 4 questions (field `general`). Anything that needs an edit (pay, tags, dates, logos, a different campaign id) stays on the admin page (↗ Review page).
+
+The view calls `POST /api/admin/live-review` (`lib/job-board/live-review.ts`) with `Authorization: Bearer <LIVE_REVIEW_TOKEN>`, a Worker secret on `ugc-community`; without it the route refuses everything. The route reads the stored row, builds the same review the admin form sends, and runs `reviewJob` and `finishReview` (`lib/job-board/finish-review.ts`, shared with `/api/job-board/review`), so emails, report resolution and refunds match. Clarification rounds record `admin:live-terminal` as the reviewer. On the Mac running the view the token lives in the keychain (`security add-generic-password -U -s ugc-live-review -a ugc.community -w <token>`) or `UGC_LIVE_REVIEW_TOKEN`. Rotate: put a new secret and update the keychain item.
+
 ## Needs changes (asking a brand to fix a listing)
 
 When a submission is plausible but can't be published as written, a reviewer asks the brand specific questions instead of emailing by hand. Code: `lib/job-board/clarifications.ts`; migration `0026_needs_changes.sql`.

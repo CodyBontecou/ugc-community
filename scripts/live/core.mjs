@@ -215,6 +215,17 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
     if (changes.length > 6) push(dim(`  … ${changes.length - 6} more (c clears)`));
     push("", "blank");
   }
+  // A row of tap targets: each button records its visible columns, so a click (a tap in Rex) on it runs its action.
+  const pushButtons = (buttons, key) => {
+    let text = "      ";
+    const spans = [];
+    for (const b of buttons) {
+      const label = ` ${b.label} `;
+      spans.push({ from: visibleWidth(text), to: visibleWidth(text) + label.length, action: b.action });
+      text += `${color ? `${ESC}${b.color}m${label}${ESC}0m` : `[${b.label}]`}  `;
+    }
+    body.push({ text, kind: "detail", key, buttons: spans });
+  };
   const marked = changedKeys(changes.filter(c => !c.seen));
   const star = key => (marked.has(key) ? yellow("✦") : " ");
   const bar = (paintFn) => paintFn("▌");
@@ -227,6 +238,7 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
       push(`${bar(row.color)}${star(key)}${row.text(item)}`, "row", key);
       if (state.expanded.has(key)) {
         for (const d of details(item)) {
+          if (d.buttons) { pushButtons(d.buttons, key); continue; }
           const pieces = d === "" ? [""] : wrap(d.text ?? d, width - 8, d.max ?? 3);
           pieces.forEach((piece, i) => push(`      ${i ? "  " : ""}${d.style ? d.style(piece) : piece}`, "detail", key));
         }
@@ -239,7 +251,7 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
   section("review", "Needs review", snap.review, {
     key: j => `job:${j.id}`, color: yellow,
     text: j => ` ${yellow(j.status === "needs_changes" ? "changes" : "review ")} ${dim(ago(j.created_at, now).padStart(4))}  ${bold(j.company)} — ${j.title}${j.review_flags.length ? yellow(`  ⚑ ${j.review_flags.length}`) : ""}`,
-  }, j => jobDetails(j, now, { dim, yellow }), "nothing waiting");
+  }, j => jobDetails(j, now, { dim, yellow, green }, state.busy?.[`job:${j.id}`]), "nothing waiting");
 
   const reach = snap.outreach;
   if (reach) {
@@ -329,17 +341,44 @@ export function padVisible(text, width) {
   return text + " ".repeat(Math.max(0, width - visibleWidth(text)));
 }
 
-function jobDetails(j, now, { dim, yellow }) {
+function jobDetails(j, now, { dim, yellow, green }, busy) {
+  const d = j.details;
   const out = [
-    { text: `submitted ${clock(j.created_at, now)} by ${j.submitter_email ?? "?"}`, style: dim },
-    `pay: ${money(j) || "not stated"}${j.closing_at ? ` · closes ${j.closing_at.slice(0, 10)}` : ""}`,
+    { text: `submitted ${clock(j.created_at, now)} by ${j.submitter_email ?? "?"}${j.status === "needs_changes" ? " · waiting on the brand's answers" : ""}`, style: dim },
+    `pay: ${money(j) || "not stated"}${d?.compensation_type ? dim(` (${d.compensation_type}${d.cash_amount ? `, $${d.cash_amount} guaranteed` : ""})`) : ""}${j.closing_at ? ` · closes ${j.closing_at.slice(0, 10)}` : dim(" · no closing date")}`,
     `applies via: ${j.application_email || j.application_url || "?"}`,
   ];
   if (j.company_website) out.push(`site: ${j.company_website}`);
+  if (j.compensation_text && j.compensation_text !== money(j)) out.push({ text: `pay details: ${j.compensation_text}`, max: 3 });
+  if (d) {
+    if (d.description) out.push({ text: d.description, max: 8 });
+    for (const [label, value] of [["deliverables", d.deliverables], ["eligibility", d.eligibility], ["usage rights", d.usage_rights]]) {
+      out.push(value ? { text: `${label}: ${value}`, max: 4 } : { text: `${label}: missing`, style: yellow });
+    }
+    if (d.featured_paid) out.push({ text: "★ paid Featured: rejecting refunds the brand", style: yellow });
+  }
   for (const f of j.review_flags) out.push({ text: `⚑ ${typeof f === "string" ? f : f.message ?? f.code ?? JSON.stringify(f)}`, style: yellow });
   if (j.review_notes) out.push({ text: `notes: ${j.review_notes}`, style: dim, max: 4 });
-  out.push({ text: `o: open the review page · ⏎ close`, style: dim });
+  if (busy) out.push({ text: busy, style: dim });
+  else {
+    out.push({ buttons: reviewButtons(j) });
+    out.push({ text: `tap a button, or y approve · x reject${canAskForChanges(j) ? " · e ask for changes" : ""} · o review page · ⏎ close`, style: dim });
+  }
   return out;
+}
+
+/** Changes can be asked once a listing is in the queue, and never of a paid Featured listing (the site refuses). */
+export function canAskForChanges(j) {
+  return j.status === "pending_review" && !j.details?.featured_paid;
+}
+
+export function reviewButtons(j) {
+  return [
+    { label: "✓ Approve", action: "publish", color: "1;30;42" },
+    { label: "✗ Reject", action: "reject", color: "1;37;41" },
+    ...(canAskForChanges(j) ? [{ label: "? Ask for changes", action: "clarify", color: "1;30;43" }] : []),
+    { label: "↗ Review page", action: "open", color: "7" },
+  ];
 }
 
 function postingDetails(p, now, { dim, magenta }) {
@@ -383,7 +422,7 @@ function trailLines(v, now, { dim, green, yellow }) {
 // ── Screen, selection and keys ───────────────────────────────────────────────
 
 export function initialState() {
-  return { selected: null, expanded: new Set(), scroll: 0 };
+  return { selected: null, expanded: new Set(), scroll: 0, prompt: null, busy: {} };
 }
 
 /** Lays the view out for a terminal: { lines, state, hits } where hits maps screen rows to row keys. */
@@ -392,7 +431,8 @@ export function render(snap, state, { width, height, color = true, changes = [],
   const rows = [];
   for (const line of body) if (line.kind === "row" && rows.at(-1) !== line.key) rows.push(line.key);
   const selected = state.selected && rows.includes(state.selected) ? state.selected : rows[0] ?? null;
-  const room = Math.max(1, height - 3);
+  const prompt = state.prompt ? promptLines(state.prompt, width, color) : null;
+  const room = Math.max(1, height - 3 - (prompt ? prompt.length : 0));
   let scroll = state.scroll;
   const at = body.findIndex(l => l.kind === "row" && l.key === selected);
   if (at !== -1) {
@@ -411,10 +451,16 @@ export function render(snap, state, { width, height, color = true, changes = [],
     if (line.kind === "row" && line.key === selected) {
       text = `${SELECT_BG}${text.replaceAll(`${ESC}0m`, `${ESC}0m${SELECT_BG}`)}${" ".repeat(Math.max(0, width - visibleWidth(text)))}${NO_BG}`;
     }
-    if (line.key) hits.push({ row: lines.length, key: line.key });
+    if (line.key) hits.push({ row: lines.length, key: line.key, buttons: line.buttons });
     lines.push(text);
   }
-  while (lines.length < height - 1) lines.push("");
+  while (lines.length < height - 1 - (prompt ? prompt.length : 0)) lines.push("");
+  if (prompt) {
+    for (const p of prompt) {
+      if (p.buttons) hits.push({ row: lines.length, key: "prompt", buttons: p.buttons });
+      lines.push(cut(p.text, width));
+    }
+  }
   const more = body.length > room ? `  ${scroll + 1}–${Math.min(body.length, scroll + room)} of ${body.length}` : "";
   lines.push(cut(paint("2", color)(`${status ?? footer}${more}`), width));
   return { lines, hits, rows, state: { ...state, selected, scroll } };
@@ -430,7 +476,7 @@ export function parseInput(data) {
     if (mouse) {
       const button = Number(mouse[1]);
       if (mouse[4] === "M" && (button & 64)) out.push({ type: "wheel", delta: button & 1 ? 3 : -3 });
-      else if (mouse[4] === "M" && (button & 3) === 0 && !(button & 32)) out.push({ type: "click", row: Number(mouse[3]) - 1 });
+      else if (mouse[4] === "M" && (button & 3) === 0 && !(button & 32)) out.push({ type: "click", row: Number(mouse[3]) - 1, col: Number(mouse[2]) - 1 });
       i += mouse[0].length;
       continue;
     }
@@ -449,6 +495,7 @@ export function parseInput(data) {
     const keys = {
       "\x1b": "collapse", k: "up", j: "down", g: "home", G: "end", h: "left", l: "right", "\r": "toggle", " ": "toggle",
       q: "quit", "\x03": "quit", r: "refresh", c: "clear", o: "open", a: "admin", "\t": "next-section",
+      y: "review:publish", x: "review:reject", e: "review:clarify",
       1: "section:review", 2: "section:outreach", 3: "section:sent", 4: "section:clicks", 5: "section:postings",
       6: "section:visitors", 7: "section:signups",
     };
@@ -471,11 +518,22 @@ export function apply(state, input, layout) {
   if (input.type === "wheel") return { state: { ...state, scroll: Math.max(0, state.scroll + input.delta) }, effect: null };
   if (input.type === "click") {
     const hit = hits.find(h => h.row === input.row);
+    const button = hit?.buttons?.find(b => input.col >= b.from && input.col < b.to);
+    if (hit?.key === "prompt") return { state, effect: button ? { prompt: button.action } : null };
+    if (button) {
+      if (button.action === "open") return { state: { ...state, selected: hit.key }, effect: { open: hit.key } };
+      return { state: { ...state, selected: hit.key }, effect: { review: button.action, key: hit.key } };
+    }
     if (!hit || !rows.includes(hit.key)) return { state, effect: null };
     return { state: toggle(hit.key), effect: null };
   }
   if (input.type !== "key") return { state, effect: null };
   const k = input.key;
+  if (k.startsWith("review:")) {
+    // Only on a listing in review, and only once its details are open: a stray key never approves anything.
+    const ok = state.selected && state.expanded.has(state.selected) && (layout.reviewKeys ?? []).includes(state.selected);
+    return { state, effect: ok ? { review: k.slice(7), key: state.selected } : null };
+  }
   if (k.startsWith("section:")) {
     const first = sections[k.slice(8)];
     return { state: first ? { ...state, selected: first } : state, effect: null };
@@ -551,4 +609,92 @@ export function tabStatus(snap, changes) {
   }
   const t = snap.today;
   return `\x1b]7501;state=idle:app=ugc:msg=${enc(`${t.visitors} visitors · ${t.applyClicks} apply clicks today`)}\x1b\\`;
+}
+
+// ── Review prompts (reject reason, questions for the brand) ───────────────────
+
+const MAX_QUESTIONS = 4;
+
+/** The prompt a review action opens, or null when it needs none (approve is one tap). */
+export function promptFor(action, job) {
+  const name = `${job.company} — ${job.title}`;
+  if (action === "reject") return { action, key: `job:${job.id}`, name, text: "", questions: [] };
+  if (action === "clarify") return { action, key: `job:${job.id}`, name, text: "", questions: [] };
+  return null;
+}
+
+/** Types into the prompt: { prompt } to keep going, { submit } to send, { cancel: true }, or { error }. */
+export function editPrompt(prompt, data) {
+  let p = { ...prompt, questions: [...prompt.questions] };
+  for (let i = 0; i < data.length; i++) {
+    const ch = data[i];
+    if (data.startsWith("\x1b[<", i)) { // a tap while typing: main.mjs handles it through parseInput
+      const m = /^\x1b\[<\d+;\d+;\d+[Mm]/.exec(data.slice(i));
+      if (m) { i += m[0].length - 1; continue; }
+    }
+    if (data.startsWith("\x1b[200~", i) || data.startsWith("\x1b[201~", i)) { i += 5; continue; }
+    if (data.startsWith("\x1b[", i)) { // arrows and other keys: ignored
+      const m = /^\x1b\[[0-9;?]*[A-Za-z~]/.exec(data.slice(i));
+      if (m) { i += m[0].length - 1; continue; }
+    }
+    if (ch === "\x1b" || ch === "\x03") return { cancel: true };
+    if (ch === "\x7f" || ch === "\b") { p.text = [...p.text].slice(0, -1).join(""); continue; }
+    if (ch === "\x15") { p.text = ""; continue; }
+    if (ch === "\r" || ch === "\n") {
+      const r = submitPrompt(p);
+      if (r.prompt && !r.error) { p = r.prompt; continue; }
+      return r;
+    }
+    if (ch >= " ") p.text += ch;
+  }
+  return { prompt: p };
+}
+
+/** ⏎ or the prompt's send button: a reject goes with its (optional) reason; a question is added, and ⏎ on an empty line sends them. */
+export function submitPrompt(p) {
+  const text = p.text.trim();
+  if (p.action === "reject") return { submit: { action: "reject", key: p.key, ...(text ? { rejectionReason: text } : {}) } };
+  if (text && text.length < 3) return { prompt: p, error: "a question needs at least 3 characters" };
+  const questions = text ? [...p.questions, { field: "general", message: text }] : p.questions;
+  if (text && questions.length < MAX_QUESTIONS) return { prompt: { ...p, text: "", questions } };
+  if (!questions.length) return { prompt: p, error: "write a question for the brand first" };
+  return { submit: { action: "clarify", key: p.key, questions } };
+}
+
+/** The prompt's "add and send" button: the line being typed becomes the last question, and they all go. */
+export function sendPrompt(p) {
+  const text = p.text.trim();
+  if (p.action === "reject") return submitPrompt(p);
+  if (text && text.length < 3) return { prompt: p, error: "a question needs at least 3 characters" };
+  const questions = (text ? [...p.questions, { field: "general", message: text }] : p.questions).slice(0, MAX_QUESTIONS);
+  if (!questions.length) return { prompt: p, error: "write a question for the brand first" };
+  return { submit: { action: "clarify", key: p.key, questions } };
+}
+
+function promptLines(p, width, color) {
+  const dim = paint("2", color);
+  const bold = paint("1", color);
+  const label = p.action === "reject"
+    ? `Reject ${p.name}? Reason for the brand (optional, emailed to them):`
+    : `Ask for changes, question ${p.questions.length + 1} of ${MAX_QUESTIONS}${p.questions.length ? " (⏎ on an empty line sends)" : ""} · ${p.name}`;
+  const shown = [...p.text].slice(-(width - 4)).join("");
+  const send = p.action === "reject" ? "✗ Reject" : p.questions.length && !p.text.trim() ? `? Send ${p.questions.length}` : "+ Add question";
+  const buttons = [
+    { label: send, action: "submit", color: p.action === "reject" ? "1;37;41" : "1;30;43" },
+    ...(p.action === "clarify" && p.text.trim() && p.questions.length ? [{ label: `? Add and send ${p.questions.length + 1}`, action: "send", color: "1;30;43" }] : []),
+    { label: "Cancel", action: "cancel", color: "7" },
+  ];
+  let text = " ";
+  const spans = [];
+  for (const b of buttons) {
+    const l = ` ${b.label} `;
+    spans.push({ from: visibleWidth(text), to: visibleWidth(text) + l.length, action: b.action });
+    text += `${color ? `${ESC}${b.color}m${l}${ESC}0m` : `[${b.label}]`}  `;
+  }
+  return [
+    { text: bold(cut(` ${label}`, width)) },
+    ...p.questions.map((q, i) => ({ text: dim(cut(`   ${i + 1}. ${q.message}`, width)) })),
+    { text: ` › ${shown}${color ? `${ESC}7m ${ESC}0m` : "_"}` },
+    { text: `${text}${dim("esc cancels")}`, buttons: spans },
+  ];
 }

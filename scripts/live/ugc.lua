@@ -12,7 +12,8 @@
 --   ugc_postings  ugc: Postings…     Pick a posting to review, a live posting or a recent apply click, then open it on
 --                                    the site or in admin
 --
--- Read-only: everything comes from `scripts/live/main.mjs --json`, which only SELECTs from prod D1.
+-- Reading comes from `scripts/live/main.mjs --json`, which only SELECTs from prod D1. In the live tab, an open posting
+-- under "Needs review" has ✓ Approve / ✗ Reject / ? Ask for changes buttons (tap or click them; see main.mjs).
 
 local HOME = os.getenv("HOME")
 local ROOT = rawget(_G, "UGC_ROOT") or (HOME .. "/dev/ugc-community")
@@ -71,9 +72,9 @@ end
 rex.action{
   name = "ugc_live",
   title = "ugc: Live",
-  description = "ugc.community today: visitors, sources, apply clicks, postings to review, brand outreach replies and live postings, updating",
+  description = "ugc.community today: visitors, sources, apply clicks, postings to review (approve, reject, ask for changes), brand outreach replies and live postings, updating",
   category = "ugc",
-  keywords = "analytics traffic applications postings jobs outreach replies live dashboard",
+  keywords = "analytics traffic applications postings jobs review approve reject outreach replies live dashboard",
   run = function(ctx)
     local sid, wid = find_tab()
     if sid then
