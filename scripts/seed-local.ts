@@ -25,6 +25,7 @@ import { availabilitySchema, type Availability } from "../lib/job-board/availabi
 import { cleanSpace } from "../lib/job-board/profile-space";
 import { inferTags } from "../lib/job-board/infer";
 import { questionsSchema } from "../lib/job-board/clarifications";
+import type { PAY_TYPES } from "../lib/job-board/display";
 
 if (process.argv.includes("--remote")) throw new Error("Use --staging to seed staging. The seed never writes production.");
 const STAGING = process.argv.includes("--staging");
@@ -174,7 +175,7 @@ for (const [user, value] of [["seed-maya", calendar(mayaDays, true)], ["seed-jor
 
 // ---- Jobs ------------------------------------------------------------------------------------------------------------
 type Job = {
-  id: string; status?: string; company: string; title: string; description: string; type?: string; pay?: number | null; payText?: string;
+  id: string; status?: string; company: string; title: string; description: string; type?: (typeof PAY_TYPES)[number]; pay?: number | null; payText?: string;
   deliverables: string; eligibility?: string; usage?: string; email?: string | null; posted: number; closes?: number;
   featured?: boolean; highlight?: boolean; owner?: string; website?: string;
 };
@@ -189,7 +190,7 @@ const jobs: Job[] = [
   { id: "qa-8", company: "Snacko", title: "Snack taste test", description: "Try three snack flavors on camera.", pay: 30, deliverables: "5 TikTok videos", posted: -7 },
   { id: "seed-email", company: "Velvet Studio", title: "Fashion try-on haul (apply with your profile)", description: "Try on three outfits from our winter drop for Instagram Reels and TikTok. Applications go by email through ugc.community.", pay: 120, deliverables: "2 Instagram Reels, 1 TikTok", email: "hiring@example.test", posted: -1, website: "https://example.com/velvet" },
   { id: "seed-highlight", company: "Kindred Tea", title: "Calm tea ritual video", description: "A slow, cozy tea ritual for TikTok. Food and wellness creators welcome.", pay: 60, deliverables: "2 TikTok videos", posted: -2, highlight: true },
-  { id: "seed-affiliate", company: "StackPay", title: "Budgeting app walkthrough", description: "Walk through our finance app on YouTube Shorts.", type: "affiliate_commission", pay: null, payText: "20% commission on every sign-up", deliverables: "3 YouTube Shorts", posted: -3 },
+  { id: "seed-affiliate", company: "StackPay", title: "Budgeting app walkthrough", description: "Walk through our finance app on YouTube Shorts.", type: "affiliate", pay: null, payText: "20% commission on every sign-up", deliverables: "3 YouTube Shorts", posted: -3 },
   { id: "seed-gaming", company: "Pixel Forge", title: "Indie game first impressions", description: "Play our indie game and share first impressions as YouTube Shorts.", pay: 180, deliverables: "2 YouTube Shorts", posted: -8 },
   { id: "seed-long", company: "The Extraordinarily Long Brand Name Company International", title: "A very long listing title that keeps going to check how cards, tables and rails wrap long text on small phones", description: "Stress test for layouts: long names, long titles, long deliverables on TikTok.", pay: 9999, deliverables: "12 TikTok videos, 6 Instagram Reels, 4 YouTube Shorts, raw footage and three rounds of revisions", posted: -9 },
   { id: "seed-pending", status: "pending_review", company: "Exelo", title: "Habit streak challenge (pending review)", description: "A 7-day habit streak challenge on TikTok.", pay: 25, deliverables: "7 TikTok videos", posted: 0, owner: "seed-brand" },
