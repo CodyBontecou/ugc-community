@@ -77,12 +77,12 @@ export function AvailabilityCalendar({ name, headline, availability, profileHref
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className="avail-sw avail-limited" />Limited: small jobs only</span>
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className="avail-sw avail-un" />Unavailable</span>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-x-8 gap-y-7">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-7">
         {months.map(({ year, month }) => {
           const { lead, days } = monthGrid(year, month);
           return <div key={`${year}-${month}`}>
             <h2 className="mb-2.5 text-[17px]">{monthName(year, month)}</h2>
-            <div className="avail-grid grid grid-cols-7 gap-1 sm:gap-[5px]">
+            <div className="@container grid grid-cols-7 gap-1 sm:gap-[5px]">
               {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => <span key={day} aria-hidden="true" className="pb-1.5 text-center text-xs text-warm-gray-600"><span className="sm:hidden">{day.charAt(0)}</span><span className="max-sm:hidden">{day}</span></span>)}
               {Array.from({ length: lead }, (_, blank) => <span key={`blank-${blank}`} />)}
               {Array.from({ length: days }, (_, dayIndex) => {
