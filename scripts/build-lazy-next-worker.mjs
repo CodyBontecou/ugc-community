@@ -25,7 +25,9 @@ console.log("Generated separately loaded Next worker with runtime shims.");
 const publicOutdir = resolve(root, ".open-next/public-bundle");
 execFileSync(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "deploy", "--dry-run", "--config", resolve(root, "wrangler.jsonc"), "--outdir", publicOutdir], { stdio: "inherit" });
 const publicEntry = await readFile(resolve(publicOutdir, "cloudflare-worker.js"), "utf8");
-if (Buffer.byteLength(publicEntry) > 2 * 1024 * 1024 || publicEntry.includes("next/dist/server/next-server") || !publicEntry.includes('import("./next-worker.mjs")')) {
+const entryBytes = Buffer.byteLength(publicEntry), bundlesNext = publicEntry.includes("next/dist/server/next-server"), lazyImport = publicEntry.includes('import("./next-worker.mjs")');
+console.log(`Public Worker entry: ${entryBytes} bytes (limit ${2 * 1024 * 1024}), bundles Next: ${bundlesNext}, lazy Next import: ${lazyImport}`);
+if (entryBytes > 2 * 1024 * 1024 || bundlesNext || !lazyImport) {
   throw new Error("Public Worker startup boundary regressed: Next must remain a separate lazy module and the entry must stay below 2 MiB.");
 }
 console.log(`Public Worker entry verified: ${Buffer.byteLength(publicEntry)} bytes; Next loads only when requested.`);
