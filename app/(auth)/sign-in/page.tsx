@@ -1,4 +1,5 @@
 import { SignInForm } from "@/components/auth";
+import { signInCallback } from "@/lib/auth/callback";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -9,9 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
-  const requested = (await searchParams).callbackUrl;
-  const creatorDestination = requested === "/apply-profile" || requested === "/dashboard/saved" || /^\/jobs\/[a-zA-Z0-9-]+(\/apply)?$/.test(requested || "");
-  const callbackURL = creatorDestination ? requested! : requested === "/post-job" ? "/post-job" : requested === "/database" ? "/jobs" : "/dashboard";
+  const callbackURL = signInCallback((await searchParams).callbackUrl);
   return (
     <>
       <SignInForm callbackURL={callbackURL} />

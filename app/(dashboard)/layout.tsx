@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { RETURN_TO_HEADER, signInCallback } from "@/lib/auth/callback";
 import { BrandLink } from "@/components/brand-link";
 import { getServerSession } from "@/lib/auth/session";
 import { DashboardNav } from "@/components/dashboard/nav";
@@ -15,7 +17,9 @@ export default async function DashboardLayout({
   const session = await getServerSession();
 
   if (!session) {
-    redirect("/sign-in");
+    // Back to the page they asked for after sign-in, when it's one sign-in allows (lib/auth/callback.ts).
+    const back = signInCallback((await headers()).get(RETURN_TO_HEADER));
+    redirect(back === "/dashboard" ? "/sign-in" : `/sign-in?callbackUrl=${encodeURIComponent(back)}`);
   }
 
   // Check user status to block suspended/banned users
