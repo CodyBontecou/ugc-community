@@ -12,6 +12,9 @@ config.find_additional_modules = false;
 // renderToStaticMarkup, and the full entry also bundles the 287 KB streaming renderer. Next streams HTML, so its
 // prebundle keeps the real react-dom/server.
 delete config.alias;
+// The entry is minified (with source maps uploaded for readable stack traces); the Next prebundle stays as built.
+delete config.minify;
+delete config.upload_source_maps;
 delete config.base_dir;
 config.rules = [];
 const configPath = resolve(root, ".open-next/next-bundle.wrangler.json");
