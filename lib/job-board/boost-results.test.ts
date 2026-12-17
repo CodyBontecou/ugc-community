@@ -196,3 +196,11 @@ test("a link-only listing shows clicks to its application page, not an Applicati
   assert.doesNotMatch(html, />Applications</);
   assert.match(html, /Clicks to your application page/);
 });
+
+test("a quick-apply listing with applications links to its applicant inbox", () => {
+  const base = { jobId: "j3", title: "Email job", company: "Acme", origin: "https://ugc.community", featuredUntil: null, offer: null, lift: null, optOutUrl: "https://ugc.community/x", postalAddress: "Addr", daysLive: 3 };
+  const { html } = resultsEmail({ ...base, results: { impressions: 9, views: 4, applyClicks: 3, applications: 2 }, emailApply: true });
+  assert.match(html, /href="https:\/\/ugc\.community\/dashboard\/postings\/j3\/applicants\?utm_source=email[^"]*utm_content=applicants"[^>]*>See your applicants</);
+  assert.doesNotMatch(resultsEmail({ ...base, results: { impressions: 9, views: 4, applyClicks: 3, applications: 0 }, emailApply: true }).html, /See your applicants/, "nothing to see yet");
+  assert.doesNotMatch(resultsEmail({ ...base, results: { impressions: 9, views: 4, applyClicks: 3, applications: 2 }, emailApply: false }).html, /See your applicants/);
+});

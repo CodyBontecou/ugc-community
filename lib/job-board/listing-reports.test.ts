@@ -4,7 +4,7 @@ import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
 import { applyJobBoardMigrations } from "./test-migrations";
 import { recordApplyClick } from "./apply-clicks";
-import { answerReport, outcomeSummary, reportForToken, reportToken, sendListingReports, verifyReportToken, type ReportMessage } from "./listing-reports";
+import { answerReport, outcomeSummary, reportEmail, reportForToken, reportToken, sendListingReports, verifyReportToken, type ReportMessage } from "./listing-reports";
 
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
 const db = await mf.getD1Database("JOB_BOARD") as unknown as D1Database;
@@ -102,4 +102,13 @@ test("listings that went live before server click counts existed are skipped", a
   const early = new Date("2026-12-17T12:00:00Z");
   await db.prepare("UPDATE board_jobs SET published_at=? WHERE id='old'").bind("2026-12-02T12:00:00.000Z").run();
   assert.equal((await sendListingReports(db, mailer().send, SECRET, { now: early })).sent, 0);
+});
+
+test("the day-14 report links quick-apply listings with applications to their applicant inbox", () => {
+  const job = { id: "job-x", title: "Serum", company: "Acme", name: "Dana Lee" };
+  const withApps = reportEmail(job, { sentToSite: 0, emailApplications: 3, opened: 10, emailApply: true }, "job-x.sig");
+  assert.match(withApps.html, /href="https:\/\/ugc\.community\/dashboard\/postings\/job-x\/applicants"[^>]*>See your applicants</);
+  assert.match(withApps.text, /See your applicants: https:\/\/ugc\.community\/dashboard\/postings\/job-x\/applicants/);
+  assert.doesNotMatch(reportEmail(job, { sentToSite: 0, emailApplications: 0, opened: 10, emailApply: true }, "job-x.sig").html, /See your applicants/);
+  assert.doesNotMatch(reportEmail(job, { sentToSite: 4, emailApplications: 0, opened: 10, emailApply: false }, "job-x.sig").html, /See your applicants/);
 });

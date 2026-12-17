@@ -44,6 +44,8 @@ Events are retained for 90 days. The existing daily authenticated `/api/cron/cle
 | `profile_saved` | Server confirmed a profile save |
 | `application_sent` | Server confirmed provider acceptance, deduplicated by application ID |
 | `job_submitted` | Server saved a direct job for review, deduplicated by job ID |
+| `applicants_viewed` | A listing's poster first opened its applicant inbox with new applications in it (`jobId`); docs/job-board.md, "Applicant inbox" |
+| `applicant_status_set` | The poster labelled an application (`jobId`, `applicantStatus`) |
 
 Browser event batches are strict allowlists, capped at 20 events / 24 KB. No arbitrary event names or properties are accepted; clients cannot submit server outcome names. Events carry random IDs so retries are idempotent. Collection requires a trusted Origin, matching session cookie, no privacy signal, and, for default-on batches, a country outside the opt-in list. Known bot user agents are ignored. A browser signed in as an admin (`ADMIN_EMAILS`) is not counted either: its batches are not stored and the events its analytics session already recorded (pages seen before signing in) are deleted, so the team's own visits stay out of every report. Only requests with a sign-in cookie pay for the session lookup; a failed lookup counts the batch. Visits recorded before 2026-12-10 still include admin browsing, and the owner browsing signed out is still counted. Production requires the Cloudflare IP header and the existing edge rate limiter (separate `analytics:` key namespace).
 
