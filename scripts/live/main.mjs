@@ -24,7 +24,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  apply, buildOutreach, buildSnapshot, dropSeen, editPrompt, initialState, markSeen, parseInput, promptFor, queries, render, sectionStarts,
+  NARROW, apply, buildOutreach, buildSnapshot, dropSeen, editPrompt, initialState, markSeen, parseInput, promptFor, queries, render, sectionStarts,
   sendPrompt, submitPrompt, tabStatus, trackChanges, urlFor, viewLines,
 } from "./core.mjs";
 
@@ -103,7 +103,7 @@ async function watch(seconds) {
   let layout = { rows: [], hits: [], page: 10, sections: {} };
   let status;
   let statusTimer;
-  const footer = `↑↓ select · ⏎/tap details · tab/1–7 sections · o open · a admin · r refresh · c clear ✦ · q quit · every ${seconds}s`;
+  const wideFooter = `↑↓ select · ⏎/tap details or a section · tab/1–7 sections · o open · a admin · r refresh · c clear ✦ · q quit · every ${seconds}s`;
   const say = line => {
     status = line;
     clearTimeout(statusTimer);
@@ -119,7 +119,8 @@ async function watch(seconds) {
       return;
     }
     const tail = error ? `read failed (showing ${new Date(snap.at).toLocaleTimeString()}): ${error}` : status;
-    const screen = render(snap, state, { width, height, changes, footer: `${footer} · read ${snap.readMs} ms`, status: tail });
+    const footer = width < NARROW ? `tap to open/close · o open · r refresh · q quit` : `${wideFooter} · read ${snap.readMs} ms`;
+    const screen = render(snap, state, { width, height, changes, footer, status: tail });
     state = screen.state;
     layout = {
       rows: screen.rows, hits: screen.hits, page: Math.max(1, height - 6), sections: sectionStarts(snap, screen.rows),

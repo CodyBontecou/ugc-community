@@ -100,14 +100,55 @@ test("render selects, expands and lays out rows", () => {
   screen = render(snap, state, { width: 100, height: 40, color: false });
   assert.ok(screen.lines.some(l => l.includes("submitted") && l.includes("b@x.co")));
   ({ state } = apply(state, { type: "key", key: "section:visitors" }, layout));
-  assert.ok(state.selected.startsWith("visit:"));
+  assert.equal(state.selected, "section:visitors", "a closed section lands on its title");
   ({ state } = apply(state, { type: "key", key: "next-section" }, layout));
-  assert.equal(state.selected, "user:u1");
+  assert.equal(state.selected, "section:signups");
   const { effect } = apply({ ...state, selected: "job:j1" }, { type: "key", key: "open" }, layout);
   assert.equal(urlFor(snap, effect.open), "https://ugc.community/jobs/j1");
   assert.equal(urlFor(snap, "job:j2"), "https://ugc.community/dashboard/admin/opportunities#job-j2");
   // Every line fits.
   assert.ok(screen.lines.every(l => visibleWidth(l) <= 100));
+});
+
+test("long lists start closed; tapping a section title opens and closes it", () => {
+  const snap = buildSnapshot(fixture(), now);
+  let screen = render(snap, initialState(), { width: 100, height: 60, color: false });
+  const text = () => screen.lines.join("\n");
+  assert.match(text(), /▸ Visitors today \(2\)/);
+  assert.match(text(), /▾ Needs review \(1\)/);
+  assert.ok(!screen.rows.some(r => r.startsWith("visit:")), "visitors are hidden while closed");
+  const title = screen.hits.find(h => h.key === "section:visitors");
+  const [tap] = parseInput(`\x1b[<0;3;${title.row + 1}M`);
+  let { state } = apply(screen.state, tap, layoutOf(snap, screen));
+  screen = render(snap, state, { width: 100, height: 60, color: false });
+  assert.match(text(), /▾ Visitors today \(2\)/);
+  assert.ok(screen.rows.some(r => r.startsWith("visit:")));
+  ({ state } = apply(screen.state, { type: "key", key: "toggle" }, layoutOf(snap, screen)));
+  assert.equal(state.sections.visitors, false, "⏎ on the title closes it again");
+  ({ state } = apply(state, { type: "key", key: "section:review" }, layoutOf(snap, screen)));
+  assert.equal(state.selected, "job:j2", "an open section lands on its first row");
+});
+
+test("on a phone nothing is cut, and a swipe scrolls past the selected row", () => {
+  const [e, j, c, a, u] = fixture();
+  const snap = buildSnapshot([e, j, c, a, u, details], now);
+  const open = { ...initialState(), selected: "job:j2", expanded: new Set(["job:j2"]), sections: { visitors: true, postings: true, clicks: true, signups: true } };
+  const screen = render(snap, open, { width: 40, height: 20, color: true });
+  assert.ok(screen.lines.every(l => visibleWidth(l) <= 40));
+  const plain = render(snap, open, { width: 40, height: 200, color: false }).lines.join("\n");
+  assert.match(plain, /visitors/, "totals wrap into the body instead of being cut from the header");
+  assert.ok(!/…/.test(plain.split("Needs review")[0]), "the totals and lists above the sections wrap instead of being cut");
+  const buttons = render(snap, open, { width: 40, height: 200, color: false }).hits.filter(h => h.buttons?.length && h.key === "job:j2");
+  assert.ok(buttons.length > 1, "review buttons wrap onto a second line");
+  assert.deepEqual(buttons.flatMap(h => h.buttons.map(b => b.action)), ["publish", "reject", "clarify", "open"]);
+
+  let state = render(snap, { ...open, expanded: new Set() }, { width: 40, height: 10, color: false }).state;
+  const start = state.scroll;
+  for (let i = 0; i < 4; i++) state = apply(state, { type: "wheel", delta: 3 }, layoutOf(snap, screen)).state;
+  const scrolled = render(snap, state, { width: 40, height: 10, color: false });
+  assert.equal(scrolled.state.scroll, start + 12, "the view stays where it was swiped to");
+  ({ state } = apply(scrolled.state, { type: "key", key: "down" }, layoutOf(snap, scrolled)));
+  assert.equal(state.free, false, "a key follows the selection again");
 });
 
 test("input parsing", () => {
@@ -165,7 +206,7 @@ test("outreach in the view, tab status, links and changes", () => {
   const snap = buildSnapshot(fixture(), now);
   snap.outreach = buildOutreach({ contactsCsv: CONTACTS, inbox: INBOX, runs: [RUN] }, [], now);
   const screen = render(snap, initialState(), { width: 100, height: 60, color: false });
-  assert.ok(screen.lines.some(l => l.includes("Outreach · 1 needs you")));
+  assert.ok(screen.lines.some(l => l.includes("Outreach (") && l.includes("· 1 needs you")));
   assert.ok(screen.lines.some(l => l.includes("reply") && l.includes("Beta (Reels, app)")));
   assert.ok(screen.lines.some(l => l.includes("weekly run: sent 1, 1 follow-up, skipped 1")));
   const layout = { rows: screen.rows, hits: screen.hits, page: 10, sections: sectionStarts(snap, screen.rows) };
