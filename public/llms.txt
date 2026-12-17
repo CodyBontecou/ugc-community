@@ -62,6 +62,7 @@ Public access uses the website and its Markdown representations through normal H
 - [Is Billo legit? A creator's review](https://ugc.community/tutorials/is-billo-legit): Billo's per-task pay by tier, weekly Stripe payouts in the US, Canada and UK, Premium criteria, risks and alternatives, each linked to its help center.
 - [Is Cohley legit? A creator's review](https://ugc.community/tutorials/is-cohley-legit): Cohley's PayPal-only payouts, no cut of creator pay, brand-set and negotiable rates, the three creator types, risks and comparison, each linked to Cohley's help center.
 - [Is Influee legit? A creator's review](https://ugc.community/tutorials/is-influee-legit): Influee's free applying, no-followers claim, escrow, SEPA payouts, 10% marketplace fee and usage-rights terms, each linked to Influee's own pages.
+- [Is Backstage worth it for UGC creators? Cost, jobs and payouts](https://ugc.community/tutorials/is-backstage-worth-it-for-ugc): Backstage LLC's App Store subscription prices, what applying needs, a hypothetical break-even example and free alternatives.
 - [Is SideShift legit? A creator's review (pay, fees, payouts)](https://ugc.community/tutorials/is-sideshift-legit): What SideShift is, that it charges brands not creators, how Stripe payouts and wallet withdrawals work, who can join, and red flags, each tied to SideShift's own pages.
 - [Is UGC legit? Spot UGC job scams](https://ugc.community/tutorials/ugc-job-scams): Red flags, a brand verification checklist, and where to report scams.
 
