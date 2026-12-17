@@ -236,7 +236,7 @@ const applicantsHref = (jobId: string) => `/dashboard/postings/${encodeURICompon
 /** Every sent quick-apply application, whatever the period, with the ones not sorted yet. Nothing when there are none. */
 function ApplicantsLink({ job, className = "" }: { job: PostingRow; className?: string }) {
   if (!job.applicantsTotal) return null;
-  return <Link href={applicantsHref(job.id)} className={`inline-flex min-h-8 items-center text-[13px] font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700 ${className}`}>
+  return <Link href={applicantsHref(job.id)} data-testid={`applicants-link-${job.id}`} className={`inline-flex min-h-8 items-center text-[13px] font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700 ${className}`}>
     Applicants ({number(job.applicantsTotal)}){job.applicantsNew ? <span className="ml-1.5 font-normal text-warm-gray-600">· {number(job.applicantsNew)} new</span> : null}
   </Link>;
 }

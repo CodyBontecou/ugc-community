@@ -36,7 +36,7 @@ export default async function ApplicantsPage({ params, searchParams }: { params:
   return <div className="min-w-0">
     <Link href={`/dashboard/postings?job=${encodeURIComponent(job.id)}`} className="-ml-1 inline-flex min-h-11 items-center gap-1.5 text-sm text-warm-gray-600 hover:text-warm-gray-900"><ChevronLeft size={16} aria-hidden="true" />Back to the listing</Link>
     <div className="mb-6 mt-2 min-w-0">
-      <h1 className="mb-1.5 break-words text-[34px] leading-[1.05] tracking-[-0.035em]">Applicants</h1>
+      <h1 data-testid="applicants-heading" className="mb-1.5 break-words text-[34px] leading-[1.05] tracking-[-0.035em]">Applicants</h1>
       <p className="max-w-[640px] break-words text-sm text-warm-gray-600">{job.title} · {job.company}. Each application also went to your application email; reply there or from here.{isPoster(job, viewer) ? "" : " You’re viewing this as an admin; only the poster can sort applicants."}</p>
     </div>
     {counts.all === 0 ? <section className={`${card} p-7`}>
@@ -44,9 +44,9 @@ export default async function ApplicantsPage({ params, searchParams }: { params:
       <p className="text-sm text-warm-gray-600">Creators who quick apply to this listing show up here, and in your inbox by email. Listings that send creators to your own site get their applications there.</p>
     </section> : <>
       <nav aria-label="Filter applicants by status" className="mb-4 flex gap-1.5 overflow-x-auto pb-1">
-        {tabs.map(([key, label]) => <Link key={key} href={key === "all" ? base : `${base}?status=${key}`} aria-current={filter === key ? "page" : undefined}
+        {tabs.map(([key, label]) => <Link key={key} data-testid={`applicants-tab-${key}`} href={key === "all" ? base : `${base}?status=${key}`} aria-current={filter === key ? "page" : undefined}
           className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] border border-field-line bg-surface px-3 text-[13px] font-medium text-warm-gray-700 hover:bg-peach-100 aria-[current=page]:border-ink aria-[current=page]:text-warm-gray-900">
-          {label}<span className="font-mono font-normal text-warm-gray-500">{counts[key]}</span></Link>)}
+          {label}<span data-testid={`applicants-count-${key}`} className="font-mono font-normal text-warm-gray-500">{counts[key]}</span></Link>)}
       </nav>
       {shown.length === 0 ? <p className={`${card} p-6 text-sm text-warm-gray-600`}>No applicants marked {APPLICANT_STATUS_LABELS[filter as keyof typeof APPLICANT_STATUS_LABELS]}.</p>
         : <ul className="space-y-3">{shown.map(applicant => <ApplicantCard key={applicant.id} applicant={applicant} canSort={isPoster(job, viewer)} />)}</ul>}
@@ -56,14 +56,14 @@ export default async function ApplicantsPage({ params, searchParams }: { params:
 
 function ApplicantCard({ applicant, canSort }: { applicant: Applicant; canSort: boolean }) {
   const facts = [applicant.location, `Applied ${day(applicant.createdAt)}`].filter(Boolean).join(" · ");
-  return <li className={`${card} min-w-0 p-5 [overflow-wrap:anywhere]`}>
+  return <li data-testid={`applicant-${applicant.id}`} className={`${card} min-w-0 p-5 [overflow-wrap:anywhere]`}>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex-[1_1_260px]">
         <h2 className="text-[17px] font-semibold text-warm-gray-900">{applicant.name}</h2>
         {applicant.headline && <p className="mt-0.5 text-sm text-warm-gray-700">{applicant.headline}</p>}
         <p className="mt-1 text-[13px] text-warm-gray-600">{facts}{applicant.verified ? <> · <span className="text-[#0F5C2E] dark:text-[#6EE7A0]">✓ {applicant.verified} verified {applicant.verified === 1 ? "hire" : "hires"}</span></> : null}</p>
       </div>
-      {canSort ? <ApplicantStatusControl applicationId={applicant.id} status={applicant.status} />
+      {canSort ? <ApplicantStatusControl applicationId={applicant.id} name={applicant.name} status={applicant.status} />
         : <span className="inline-flex h-8 items-center rounded-[6px] border border-field-line px-2.5 text-[13px] text-warm-gray-700">{APPLICANT_STATUS_LABELS[applicant.status]}</span>}
     </div>
     <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-warm-gray-800">{applicant.message}</p>
