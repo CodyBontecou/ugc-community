@@ -59,6 +59,17 @@ Outbound Apply buttons (job page, feed card, the apply page's "Continue to their
 - Reports: "Sent to your site" on the poster analytics page, "Sent to brand sites" and a "Sent to site" column in the admin report. The poster dashboard's "Apply clicks" shows the larger of the browser and server counts, because email apply clicks only appear in the browser count.
 - `/api/v1` keeps returning the brand's own `applicationUrl`.
 
+## Apply funnel
+
+`node scripts/measure-apply-funnel.mjs [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--staging]` reads production D1 (read-only) and saves a summary to `.perf/apply-funnel-<time>.json`. Use it for before/after numbers on any change to how creators apply. It reports:
+
+- Supply: listings that went live in the window, and the share that take quick apply (an application email). This is the number the post-job default is meant to move.
+- Per apply mode, for listings live in the window: sent quick-apply applications and server-counted clicks to the brand's own page (both complete counts), per listing. A click is not an application: completions on brands' sites are unknown.
+- The quick-apply funnel in sessions: Apply clicked → apply page → form started → preview → sent. Steps before sending are browser events from consenting visitors only; `application_sent` and the signed-out draft outcomes (`application_draft_saved`, `application_confirmed`) are server outcomes and count everyone, so later steps can exceed earlier ones.
+- Applicant inbox engagement, once the inbox columns exist: listings whose poster opened their applicants within 3 days, and applications given a status.
+
+Baseline, 2026-12-06 to 2026-12-17: 19 new listings, 5 with quick apply (26%). 9 quick-apply listings got 15 applications (1.7 per listing); 19 own-page listings got 286 clicks to the brand's site (15.1 per listing). Quick-apply funnel: 31 Apply-click sessions → 19 apply page → 13 form starts → 16 previews → 15 sent.
+
 ## Creator profile views
 
 Since 2026-12-08 the public creator pages (`/ugc-creators/<slug>`, `/kit`, `/availability`) and the `/ugc-creators` directory are on the route allowlist, as templates (`/ugc-creators/:slug`, ...). Each public creator page also sends `creator_profile_view` with the creator's public slug. The slug is already in the page URL and never changes once set (`public_slug` is only filled when empty), so it identifies the creator without storing an account ID. When the signed-in viewer is that creator, the page renders `data-analytics-own-profile` (`components/analytics/own-profile-marker.tsx`) and the view is not sent. Admins' visits still count.
