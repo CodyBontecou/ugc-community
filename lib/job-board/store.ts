@@ -51,8 +51,9 @@ export async function priorSubmissionCount(db: D1Database, userId: string, compa
  * `media`: where example video thumbnails go. Without it (tests, scripts) the videos are saved without a title or thumbnail.
  */
 export async function submitStructuredJob(db: D1Database, input: StructuredSubmission, user: { id: string; email: string }, check: (url: string) => Promise<LinkCheck> = checkApplicationLink, resubmitJobId?: string, media?: { bucket: R2Bucket; fetcher?: typeof fetch }) {
-  const { url, removed } = stripReferral(input.applicationUrl);
-  const link = await check(url);
+  // Quick-apply listings may have no application page at all; then there is no link to clean or check.
+  const { url, removed } = input.applicationUrl ? stripReferral(input.applicationUrl) : { url: "", removed: [] as string[] };
+  const link: LinkCheck = url ? await check(url) : "ok";
   if (link === "missing") throw new SubmissionError("Your application link returns \"not found\". Check it and try again.");
   const flags = reviewFlags(input, { removedParams: removed, link, priorSubmissions: Math.max(0, await priorSubmissionCount(db, user.id, input.companyWebsite) - (resubmitJobId ? 1 : 0)) });
   // A logo must be one this account uploaded; anything else is dropped rather than failing the whole submission.
@@ -156,7 +157,7 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
   const countries = input.applicantCountries === undefined ? job.applicant_countries ?? null
     : input.applicantCountries.length ? JSON.stringify([...new Set(input.applicantCountries)]) : null;
   if (input.action === "publish") {
-    if (!input.verified || !input.company.trim() || !input.title.trim() || !input.compensationText.trim() || !safeLink(input.applicationUrl) || input.campaignKey.trim().length < 3) throw new Error("Confirm the application destination, employer, terms, and campaign identifier");
+    if (!input.verified || !input.company.trim() || !input.title.trim() || !input.compensationText.trim() || !(safeLink(input.applicationUrl) || applicationEmail) || input.campaignKey.trim().length < 3) throw new Error("Confirm the application destination, employer, terms, and campaign identifier");
     if (input.closingAt && input.closingAt <= now) throw new Error("Closing date must be in the future");
     if (["cash", "mixed"].includes(input.compensationType) && !(Number(input.cashAmount) > 0)) throw new Error("Cash compensation requires an explicit guaranteed amount");
     if (input.compensationType === "unspecified" || !input.deliverables.trim() || !input.eligibility.trim() || !input.usageRights.trim() || !input.closingAt) throw new Error("Listings require compensation, deliverables, eligibility, usage rights, and a closing date");

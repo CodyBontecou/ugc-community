@@ -1,5 +1,5 @@
 "use client";
-import { AlertCircle, Check, ChevronDown, Lock } from "lucide-react";
+import { AlertCircle, Check, Lock } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { PAY_LABELS } from "@/lib/job-board/display";
 import {
@@ -75,7 +75,7 @@ const NAMES: Record<string, string> = {
   revisions: "the rounds of revisions", deliveryDays: "the delivery time", countries: "the countries creators can apply from", otherCountries: "the other countries",
   minAge: "a minimum age", languages: "the languages", usageDuration: "how long you'll use the content", exclusivityDays: "the exclusivity period",
   ...Object.fromEntries(VIDEO_SLOTS.flatMap(slot => [[`exampleVideo${slot}`, "the example video link"], [`exampleVideoNote${slot}`, "the note on the example video"]])),
-  applicationUrl: "where creators apply", applicationEmail: "the application email", closingDate: "a closing date",
+  applicationUrl: "your application page", applicationEmail: "the email where applications go", closingDate: "a closing date",
 };
 function messageFor(field: Field) {
   const what = NAMES[field.name] || "this field", v = field.validity;
@@ -122,12 +122,16 @@ function structuredBody(form: FormData) {
 function ErrorIcon() { return <AlertCircle size={14} aria-hidden="true" className="shrink-0" />; }
 
 /** `initialDraft`: fields to start from instead of a saved draft, e.g. when posting a closed listing again. */
-export function SubmissionForm({ initialDraft, savedDraft, changes }: { initialDraft?: [string, string][]; savedDraft?: { fields: [string, string][]; updatedAt: string }; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string } } = {}) {
+/** `accountEmail`: the signed-in poster's email, the default address for quick-apply applications. */
+export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail = "" }: { initialDraft?: [string, string][]; savedDraft?: { fields: [string, string][]; updatedAt: string }; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string }; accountEmail?: string } = {}) {
   const [state, setState] = useState<Submit>("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
   const [preview, setPreview] = useState({ company: "", title: "", payAmount: "", payUpTo: "", commissionPercent: "", payUnit: "per_video", currency: "USD", description: "", videos: "", videosPer: "campaign", minSeconds: "", maxSeconds: "" });
   const [worldwide, setWorldwide] = useState(false);
+  // How creators apply: quick apply on ugc.community (the default since 2026-12-17) or the brand's own page.
+  const [applyMethod, setApplyMethod] = useState<"quick" | "link">("quick");
+  const applicationEmailRef = useRef<HTMLInputElement>(null);
   const [logo, setLogo] = useState("");
   // Example video rows: one to start, another each time the brand asks, up to the limit.
   const [videoRows, setVideoRows] = useState(1);
@@ -179,13 +183,18 @@ export function SubmissionForm({ initialDraft, savedDraft, changes }: { initialD
     const type = values.get("compensationType")?.[0];
     if (type) setPayType(type);
     setWorldwide(values.get("worldwide")?.[0] === "on");
+    // Drafts from before the choice existed: an email means quick apply, a link alone means the brand's own page.
+    const method = values.get("applyMethod")?.[0];
+    setApplyMethod(method === "link" || method === "quick" ? method : !values.get("applicationEmail")?.[0] && values.get("applicationUrl")?.[0] ? "link" : "quick");
     setLogo(values.get("companyLogo")?.[0] || "");
     setVideoRows(Math.max(1, ...VIDEO_SLOTS.filter(slot => values.get(`exampleVideo${slot}`)?.[0] || values.get(`exampleVideoNote${slot}`)?.[0])));
     // Wait a frame so fields that depend on the pay type exist before filling them in.
     requestAnimationFrame(() => {
       for (const field of form.querySelectorAll<Field>("input[name], textarea[name], select[name]")) {
         const saved = values.get(field.name);
-        if (!saved || field.name === "compensationType" || field.name === "worldwide" || field.name === "companyLogo") continue;
+        if (!saved || field.name === "compensationType" || field.name === "worldwide" || field.name === "companyLogo" || field.name === "applyMethod") continue;
+        // An empty application email in an older draft would wipe the prefilled account email.
+        if (field.name === "applicationEmail" && !saved[0]) continue;
         // An empty closing date in an older draft would wipe the default.
         if (field.name === "closingDate" && !saved[0]) continue;
         if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) field.checked = saved.includes(field.value);
@@ -514,19 +523,31 @@ export function SubmissionForm({ initialDraft, savedDraft, changes }: { initialD
 
           <fieldset ref={el => { steps.current[2] = el; }} hidden={step !== 2} className="min-w-0 space-y-6">
             <legend className="mb-6 text-lg font-semibold text-warm-gray-900">How creators apply</legend>
+            <div role="radiogroup" aria-label="How creators apply" className="grid gap-3">
+              {([
+                ["quick", "Quick apply on ugc.community", "Recommended", "Creators apply with their ugc.community profile and a short note. Each application comes to your inbox, and you reply by email."],
+                ["link", "Send creators to your own application page", "", "For brands that take applications in their own form or hiring tool."],
+              ] as const).map(([value, title, badge, text]) => <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-[8px] border px-4 py-3 ${applyMethod === value ? "border-warm-gray-900" : "border-field-line"}`}>
+                <input type="radio" name="applyMethod" value={value} checked={applyMethod === value} onChange={() => {
+                  setApplyMethod(value);
+                  // Switching back to quick apply with an empty address puts the account email back.
+                  if (value === "quick" && applicationEmailRef.current && !applicationEmailRef.current.value) applicationEmailRef.current.value = accountEmail;
+                }} className="mt-1 size-4 accent-[#E0457B]" />
+                <span className="min-w-0"><span className="block text-sm font-medium text-warm-gray-900">{title}{badge && <span className="ml-2 rounded-full bg-peach-100 px-2 py-0.5 text-xs font-normal text-warm-gray-600">{badge}</span>}</span><span className="block text-[13px] text-warm-gray-600">{text}</span></span>
+              </label>)}
+            </div>
             <div className="grid gap-5 sm:grid-cols-2">
-              <label className={label}>Application destination<input name="applicationUrl" type="url" inputMode="url" required maxLength={2000} placeholder="https://acmeskincare.com/apply" aria-describedby={describe("applicationUrl")} className={input} />{err("applicationUrl")}</label>
+              <div hidden={applyMethod !== "quick"}>
+                <label className={label}>Send applications to<input ref={applicationEmailRef} name="applicationEmail" type="email" autoComplete="email" required disabled={applyMethod !== "quick"} defaultValue={accountEmail} maxLength={254} placeholder="casting@brand.com" aria-describedby={describe("applicationEmail")} className={input} />{err("applicationEmail") || <span className={hint}>Creators see this address only on the apply form. Each application is emailed here with their profile.</span>}</label>
+              </div>
+              <div hidden={applyMethod !== "link"}>
+                <label className={label}>Application page<input name="applicationUrl" type="url" inputMode="url" required disabled={applyMethod !== "link"} maxLength={2000} placeholder="https://acmeskincare.com/apply" aria-describedby={describe("applicationUrl")} className={input} />{err("applicationUrl")}</label>
+              </div>
               <div>
                 <label className={label}>Closing date (end of day, UTC)<input ref={closing} name="closingDate" type="date" required min={today()} defaultValue={inDays(DEFAULT_CLOSING_DAYS)} suppressHydrationWarning aria-describedby={describe("closingDate")} className={`${input} font-mono`} />{err("closingDate")}</label>
                 <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Closing date shortcuts">{DATE_CHIPS.map(([text, days]) => <button key={text} type="button" onClick={() => setClosingIn(days)} className="inline-flex h-8 items-center rounded-[6px] border border-field-line bg-surface px-2.5 text-[13px] text-warm-gray-900 hover:bg-peach-100">{text}</button>)}</div>
               </div>
             </div>
-            <details className="group rounded-[8px] border border-field-line bg-warm-white px-4 py-3">
-              <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-warm-gray-900 [&::-webkit-details-marker]:hidden">
-                <span>Also accept applications by email <span className="font-normal text-warm-gray-600">(optional)</span></span><ChevronDown size={16} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
-              </summary>
-              <label className={`${label} mt-3`}>Application email<input name="applicationEmail" type="email" maxLength={254} placeholder="casting@brand.com" aria-describedby={describe("applicationEmail")} className={input} />{err("applicationEmail") || <span className={hint}>Only if you accept applications by email. After review, creators can quick apply with their saved profile, sent here through ugc.community.</span>}</label>
-            </details>
             <p className="text-sm text-warm-gray-600">We review every listing before it goes live. Your contact email stays private.</p>
           </fieldset>
         </div>
@@ -542,8 +563,9 @@ export function SubmissionForm({ initialDraft, savedDraft, changes }: { initialD
             {state === "signed-out"
               ? <a href="/sign-in?callbackUrl=/post-job" className={primary}>Sign in</a>
               : step < STEPS.length - 1
-                ? <button type="button" onClick={next} className={primary}>Continue to {STEPS[step + 1]}</button>
-                : <button aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }} className={`${primary} aria-disabled:cursor-progress aria-disabled:opacity-85`}>{busy ? <><Spinner />Submitting…</> : state === "failed" ? "Try again" : "Submit for review"}</button>}
+                // Distinct keys: without them React reuses this button as the submit button mid-click, and the click submits the form.
+                ? <button key="next" type="button" onClick={next} className={primary}>Continue to {STEPS[step + 1]}</button>
+                : <button key="submit" type="submit" aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }} className={`${primary} aria-disabled:cursor-progress aria-disabled:opacity-85`}>{busy ? <><Spinner />Submitting…</> : state === "failed" ? "Try again" : "Submit for review"}</button>}
           </span>
         </div>
       </form>

@@ -31,12 +31,14 @@ export async function agentReviewQueue(db: D1Database) {
   return { jobs: withRounds, campaigns: campaigns.results, limit: 100 };
 }
 
+const sameSite = (a: string, b: string) => { try { return new URL(a).hostname.replace(/^www\./, "") === new URL(b).hostname.replace(/^www\./, ""); } catch { return false; } };
+
 export async function applyAgentDecision(db: D1Database, raw: unknown) {
   const decision = agentDecisionSchema.parse(raw), input = decision.review;
   const checked = new Date(decision.checkedAt).getTime();
   if (checked > Date.now() + 60_000 || checked < Date.now() - 86400_000) throw new Error("Agent evidence must be checked within the last 24 hours");
-  const job = await db.prepare(`SELECT (featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL) AS featured_paid FROM board_jobs WHERE id=?`)
-    .bind(input.id).first<{ featured_paid: number }>();
+  const job = await db.prepare(`SELECT (featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL) AS featured_paid, company_website FROM board_jobs WHERE id=?`)
+    .bind(input.id).first<{ featured_paid: number; company_website: string | null }>();
   if (!job) throw new Error("Listing not found");
   // Rejecting a paid Featured listing refunds the brand (and closing one ends what they paid for), so a person decides:
   // the agent's recommendation is held for manual review in the admin queue, however confident it is.
@@ -45,8 +47,13 @@ export async function applyAgentDecision(db: D1Database, raw: unknown) {
   }
   if (input.action === "publish") {
     if (!decision.evidence.length) throw new Error("Agent publication requires evidence");
-    if (!decision.evidence.some(item => safeLink(item.url) === safeLink(input.applicationUrl))) {
+    // A quick-apply listing with no application page is checked on the brand's website instead.
+    const destination = safeLink(input.applicationUrl);
+    if (destination ? !decision.evidence.some(item => safeLink(item.url) === destination) : !input.applicationEmail) {
       throw new Error("Agent publication requires fresh application destination evidence");
+    }
+    if (!destination && job.company_website && !decision.evidence.some(item => sameSite(item.url, job.company_website!))) {
+      throw new Error("Agent publication of a quick-apply listing requires evidence from the brand website");
     }
   }
   const notes = `[Daily agent review ${decision.checkedAt}] ${input.notes}\n${decision.evidence.map(item => `${item.url}: ${item.finding}`).join("\n")}`;
