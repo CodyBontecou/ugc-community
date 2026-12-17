@@ -27,6 +27,7 @@ test("dynamic segments are stored as templates, never their values", () => {
   assert.equal(analyticsPath("/advertise?utm_source=email"), "/advertise");
   assert.equal(analyticsPath("/collabs/confirm/secret-token"), "/collabs/confirm/:token");
   assert.equal(analyticsPath("/applications/abc123/profile"), "/applications/:id/profile");
+  assert.equal(analyticsPath("/jobs/abc/apply/confirm?token=secret"), "/jobs/:id/apply/confirm");
   assert.equal(analyticsPath("/creator-profile/share-id/availability"), "/creator-profile/:id/availability");
   assert.equal(analyticsPath("/companies/nexa"), "/companies/:slug");
   assert.equal(analyticsPath("/ugc-jobs/beauty"), "/ugc-jobs/:tag");

@@ -5,6 +5,8 @@ import { VISIBLE, visibleBindings } from "@/lib/job-board/search";
 import type { BoardJob } from "@/lib/job-board/model";
 import { ApplyHeading, ApplyPanel } from "@/components/job-board/apply-panel";
 import { ApplyNotice, applyCard, primaryButton, shortDate } from "@/components/job-board/apply-panels";
+import { ApplicationForm } from "@/components/job-board/application-form";
+import { starterProfile } from "@/lib/job-board/profiles";
 import { FormPage } from "@/components/showcase/page-shell";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { ArrowLeft } from "lucide-react";
@@ -23,6 +25,10 @@ export default async function ApplyPage({ params }: { params: Promise<{ jobId: s
 
   if (!await getServerSession()) {
     if (!open) notFound();
+    // Write first, confirm last: a quick-apply listing takes the application now and emails one link that confirms
+    // the address, signs in and sends it (lib/job-board/application-drafts.ts).
+    if (job!.application_email) return <ApplyLayout back={back} job={job}><ApplicationForm jobId={jobId} company={job!.company} jobTitle={job!.title} email="" profile={starterProfile({ name: "", link: "", niches: "" })} guest unlisted />
+      <p className="mt-4 px-1 text-sm text-warm-gray-600">Have an account? <a href={`/sign-in?callbackUrl=${encodeURIComponent(`/jobs/${jobId}/apply`)}`} className="text-rose-deep underline underline-offset-4">Sign in</a> to apply with your saved profile.</p></ApplyLayout>;
     return <ApplyLayout back={back} job={job}><ApplyHeading job={job!} /><ApplyNotice title="Sign in to apply" actions={<a href={`/sign-in?callbackUrl=${encodeURIComponent(`/jobs/${jobId}/apply`)}`} className={primaryButton}>Sign in with email</a>}>We’ll email you a sign-in link. You’ll come straight back to this job.</ApplyNotice></ApplyLayout>;
   }
   const panel = await ApplyPanel({ db, job, open, jobId, now });

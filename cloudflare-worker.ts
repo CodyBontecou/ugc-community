@@ -73,6 +73,9 @@ const worker = {
       // Auto-bumped listings go back to the top of the newest jobs once a week.
       const { runAutoBumps } = await import("./lib/job-board/upgrades");
       await runAutoBumps(env.JOB_BOARD).catch(error => console.error("Auto-bump sweep failed", error));
+      // Signed-out application drafts past their 7 days, confirmed or not (lib/job-board/application-drafts.ts).
+      const { deleteExpiredDrafts } = await import("./lib/job-board/application-drafts");
+      await deleteExpiredDrafts(env.JOB_BOARD).catch(error => console.error("Application draft cleanup failed", error));
       // Company pages for listings saved before company slugs existed.
       const { fillCompanySlugs } = await import("./lib/job-board/companies");
       await fillCompanySlugs(env.JOB_BOARD).catch(error => console.error("Company slug backfill failed", error));

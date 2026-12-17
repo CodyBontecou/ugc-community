@@ -28,7 +28,7 @@ export const BROWSER_EVENTS = [
   "job_search", "profile_draft", "application_preview", "rail_impression", "rail_click", "creator_profile_view", "listing_tip",
 ] as const;
 // featured_checkout: a brand opened Stripe Checkout for Featured or Boost (properties: jobId, boost, renew). Paid or not.
-export const SERVER_EVENTS = ["profile_saved", "application_sent", "job_submitted", "email_subscribed", "creator_listed", "featured_checkout"] as const;
+export const SERVER_EVENTS = ["profile_saved", "application_sent", "application_draft_saved", "application_confirmed", "job_submitted", "email_subscribed", "creator_listed", "featured_checkout"] as const;
 /** Where a creator turned on the directory listing from (the `prompt` property of `creator_listed`). */
 export const LISTING_PROMPTS = ["profile", "portfolio", "applied"] as const;
 export const SOURCES = ["direct", "internal", "chatgpt", "perplexity", "claude", "copilot", "gemini", "google", "bing", "social", "email", "other"] as const;
@@ -62,6 +62,7 @@ const STATIC_PATHS = new Set([
 // and the server checks the same value again).
 const DYNAMIC_ROUTES: [RegExp, string][] = [
   [/^\/jobs\/[^/]+\/apply$/, "/jobs/:id/apply"],
+  [/^\/jobs\/[^/]+\/apply\/confirm$/, "/jobs/:id/apply/confirm"],
   [/^\/jobs\/[a-zA-Z0-9-]+$/, "/jobs/:id"], // Not /jobs/sitemap.xml: the dot never matches.
   [/^\/creator-profile\/[^/]+\/availability$/, "/creator-profile/:id/availability"],
   [/^\/creator-profile\/[^/]+$/, "/creator-profile/:id"],

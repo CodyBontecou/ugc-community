@@ -39,7 +39,7 @@ export function jobPageMeta(job: PublicJob) {
 
 /** What a signed-out visitor sees in the Apply pop-up of a quick-apply job. */
 export function SignedOutApply({ job }: { job: PublicJob }) {
-  return <><ApplyHeading job={job} /><ApplyNotice title="Sign in to apply" actions={<a href={`/sign-in?callbackUrl=${encodeURIComponent(`/jobs/${job.id}/apply`)}`} className={primaryButton}>Sign in with email</a>}>We’ll email you a sign-in link that brings you straight to the application. Your profile and a short note go to {job.company} by email.</ApplyNotice></>;
+  return <><ApplyHeading job={job} /><ApplyNotice title="Apply in a couple of minutes" actions={<a href={`/jobs/${job.id}/apply`} className={primaryButton}>Start your application</a>}>Write a short note and add a link to your work. No password: we email you one link to confirm, then it goes to {job.company}.</ApplyNotice></>;
 }
 
 export interface JobPageData { job: PublicJob; saved: boolean; stats: JobStats | null; more: ShowcaseJob[]; applyPanel: ReactNode }
