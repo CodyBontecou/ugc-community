@@ -523,17 +523,17 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
 
           <fieldset ref={el => { steps.current[2] = el; }} hidden={step !== 2} className="min-w-0 space-y-6">
             <legend className="mb-6 text-lg font-semibold text-warm-gray-900">How creators apply</legend>
-            <div role="radiogroup" aria-label="How creators apply" className="grid gap-3">
+            <div role="radiogroup" aria-label="How creators apply" className="grid grid-cols-[minmax(0,1fr)] gap-3">
               {([
                 ["quick", "Quick apply on ugc.community", "Recommended", "Creators apply with their ugc.community profile and a short note. Each application comes to your inbox, and you reply by email."],
                 ["link", "Send creators to your own application page", "", "For brands that take applications in their own form or hiring tool."],
-              ] as const).map(([value, title, badge, text]) => <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-[8px] border px-4 py-3 ${applyMethod === value ? "border-warm-gray-900" : "border-field-line"}`}>
+              ] as const).map(([value, title, badge, text]) => <label key={value} className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-[8px] border px-4 py-3 [overflow-wrap:anywhere] ${applyMethod === value ? "border-warm-gray-900" : "border-field-line"}`}>
                 <input type="radio" name="applyMethod" value={value} checked={applyMethod === value} onChange={() => {
                   setApplyMethod(value);
                   // Switching back to quick apply with an empty address puts the account email back.
                   if (value === "quick" && applicationEmailRef.current && !applicationEmailRef.current.value) applicationEmailRef.current.value = accountEmail;
                 }} className="mt-1 size-4 accent-[#E0457B]" />
-                <span className="min-w-0"><span className="block text-sm font-medium text-warm-gray-900">{title}{badge && <span className="ml-2 rounded-full bg-peach-100 px-2 py-0.5 text-xs font-normal text-warm-gray-600">{badge}</span>}</span><span className="block text-[13px] text-warm-gray-600">{text}</span></span>
+                <span className="min-w-0"><span className="block text-sm font-medium text-warm-gray-900">{title}{badge && <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-peach-100 px-2 py-0.5 text-xs font-normal text-warm-gray-600">{badge}</span>}</span><span className="block text-[13px] text-warm-gray-600">{text}</span></span>
               </label>)}
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
