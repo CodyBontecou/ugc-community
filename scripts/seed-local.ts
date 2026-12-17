@@ -11,7 +11,8 @@
 //   anastasia@example.test public, long name and headline (layout stress), only a portfolio link
 //   leo@example.test     public but suspended: must NOT appear anywhere
 // - brand@example.test owns Exelo's listings in every status: published + Featured, pending review, needs changes
-//   (with questions), rejected, closed. Its published listings have two weeks of views for the posting report.
+//   (with questions), rejected, closed. Its published listings have two weeks of views for the posting report. It also
+//   owns Velvet Studio's seed-email listing, whose two quick-apply applications fill the applicant inbox.
 // - 18 jobs across platforms, niches and pay types, tagged with the app's own inferTags, with company slugs.
 // - Images (scripts/seed-media.ts, Unsplash photos via picsum.photos ids): company logos on most listings (Brewhaus and
 //   Petly keep the initials fallback), profile photos and headers with accents (Anastasia has a header only, Priya a
@@ -188,7 +189,7 @@ const jobs: Job[] = [
   { id: "qa-6", company: "Nomad Bags", title: "Travel packing hacks", description: "Pack a carry-on with our bag for Instagram Reels.", pay: 220, deliverables: "2 Instagram Reels", usage: "Paid 90 days", posted: -3 },
   { id: "qa-7", company: "Lumo", title: "Desk setup tour", description: "Show your desk with our lamp, tech setup style.", pay: 90, deliverables: "1 TikTok video", posted: -5 },
   { id: "qa-8", company: "Snacko", title: "Snack taste test", description: "Try three snack flavors on camera.", pay: 30, deliverables: "5 TikTok videos", posted: -7 },
-  { id: "seed-email", company: "Velvet Studio", title: "Fashion try-on haul (apply with your profile)", description: "Try on three outfits from our winter drop for Instagram Reels and TikTok. Applications go by email through ugc.community.", pay: 120, deliverables: "2 Instagram Reels, 1 TikTok", email: "hiring@example.test", posted: -1, website: "https://example.com/velvet" },
+  { id: "seed-email", company: "Velvet Studio", title: "Fashion try-on haul (apply with your profile)", description: "Try on three outfits from our winter drop for Instagram Reels and TikTok. Applications go by email through ugc.community.", pay: 120, deliverables: "2 Instagram Reels, 1 TikTok", email: "hiring@example.test", posted: -1, website: "https://example.com/velvet", owner: "seed-brand" },
   { id: "seed-highlight", company: "Kindred Tea", title: "Calm tea ritual video", description: "A slow, cozy tea ritual for TikTok. Food and wellness creators welcome.", pay: 60, deliverables: "2 TikTok videos", posted: -2, highlight: true },
   { id: "seed-affiliate", company: "StackPay", title: "Budgeting app walkthrough", description: "Walk through our finance app on YouTube Shorts.", type: "affiliate", pay: null, payText: "20% commission on every sign-up", deliverables: "3 YouTube Shorts", posted: -3 },
   { id: "seed-gaming", company: "Pixel Forge", title: "Indie game first impressions", description: "Play our indie game and share first impressions as YouTube Shorts.", pay: 180, deliverables: "2 YouTube Shorts", posted: -8 },

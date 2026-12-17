@@ -108,6 +108,8 @@ export function resultsEmail(input: ResultsEmailInput) {
   const { results: r, origin } = input, days = Math.max(RESULTS_AFTER_DAYS, Math.floor(input.daysLive));
   const analytics = `${origin}/dashboard/postings?job=${encodeURIComponent(input.jobId)}`;
   const boostUrl = utm(`${analytics}&offer=1`, "boost") + "#listing-actions";
+  // The applicant inbox (applicant-inbox.ts), once the listing has quick-apply applications to show.
+  const applicants = input.emailApply && r.applications ? `${origin}/dashboard/postings/${encodeURIComponent(input.jobId)}/applicants` : "";
   // Two by two, so the numbers fit a 320px phone (email clients ignore most media queries).
   const stat = (value: number, label: string, span = false) => `<td ${span ? 'colspan="2"' : 'width="50%"'} style="padding:14px 8px;border:1px solid #EFE2DB;text-align:center;vertical-align:top">
 <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:24px;font-weight:600;color:#1A1614">${value.toLocaleString("en-US")}</div>
@@ -132,7 +134,7 @@ ${intro}
 <tr>${input.emailApply ? `${stat(r.applyClicks, "Apply clicks")}${stat(r.applications, "Applications")}` : stat(r.applyClicks, "Clicks to your application page", true)}</tr>
 </table>
 ${offer}
-<p style="margin:0"><a href="${escape(utm(analytics, "analytics"))}" style="color:#1A1614">See day-by-day analytics</a></p>
+<p style="margin:0">${applicants ? `<a href="${escape(utm(applicants, "applicants"))}" style="color:#1A1614">See your applicants</a> · ` : ""}<a href="${escape(utm(analytics, "analytics"))}" style="color:#1A1614">See day-by-day analytics</a></p>
 </td></tr>`;
   const footer = `Views and impressions count visitors we measure (people in the EU and UK aren’t tracked without consent), so real numbers are a little higher. Apply clicks count every click to your application page.<br><br>
 You get this once for each listing you post on ugc.community. <a href="${escape(input.optOutUrl)}" style="color:#625850">Turn these emails off</a>.<br>${escape(input.postalAddress)}`;

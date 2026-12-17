@@ -193,6 +193,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
           <Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4">{job.title}</Link>
           <span className="mt-1.5 block"><ListingPills job={facts(job)} now={now} compact /></span>
           <span className={`mt-1.5 block text-[13px] text-warm-gray-600 ${pending ? "" : "font-mono"}`}>{pending ? "Not live, nothing measured" : `${number(job.impressions)} views · ${number(job.clicks)} clicks · ${number(job.sentToSite)} to your site · ${number(job.applications)} applied`}</span>
+          <ApplicantsLink job={job} className="mt-1.5" />
         </li>;
       })}</ul>
       <div className="overflow-x-auto max-sm:hidden"><table className="w-full min-w-[820px] border-collapse text-sm">
@@ -209,6 +210,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
             <td className="px-[22px] py-3 [overflow-wrap:anywhere]">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700">{job.title}</Link><ListingPills job={facts(job)} now={now} compact /></span>
               <span className="block text-[13px] text-warm-gray-500">{job.company}</span>
+              <ApplicantsLink job={job} />
             </td>
             {cell(number(job.impressions))}{cell(number(job.briefs))}{cell(number(job.clicks))}{cell(number(job.sentToSite))}{cell(number(job.applications))}
             <td className={`py-3.5 pl-3 pr-[22px] text-right font-mono ${pending ? "text-[#857A70]" : ""}`}>{pending ? "—" : percent(job.conversions.emailRate)}</td>
@@ -228,6 +230,15 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
     <div className="mt-4"><DailyTable report={report} /></div>
     <p className="mt-5 text-xs leading-relaxed text-warm-gray-600">{FOOTNOTE}</p>
   </>;
+}
+
+const applicantsHref = (jobId: string) => `/dashboard/postings/${encodeURIComponent(jobId)}/applicants`;
+/** Every sent quick-apply application, whatever the period, with the ones not sorted yet. Nothing when there are none. */
+function ApplicantsLink({ job, className = "" }: { job: PostingRow; className?: string }) {
+  if (!job.applicantsTotal) return null;
+  return <Link href={applicantsHref(job.id)} data-testid={`applicants-link-${job.id}`} className={`inline-flex min-h-8 items-center text-[13px] font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700 ${className}`}>
+    Applicants ({number(job.applicantsTotal)}){job.applicantsNew ? <span className="ml-1.5 font-normal text-warm-gray-600">· {number(job.applicantsNew)} new</span> : null}
+  </Link>;
 }
 
 function statusLine(job: PostingRow, now: string) {
@@ -273,6 +284,10 @@ function ListingView({ report, job, url, offer }: { report: PostingReport; job: 
       {measured && <Period report={report} href={days => url(days)} />}
     </div>
     <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title }} now={now} openOffer={offer} /><Upgrades job={job} now={now} /></div>
+    {Boolean(job.applicantsTotal) && <section aria-label="Applicants" className={`${card} mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
+      <p className="text-sm text-warm-gray-900"><span className="font-mono">{number(job.applicantsTotal!)}</span> {job.applicantsTotal === 1 ? "creator" : "creators"} applied with quick apply{job.applicantsNew ? <>, <span className="font-mono">{number(job.applicantsNew)}</span> not sorted yet</> : null}.</p>
+      <Link href={applicantsHref(job.id)} className={secondary}>See applicants</Link>
+    </section>}
 
     {phase === "changes" ? <section className={`${card} p-7`}>
       <h2 className="mb-1.5 text-xl">Questions about your listing</h2>

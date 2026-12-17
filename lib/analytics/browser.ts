@@ -27,8 +27,9 @@ export const BROWSER_EVENTS = [
   "source_click", "navigation_click", "form_start", "form_submit", "form_error",
   "job_search", "profile_draft", "application_preview", "rail_impression", "rail_click", "creator_profile_view", "listing_tip",
 ] as const;
+// applicants_viewed: a listing's poster first opened its applicant inbox with new applications in it (jobId); applicant_status_set: they labelled one (jobId, status).
 // featured_checkout: a brand opened Stripe Checkout for Featured or Boost (properties: jobId, boost, renew). Paid or not.
-export const SERVER_EVENTS = ["profile_saved", "application_sent", "application_draft_saved", "application_confirmed", "job_submitted", "email_subscribed", "creator_listed", "featured_checkout"] as const;
+export const SERVER_EVENTS = ["profile_saved", "application_sent", "application_draft_saved", "application_confirmed", "job_submitted", "email_subscribed", "creator_listed", "featured_checkout", "applicants_viewed", "applicant_status_set"] as const;
 /** Where a creator turned on the directory listing from (the `prompt` property of `creator_listed`). */
 export const LISTING_PROMPTS = ["profile", "portfolio", "applied"] as const;
 export const SOURCES = ["direct", "internal", "chatgpt", "perplexity", "claude", "copilot", "gemini", "google", "bing", "social", "email", "other"] as const;
@@ -71,6 +72,7 @@ const DYNAMIC_ROUTES: [RegExp, string][] = [
   [/^\/companies\/[a-z0-9-]{1,100}$/, "/companies/:slug"],
   [/^\/ugc-jobs\/[a-z0-9-]{1,60}$/, "/ugc-jobs/:tag"],
   [/^\/dashboard\/jobs\/[^/]+$/, "/dashboard/jobs/:id"],
+  [/^\/dashboard\/postings\/[^/]+\/applicants$/, "/dashboard/postings/:id/applicants"],
   [/^\/guide\/[a-z0-9-]+$/, "/guide/:slug"],
   [/^\/docs\/[a-z0-9-]+$/, "/docs/:slug"],
 ];

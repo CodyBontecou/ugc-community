@@ -1,0 +1,46 @@
+# Brand applicant inbox: the poster of a quick-apply listing opens its applicants from Your postings,
+# labels one Shortlisted (one tap, saved through POST /api/job-board/applicants/<id>), and filters by
+# that label. docs/job-board.md, "Applicant inbox".
+#
+# Prerequisites: see executionPrerequisite. Local stack only: `pnpm exec next dev -p 3044` with
+# .env.local pointing BETTER_AUTH_URL / NEXT_PUBLIC_APP_URL at http://localhost:3044, local D1 with
+# migration 0044 applied (`yes | pnpm exec wrangler d1 migrations apply JOB_BOARD --local`) and
+# seeded (`pnpm db:seed:local`). Sign in as brand@example.test with the ugc-authenticated-qa skill's
+# local-magic-link.sh. Use a Chrome profile of its own, never the production QA profile.
+# Side effects: local D1 only. Sets brand_viewed_at on seed-email's applications (first view), writes
+# analytics rows, and flips seed-app-1 to Shortlisted; shutdown sets it back to New, so the test can
+# run again. Re-seeding resets everything.
+version: 2
+requires:
+  platform: chromium
+executionPrerequisite: Chromium attached over CDP at a desktop width (1280x900),
+  signed in as brand@example.test on http://localhost:3044/dashboard/postings,
+  served by `pnpm exec next dev -p 3044` on local D1 with migration 0044 applied
+  and `pnpm db:seed:local` run (seed-email owned by the seed brand, applications
+  seed-app-1 Maya and seed-app-3 Jordan, both New).
+steps:
+  - echo: On Your postings. Scroll to the listings table; expect "Applicants (2)"
+      under the Velvet Studio listing
+  - scroll-to:
+      target: { id: applicants-link-seed-email }
+  - await: { visible: { id: applicants-link-seed-email } }
+  - echo: Open Applicants for the Velvet Studio listing; expect the inbox with
+      Maya's and Jordan's applications
+  - tap: { id: applicants-link-seed-email }
+  - await: { visible: { id: applicants-heading }, timeout: 30000 }
+  - await: { idle: true }
+  - await: { visible: { id: applicant-seed-app-3 } }
+  - await: { visible: { id: applicant-seed-app-1 } }
+  - echo: Both applicants listed, New. Mark Maya (seed-app-1) Shortlisted; expect
+      the Shortlisted tab count to become 1
+  - tap: { id: applicant-seed-app-1-status-shortlisted }
+  - await: { text: { in: { id: applicants-count-shortlisted }, equals: "1" }, timeout: 15000 }
+  - echo: Saved. Filter by the Shortlisted tab; expect only Maya, Jordan hidden
+  - tap: { id: applicants-tab-shortlisted }
+  - await: { hidden: { id: applicant-seed-app-3 }, timeout: 15000 }
+  - await: { idle: true }
+  - await: { visible: { id: applicant-seed-app-1 } }
+shutdown:
+  - echo: "Cleanup: set Maya back to New so the test can run again"
+  - tap: { id: applicant-seed-app-1-status-new }
+  - await: { text: { in: { id: applicants-count-shortlisted }, equals: "0" }, timeout: 15000 }

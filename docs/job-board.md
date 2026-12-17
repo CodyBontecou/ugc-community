@@ -132,6 +132,17 @@ Rollout: apply all job-board migrations, including `0003_email_retry_safety.sql`
 
 Production rollout is tracked in [issue #4](https://github.com/CodyBontecou/ugc-community/issues/4).
 
+## Applicant inbox
+
+The account that posted a listing (`board_jobs.submitter_user_id`) sees its quick-apply applications at `/dashboard/postings/<jobId>/applicants` (`lib/job-board/applicant-inbox.ts`, migration `0044_applicant_inbox.sql`). The email to the brand still goes out exactly as before; the inbox is the same list on ugc.community.
+
+- Entry points: "Applicants (N) · M new" under each listing on `/dashboard/postings`, a "See applicants" card on the listing's own report, and a "See your applicants" link in the day-3 results email and the day-14 listing report when the listing takes quick apply and has at least one application.
+- Each row is the immutable snapshot sent with the application (`profile_json`, `message`): name, headline, location, applied date, message, rates only when the creator shares them with applications (`visibleRates(profile, "application")`), social links, and the creator's current verified-hire count. "Reply" is a `mailto:` to the creator's reply address with the application's subject; "Full profile" opens `/applications/<id>/profile`. Failed or unsent applications never reached the brand and aren't listed.
+- The poster labels each application New (default), Shortlisted, Not a fit or Hired (`brand_status`, `brand_status_at`), with filter tabs and counts. Nothing is sent to the creator when a label changes. Hired also answers the listing report's "did you hire anyone?" (`board_listing_reports.outcome = 'hired'`), so the day-14 report isn't sent to ask again. It doesn't create verified work: that stays the creator's request, confirmed by the address that got the application.
+- Access: only the poster; an admin (`ADMIN_EMAILS`) can read any listing's inbox but can't label. Everyone else gets a 404, so the page doesn't reveal that a listing exists. It's a dashboard page on the app Worker, never the public Worker.
+- Measurement: `brand_viewed_at` is set the first time the poster opens the inbox with that application in it (or labels it); admin views don't count. `inboxEngagement()` gives, for listings whose first application came in a window, the share whose poster opened the inbox within 3 days, and how many applications got a label. Server events `applicants_viewed` (first view with new applications) and `applicant_status_set` (`applicantStatus`) are recorded for consenting sessions.
+- Follow-ups not built: telling creators about a status (e.g. "shortlisted"), and asking a hired creator to request verified work.
+
 ## Invite to apply
 
 A signed-in brand with a live listing sees **Invite to apply** on a listed creator's public page (`/ugc-creators/<slug>`), in place of "Post a free job". The creator gets one email from `noreply@ugc.community` about that listing (pay, deliverables, closing date, a link to the job). The brand never sees the creator's address, and the creator's reply only reaches the brand if they apply. Code: `lib/job-board/invites.ts`; migration `0034_invites.sql`.

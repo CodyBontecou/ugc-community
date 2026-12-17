@@ -1,3 +1,4 @@
+import { APPLICANT_STATUSES } from "@/lib/job-board/applicant-inbox-terms";
 import * as z from "zod";
 import { BROWSER_EVENTS, SOURCES, SESSION_COOKIE, analyticsPath } from "./browser";
 import { EXPERIMENT } from "../experiments/experiment";
@@ -43,6 +44,8 @@ export const propertiesSchema = z.object({
   // featured_checkout: renewing a feature that ran (or runs) on this listing, rather than featuring it for the first time.
   renew: z.boolean().optional(),
   action: z.enum(["shown", "used"]).optional(),
+  // applicant_status_set: the label the poster chose (lib/job-board/applicant-inbox-terms.ts).
+  applicantStatus: z.enum(APPLICANT_STATUSES).optional(),
 }).strict();
 export type EventProperties = z.infer<typeof propertiesSchema>;
 export const eventSchema = z.object({
