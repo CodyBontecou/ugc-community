@@ -10,9 +10,10 @@ export const submissionSchema = z.object({
   compensationType: z.enum(PAY_TYPES), compensationText: text(2000),
   cashAmount: z.number().positive().max(10_000_000).nullable(),
   deliverables: text(3000), eligibility: text(3000), usageRights: text(3000),
-  applicationUrl: text(2000).refine(value => Boolean(safeLink(value)), "Use an HTTP or HTTPS application URL"),
+  applicationUrl: z.union([text(2000).refine(value => Boolean(safeLink(value)), "Use an HTTP or HTTPS application URL"), z.literal("")]).default(""),
   closingAt: z.iso.datetime(),
 }).superRefine((row, ctx) => {
+  if (!row.applicationUrl && !row.applicationEmail) ctx.addIssue({ code: "custom", path: ["applicationEmail"], message: "Add an application email or link" });
   if (row.compensationType === "unspecified") ctx.addIssue({ code: "custom", path: ["compensationType"], message: "State the compensation type" });
   if (new Date(row.closingAt).getTime() <= Date.now()) ctx.addIssue({ code: "custom", path: ["closingAt"], message: "Closing date must be in the future" });
   if (["cash", "mixed"].includes(row.compensationType) && row.cashAmount === null) ctx.addIssue({ code: "custom", path: ["cashAmount"], message: "Enter the guaranteed cash amount" });

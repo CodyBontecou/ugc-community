@@ -41,6 +41,6 @@ export default async function PostJobPage({ searchParams }: { searchParams: Prom
         </div>
         <a href="/dashboard/postings" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900 max-sm:-mt-3 max-sm:min-h-8">Your postings and analytics →</a>
       </div>
-      <SubmissionForm initialDraft={draft || undefined} savedDraft={saved || undefined} changes={changes ? { jobId: from!, questions: changes.questions, expiresAt: changes.expires_at } : undefined} />
+      <SubmissionForm accountEmail={session.user.email} initialDraft={draft || undefined} savedDraft={saved || undefined} changes={changes ? { jobId: from!, questions: changes.questions, expiresAt: changes.expires_at } : undefined} />
     </main></FormPage>;
 }

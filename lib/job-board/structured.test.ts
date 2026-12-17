@@ -102,3 +102,22 @@ test("a structured submission is saved pending with its terms, clean link and fl
   assert.deepEqual(JSON.parse(repeat!.review_flags).map((flag: { code: string }) => flag.code), ["repeat_submitter"]);
   await assert.rejects(() => submitStructuredJob(db, parse(), user, async () => "missing"), SubmissionError);
 });
+
+test("quick apply needs no application page; a listing needs an application email or a page", () => {
+  assert.deepEqual(issues({ applicationUrl: "", applicationEmail: "casting@glowlab.com" }), []);
+  assert.deepEqual(issues({ applicationUrl: "", applicationEmail: "" }), ["applicationEmail"]);
+  assert.deepEqual(issues({ applicationUrl: undefined, applicationEmail: "" }), ["applicationEmail"]);
+  const flags = reviewFlags(parse({ applicationUrl: "", applicationEmail: "casting@glowlab.com" }), { removedParams: [], link: "ok", priorSubmissions: 0 });
+  assert.deepEqual(flags.map(flag => flag.code), []);
+});
+
+test("a quick-apply listing without an application page is saved without a link check", async () => {
+  let checked = 0;
+  const id = await submitStructuredJob(db, parse({ applicationUrl: "", applicationEmail: "casting@glowlab.com" }), { id: "quick-apply-brand", email: "hiring@glowlab.com" }, async () => { checked++; return "missing"; });
+  const row = await db.prepare("SELECT application_url, application_email, review_flags FROM board_jobs WHERE id=?").bind(id).first<Record<string, string>>();
+  assert.equal(checked, 0);
+  assert.equal(row?.application_url, "");
+  assert.equal(row?.application_email, "casting@glowlab.com");
+  // No link flags: there is no link (other tests' listings from the same brand site add a repeat-submitter flag).
+  assert.deepEqual(JSON.parse(row!.review_flags).map((flag: { code: string }) => flag.code).filter((code: string) => code !== "repeat_submitter"), []);
+});

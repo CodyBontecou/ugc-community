@@ -119,3 +119,21 @@ test("agent reviews require fresh evidence, preserve publication gates, and can 
   assert.equal(held.status, "pending_review"); assert.equal(held.verified_at, null);
   assert.equal((await listBoardJobs(db, { ...filters, q: "Agent reviewed brand" })).total, 0);
 });
+
+test("the agent publishes a quick-apply listing with no application page on brand-website evidence", async () => {
+  const id = await submit({ company: "Quick apply brand" });
+  await db.prepare("UPDATE board_jobs SET application_url='', application_email='casting@quickapply.example', company_website='https://www.quickapply.example/' WHERE id=?").bind(id).run();
+  const job = await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(id).first<BoardJob>(); assert.ok(job);
+  const decision = {
+    checkedAt: new Date().toISOString(), evidence: [{ url: "https://elsewhere.example/post", finding: "A post mentions this brand's creator program." }],
+    review: { id: job.id, expectedUpdatedAt: job.updated_at, action: "publish", company: "Quick apply brand", title: "UGC brief",
+      description: "Create one original video for the product launch.", compensationType: "cash", compensationText: "USD $250 per video",
+      cashAmount: 250, deliverables: "One video", eligibility: "US", usageRights: "30 days organic", applicationUrl: "", applicationEmail: "casting@quickapply.example",
+      closingAt: future, campaignKey: "quick-apply-campaign", notes: "Confirmed the brand and terms", verified: true },
+  };
+  await assert.rejects(() => applyAgentDecision(db, decision), /brand website/);
+  await assert.rejects(() => applyAgentDecision(db, { ...decision, review: { ...decision.review, applicationEmail: "" } }), /application destination evidence/);
+  await applyAgentDecision(db, { ...decision, evidence: [{ url: "https://quickapply.example/about", finding: "The brand's site shows this product launch." }] });
+  const published = await db.prepare("SELECT status, application_url, application_email FROM board_jobs WHERE id=?").bind(id).first<Record<string, string>>();
+  assert.deepEqual({ ...published }, { status: "published", application_url: "", application_email: "casting@quickapply.example" });
+});

@@ -1,0 +1,48 @@
+# Post a job: quick apply is the default way to apply, prefilled with the poster's account email.
+# Also guards a regression found while recording (2026-12-17): "Continue to How to apply" submitted
+# the listing outright because React reused that button as the submit button mid-click.
+#
+# Prerequisites: local dev stack (`next dev --webpack` with local D1, `pnpm db:seed:local`), Google Chrome
+# over CDP at 1280x900, signed in as brand@example.test (local-magic-link.sh in the ugc-authenticated-qa
+# skill), showing /post-job at step 1 with a complete local draft for steps 1-2 and no application email.
+# The draft is set in localStorage before loading /post-job:
+#   localStorage["ugc.post-job.draft"] = JSON of [name, value] pairs: contactEmail brand@example.test,
+#   company "Exelo QA", companyWebsite https://exelo.example, title, niches beauty, a description of 20+
+#   characters, compensationType cash, payAmount 150, payUnit per_video, currency USD, videos 3,
+#   videosPer campaign, minSeconds 15, maxSeconds 45, platforms tiktok, postedFrom delivered_only,
+#   revisions 1, worldwide on, minAge 18, languages English, usageOrganic on, usageDuration 90d,
+#   closingDate in the future; and localStorage["ugc.post-job.draft.at"] = a time later than any server draft.
+# Side effects: creates one pending-review listing "Exelo QA" in the LOCAL database (application_url empty,
+# application_email brand@example.test) and clears the local draft. Re-seed the draft before each run.
+version: 2
+requires:
+  platform: chromium
+executionPrerequisite: Chromium over CDP at 1280x900, local dev stack (next dev
+  with local D1), signed in as brand@example.test (seeded by pnpm
+  db:seed:local), showing /post-job at step 1 with a complete local draft for
+  steps 1-2 and no application email in it (see the header comment for the
+  draft).
+steps:
+  - await: { visible: { text: The brief } }
+  - await: { idle: true }
+  - echo: On the brief with a complete draft. Open the Pay & terms step; expect Compensation type
+  - tap: { text: Pay & terms }
+  - await: { visible: { text: Compensation type } }
+  - await: { idle: true }
+  - echo: On Pay & terms. Tap Continue to How to apply; expect step 3 (not a submitted listing) with quick apply selected
+  - scroll-to: { target: { text: Continue to How to apply } }
+  - tap: { text: Continue to How to apply }
+  - await: { visible: { text: Quick apply on ugc.community } }
+  - await: { idle: true }
+  - await: { visible: { text: brand@example.test } }
+  - await: { visible: { text: Send applications to } }
+  - echo: Quick apply is the default with the account email. Choose own application page; expect the page field and no email field
+  - tap: { text: Send creators to your own application page }
+  - await: { visible: { text: Application page } }
+  - await: { hidden: { text: Send applications to } }
+  - echo: Switch back to quick apply (tap its Recommended badge, inside the option's label); expect the email field again
+  - tap: { text: Recommended }
+  - await: { visible: { text: Send applications to } }
+  - echo: Submit for review; expect the review-queue confirmation
+  - tap: { text: Submit for review }
+  - await: { visible: { text: Your job is in the review queue }, timeout: 15000 }
