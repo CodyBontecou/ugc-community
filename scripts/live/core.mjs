@@ -166,8 +166,31 @@ function money(job) {
 
 export const SECTIONS = ["review", "outreach", "sent", "clicks", "postings", "visitors", "signups"];
 
+/** Sections that start open. The long lists (clicks, postings, visitors, sign-ups) start closed: tap a title to open it. */
+export const OPEN_SECTIONS = new Set(["review", "outreach", "sent"]);
 
-/** The header and every body line, each { text, key?, kind } where kind is title, row, detail, info or blank. */
+/** Below this many columns (a phone), rows drop secondary columns and lines wrap instead of being cut. */
+export const NARROW = 72;
+
+export function sectionOpen(state, name) {
+  return state.sections?.[name] ?? OPEN_SECTIONS.has(name);
+}
+
+/** Packs chunks into lines no wider than `width`, joined by `sep`; continuation lines start with `indent`. */
+export function pack(chunks, width, { first = "", indent = "    ", sep = " · " } = {}) {
+  const lines = [];
+  let line = first;
+  let fresh = true;
+  for (const chunk of chunks) {
+    const next = fresh ? `${line}${chunk}` : `${line}${sep}${chunk}`;
+    if (!fresh && visibleWidth(next) > width) { lines.push(line); line = `${indent}${chunk}`; } else line = next;
+    fresh = false;
+  }
+  lines.push(line);
+  return lines;
+}
+
+/** The header and every body line, each { text, key?, kind } where kind is row, detail, info or blank. */
 export function viewLines(snap, state, { width, color = true, changes = [] }) {
   const now = new Date(snap.at);
   const bold = paint("1", color);
@@ -178,31 +201,38 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
   const magenta = paint("35", color);
   const t = snap.today;
   const y = snap.yday;
+  const narrow = width < NARROW;
+  const pad = narrow ? "   " : "      ";
 
   const visitors = `${bold(String(t.visitors))} visitors${dim(compare(t.visitors, y.visitors))}`;
-  const applies = `${green(`${t.sent} application${t.sent === 1 ? "" : "s"} sent`)}${dim(compare(0, y.sent))} · ${t.applyClicks} apply clicks${dim(compare(0, y.applyClicks))}`;
-  const rest = `${t.views} views · ${t.signups} sign-ups${dim(compare(0, y.signups))} · ${t.newJobs} new jobs · ${t.subscribes} subscribed`;
+  const sent = `${green(`${t.sent} application${t.sent === 1 ? "" : "s"} sent`)}${dim(compare(0, y.sent))}`;
+  const clicks = `${t.applyClicks} apply clicks${dim(compare(0, y.applyClicks))}`;
+  const applies = `${sent} · ${clicks}`;
+  const restParts = [`${t.views} views`, `${t.signups} sign-ups${dim(compare(0, y.signups))}`, `${t.newJobs} new jobs`, `${t.subscribes} subscribed`];
+  const rest = restParts.join(" · ");
   const time = dim(`· ${clock(snap.at, now)}`);
   const full = `${bold("ugc.community")}  ${visitors} · ${applies} · ${rest}  ${time}`;
-  const narrow = visibleWidth(full) > width;
-  const header = narrow ? `${bold("ugc.community")}  ${visitors} · ${applies}  ${time}` : full;
+  const tight = visibleWidth(full) > width;
+  const mid = `${bold("ugc.community")}  ${visitors} · ${applies}  ${time}`;
+  const header = !tight ? full : narrow || visibleWidth(mid) > width ? `${bold("ugc.community")}  ${dim(clock(snap.at, now))}` : mid;
 
   const body = [];
   const push = (text, kind = "info", key) => body.push({ text, kind, key });
-  const list = items => items.map(i => `${i.key} ${bold(String(i.n))}`).join(dim(" · ")) || dim("none yet");
-  if (narrow) push(`  ${rest}`);
-  const sources = `  ${dim("sources")}  ${list(snap.sources)}`;
-  const devices = `${dim("devices")}  ${list(snap.devices)}`;
+  const chunks = items => (items.length ? items.map(i => `${i.key} ${bold(String(i.n))}`) : [dim("none yet")]);
+  const list = items => chunks(items).join(dim(" · "));
   const hours = `  ${dim("hours  ")}  ${cyan(sparkline(snap.hourly, now.getHours() + 1))}`;
-  const pages = `${dim("pages")}  ${list(snap.pages)}`;
-  if (narrow) {
-    push(sources);
-    push(`  ${dim("devices")}  ${list(snap.devices)}`);
+  if (narrow || tight) {
+    // Nothing is cut: the totals and each list wrap onto as many lines as the width needs.
+    const totals = header === mid ? restParts : [visitors, sent, clicks, ...restParts];
+    for (const l of pack(totals, width, { first: "  ", indent: "  " })) push(l);
+    for (const [label, items] of [["sources", snap.sources], ["devices", snap.devices]]) {
+      for (const l of pack(chunks(items), width, { first: `  ${dim(label.padEnd(7))}  `, indent: "           ", sep: dim(" · ") })) push(l);
+    }
     push(hours);
-    push(`  ${dim("pages  ")}  ${list(snap.pages)}`);
+    for (const l of pack(chunks(snap.pages), width, { first: `  ${dim("pages  ")}  `, indent: "           ", sep: dim(" · ") })) push(l);
   } else {
-    push(`${sources}     ${devices}`);
-    push(`${hours}  ${pages}`);
+    push(`  ${dim("sources")}  ${list(snap.sources)}     ${dim("devices")}  ${list(snap.devices)}`);
+    push(`${hours}  ${dim("pages")}  ${list(snap.pages)}`);
   }
   push("", "blank");
 
@@ -216,90 +246,115 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
     push("", "blank");
   }
   // A row of tap targets: each button records its visible columns, so a click (a tap in Rex) on it runs its action.
+  // Buttons that don't fit the width go on the next line, so none is cut off on a phone.
   const pushButtons = (buttons, key) => {
-    let text = "      ";
-    const spans = [];
+    let text = pad;
+    let spans = [];
     for (const b of buttons) {
       const label = ` ${b.label} `;
+      if (spans.length && visibleWidth(text) + label.length > width) {
+        body.push({ text, kind: "detail", key, buttons: spans });
+        text = pad;
+        spans = [];
+      }
       spans.push({ from: visibleWidth(text), to: visibleWidth(text) + label.length, action: b.action });
       text += `${color ? `${ESC}${b.color}m${label}${ESC}0m` : `[${b.label}]`}  `;
     }
     body.push({ text, kind: "detail", key, buttons: spans });
   };
+  const pushDetails = (list, key) => {
+    for (const d of list) {
+      if (d.buttons) { pushButtons(d.buttons, key); continue; }
+      const pieces = d === "" ? [""] : wrap(d.text ?? d, width - pad.length - 2, d.max ?? 3);
+      pieces.forEach((piece, i) => push(`${pad}${i ? "  " : ""}${d.style ? d.style(piece) : piece}`, "detail", key));
+    }
+    push("", "blank", key);
+  };
   const marked = changedKeys(changes.filter(c => !c.seen));
   const star = key => (marked.has(key) ? yellow("✦") : " ");
   const bar = (paintFn) => paintFn("▌");
+  // A section's title is a row too: tap it (or ⏎) to open or close the section.
+  const title = (name, text, count, extra = "") => {
+    const open = sectionOpen(state, name);
+    push(`${dim(open ? "▾" : "▸")} ${bold(text)} ${dim(`(${count})`)}${extra}`, "row", `section:${name}`);
+    return open;
+  };
 
-  const section = (name, title, items, row, details, empty) => {
-    push(bold(`${title} (${items.length})`), "title", `section:${name}`);
+  const section = (name, label, items, row, details, empty, count = items.length) => {
+    // Closed sections stack without a blank line between them, so on a phone they fit on one screen.
+    if (!title(name, label, count)) return;
     if (!items.length) push(dim(`  ${empty}`));
     for (const item of items) {
       const key = row.key(item);
-      push(`${bar(row.color)}${star(key)}${row.text(item)}`, "row", key);
-      if (state.expanded.has(key)) {
-        for (const d of details(item)) {
-          if (d.buttons) { pushButtons(d.buttons, key); continue; }
-          const pieces = d === "" ? [""] : wrap(d.text ?? d, width - 8, d.max ?? 3);
-          pieces.forEach((piece, i) => push(`      ${i ? "  " : ""}${d.style ? d.style(piece) : piece}`, "detail", key));
-        }
-        push("", "blank", key);
-      }
+      const text = `${bar(row.color)}${star(key)}${row.text(item)}`;
+      push(text, "row", key);
+      // A row cut to fit a phone shows its whole name first when opened.
+      const whole = row.name && visibleWidth(text) > width ? [{ text: row.name(item), max: 3 }] : [];
+      if (state.expanded.has(key)) pushDetails([...whole, ...details(item)], key);
     }
     push("", "blank");
   };
+  const age = iso => dim(ago(iso, now).padStart(4));
 
   section("review", "Needs review", snap.review, {
-    key: j => `job:${j.id}`, color: yellow,
-    text: j => ` ${yellow(j.status === "needs_changes" ? "changes" : "review ")} ${dim(ago(j.created_at, now).padStart(4))}  ${bold(j.company)} — ${j.title}${j.review_flags.length ? yellow(`  ⚑ ${j.review_flags.length}`) : ""}`,
+    key: j => `job:${j.id}`, color: yellow, name: j => `${j.company} — ${j.title}`,
+    text: j => {
+      const tag = j.status === "needs_changes" ? yellow("changes ") : narrow ? "" : yellow("review  ");
+      return ` ${tag}${age(j.created_at)}  ${bold(j.company)} — ${j.title}${j.review_flags.length ? yellow(`  ⚑ ${j.review_flags.length}`) : ""}`;
+    },
   }, j => jobDetails(j, now, { dim, yellow, green }, state.busy?.[`job:${j.id}`]), "nothing waiting");
 
   const reach = snap.outreach;
   if (reach) {
     const s = reach.summary;
-    const line = `${s.contacted} contacted · ${s.replied} replied · ${s.optedOut} opted out · ${s.bounced} bounced · `
-      + `${s.posted.length ? green(`${s.posted.length} posted (${s.posted.join(", ")})`) : "0 posted"}`
-      + dim(` · inbox checked ${reach.checkedAt ? `${ago(reach.checkedAt, now)} ago` : "never"}`);
     const rows = [...reach.items, ...reach.runs];
-    push(bold(`Outreach${s.waiting ? yellow(` · ${s.waiting} need${s.waiting === 1 ? "s" : ""} you`) : ""}`), "title", "section:outreach");
-    push(`  ${line}`);
-    for (const r of rows) {
-      const isRun = r.id.startsWith("run:");
-      const tag = isRun ? cyan("run    ") : r.needsOwner ? yellow("reply  ") : r.kind === "reply" ? dim("replied") : r.kind === "bounce" ? yellow("bounce ") : dim("opt-out");
-      const text = isRun ? `weekly run: ${runText(r)}` : `${bold(r.brand)}${r.gist ? `  ${dim(r.gist)}` : ""}`;
-      push(`${bar(isRun ? cyan : r.needsOwner ? yellow : dim)}${star(r.id)} ${tag} ${dim(ago(r.at, now).padStart(4))}  ${text}`, "row", r.id);
-      if (state.expanded.has(r.id)) {
-        for (const d of isRun ? runDetails(r, { dim }) : reachDetails(r, now, { dim, yellow })) {
-          const pieces = wrap(d.text ?? d, width - 8, d.max ?? 3);
-          pieces.forEach((piece, i) => push(`      ${i ? "  " : ""}${d.style ? d.style(piece) : piece}`, "detail", r.id));
-        }
-        push("", "blank", r.id);
+    if (title("outreach", "Outreach", rows.length, s.waiting ? yellow(` · ${s.waiting} need${s.waiting === 1 ? "s" : ""} you`) : "")) {
+      const parts = [`${s.contacted} contacted`, `${s.replied} replied`, `${s.optedOut} opted out`, `${s.bounced} bounced`,
+        s.posted.length ? green(`${s.posted.length} posted (${s.posted.join(", ")})`) : "0 posted",
+        dim(`inbox checked ${reach.checkedAt ? `${ago(reach.checkedAt, now)} ago` : "never"}`)];
+      for (const l of pack(parts, width, { first: "  ", indent: "  " })) push(l);
+      for (const r of rows) {
+        const isRun = r.id.startsWith("run:");
+        const tag = isRun ? cyan("run    ") : r.needsOwner ? yellow("reply  ") : r.kind === "reply" ? dim("replied") : r.kind === "bounce" ? yellow("bounce ") : dim("opt-out");
+        const text = isRun ? `weekly run: ${runText(r)}` : `${bold(r.brand)}${r.gist ? `  ${dim(r.gist)}` : ""}`;
+        push(`${bar(isRun ? cyan : r.needsOwner ? yellow : dim)}${star(r.id)} ${tag} ${age(r.at)}  ${text}`, "row", r.id);
+        if (state.expanded.has(r.id)) pushDetails(isRun ? runDetails(r, { dim }) : reachDetails(r, now, { dim, yellow }), r.id);
       }
+      if (!rows.length) push(dim("  no replies yet"));
+      push("", "blank");
     }
-    if (!rows.length) push(dim("  no replies yet"));
-    push("", "blank");
   }
 
   const recent = a => now - Date.parse(a.at) < 172_800_000;
-  section("sent", "Applications sent on the site, last 48 h", snap.sent.filter(recent), {
-    key: a => a.id, color: green,
-    text: a => ` ${dim(clock(a.at, now).padStart(12))}  ${(a.status === "failed" ? yellow : green)(a.status.padEnd(8))} ${a.job}`,
+  section("sent", narrow ? "Applications sent, 48 h" : "Applications sent on the site, last 48 h", snap.sent.filter(recent), {
+    key: a => a.id, color: green, name: a => a.job,
+    text: a => (narrow
+      ? ` ${age(a.at)}  ${a.status === "failed" ? yellow("failed ") : ""}${a.job}`
+      : ` ${dim(clock(a.at, now).padStart(12))}  ${(a.status === "failed" ? yellow : green)(a.status.padEnd(8))} ${a.job}`),
   }, a => applicationDetails(a, snap, now, { dim, green, yellow }), "none sent yet");
 
-  section("clicks", "Apply clicks, last 48 h (not applications)", snap.clicks.filter(recent), {
-    key: a => a.id, color: dim,
-    text: a => ` ${dim(clock(a.at, now).padStart(12))}  ${a.source.padEnd(8)} ${dim(a.device.padEnd(7))} ${a.destination.padEnd(8)} ${a.job}`,
+  section("clicks", narrow ? "Apply clicks, 48 h" : "Apply clicks, last 48 h (not applications)", snap.clicks.filter(recent), {
+    key: a => a.id, color: dim, name: a => a.job,
+    text: a => (narrow
+      ? ` ${age(a.at)}  ${a.source.slice(0, 8).padEnd(8)} ${dim(a.destination === "email" ? "@" : "↗")} ${a.job}`
+      : ` ${dim(clock(a.at, now).padStart(12))}  ${a.source.padEnd(8)} ${dim(a.device.padEnd(7))} ${a.destination.padEnd(8)} ${a.job}`),
   }, a => applicationDetails(a, snap, now, { dim, green, yellow }), "no apply clicks yet");
 
   section("postings", "Live postings", snap.postings, {
-    key: p => `job:${p.id}`, color: cyan,
-    text: p => ` ${p.featured ? magenta("★") : " "} ${stats(p, { dim, green })}  ${bold(p.company)} — ${p.title}`,
+    key: p => `job:${p.id}`, color: cyan, name: p => `${p.company} — ${p.title}`,
+    text: p => (narrow
+      ? ` ${p.featured ? magenta("★") : " "} ${bold(p.company)} — ${p.title}${dim(` · ${p.today.impressions} seen · ${p.today.clicks} apply`)}`
+      : ` ${p.featured ? magenta("★") : " "} ${stats(p, { dim, green })}  ${bold(p.company)} — ${p.title}`),
   }, p => postingDetails(p, now, { dim, magenta }), "no live postings");
 
   const shown = snap.visitors.slice(0, 40);
-  section("visitors", `Visitors today${snap.visitors.length > shown.length ? `, newest ${shown.length}` : ""}`, shown, {
+  section("visitors", "Visitors today", shown, {
     key: v => `visit:${v.id}`, color: dim,
-    text: v => ` ${dim(clock(v.start, now).padStart(5))}  ${v.source.padEnd(9)} ${dim(v.device.padEnd(7))} ${String(v.pages.length).padStart(2)} pg ${dim(`${String(v.engaged).padStart(4)}s`)}  ${v.did.length ? green(v.did.join(", ")) + "  " : ""}${dim(v.pages.slice(0, 4).join(" → "))}`,
-  }, v => trailLines(v, now, { dim, green, yellow }), "nobody yet today");
+    text: v => (narrow
+      ? ` ${dim(clock(v.start, now).padStart(5))}  ${v.source.slice(0, 8).padEnd(8)} ${String(v.pages.length).padStart(2)} pg ${dim(`${String(v.engaged).padStart(4)}s`)}  ${v.did.length ? green(v.did.join(", ")) : ""}`
+      : ` ${dim(clock(v.start, now).padStart(5))}  ${v.source.padEnd(9)} ${dim(v.device.padEnd(7))} ${String(v.pages.length).padStart(2)} pg ${dim(`${String(v.engaged).padStart(4)}s`)}  ${v.did.length ? green(v.did.join(", ")) + "  " : ""}${dim(v.pages.slice(0, 4).join(" → "))}`),
+  }, v => trailLines(v, now, { dim, green, yellow }), "nobody yet today",
+  snap.visitors.length > shown.length ? `${snap.visitors.length}, newest ${shown.length} shown` : shown.length);
 
   section("signups", "Sign-ups today", snap.signups, {
     key: u => `user:${u.id}`, color: green,
@@ -422,7 +477,9 @@ function trailLines(v, now, { dim, green, yellow }) {
 // ── Screen, selection and keys ───────────────────────────────────────────────
 
 export function initialState() {
-  return { selected: null, expanded: new Set(), scroll: 0, prompt: null, busy: {} };
+  // sections: a section opened or closed by hand (name → bool), else OPEN_SECTIONS. free: scrolled by the wheel (a swipe on
+  // a phone), so the view stays where it was scrolled to instead of jumping back to the selected row.
+  return { selected: null, expanded: new Set(), sections: {}, scroll: 0, free: false, prompt: null, busy: {} };
 }
 
 /** Lays the view out for a terminal: { lines, state, hits } where hits maps screen rows to row keys. */
@@ -430,12 +487,12 @@ export function render(snap, state, { width, height, color = true, changes = [],
   const { header, body } = viewLines(snap, state, { width, color, changes });
   const rows = [];
   for (const line of body) if (line.kind === "row" && rows.at(-1) !== line.key) rows.push(line.key);
-  const selected = state.selected && rows.includes(state.selected) ? state.selected : rows[0] ?? null;
+  const selected = state.selected && rows.includes(state.selected) ? state.selected : rows.find(r => !r.startsWith("section:")) ?? rows[0] ?? null;
   const prompt = state.prompt ? promptLines(state.prompt, width, color) : null;
   const room = Math.max(1, height - 3 - (prompt ? prompt.length : 0));
   let scroll = state.scroll;
   const at = body.findIndex(l => l.kind === "row" && l.key === selected);
-  if (at !== -1) {
+  if (at !== -1 && !state.free) {
     let last = at;
     while (last + 1 < body.length && body[last + 1].key === selected && body[last + 1].kind !== "row") last++;
     let top = at;
@@ -461,8 +518,10 @@ export function render(snap, state, { width, height, color = true, changes = [],
       lines.push(cut(p.text, width));
     }
   }
-  const more = body.length > room ? `  ${scroll + 1}–${Math.min(body.length, scroll + room)} of ${body.length}` : "";
-  lines.push(cut(paint("2", color)(`${status ?? footer}${more}`), width));
+  const more = body.length > room ? `${scroll + 1}–${Math.min(body.length, scroll + room)} of ${body.length}` : "";
+  // On a phone the position goes first, so it isn't the part that gets cut.
+  const foot = !more ? (status ?? footer) : width < NARROW ? `${more} · ${status ?? footer}` : `${status ?? footer}  ${more}`;
+  lines.push(cut(paint("2", color)(foot), width));
   return { lines, hits, rows, state: { ...state, selected, scroll } };
 }
 
@@ -507,15 +566,24 @@ export function parseInput(data) {
 
 /** Applies one input; returns the next state and an effect for main.mjs (quit, refresh, clear, open, admin) or null. */
 export function apply(state, input, layout) {
+  const result = step(state, input, layout);
+  return input.type === "wheel" ? result : { ...result, state: { ...result.state, free: false } };
+}
+
+function step(state, input, layout) {
   const { rows, hits, page, sections } = layout;
   const at = Math.max(0, rows.indexOf(state.selected));
   const select = i => ({ ...state, selected: rows[Math.max(0, Math.min(rows.length - 1, i))] ?? null });
   const toggle = (key, open) => {
+    if (key.startsWith("section:")) {
+      const name = key.slice(8);
+      return { ...state, selected: key, sections: { ...state.sections, [name]: open ?? !sectionOpen(state, name) } };
+    }
     const expanded = new Set(state.expanded);
     if (open ?? !expanded.has(key)) expanded.add(key); else expanded.delete(key);
     return { ...state, selected: key, expanded };
   };
-  if (input.type === "wheel") return { state: { ...state, scroll: Math.max(0, state.scroll + input.delta) }, effect: null };
+  if (input.type === "wheel") return { state: { ...state, scroll: Math.max(0, state.scroll + input.delta), free: true }, effect: null };
   if (input.type === "click") {
     const hit = hits.find(h => h.row === input.row);
     const button = hit?.buttons?.find(b => input.col >= b.from && input.col < b.to);
@@ -561,11 +629,11 @@ export function apply(state, input, layout) {
   }
 }
 
-/** The first row key of each section, for Tab and 1–7. */
+/** Where Tab and 1–7 land: a section's first row when it is open, else its title. */
 export function sectionStarts(snap, rows) {
   const firstOf = prefixes => rows.find(r => prefixes.some(p => r.startsWith(p)));
   const reviewIds = new Set(snap.review.map(j => `job:${j.id}`));
-  return {
+  const starts = {
     review: rows.find(r => reviewIds.has(r)),
     outreach: firstOf(["reach:", "run:"]),
     sent: firstOf(["app:"]),
@@ -574,6 +642,8 @@ export function sectionStarts(snap, rows) {
     visitors: firstOf(["visit:"]),
     signups: firstOf(["user:"]),
   };
+  for (const name of SECTIONS) starts[name] ??= rows.find(r => r === `section:${name}`);
+  return starts;
 }
 
 /** Where o (open) and a (admin) go for a row. */
