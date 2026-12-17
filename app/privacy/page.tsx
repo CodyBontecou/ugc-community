@@ -49,6 +49,7 @@ export default function PrivacyPage() {
           <Section title="Creator profiles, pages and applications">
             <P>Saving a quick-apply profile creates a page that anyone with its link can open, showing the name, bio, location, availability and social or portfolio links you choose to provide. Your email address is not shown on it. The page is hidden from search engines unless you list your profile in the UGC creator directory; then the same details appear at ugc.community/ugc-creators, which search engines can index. Turning that option off removes the page from the directory and our sitemap right away, though search engines may take a few weeks to drop it. Media you upload to your creator page is stored with our hosting provider.</P>
             <P>When you confirm an email application, we send your profile, application message and reply email to the employer named in the listing. We keep a copy of each application and its sending status for your application history. Editing your profile affects future applications only; it cannot change or recall an application already sent. Once an employer receives your application, their own privacy practices apply to their copy.</P>
+            <P>If you apply without being signed in, we keep what you wrote (your email, name, work link, niches and message) as an unsent draft and email you one link to confirm it. Nothing goes to the employer until you follow that link, which also signs you in and creates your account if you don&apos;t have one. To limit abuse we also keep a one-way hash of your IP address with the draft. Drafts and their IP hashes are deleted 7 days after you write them, whether or not you confirmed.</P>
             <P>Anyone can report a creator page. We store the report reasons and, so each person counts only once, either the reporter&apos;s account or a one-way hash of their IP address (not the address itself). A page reported by three different people is hidden automatically until an administrator reviews it, and administrators are emailed about new reports. The creator is not told who reported them.</P>
             <P>Legal basis (EU and UK): providing the service you asked for; for reports and moderation, our legitimate interest in keeping the site safe.</P>
           </Section>
@@ -116,6 +117,7 @@ export default function PrivacyPage() {
               <li>Accounts, creator profiles and creator pages: while your account exists. Ask us and we will delete them.</li>
               <li>Job listings and review records: kept after a listing closes, so we can handle disputes and repeat submissions, until you ask us to delete them.</li>
               <li>Applications: kept for your application history until you ask us to delete them. Employers keep their own copy.</li>
+              <li>Unconfirmed application drafts (signed-out quick apply), with their IP hash: deleted 7 days after they were written.</li>
               <li>Payment records: as long as accounting and tax law requires.</li>
               <li>Automated review scores: as long as the listing or report they belong to.</li>
             </List>

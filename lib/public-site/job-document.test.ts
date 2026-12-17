@@ -48,7 +48,7 @@ test("the Worker job page renders the full brief, the signed-out apply pop-up an
 
     const quickHtml = await (await publicJobDocument({ JOB_BOARD: db }, ASSETS, quick))!.text();
     assert.ok(quickHtml.includes('data-open-dialog="apply-dialog"') && quickHtml.includes('id="apply-dialog"'), "quick apply opens the pop-up");
-    assert.ok(quickHtml.includes("Sign in to apply") && quickHtml.includes(encodeURIComponent(`/jobs/${quick}/apply`)), "signed out: sign in first, then the application");
+    assert.ok(quickHtml.includes("Start your application") && quickHtml.includes(`href="/jobs/${quick}/apply"`), "signed out: straight to the application, confirmed by email at the end");
 
     // Not public (pending review, unknown): Next answers with its 404.
     assert.equal(await publicJobDocument({ JOB_BOARD: db }, ASSETS, hidden), null);
