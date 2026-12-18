@@ -49,7 +49,7 @@ test("lists sent applications from the snapshot, newest first, with rates only w
   const ana = applicants.find(a => a.id === "app-1")!;
   assert.equal(ana.name, "Ana Ruiz");
   assert.deepEqual(ana.rates, [{ label: "One video", value: "$150" }, { label: "Raw footage", value: "+$50" }]);
-  assert.deepEqual(ana.links, [{ label: "TikTok", url: "https://tiktok.com/@x" }]);
+  assert.deepEqual(ana.links, [{ label: "TikTok", url: "https://tiktok.com/@x", handle: "@x" }]);
   assert.match(ana.replyHref, /^mailto:creator-1@creators\.test\?subject=Re%3A%20UGC%20application/);
   assert.deepEqual(applicants.find(a => a.id === "app-2")!.rates, [], "hidden rates stay hidden");
 });

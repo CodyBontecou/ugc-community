@@ -3,8 +3,8 @@ import { boardBindings } from "@/lib/job-board/access";
 import { draftByToken } from "@/lib/job-board/application-drafts";
 import type { CreatorProfile } from "@/lib/job-board/profiles";
 import { ApplyHeading, ApplyNotice, applyCard, primaryButton, secondaryButton } from "@/components/job-board/apply-panels";
-import { FormPage } from "@/components/showcase/page-shell";
-import type { ReactNode } from "react";
+import { ApplyLayout } from "@/components/job-board/apply-layout";
+import type { BoardJob } from "@/lib/job-board/model";
 export const dynamic = "force-dynamic";
 // The token is in this page’s URL: keep it out of search and of referrers to other sites. Not "no-referrer": with it
 // Chrome sends `Origin: null` on the form post, which sameOrigin refuses.
@@ -18,8 +18,12 @@ export default async function ConfirmApplicationPage({ params, searchParams }: {
   const { jobId } = await params;
   if (!/^[a-zA-Z0-9-]{1,100}$/.test(jobId)) notFound();
   const token = String((await searchParams).token ?? "");
-  const lookup = await draftByToken((await boardBindings()).JOB_BOARD, token);
+  const db = (await boardBindings()).JOB_BOARD;
+  const lookup = await draftByToken(db, token);
   const apply = `/jobs/${jobId}/apply`;
+  // The same frame as the apply page (back link, job summary), so the email's link doesn't land on a different layout.
+  const row = lookup.kind !== "missing" && lookup.job.open ? await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(jobId).first<BoardJob>() : null;
+  const Layout = ({ children }: { children: React.ReactNode }) => <ApplyLayout back={row ? `/jobs/${jobId}` : "/jobs"} job={row}>{children}</ApplyLayout>;
   if (lookup.kind === "missing" || lookup.draft.job_id !== jobId) return <Layout><ApplyNotice title="This link has expired or was replaced" actions={<a href={apply} className={primaryButton}>Write your application again</a>}>Confirm links work for 7 days, and only the newest one for each job. Nothing was sent to the brand.</ApplyNotice></Layout>;
   const { draft, job } = lookup;
   if (lookup.kind === "sent") return <Layout><ApplyHeading job={job} /><ApplyNotice title="Your application was sent" actions={<a href={apply} className={secondaryButton}>See it</a>}>{job.company} will reply to {draft.email} if they want to work with you.</ApplyNotice></Layout>;
@@ -41,6 +45,3 @@ export default async function ConfirmApplicationPage({ params, searchParams }: {
   </Layout>;
 }
 
-function Layout({ children }: { children: ReactNode }) {
-  return <FormPage><main className="mx-auto max-w-2xl px-4 pt-2 sm:px-6">{children}</main></FormPage>;
-}

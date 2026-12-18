@@ -1,6 +1,9 @@
 import type { D1Database } from "@/cloudflare-env";
 import { verifiedCounts } from "./collabs";
 import { readProfile } from "./profile-read";
+import { linkHandle } from "./link-handle";
+import { publicBrands } from "./profile-brand";
+import type { PublicBrand } from "./profile-brand-shared";
 import { RATE_FIELDS, formatRate, visibleRates } from "./rates-shared";
 import { applicationSubject } from "./apply-state";
 import { isApplicantStatus, type ApplicantStatus } from "./applicant-inbox-terms";
@@ -17,7 +20,7 @@ export type InboxJob = { id: string; title: string; company: string; status: str
 export type Applicant = {
   id: string; name: string; headline: string; location: string; message: string; replyEmail: string; replyHref: string;
   createdAt: string; status: ApplicantStatus; statusAt: string | null; verified: number; rates: { label: string; value: string }[];
-  links: { label: string; url: string }[];
+  links: { label: string; url: string; handle: string }[]; brand: PublicBrand | null;
 };
 export type ApplicantCounts = Record<ApplicantStatus | "all", number>;
 
@@ -39,7 +42,8 @@ export async function listApplicants(db: D1Database, jobId: string): Promise<{ a
   const rows = (await db.prepare(`SELECT id, user_id, reply_email, job_title, profile_json, message, created_at, brand_status, brand_status_at
     FROM board_applications WHERE job_id=? AND status='sent' ORDER BY created_at DESC, id`).bind(jobId)
     .all<{ id: string; user_id: string; reply_email: string; job_title: string; profile_json: string; message: string; created_at: string; brand_status: ApplicantStatus; brand_status_at: string | null }>()).results;
-  const verified = await verifiedCounts(db, [...new Set(rows.map(row => row.user_id))]);
+  const users = [...new Set(rows.map(row => row.user_id))];
+  const [verified, brands] = await Promise.all([verifiedCounts(db, users), publicBrands(db, users)]);
   const counts: ApplicantCounts = { all: rows.length, new: 0, shortlisted: 0, not_a_fit: 0, hired: 0 };
   const applicants = rows.map(row => {
     const profile = readProfile(row.profile_json);
@@ -53,7 +57,9 @@ export async function listApplicants(db: D1Database, jobId: string): Promise<{ a
       createdAt: row.created_at, status, statusAt: row.brand_status_at, verified: verified.get(row.user_id) ?? 0,
       rates: rates ? RATE_FIELDS.filter(field => rates[field.key]).map(field => ({ label: field.label, value: formatRate(rates[field.key]!, field.addOn) })) : [],
       links: profile ? ([["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]] as const)
-        .filter(([, url]) => url).map(([label, url]) => ({ label, url: url! })) : [],
+        .filter(([, url]) => url).map(([label, url]) => ({ label, url: url!, handle: linkHandle(url!, label) })) : [],
+      // Their photo or accent, as on their public profile (hidden photos stay hidden).
+      brand: brands.get(row.user_id) ?? null,
     };
   });
   return { applicants, counts };

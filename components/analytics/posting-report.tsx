@@ -270,7 +270,9 @@ function ListingView({ report, job, url, offer }: { report: PostingReport; job: 
   const featuredDay = (d: string) => Boolean(start && until && d >= start && d <= until);
   const marker = start ? report.daily.findIndex(d => d.day >= start) : -1;
   const maxViews = Math.max(1, ...report.daily.map(d => d.impressions));
-  const rate = (value: number | null) => value === null ? "No measured views" : `${percent(value)} of views`;
+  // Rates count sessions that saw the listing in the feed and then acted, so they can differ from the totals above
+  // them (a creator who opens a shared link never saw it in the feed). Say so, or "1 open, 0%" reads as a bug.
+  const rate = (value: number | null) => value === null ? "No feed views yet" : `${percent(value)} of feed viewers`;
   const feature = featureLine(job, now);
   const measured = phase !== "review" && phase !== "changes" && phase !== "rejected";
   return <>

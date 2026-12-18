@@ -3,7 +3,7 @@ import { sendEmail } from "@/lib/email/transport";
 import type { Application } from "./applications";
 import type { CreatorProfile } from "./profiles";
 import { applicationSubject } from "./apply-state";
-import { visibleRates } from "./profiles";
+import { linkHandle, visibleRates } from "./profiles";
 import { RATE_FIELDS, formatRate } from "./rates";
 
 /** Verified work and featured videos for the email. Links only: no thumbnails, so it reads the same in every client. */
@@ -19,13 +19,29 @@ export function applicationEmailContent(application: Application, profile: Creat
   const verified = extras?.verified ? `${extras.verified} ${extras.verified === 1 ? "brand" : "brands"} confirmed hiring ${first} through ugc.community` : "";
   const featured = extras?.featured ?? [];
   const extraText = [rateLines.length ? rateLines.map(([label, value]) => `${label}: ${value}`).join("\n") : "", featured.length ? `Featured work:\n${featured.map(item => `${item.title} (${item.platform}): ${item.url}`).join("\n")}` : ""].filter(Boolean).join("\n\n");
-  const extraHtml = (verified ? `<p style="color:#0F5C2E">&#10003; ${escape(verified)}</p>` : "")
+  const extraHtml = (verified ? `<p style="margin:0 0 12px;color:#0F5C2E">&#10003; ${escape(verified)}</p>` : "")
     + (rateLines.length ? `<table style="border-collapse:collapse;margin:8px 0">${rateLines.map(([label, value]) => `<tr><td style="padding:2px 16px 2px 0">${escape(label)}</td><td style="font-family:monospace">${escape(value)}</td></tr>`).join("")}</table>` : "")
     + (featured.length ? `<p><strong>Featured work</strong></p><ul>${featured.map(item => `<li><a href="${escape(item.url)}">${escape(item.title)}</a> · ${escape(item.platform)}</li>`).join("")}</ul><p><a href="${profileUrl}">See ${escape(first)}’s full portfolio</a></p>` : "");
+  // Short facts, one per line under the bio in the HTML; the text version keeps them as paragraphs.
+  const facts = [profile.location && `Location: ${profile.location}`, profile.niches && `Niches: ${profile.niches}`, profile.availability && `Availability: ${profile.availability}`].filter(Boolean) as string[];
   const details = [profile.headline, profile.bio, profile.location && `Location: ${profile.location}`, profile.niches && `Niches: ${profile.niches}`, profile.availability && `Availability: ${profile.availability}`].filter(Boolean).join("\n\n");
   const links = [["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]].filter(([, url]) => url);
-  const text = `${profile.name} applied for ${application.job_title} at ${application.company}\n\n${verified ? `${verified}\n\n` : ""}${application.message}\n\n${details}${extraText ? `\n\n${extraText}` : ""}${calendar ? `\n\nAvailability: ${calendar.text}. See calendar: ${calendar.url}` : ""}\n\n${links.map(([label, url]) => `${label}: ${url}`).join("\n")}\n\nReply directly to this email to contact ${profile.name}.\n\nView creator profile on ugc.community: ${profileUrl}\n\nSent through ugc.community at the creator's request in response to your email-enabled listing.`;
-  const html = `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:24px;color:#292524">${emailBrandMark()}<p>Application via ugc.community</p><h1>${escape(profile.name)}</h1><h2>${escape(application.job_title)} · ${escape(application.company)}</h2><p style="white-space:pre-wrap">${escape(application.message)}</p><hr><p style="white-space:pre-wrap">${escape(details)}</p>${extraHtml}${calendar ? `<p><strong>Availability:</strong> ${escape(calendar.text)} · <a href="${escape(calendar.url)}">see calendar</a></p>` : ""}${links.map(([label, url]) => `<p><a href="${escape(url)}">${escape(label)}</a></p>`).join("")}<p>Reply directly to this email to contact the creator.</p><p><a href="${profileUrl}" style="display:inline-block;padding:14px 20px;background:#be3455;color:white;border-radius:24px">View creator profile on ugc.community</a></p><p style="font-size:12px">Sent at the creator's request in response to your email-enabled listing.</p></div>`;
+  // The poster's applicant inbox (dashboard/postings/<job>/applicants); it asks the poster to sign in.
+  const inboxUrl = `https://ugc.community/dashboard/postings/${encodeURIComponent(application.job_id)}/applicants`;
+  const muted = "margin:0 0 12px;font-size:15px;line-height:1.6;color:#453D37";
+  const button = "display:inline-block;padding:13px 22px;border-radius:8px;font-weight:600;text-decoration:none";
+  const text = `${profile.name} applied for ${application.job_title} at ${application.company}\n\n${verified ? `${verified}\n\n` : ""}${application.message}\n\n${details}${extraText ? `\n\n${extraText}` : ""}${calendar ? `\n\nAvailability: ${calendar.text}. See calendar: ${calendar.url}` : ""}\n\n${links.map(([label, url]) => `${label}: ${url}`).join("\n")}\n\nReply directly to this email to contact ${profile.name}.\n\nView creator profile on ugc.community: ${profileUrl}\nSee and sort all applicants for this listing: ${inboxUrl}\n\nSent through ugc.community at the creator's request in response to your email-enabled listing.`;
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#1A1614">${emailBrandMark()}
+<p style="margin:20px 0 6px;font-size:13px;color:#625850">Application via ugc.community</p>
+<h1 style="margin:0 0 4px;font-size:22px;line-height:1.3">${escape(profile.name)}</h1>
+<p style="margin:0 0 16px;font-size:14px;color:#625850">${escape(application.job_title)} · ${escape(application.company)}</p>
+<p style="margin:0 0 20px;padding:12px 16px;border-left:3px solid #E7DDD7;font-size:15px;line-height:1.6;color:#1A1614;white-space:pre-wrap">${escape(application.message)}</p>
+<p style="margin:0 0 4px;font-size:15px;font-weight:600;color:#1A1614">${escape(profile.headline)}</p>
+<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#453D37;white-space:pre-wrap">${escape([profile.bio, ...facts].filter(Boolean).join("\n"))}</p>${extraHtml}${calendar ? `<p style="${muted}"><strong>Availability:</strong> ${escape(calendar.text)} · <a href="${escape(calendar.url)}" style="color:#1A1614">see calendar</a></p>` : ""}
+${links.length ? `<p style="${muted}">${links.map(([label, url]) => `${escape(label)}: <a href="${escape(url)}" style="color:#1A1614;font-weight:600">${escape(linkHandle(url, label))}</a>`).join("<br>")}</p>` : ""}
+<p style="${muted}">Reply to this email to contact ${escape(first)} directly.</p>
+<p style="margin:20px 0 8px"><a href="${profileUrl}" style="${button};background:#1A1614;color:#FFFFFF">View creator profile</a> <a href="${inboxUrl}" style="${button};border:1px solid #D9D2CD;color:#1A1614;margin-left:6px">See all applicants</a></p>
+<p style="margin:16px 0 0;font-size:12px;line-height:1.6;color:#625850">Sent through ugc.community at the creator's request, in response to your listing.</p></div>`;
   return { text, html };
 }
 export async function sendApplicationEmail(application: Application, profile: CreatorProfile, calendar?: EmailCalendar, extras?: ApplicationEmailExtras) {
