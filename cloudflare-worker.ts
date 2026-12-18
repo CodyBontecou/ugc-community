@@ -137,6 +137,15 @@ const worker = {
           .then(result => { if (result.sent || result.failed) console.log("Closing emails", { ...result, ms: Date.now() - started }); })
           .catch(error => console.error("Closing email sweep failed", error));
       }
+      // "Applicants are waiting": quick-apply applications a poster hasn't opened in a day, with a link to the applicant
+      // inbox. Uses the listing-email opt-out and unsubscribe headers, like the closing email.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueApplicantsEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/applicants-email"), import("./lib/email/delivery")]);
+        const started = Date.now();
+        await sendDueApplicantsEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Applicants emails", { ...result, ms: Date.now() - started }); })
+          .catch(error => console.error("Applicants email sweep failed", error));
+      }
       // Creator nudges: "create your profile" 3 days after sign-up, "add your photo and videos" 3 days after the profile.
       // Needs the postal address, like the other list-style emails.
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
