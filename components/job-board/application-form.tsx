@@ -5,6 +5,7 @@ import { creatorProfileSchema, linkHandle, starterProfile, type CreatorProfile }
 import { applicationSubject } from "@/lib/job-board/apply-state";
 import { Mail } from "lucide-react";
 import { ApplyOutcome, Spinner, applyCard, primaryButton, secondaryButton } from "./apply-panels";
+import { loadPreferences } from "@/components/email/account-opt-in";
 
 const MAX_MESSAGE = 3000;
 const input = "mt-1.5 block w-full min-w-0 rounded-[6px] border border-field-line bg-surface px-3 py-2.5 text-base leading-normal placeholder:text-warm-gray-500 focus:border-coral-dark focus:outline-none focus:ring-2 focus:ring-coral/30 aria-[invalid=true]:border-error";
@@ -44,6 +45,12 @@ export function ApplicationForm({ jobId, company, jobTitle, email, profile: save
   const problems = starter ? starterProblems(profile) : new Map<StarterField, string>();
   if (guest && !EMAIL.test(replyEmail.trim())) problems.set("email", replyEmail.trim() ? "Check your email address" : "Add the email brands should reply to");
   const [message, setMessage] = useState(savedMessage || ""), [consent, setConsent] = useState(false);
+  // "Email me new jobs every Monday": unticked, and not offered to an account that already gets the jobs email.
+  const [jobsEmail, setJobsEmail] = useState(false), [offerJobsEmail, setOfferJobsEmail] = useState(guest);
+  useEffect(() => {
+    if (guest) return;
+    void loadPreferences().then(prefs => setOfferJobsEmail(Boolean(prefs?.signedIn && prefs.lists.jobs !== "subscribed")));
+  }, [guest]);
   const [review, setReview] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [outcome, setOutcome] = useState<"sent" | "retry" | "uncertain" | "confirm" | null>(retry ? "retry" : null);
   // A saved application is an immutable snapshot: its message can't be edited, only sent.
@@ -63,7 +70,7 @@ export function ApplicationForm({ jobId, company, jobTitle, email, profile: save
   async function sendDraft() {
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/job-board/application-drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, email: replyEmail.trim(), message, consent: true, profile, website: honeypot }) });
+      const response = await fetch("/api/job-board/application-drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, email: replyEmail.trim(), message, consent: true, profile, website: honeypot, jobsEmail: offerJobsEmail && jobsEmail }) });
       const result = await response.json().catch(() => ({}));
       if (response.ok) { setOutcome("confirm"); window.scrollTo({ top: 0 }); return; }
       setError(result.error || "We couldn’t email your confirm link. Nothing was sent; please try again.");
@@ -76,7 +83,7 @@ export function ApplicationForm({ jobId, company, jobTitle, email, profile: save
     setBusy(true); setError("");
     try {
       // Retrying resends the saved snapshot the creator already consented to share with this employer.
-      const response = await fetch(`/api/job-board/applications/${jobId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, consent: true, ...(starter ? { profile } : {}) }) });
+      const response = await fetch(`/api/job-board/applications/${jobId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, consent: true, ...(starter ? { profile } : {}), ...(offerJobsEmail && jobsEmail ? { jobsEmail: true } : {}) }) });
       const result = await response.json().catch(() => ({}));
       if (response.ok) { sessionStorage.removeItem(draftKey); setOutcome("sent"); window.scrollTo({ top: 0 }); return; }
       if (result.retryable === true) { setOutcome("retry"); window.scrollTo({ top: 0 }); if (outcome === "retry") setError("The email provider turned it down again. Try again in a few minutes."); return; }
@@ -147,6 +154,7 @@ export function ApplicationForm({ jobId, company, jobTitle, email, profile: save
 
       <div className="border-t border-field-line px-5 py-4 sm:px-[22px]">
         {review && <label className="mb-4 flex cursor-pointer items-start gap-3 text-sm"><input id="apply-consent" type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-px size-[18px] shrink-0 accent-coral-dark" />I want ugc.community to email my profile, message, and email address to this employer for this job.</label>}
+        {review && offerJobsEmail && !locked && <label className="mb-4 flex cursor-pointer items-start gap-3 text-sm"><input id="apply-jobs-email" type="checkbox" checked={jobsEmail} onChange={e => setJobsEmail(e.target.checked)} className="mt-px size-[18px] shrink-0 accent-coral-dark" /><span>Email me new jobs like this every Monday <span className="text-warm-gray-600">(optional, unsubscribe any time)</span></span></label>}
         {guest && review && <p className="mb-3 text-[13px] text-warm-gray-600">We’ll email you a link to confirm your address. Your application goes to {company} when you click it.</p>}
         {error && <p role="alert" className="mb-3 text-[13px] text-error">{error}</p>}
         <div className="flex flex-wrap justify-between gap-2">

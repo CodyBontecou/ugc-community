@@ -143,3 +143,16 @@ test("the confirm email names the brand, links the confirm page and escapes the 
   assert.match(email.html, /&lt;b&gt;hi&lt;\/b&gt;/);
   assert.match(email.text, /apply\/confirm\?token=abc/);
 });
+
+test("the jobs email choice is kept on the draft, and a rewrite updates it", async () => {
+  await job("jobs-email");
+  const t0 = new Date();
+  const first = await saveApplicationDraft(db, draft("jobs-email", "je@example.com", { jobsEmail: true }), { ipHash: null, now: t0 });
+  const read = async () => (await db.prepare("SELECT jobs_email FROM board_application_drafts WHERE id=?").bind(first.id).first<{ jobs_email: number }>())?.jobs_email;
+  assert.equal(await read(), 1);
+  await saveApplicationDraft(db, draft("jobs-email", "je@example.com"), { ipHash: null, now: new Date(t0.getTime() + 61_000) });
+  assert.equal(await read(), 0, "unticked on the rewrite");
+  await claimDraft(db, (await saveApplicationDraft(db, draft("jobs-email", "je@example.com", { jobsEmail: true }), { ipHash: null, now: new Date(t0.getTime() + 122_000) })).token);
+  const { draft: done } = await completeDraft(db, user("je@example.com"), first.id, send);
+  assert.equal(done.jobs_email, 1, "the send step sees the choice");
+});
