@@ -533,7 +533,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
                   // Switching back to quick apply with an empty address puts the account email back.
                   if (value === "quick" && applicationEmailRef.current && !applicationEmailRef.current.value) applicationEmailRef.current.value = accountEmail;
                 }} className="mt-1 size-4 accent-[#E0457B]" />
-                <span className="min-w-0"><span className="block text-sm font-medium text-warm-gray-900">{title}{badge && <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-peach-100 px-2 py-0.5 text-xs font-normal text-warm-gray-600">{badge}</span>}</span><span className="block text-[13px] text-warm-gray-600">{text}</span></span>
+                <span className="min-w-0"><span className="block text-sm font-medium text-warm-gray-900">{title}{badge && <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">{badge}</span>}</span><span className="block text-[13px] text-warm-gray-600">{text}</span></span>
               </label>)}
             </div>
             <div className="grid gap-5 sm:grid-cols-2">

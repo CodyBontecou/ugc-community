@@ -30,6 +30,8 @@ steps:
   - await: { visible: { id: applicants-heading }, timeout: 30000 }
   - await: { idle: true }
   - await: { visible: { id: applicant-seed-app-3 } }
+  - scroll-to:
+      target: { id: applicant-seed-app-1-status-shortlisted }
   - await: { visible: { id: applicant-seed-app-1 } }
   - echo: Both applicants listed, New. Mark Maya (seed-app-1) Shortlisted; expect
       the Shortlisted tab count to become 1
@@ -42,5 +44,7 @@ steps:
   - await: { visible: { id: applicant-seed-app-1 } }
 shutdown:
   - echo: "Cleanup: set Maya back to New so the test can run again"
+  - scroll-to:
+      target: { id: applicant-seed-app-1-status-new }
   - tap: { id: applicant-seed-app-1-status-new }
   - await: { text: { in: { id: applicants-count-shortlisted }, equals: "0" }, timeout: 15000 }

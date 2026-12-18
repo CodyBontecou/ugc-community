@@ -8,6 +8,7 @@ import { recordOutcome } from "@/lib/analytics/server";
 import { boardBindings } from "@/lib/job-board/access";
 import { APPLICANT_STATUSES, APPLICANT_STATUS_LABELS, inboxJob, isApplicantStatus, isPoster, listApplicants, markApplicantsViewed, type Applicant } from "@/lib/job-board/applicant-inbox";
 import { ApplicantStatusControl } from "@/components/job-board/applicant-status";
+import { CreatorAvatar } from "@/components/job-board/creator-identity";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Applicants — ugc.community", robots: { index: false, follow: false } };
 
@@ -58,17 +59,20 @@ function ApplicantCard({ applicant, canSort }: { applicant: Applicant; canSort: 
   const facts = [applicant.location, `Applied ${day(applicant.createdAt)}`].filter(Boolean).join(" · ");
   return <li data-testid={`applicant-${applicant.id}`} className={`${card} min-w-0 p-5 [overflow-wrap:anywhere]`}>
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0 flex-[1_1_260px]">
+      <div className="flex min-w-0 flex-[1_1_260px] gap-3">
+        <CreatorAvatar name={applicant.name} brand={applicant.brand} seed={applicant.id} className="size-11 !h-11 text-sm" />
+        <div className="min-w-0">
         <h2 className="text-[17px] font-semibold text-warm-gray-900">{applicant.name}</h2>
         {applicant.headline && <p className="mt-0.5 text-sm text-warm-gray-700">{applicant.headline}</p>}
         <p className="mt-1 text-[13px] text-warm-gray-600">{facts}{applicant.verified ? <> · <span className="text-[#0F5C2E] dark:text-[#6EE7A0]">✓ {applicant.verified} verified {applicant.verified === 1 ? "hire" : "hires"}</span></> : null}</p>
+        </div>
       </div>
       {canSort ? <ApplicantStatusControl applicationId={applicant.id} name={applicant.name} status={applicant.status} />
         : <span className="inline-flex h-8 items-center rounded-[6px] border border-field-line px-2.5 text-[13px] text-warm-gray-700">{APPLICANT_STATUS_LABELS[applicant.status]}</span>}
     </div>
     <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-warm-gray-800">{applicant.message}</p>
     {applicant.rates.length > 0 && <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">{applicant.rates.map(rate => <div key={rate.label} className="flex gap-1.5"><dt className="text-warm-gray-600">{rate.label}</dt><dd className="font-mono text-warm-gray-900">from {rate.value}</dd></div>)}</dl>}
-    {applicant.links.length > 0 && <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">{applicant.links.map(link => <a key={link.label} href={link.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-8 items-center gap-1 text-warm-gray-900 underline decoration-field-line-strong underline-offset-4">{link.label}<ExternalLink size={12} aria-hidden="true" /></a>)}</p>}
+    {applicant.links.length > 0 && <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">{applicant.links.map(link => <a key={link.label} href={link.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-8 items-center gap-1 text-warm-gray-900 underline decoration-field-line-strong underline-offset-4">{link.handle === link.label ? link.label : <>{link.label} <span className="font-semibold">{link.handle}</span></>}<ExternalLink size={12} aria-hidden="true" /></a>)}</p>}
     <div className="mt-4 flex flex-wrap gap-2">
       <a href={applicant.replyHref} className={secondary}><Mail size={15} aria-hidden="true" />Reply</a>
       <Link href={`/applications/${encodeURIComponent(applicant.id)}/profile`} className={secondary}>Full profile</Link>

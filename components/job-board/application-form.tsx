@@ -1,7 +1,7 @@
 "use client";
 import { track } from "@/lib/analytics/client";
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
-import { creatorProfileSchema, starterProfile, type CreatorProfile } from "@/lib/job-board/profiles";
+import { creatorProfileSchema, linkHandle, starterProfile, type CreatorProfile } from "@/lib/job-board/profiles";
 import { applicationSubject } from "@/lib/job-board/apply-state";
 import { Mail } from "lucide-react";
 import { ApplyOutcome, Spinner, applyCard, primaryButton, secondaryButton } from "./apply-panels";
@@ -23,7 +23,7 @@ function starterProblems(profile: CreatorProfile) {
 }
 
 /** Quick apply in two steps, Write then Review and send (redesign canvas: QuickApply, QuickApplyMobile). */
-export function ApplicationForm({ jobId, company, jobTitle, email, profile: savedProfile, savedMessage, retry, unlisted, starter: starterProp = false, guest = false }: {
+export function ApplicationForm({ jobId, company, jobTitle, email, profile: savedProfile, savedMessage, retry, unlisted, starter: starterProp = false, guest = false, signInHref }: {
   jobId: string; company: string; jobTitle: string; email: string; profile: CreatorProfile; savedMessage?: string; retry?: boolean; unlisted?: boolean;
   /** No saved profile yet: ask for name, one work link and niches here, and save them as the profile when sending. */
   starter?: boolean;
@@ -32,6 +32,8 @@ export function ApplicationForm({ jobId, company, jobTitle, email, profile: save
    * draft that we email a confirm link for. The application goes to the brand only after that click.
    */
   guest?: boolean;
+  /** Signed out: a "Have an account? Sign in" line under the form while it is being written, not once it's sent. */
+  signInHref?: string;
 }) {
   const starter = starterProp || guest;
   const [replyEmail, setReplyEmail] = useState(email), [honeypot, setHoneypot] = useState("");
@@ -102,11 +104,11 @@ export function ApplicationForm({ jobId, company, jobTitle, email, profile: save
   </section>;
   if (outcome) return <ApplyOutcome kind={outcome} company={company} email={email} onRetry={send} busy={busy} error={error} unlisted={unlisted} />;
 
-  const links = [["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]].filter(([, url]) => url).map(([label]) => label);
+  const links = [["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]].filter(([, url]) => url).map(([label, url]) => `${label} ${linkHandle(url, label)}`.replace(/^(\w+) \1$/, "$1"));
   return <form onSubmit={submit} className="min-w-0">
     <ol aria-label="Steps" className="mb-5 flex gap-2 text-[13px]">
-      <li aria-current={review ? undefined : "step"} className={`flex h-8 items-center gap-2 rounded-full pl-1.5 pr-3 ${review ? "border border-field-line bg-surface text-warm-gray-600" : "bg-ink font-semibold text-on-ink"}`}><span className={`flex size-5 items-center justify-center rounded-full text-[11px] tabular-nums ${review ? "bg-success-soft text-success" : "bg-surface"}`}>{review ? "✓" : "1"}</span>Write</li>
-      <li aria-current={review ? "step" : undefined} className={`flex h-8 items-center gap-2 rounded-full pl-1.5 pr-3 ${review ? "bg-ink font-semibold text-on-ink" : "border border-field-line bg-surface text-warm-gray-600"}`}><span className="flex size-5 items-center justify-center rounded-full bg-surface text-[11px] tabular-nums">2</span>Review and send</li>
+      <li aria-current={review ? undefined : "step"} className={`flex h-8 items-center gap-2 rounded-full pl-1.5 pr-3 ${review ? "border border-field-line bg-surface text-warm-gray-600" : "bg-ink font-semibold text-on-ink"}`}><span className={`flex size-5 items-center justify-center rounded-full text-[11px] tabular-nums ${review ? "bg-success-soft text-success" : "bg-surface text-ink"}`}>{review ? "✓" : "1"}</span>Write</li>
+      <li aria-current={review ? "step" : undefined} className={`flex h-8 items-center gap-2 rounded-full pl-1.5 pr-3 ${review ? "bg-ink font-semibold text-on-ink" : "border border-field-line bg-surface text-warm-gray-600"}`}><span className={`flex size-5 items-center justify-center rounded-full text-[11px] tabular-nums ${review ? "bg-surface text-ink" : "bg-field-line/60 text-warm-gray-600"}`}>2</span>Review and send</li>
     </ol>
     <h1 className="mb-1.5 font-[family-name:var(--font-body)] text-[28px] font-semibold leading-[1.08] tracking-[-0.035em] sm:text-[32px]">{review ? "Review your application" : "Apply with your profile"}</h1>
     <p className="mb-6 text-[15px] text-warm-gray-600">To {company} for <strong className="font-semibold text-warm-gray-900">{jobTitle}</strong>.{review ? " This is exactly what they’ll receive." : guest ? " No account or password: we’ll email you one link to confirm and send." : starter && " Your first application also saves your profile, so the next one takes a click."}</p>
@@ -155,6 +157,7 @@ export function ApplicationForm({ jobId, company, jobTitle, email, profile: save
         </div>
       </div>
     </section>
+    {signInHref && <p className="mt-4 px-1 text-sm text-warm-gray-600">Have an account? <a href={signInHref} className="text-rose-deep underline underline-offset-4">Sign in</a> to apply with your saved profile.</p>}
   </form>;
 }
 
