@@ -121,6 +121,13 @@ const worker = {
           .then(result => { if (result.sent || result.failed) console.log("Renewal emails", result); })
           .catch(error => console.error("Renewal email sweep failed", error));
       }
+      // "Your featured run ended": once a paid feature is over and wasn't renewed, what it got while featured and a renewal link.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueFeaturedEndedEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/featured-ended-email"), import("./lib/email/delivery")]);
+        await sendDueFeaturedEndedEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Featured ended emails", result); })
+          .catch(error => console.error("Featured ended email sweep failed", error));
+      }
       // "Your listing closes soon": two days before a listing's closing date, its numbers and a link to extend it.
       // Uses the listing-email opt-out and unsubscribe headers, so it needs the postal address like the emails above.
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
