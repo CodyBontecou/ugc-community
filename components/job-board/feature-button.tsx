@@ -5,6 +5,23 @@ import { FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS, FEATURED_STEP_C
 import { BOOST_SAVING_CENTS, boostPriceCents } from "@/lib/job-board/boost-terms";
 import { UPGRADES } from "@/lib/job-board/upgrade-terms";
 import { LIFT_DAYS, type Lift } from "@/lib/job-board/featured-lift-terms";
+import { flush, track } from "@/lib/analytics/client";
+
+// feature_offer_view counts once per listing and offer per page, however often the poster opens and closes it.
+const offersSeen = new Set<string>();
+function useOfferView(jobId: string, renew: boolean) {
+  useEffect(() => {
+    const key = `${renew ? "renew" : "feature"}:${jobId}`;
+    if (offersSeen.has(key)) return;
+    offersSeen.add(key);
+    track("feature_offer_view", { jobId, renew });
+  }, [jobId, renew]);
+}
+/** The checkout button was pressed. Sent now: a successful checkout leaves the page right after. */
+function trackOfferClick(jobId: string, renew: boolean, boost?: boolean) {
+  track("feature_offer_click", boost === undefined ? { jobId, renew } : { jobId, renew, boost });
+  void flush();
+}
 
 const STEPS = Math.round((FEATURED_MAX_CENTS - FEATURED_BASE_CENTS) / FEATURED_STEP_CENTS) + 1;
 
@@ -56,6 +73,7 @@ export function FeatureButton({ jobId, title, className = "" }: { jobId: string;
   const [lift, setLift] = useState<Lift>(null);
   // Boost is the default: it's the package we recommend.
   const [boost, setBoost] = useState(true);
+  useOfferView(jobId, false);
   useEffect(() => {
     let live = true;
     fetch("/api/job-board/featured", { cache: "no-store" }).then(response => response.ok ? response.json() : null)
@@ -70,6 +88,7 @@ export function FeatureButton({ jobId, title, className = "" }: { jobId: string;
   const charge = total === null ? null : boost ? boostPriceCents(total) : total;
   async function start() {
     setState("loading"); setError("");
+    trackOfferClick(jobId, false, boost);
     try {
       const response = await fetch("/api/job-board/featured", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, boost }) });
       const result = await response.json().catch(() => ({})) as { url?: string; error?: string };
@@ -104,6 +123,7 @@ const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { mo
 export function RenewButton({ jobId, title, className = "" }: { jobId: string; title?: string; className?: string }) {
   const [state, setState] = useState<"idle" | "loading">("idle"), [error, setError] = useState("");
   const [quote, setQuote] = useState<RenewQuote | null>(null);
+  useOfferView(jobId, true);
   useEffect(() => {
     let live = true;
     fetch(`/api/job-board/featured?renew=${encodeURIComponent(jobId)}`, { cache: "no-store" })
@@ -113,6 +133,7 @@ export function RenewButton({ jobId, title, className = "" }: { jobId: string; t
   }, [jobId]);
   async function start() {
     setState("loading"); setError("");
+    trackOfferClick(jobId, true);
     try {
       const response = await fetch("/api/job-board/featured", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, mode: "renew" }) });
       const result = await response.json().catch(() => ({})) as { url?: string; error?: string };

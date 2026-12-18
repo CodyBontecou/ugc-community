@@ -206,3 +206,13 @@ test("rail events need a rail, and a jobId exactly when the card is a paid listi
   assert.equal(ok({ rail: "side" }), false);
   assert.equal(batchSchema.safeParse(batch([{ name: "rail_click", properties: { rail: "middle" } as unknown as EventProperties }])).success, false);
 });
+test("feature offer events need a job ID and whether the offer is a renewal", () => {
+  const ok = (name: "feature_offer_view" | "feature_offer_click", properties: EventProperties) => batchSchema.safeParse(batch([{ name, path: "/dashboard/postings", properties }])).success;
+  assert.equal(ok("feature_offer_view", { jobId: "job-1", renew: false }), true);
+  assert.equal(ok("feature_offer_view", { jobId: "job-1", renew: true }), true);
+  assert.equal(ok("feature_offer_click", { jobId: "job-1", renew: false, boost: true }), true);
+  assert.equal(ok("feature_offer_click", { jobId: "job-1", renew: true }), true);
+  assert.equal(ok("feature_offer_view", { jobId: "job-1" }), false);
+  assert.equal(ok("feature_offer_click", { renew: false, boost: true }), false);
+  assert.equal(batchSchema.safeParse(batch([{ name: "feature_offer_view", path: "/post-job", properties: { jobId: "job-1", renew: false } }])).success, true);
+});
