@@ -39,9 +39,9 @@ export const propertiesSchema = z.object({
   creatorPage: z.enum(CREATOR_PAGES).optional(),
   // listing_tip: a tip on the post-job form (lib/job-board/listing-tips.ts), shown once per page or used.
   tip: z.enum(["base_pay", "pay_in_title"]).optional(),
-  // featured_checkout: Boost (Featured + highlight + bump) rather than Featured alone.
+  // featured_checkout, feature_offer_click: Boost (Featured + highlight + bump) rather than Featured alone.
   boost: z.boolean().optional(),
-  // featured_checkout: renewing a feature that ran (or runs) on this listing, rather than featuring it for the first time.
+  // featured_checkout, feature_offer_view, feature_offer_click: renewing a feature that ran (or runs) on this listing, rather than featuring it for the first time.
   renew: z.boolean().optional(),
   action: z.enum(["shown", "used"]).optional(),
   // applicant_status_set: the label the poster chose (lib/job-board/applicant-inbox-terms.ts).
@@ -56,6 +56,7 @@ export const eventSchema = z.object({
   if ((event.name === "rail_impression" || event.name === "rail_click") && (!event.properties.rail || event.properties.featured === undefined || event.properties.featured !== Boolean(event.properties.jobId))) ctx.addIssue({ code: "custom", path: ["properties", "rail"], message: "Rail events require a rail, and a jobId exactly when the card is featured" });
   if (event.name === "creator_profile_view" && (!event.properties.creator || !event.properties.creatorPage)) ctx.addIssue({ code: "custom", path: ["properties", "creator"], message: "Creator profile views require the creator's public slug and page" });
   if (event.name === "listing_tip" && (!event.properties.tip || !event.properties.action)) ctx.addIssue({ code: "custom", path: ["properties", "tip"], message: "Listing tips require a tip and an action" });
+  if ((event.name === "feature_offer_view" || event.name === "feature_offer_click") && (!event.properties.jobId || event.properties.renew === undefined)) ctx.addIssue({ code: "custom", path: ["properties", "jobId"], message: "Feature offer events require a job ID and whether it is a renewal" });
   if (event.name === "job_impression" && !event.properties.jobId) ctx.addIssue({ code: "custom", path: ["properties", "jobId"], message: "Listing impressions require a job ID" });
 });
 export const batchSchema = z.object({

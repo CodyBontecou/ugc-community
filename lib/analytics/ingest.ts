@@ -6,7 +6,7 @@ import { readBody, sameOrigin } from "../job-board/http";
 export type AnalyticsBindings = { JOB_BOARD: D1Database; PUBLIC_API_RATE_LIMITER?: { limit(input: { key: string }): Promise<{ success: boolean }> } };
 // `country` is the visitor's ISO country from Cloudflare; null when unknown (local development).
 // `asn` is the network the request came from (Cloudflare's cf.asn); events from cloud/hosting networks are dropped.
-// `excluded` says the browser is signed in as an admin: the site's own team isn't traffic. Its events are not stored, and
+// `excluded` says the browser is signed in as staff (an admin, or an admin's plus-address alias such as the QA account): the site's own team isn't traffic. Its events are not stored, and
 // what this analytics session already recorded (pages seen before signing in) is deleted.
 export async function collectEvents(request: Request, bindings: () => Promise<AnalyticsBindings>, production = true, country: string | null = request.headers.get("cf-ipcountry"), asn: number | null = null, excluded: () => Promise<boolean> = async () => false) {
   const headers = { "Cache-Control": "no-store" };

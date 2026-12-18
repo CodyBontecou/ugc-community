@@ -26,7 +26,12 @@ export const BROWSER_EVENTS = [
   "web_vital", "page_view", "page_engagement", "scroll_depth", "job_impression", "job_brief_open", "apply_click",
   "source_click", "navigation_click", "form_start", "form_submit", "form_error",
   "job_search", "profile_draft", "application_preview", "rail_impression", "rail_click", "creator_profile_view", "listing_tip",
+  "feature_offer_view", "feature_offer_click",
 ] as const;
+// feature_offer_view: a poster had the Featured/Boost or renew offer for a listing in front of them (the post-job success
+// screen, or the offer opened on /dashboard/postings; the path says which), once per listing and page. feature_offer_click:
+// they pressed its checkout button (properties: jobId, renew, and boost for a first feature). featured_checkout (server)
+// follows when Stripe Checkout actually opened.
 // applicants_viewed: a listing's poster first opened its applicant inbox with new applications in it (jobId); applicant_status_set: they labelled one (jobId, status).
 // featured_checkout: a brand opened Stripe Checkout for Featured or Boost (properties: jobId, boost, renew). Paid or not.
 export const SERVER_EVENTS = ["profile_saved", "application_sent", "application_draft_saved", "application_confirmed", "job_submitted", "email_subscribed", "creator_listed", "featured_checkout", "applicants_viewed", "applicant_status_set"] as const;
