@@ -1,0 +1,29 @@
+// Where /sign-in sends someone afterwards. Only listed same-site paths pass, so a crafted sign-in link can't send people
+// to another site or an unexpected page; anything else lands on /dashboard.
+
+/** Request header the middleware sets on dashboard requests: the path and query being visited, for the sign-in return. */
+export const RETURN_TO_HEADER = "x-ugc-return-to";
+
+const JOB_ID = /^[a-zA-Z0-9-]{1,64}$/;
+
+/** A listing's dashboard page, as linked from brand emails: only `job` and `offer=1` are kept (utm and the rest are dropped). */
+function postingsDestination(url: URL) {
+  const job = url.searchParams.get("job");
+  if (!job) return "/dashboard/postings";
+  if (!JOB_ID.test(job)) return null;
+  const params = new URLSearchParams({ job });
+  if (url.searchParams.get("offer") === "1") params.set("offer", "1");
+  return `/dashboard/postings?${params}`;
+}
+
+export function signInCallback(requested: string | null | undefined): string {
+  if (!requested || !requested.startsWith("/") || requested.startsWith("//") || requested.includes("\\")) return "/dashboard";
+  if (requested === "/apply-profile" || requested === "/dashboard/saved" || /^\/jobs\/[a-zA-Z0-9-]+(\/apply)?$/.test(requested)) return requested;
+  if (requested === "/post-job") return "/post-job";
+  if (requested === "/database") return "/jobs";
+  let url: URL;
+  try { url = new URL(requested, "https://ugc.community"); } catch { return "/dashboard"; }
+  if (url.origin !== "https://ugc.community") return "/dashboard";
+  if (url.pathname === "/dashboard/postings") return postingsDestination(url) ?? "/dashboard";
+  return "/dashboard";
+}

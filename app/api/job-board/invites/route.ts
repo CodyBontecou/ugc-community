@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { getServerSession } from "@/lib/auth/session";
 import { boardBindings } from "@/lib/job-board/access";
 import { readBody, sameOrigin } from "@/lib/job-board/http";

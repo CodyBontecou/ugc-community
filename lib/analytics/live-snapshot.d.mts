@@ -32,6 +32,21 @@ export interface LiveJob {
   company_website: string | null;
 }
 
+/** A listing waiting for review, with the text the reviewer reads. */
+export interface LiveReviewJob extends LiveJob {
+  details: {
+    description: string | null;
+    deliverables: string | null;
+    eligibility: string | null;
+    usage_rights: string | null;
+    compensation_type: string | null;
+    cash_amount: number | null;
+    campaign_key: string | null;
+    /** A paid Featured listing: the brand can't be asked for changes, and rejecting it refunds them. */
+    featured_paid: boolean;
+  } | null;
+}
+
 export interface LivePosting extends LiveJob {
   featured: boolean;
   /** Today's tracked impressions, brief opens and apply clicks (visitors who allow analytics). */
@@ -101,7 +116,7 @@ export interface Snapshot {
   pages: { key: string; n: number }[];
   /** Today's sessions by the hour they started, 0–23. */
   hourly: number[];
-  review: LiveJob[];
+  review: LiveReviewJob[];
   clicks: LiveClick[];
   sent: LiveSent[];
   postings: LivePosting[];

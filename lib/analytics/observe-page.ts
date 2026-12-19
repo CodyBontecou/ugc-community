@@ -58,7 +58,7 @@ export function observePage(pathname: string, query: string) {
         } else if (jobId && (emailApply || outbound)) {
           track("apply_click", { jobId, destination: emailApply ? "email" : "external" });
         } else if (url.origin === location.origin) {
-          const destination = url.pathname === "/apply-profile" ? "profile" : url.pathname === "/jobs" || url.pathname === "/" ? "jobs" : ["/post-job", "/sign-in", "/sign-up"].includes(url.pathname) ? url.pathname.slice(1) as "post-job" | "sign-in" | "sign-up" : "other";
+          const destination = url.pathname === "/apply-profile" ? "profile" : url.pathname === "/jobs" || url.pathname === "/" ? "jobs" : ["/post-job", "/sign-in", "/sign-up", "/advertise"].includes(url.pathname) ? url.pathname.slice(1) as "post-job" | "sign-in" | "sign-up" | "advertise" : "other";
           track("navigation_click", { destination });
         }
         void flush(true);

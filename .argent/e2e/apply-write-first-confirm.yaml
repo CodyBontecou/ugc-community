@@ -1,0 +1,22 @@
+# Quick apply, signed out, second half: the confirm link from apply-write-first's email signs the creator in
+# (creating the account) and sends the application to the brand.
+#
+# Prerequisites: run apply-write-first first in the same Chrome, then open the confirm link from the newest local
+# email: grep -o 'http[^ ]*confirm[^ ]*' "$(ls -t .wrangler/tmp/email/*/email-text/*.txt | head -1)"
+# Side effects (local only): creates and signs in the EMAIL account, saves its unlisted starter profile, writes a
+# sent board_applications row (via_draft=1) and the brand's application email under .wrangler/tmp/email/.
+version: 2
+requires:
+  platform: chromium
+executionPrerequisite: Chrome (signed out) showing an unused confirm link
+  http://localhost:<port>/jobs/seed-email/apply/confirm?token=… from the newest local email,
+  written by apply-write-first.
+steps:
+  - await: { visible: { text: Send your application to } }
+  - await: { idle: true }
+  - echo: Confirm page shows the draft. Tap Confirm and send; expect sign-in and the apply page's sent state
+  - tap: { text: Confirm and send }
+  - await: { visible: { text: You applied on }, timeout: 60000 }
+  - await: { idle: true }
+  - echo: Sent, and the header shows the new account is signed in
+  - assert: { visible: { text: Open your dashboard } }

@@ -1,10 +1,11 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { safeLink } from "./model";
 import { RATE_VISIBILITY, ratesInputSchema, ratesSchema } from "./rates";
 import { ApplicationError } from "./applications";
 import { PUBLIC_CREATOR } from "./public-creator-sql";
 import { readProfile } from "./profile-read";
+export { linkHandle } from "./link-handle";
 const short = (max: number) => z.string().trim().max(max);
 const link = short(2000).refine(value => !value || Boolean(safeLink(value)), "Use a full HTTP or HTTPS link");
 export const creatorProfileSchema = z.object({
@@ -18,11 +19,14 @@ export const creatorProfileSchema = z.object({
 }).refine(value => Boolean(value.instagram || value.tiktok || value.youtube || value.portfolio), "Add at least one social or portfolio link");
 export type CreatorProfile = z.infer<typeof creatorProfileSchema>;
 export function generateProfile(input: { name: string; brief: string; niches: string; location: string }): Pick<CreatorProfile, "headline" | "bio"> {
-  const topic = input.niches.trim();
+  // Niches are a comma list ("Fashion, try-on hauls"), shown in their own field. The headline names only the
+  // first one, so it reads as a title ("Fashion UGC creator"), and the bio doesn't repeat them.
+  const first = input.niches.split(",").map(niche => niche.trim()).find(Boolean) || "";
+  const where = input.location.trim() ? ` based in ${input.location.trim()}` : "";
   return {
-    headline: `${topic ? `${topic} UGC creator` : "UGC creator"}${input.location.trim() ? ` based in ${input.location.trim()}` : ""}`.slice(0, 160),
+    headline: `${first ? `${first} UGC creator` : "UGC creator"}${where}`.slice(0, 160),
     // Use only the creator's supplied facts, without inventing experience or metrics.
-    bio: [`I’m ${input.name.trim() || "a UGC creator"}${topic ? `, a creator working in ${topic}` : ", a UGC creator"}${input.location.trim() ? ` based in ${input.location.trim()}` : ""}.`, input.brief.trim()].join("\n\n").slice(0, 2000),
+    bio: [`I’m ${input.name.trim() || "a creator"}, a UGC creator${where}.`, input.brief.trim()].filter(Boolean).join("\n\n").slice(0, 2000),
   };
 }
 /** Which profile field a work link belongs in, by its host; anything else is a portfolio. */

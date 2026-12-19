@@ -2,6 +2,7 @@ import { emailBrandMark } from "@/lib/email/brand";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink } from "better-auth/plugins";
+import { appleOptions, enabledSocialProviders, TRUSTED_LINK_PROVIDERS } from "./providers";
 import { authD1, authDb, authSchema as schema } from "./db";
 import { claimOrphanedListings } from "@/lib/job-board/relink";
 import { sendEmail } from "@/lib/email/transport";
@@ -78,6 +79,8 @@ function generateMagicLinkEmail(url: string): string {
   `.trim();
 }
 
+const socialProviders = enabledSocialProviders();
+
 export const auth = betterAuth({
   database: drizzleAdapter(authDb, {
     provider: "sqlite",
@@ -109,6 +112,24 @@ export const auth = betterAuth({
       enabled: !!process.env.GOOGLE_CLIENT_ID,
       disableSignUp: false,
     },
+    apple: appleOptions,
+    linkedin: {
+      clientId: process.env.LINKEDIN_CLIENT_ID || "",
+      clientSecret: process.env.LINKEDIN_CLIENT_SECRET || "",
+      enabled: socialProviders.includes("linkedin"),
+    },
+    tiktok: {
+      clientKey: process.env.TIKTOK_CLIENT_KEY || "",
+      clientSecret: process.env.TIKTOK_CLIENT_SECRET || "",
+      // better-auth asks only for user.info.profile, but the open_id, name and avatar it reads need user.info.basic.
+      scope: ["user.info.basic"],
+      enabled: socialProviders.includes("tiktok"),
+    },
+  },
+  account: {
+    // Signing in with a second provider that has the same verified email joins the
+    // existing account instead of failing. TikTok gives no email, so it never links by email.
+    accountLinking: { enabled: true, trustedProviders: TRUSTED_LINK_PROVIDERS },
   },
   user: {
     additionalFields: {
@@ -166,6 +187,8 @@ export const auth = betterAuth({
   trustedOrigins: [
     "http://localhost:3000",
     "https://ugc.community",
+    // Apple posts its sign-in result back to the callback (response_mode=form_post).
+    "https://appleid.apple.com",
   ],
   onAPIError: {
     errorURL: `${process.env.BETTER_AUTH_URL || "http://localhost:3000"}/auth/error`,

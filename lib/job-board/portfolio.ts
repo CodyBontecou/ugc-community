@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { ApplicationError } from "./applications";
 import { IMAGE_TYPES, detectImage, getImage, stripImageMetadata, videoDetails } from "./space-media";

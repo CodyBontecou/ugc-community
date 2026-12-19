@@ -35,7 +35,7 @@ export function ApplyOutcome({ kind, company, email, sentAt, onRetry, busy, erro
     {icons[kind]}
     {kind === "sent" && <>
       <h2 role="status" className="mb-2 font-[family-name:var(--font-body)] text-[22px] font-semibold tracking-[-0.02em]">{sentAt ? <>You applied on <span className="tabular-nums">{shortDate(sentAt)}</span></> : "Your application was sent"}</h2>
-      <p className="mb-5 text-sm leading-relaxed text-warm-gray-600">The email provider accepted it. {company} will reply to <span className="[overflow-wrap:anywhere] tabular-nums">{email}</span> if they want to work with you.</p>
+      <p className="mb-5 text-sm leading-relaxed text-warm-gray-600">It went to {company} by email, with your profile. They’ll reply to <span className="[overflow-wrap:anywhere] tabular-nums">{email}</span> if they want to work with you.</p>
       <div className="flex flex-col gap-2 sm:max-w-sm"><a href="/dashboard#applications" className={secondaryButton}>View application history</a><a href="/jobs" className={primaryButton}>Find another job</a></div>
       {unlisted && <ListMePrompt prompt="applied" className="mt-5" />}
       <AccountOptIn list="jobs" source="applied" />

@@ -2,7 +2,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { getPlatformProxy } from "wrangler";
 import { agentReviewQueue, applyAgentDecision, agentDecisionSchema } from "../lib/job-board/agent-review";
-import { z } from "zod";
+import * as z from "zod";
 
 const args = process.argv.slice(2), remote = args.includes("--remote"), keepGoing = args.includes("--keep-going");
 const command = args.find(arg => !arg.startsWith("--"));

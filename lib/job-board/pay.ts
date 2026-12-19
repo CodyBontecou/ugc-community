@@ -10,9 +10,12 @@ export const USD_RATES: Record<string, number> = { USD: 1, EUR: 1.08, GBP: 1.27,
 export const PAY_MAX = 10_000;
 /** The pay slider's stops, in USD per video: close together where most listings pay, wider apart above. */
 export const PAY_STOPS = [0, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10_000] as const;
-/** Feed sorts. Empty: featured first, then newest. */
-export const SORTS = ["", "new", "pay", "closing"] as const;
-export const SORT_LABELS: Record<Sort, string> = { "": "Featured first", new: "Newest", pay: "Highest pay", closing: "Closing soon" };
+/**
+ * Feed sorts. Empty is the default, newest first (owner decision 2026-12-19: "Featured first" is no longer a sort; live
+ * Featured listings are pinned above every sort instead). "new" is the old name for newest, kept so links keep working.
+ */
+export const SORTS = ["", "pay", "closing"] as const;
+export const SORT_LABELS: Record<Sort, string> = { "": "Newest", pay: "Highest pay", closing: "Closing soon" };
 export const sortValue = (value: unknown): Sort => (SORTS as readonly unknown[]).includes(value) ? value as Sort : "";
 export type Sort = (typeof SORTS)[number];
 

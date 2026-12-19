@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { PAY_TYPES } from "./model";
 import { questionsSchema } from "./clarifications";
 import { TAGS } from "./tags";

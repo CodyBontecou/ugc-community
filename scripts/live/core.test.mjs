@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  apply, buildOutreach, buildSnapshot, changedKeys, cut, dayBounds, initialState, markSeen, parseCsv, parseInput, render, sectionStarts, sparkline,
-  tabStatus, trackChanges, urlFor, visibleWidth,
+  apply, buildOutreach, buildSnapshot, changedKeys, cut, dayBounds, editPrompt, initialState, markSeen, parseCsv, parseInput, promptFor, render,
+  sectionStarts, sendPrompt, sparkline, tabStatus, trackChanges, urlFor, visibleWidth,
 } from "./core.mjs";
 
 const now = new Date(2026, 11, 7, 15, 0, 0); // local 15:00
@@ -100,9 +100,9 @@ test("render selects, expands and lays out rows", () => {
   screen = render(snap, state, { width: 100, height: 40, color: false });
   assert.ok(screen.lines.some(l => l.includes("submitted") && l.includes("b@x.co")));
   ({ state } = apply(state, { type: "key", key: "section:visitors" }, layout));
-  assert.ok(state.selected.startsWith("visit:"));
+  assert.equal(state.selected, "section:visitors", "a closed section lands on its title");
   ({ state } = apply(state, { type: "key", key: "next-section" }, layout));
-  assert.equal(state.selected, "user:u1");
+  assert.equal(state.selected, "section:signups");
   const { effect } = apply({ ...state, selected: "job:j1" }, { type: "key", key: "open" }, layout);
   assert.equal(urlFor(snap, effect.open), "https://ugc.community/jobs/j1");
   assert.equal(urlFor(snap, "job:j2"), "https://ugc.community/dashboard/admin/opportunities#job-j2");
@@ -110,9 +110,50 @@ test("render selects, expands and lays out rows", () => {
   assert.ok(screen.lines.every(l => visibleWidth(l) <= 100));
 });
 
+test("long lists start closed; tapping a section title opens and closes it", () => {
+  const snap = buildSnapshot(fixture(), now);
+  let screen = render(snap, initialState(), { width: 100, height: 60, color: false });
+  const text = () => screen.lines.join("\n");
+  assert.match(text(), /▸ Visitors today \(2\)/);
+  assert.match(text(), /▾ Needs review \(1\)/);
+  assert.ok(!screen.rows.some(r => r.startsWith("visit:")), "visitors are hidden while closed");
+  const title = screen.hits.find(h => h.key === "section:visitors");
+  const [tap] = parseInput(`\x1b[<0;3;${title.row + 1}M`);
+  let { state } = apply(screen.state, tap, layoutOf(snap, screen));
+  screen = render(snap, state, { width: 100, height: 60, color: false });
+  assert.match(text(), /▾ Visitors today \(2\)/);
+  assert.ok(screen.rows.some(r => r.startsWith("visit:")));
+  ({ state } = apply(screen.state, { type: "key", key: "toggle" }, layoutOf(snap, screen)));
+  assert.equal(state.sections.visitors, false, "⏎ on the title closes it again");
+  ({ state } = apply(state, { type: "key", key: "section:review" }, layoutOf(snap, screen)));
+  assert.equal(state.selected, "job:j2", "an open section lands on its first row");
+});
+
+test("on a phone nothing is cut, and a swipe scrolls past the selected row", () => {
+  const [e, j, c, a, u] = fixture();
+  const snap = buildSnapshot([e, j, c, a, u, details], now);
+  const open = { ...initialState(), selected: "job:j2", expanded: new Set(["job:j2"]), sections: { visitors: true, postings: true, clicks: true, signups: true } };
+  const screen = render(snap, open, { width: 40, height: 20, color: true });
+  assert.ok(screen.lines.every(l => visibleWidth(l) <= 40));
+  const plain = render(snap, open, { width: 40, height: 200, color: false }).lines.join("\n");
+  assert.match(plain, /visitors/, "totals wrap into the body instead of being cut from the header");
+  assert.ok(!/…/.test(plain.split("Needs review")[0]), "the totals and lists above the sections wrap instead of being cut");
+  const buttons = render(snap, open, { width: 40, height: 200, color: false }).hits.filter(h => h.buttons?.length && h.key === "job:j2");
+  assert.ok(buttons.length > 1, "review buttons wrap onto a second line");
+  assert.deepEqual(buttons.flatMap(h => h.buttons.map(b => b.action)), ["publish", "reject", "clarify", "open"]);
+
+  let state = render(snap, { ...open, expanded: new Set() }, { width: 40, height: 10, color: false }).state;
+  const start = state.scroll;
+  for (let i = 0; i < 4; i++) state = apply(state, { type: "wheel", delta: 3 }, layoutOf(snap, screen)).state;
+  const scrolled = render(snap, state, { width: 40, height: 10, color: false });
+  assert.equal(scrolled.state.scroll, start + 12, "the view stays where it was swiped to");
+  ({ state } = apply(scrolled.state, { type: "key", key: "down" }, layoutOf(snap, scrolled)));
+  assert.equal(state.free, false, "a key follows the selection again");
+});
+
 test("input parsing", () => {
   assert.deepEqual(parseInput("j\x1b[A\r"), [{ type: "key", key: "down" }, { type: "key", key: "up" }, { type: "key", key: "toggle" }]);
-  assert.deepEqual(parseInput("\x1b[<0;5;7M"), [{ type: "click", row: 6 }]);
+  assert.deepEqual(parseInput("\x1b[<0;5;7M"), [{ type: "click", row: 6, col: 4 }]);
   assert.deepEqual(parseInput("\x1b[<65;5;7M"), [{ type: "wheel", delta: 3 }]);
   assert.deepEqual(parseInput("\x1b[I"), [{ type: "focus", in: true }]);
 });
@@ -165,7 +206,7 @@ test("outreach in the view, tab status, links and changes", () => {
   const snap = buildSnapshot(fixture(), now);
   snap.outreach = buildOutreach({ contactsCsv: CONTACTS, inbox: INBOX, runs: [RUN] }, [], now);
   const screen = render(snap, initialState(), { width: 100, height: 60, color: false });
-  assert.ok(screen.lines.some(l => l.includes("Outreach · 1 needs you")));
+  assert.ok(screen.lines.some(l => l.includes("Outreach (") && l.includes("· 1 needs you")));
   assert.ok(screen.lines.some(l => l.includes("reply") && l.includes("Beta (Reels, app)")));
   assert.ok(screen.lines.some(l => l.includes("weekly run: sent 1, 1 follow-up, skipped 1")));
   const layout = { rows: screen.rows, hits: screen.hits, page: 10, sections: sectionStarts(snap, screen.rows) };
@@ -180,4 +221,80 @@ test("outreach in the view, tab status, links and changes", () => {
   assert.ok(changes.some(c => c.key === "reach:t1" && c.text.startsWith("brand reply: Beta")));
   assert.ok(changes.some(c => c.key === "run:2026-12-08"));
   assert.ok(screen.lines.every(l => visibleWidth(l) <= 100));
+});
+
+// ── Reviewing from the view ──────────────────────────────────────────────────
+
+const details = [{ id: "j2", description: "Three reels about our serum.", deliverables: "3 reels", eligibility: "US creators", usage_rights: "",
+  compensation_type: "cash", cash_amount: 150, campaign_key: null, featured_paid: 0 }];
+const reviewSnap = () => { const [e, j, c, a, u] = fixture(); return buildSnapshot([e, j, c, a, u, details], now); };
+const layoutOf = (snap, screen) => ({ rows: screen.rows, hits: screen.hits, page: 10, sections: sectionStarts(snap, screen.rows), reviewKeys: snap.review.map(j => `job:${j.id}`) });
+
+test("an open posting in review shows its text and tappable review buttons", () => {
+  const snap = reviewSnap();
+  assert.equal(snap.review[0].details.description, "Three reels about our serum.");
+  assert.equal(snap.review[0].details.featured_paid, false);
+  assert.equal(buildSnapshot(fixture(), now).review[0].details, null, "older callers without the details query still work");
+  const state = { ...initialState(), selected: "job:j2", expanded: new Set(["job:j2"]) };
+  const screen = render(snap, state, { width: 120, height: 80, color: false });
+  const text = screen.lines.join("\n");
+  assert.match(text, /Three reels about our serum\./);
+  assert.match(text, /usage rights: missing/);
+  const row = screen.hits.find(h => h.buttons?.length);
+  assert.deepEqual(row.buttons.map(b => b.action), ["publish", "reject", "clarify", "open"]);
+  const line = screen.lines[row.row];
+  for (const b of row.buttons) assert.ok(line.slice(b.from, b.to).trim().length > 2, `button ${b.action} is under its label`);
+
+  const tap = action => {
+    const b = row.buttons.find(x => x.action === action);
+    const [event] = parseInput(`\x1b[<0;${b.from + 2};${row.row + 1}M`);
+    return apply(screen.state, event, layoutOf(snap, screen)).effect;
+  };
+  assert.deepEqual(tap("publish"), { review: "publish", key: "job:j2" });
+  assert.deepEqual(tap("clarify"), { review: "clarify", key: "job:j2" });
+  assert.deepEqual(tap("open"), { open: "job:j2" });
+});
+
+test("y/x/e review only the open posting in review, never a closed row or a live posting", () => {
+  const snap = reviewSnap();
+  const closed = render(snap, { ...initialState(), selected: "job:j2" }, { width: 120, height: 80, color: false });
+  const [y] = parseInput("y");
+  assert.equal(apply(closed.state, y, layoutOf(snap, closed)).effect, null);
+  const open = render(snap, { ...initialState(), selected: "job:j2", expanded: new Set(["job:j2"]) }, { width: 120, height: 80, color: false });
+  assert.deepEqual(apply(open.state, y, layoutOf(snap, open)).effect, { review: "publish", key: "job:j2" });
+  const live = render(snap, { ...initialState(), selected: "job:j1", expanded: new Set(["job:j1"]) }, { width: 120, height: 80, color: false });
+  assert.equal(apply(live.state, parseInput("x")[0], layoutOf(snap, live)).effect, null);
+});
+
+test("a paid Featured listing or one already waiting on the brand has no ask-for-changes button", () => {
+  const [e, j, c, a, u] = fixture();
+  const snap = buildSnapshot([e, j, c, a, u, [{ ...details[0], featured_paid: 1 }]], now);
+  const screen = render(snap, { ...initialState(), selected: "job:j2", expanded: new Set(["job:j2"]) }, { width: 120, height: 80, color: false });
+  assert.deepEqual(screen.hits.find(h => h.buttons?.length).buttons.map(b => b.action), ["publish", "reject", "open"]);
+  assert.match(screen.lines.join("\n"), /rejecting refunds the brand/);
+});
+
+test("reject takes an optional reason; ask for changes collects up to 4 questions", () => {
+  const job = reviewSnap().review[0];
+  assert.equal(promptFor("publish", job), null, "approve is one tap");
+  const reject = promptFor("reject", job);
+  assert.deepEqual(editPrompt(reject, "Broken linkx\x7f.\r").submit, { action: "reject", key: "job:j2", rejectionReason: "Broken link." });
+  assert.deepEqual(editPrompt(reject, "\r").submit, { action: "reject", key: "job:j2" });
+  assert.equal(editPrompt(reject, "abc\x1b").cancel, true);
+
+  let r = editPrompt(promptFor("clarify", job), "\r");
+  assert.match(r.error, /write a question/);
+  r = editPrompt(r.prompt, "How many videos?\rWhich platforms?\r");
+  assert.equal(r.prompt.questions.length, 2);
+  assert.deepEqual(editPrompt(r.prompt, "\r").submit.questions.map(q => q.message), ["How many videos?", "Which platforms?"]);
+  assert.equal(sendPrompt({ ...r.prompt, text: "Usage term?" }).submit.questions.length, 3, "add and send");
+  const four = editPrompt(promptFor("clarify", job), "one?\rtwo?\rthree\rfour!\r");
+  assert.equal(four.submit.questions.length, 4, "the fourth question sends");
+
+  const screen = render(reviewSnap(), { ...initialState(), prompt: r.prompt }, { width: 120, height: 30, color: false });
+  const bar = screen.hits.find(h => h.key === "prompt");
+  assert.deepEqual(bar.buttons.map(b => b.action), ["submit", "cancel"]);
+  assert.equal(screen.lines.length, 30);
+  const [tap] = parseInput(`\x1b[<0;${bar.buttons[0].from + 2};${bar.row + 1}M`);
+  assert.deepEqual(apply(screen.state, tap, layoutOf(reviewSnap(), screen)).effect, { prompt: "submit" });
 });

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { safeLink } from "./display";
 import { submissionSchema, type Submission } from "./model";
 import {
@@ -61,11 +61,14 @@ export const structuredSubmissionSchema = z.object({
     exclusivityDays: z.number().int().min(1).max(3650).nullable().default(null),
     notes,
   }),
-  applicationUrl: link("Use an HTTP or HTTPS application URL"),
+  // Quick apply (an application email) is the default; a link to the brand's own application page is the alternative.
+  // At least one is required (checked below).
+  applicationUrl: z.union([link("Use an HTTP or HTTPS application URL"), z.literal("")]).default(""),
   applicationEmail: z.union([z.email().max(254), z.literal("")]).optional(),
   closingAt: z.iso.datetime(),
 }).superRefine((row, ctx) => {
   const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: "custom", path, message });
+  if (!row.applicationUrl && !row.applicationEmail) issue(["applicationEmail"], "Add the email where applications should go, or a link to your own application page");
   const { pay, deliverables, eligibility, usage } = row;
   if (["cash", "mixed"].includes(pay.type) && pay.amount === null) issue(["pay", "amount"], "Enter the guaranteed amount");
   if (!["cash", "mixed"].includes(pay.type) && pay.amount !== null) issue(["pay", "amount"], "Only guaranteed pay has a fixed amount; use \"up to\" for a ceiling");
@@ -158,10 +161,9 @@ export interface ReviewFlag { code: string; message: string }
 export function reviewFlags(s: StructuredSubmission, context: { removedParams: string[]; link: LinkCheck; priorSubmissions: number }): ReviewFlag[] {
   const flags: ReviewFlag[] = [];
   const company = baseDomain(new URL(s.companyWebsite).hostname), contact = emailDomain(s.contactEmail);
-  const apply = baseDomain(new URL(s.applicationUrl).hostname);
   if (FREE_MAIL.has(contact)) flags.push({ code: "free_email_contact", message: `Contact email is on a free mail domain (${contact}), not the brand's domain.` });
   else if (baseDomain(contact) !== company) flags.push({ code: "contact_domain_mismatch", message: `Contact email domain (${contact}) differs from the brand website (${company}).` });
-  if (apply !== company) flags.push({ code: "application_offsite", message: `Applications go to ${new URL(s.applicationUrl).hostname}, not the brand website (${company}).` });
+  if (s.applicationUrl && baseDomain(new URL(s.applicationUrl).hostname) !== company) flags.push({ code: "application_offsite", message: `Applications go to ${new URL(s.applicationUrl).hostname}, not the brand website (${company}).` });
   if (s.applicationEmail) {
     const domain = emailDomain(s.applicationEmail);
     if (FREE_MAIL.has(domain) || baseDomain(domain) !== company) flags.push({ code: "application_email_offsite", message: `Application email domain (${domain}) differs from the brand website (${company}).` });

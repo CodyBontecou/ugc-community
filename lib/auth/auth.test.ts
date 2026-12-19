@@ -105,3 +105,20 @@ test("an unverified email claims nothing", async () => {
   assert.equal(await claimOrphanedListings(db, { id: "x", email: "unverified@example.com", emailVerified: false }), 0);
   assert.equal((await owner("orphan-unverified"))?.u, "neon-user-4");
 });
+
+test("an application draft's sign-in link is a magic link better-auth verifies: new account, verified, session, used once", async () => {
+  const { draftSignInUrl } = await import("./draft-sign-in");
+  const url = new URL(await draftSignInUrl({ email: "drafter@example.com", name: "Dee Drafter", callbackURL: "/api/job-board/application-drafts/d1/send", errorCallbackURL: "/jobs/j1/apply" }), "http://localhost:3000");
+  assert.equal(url.pathname, "/api/auth/magic-link/verify");
+  const query = Object.fromEntries(url.searchParams) as { token: string; callbackURL: string; errorCallbackURL: string };
+  const response = await auth.api.magicLinkVerify({ query, headers: headers(), asResponse: true });
+  assert.equal(response.status, 302);
+  assert.equal(new URL(response.headers.get("location")!, "http://localhost:3000").pathname, "/api/job-board/application-drafts/d1/send");
+  const cookie = response.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+  const session = await auth.api.getSession({ headers: new Headers({ cookie }) });
+  assert.equal(session?.user.email, "drafter@example.com");
+  assert.equal(session?.user.name, "Dee Drafter");
+  assert.equal(session?.user.emailVerified, true);
+  const again = await auth.api.magicLinkVerify({ query, headers: headers(), asResponse: true });
+  assert.match(again.headers.get("location") ?? "", /\/jobs\/j1\/apply\?error=INVALID_TOKEN/);
+});

@@ -40,6 +40,9 @@ test("draft fields: only form-shaped pairs, and only drafts with something typed
   assert.deepEqual(parseDraftFields([["title", "Hi"], ["niches", "beauty"], ["niches", "food"]]), [["title", "Hi"], ["niches", "beauty"], ["niches", "food"]]);
   assert.equal(parseDraftFields("nope"), null);
   assert.equal(parseDraftFields([["bad name", "x"]]), null);
+  assert.equal(parseDraftFields([["1title", "x"]]), null);
+  // Numbered fields: the example video rows. Rejecting them made every save from the live form fail with 400 (Dec 9–14).
+  assert.deepEqual(parseDraftFields([["exampleVideo1", "https://www.tiktok.com/@a/video/1"], ["exampleVideoNote1", ""]]), [["exampleVideo1", "https://www.tiktok.com/@a/video/1"], ["exampleVideoNote1", ""]]);
   assert.equal(parseDraftFields([["title", 3]]), null);
   assert.equal(parseDraftFields([["description", "x".repeat(12_001)]]), null);
   assert.equal(hasContent([["minAge", "18"], ["languages", "English"], ["company", "  "]]), false);

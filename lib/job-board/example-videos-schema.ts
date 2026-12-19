@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { parseVideoUrl } from "./space-video";
 import { EXAMPLE_VIDEO_LIMITS, exampleVideoProblem } from "./example-videos-shared";
 

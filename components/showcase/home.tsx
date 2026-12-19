@@ -12,6 +12,7 @@ import { CreatorAvatar } from "@/components/job-board/creator-identity";
 import { nicheList } from "@/components/job-board/creator-display";
 import { CreatorSocials } from "@/components/job-board/creator-socials";
 import { EmailSignup } from "@/components/email/email-signup";
+import { SORTS, SORT_LABELS, type Sort } from "@/lib/job-board/pay";
 import { accentVars } from "@/lib/job-board/profile-brand-shared";
 import type { homeCreators } from "@/lib/public-site/creators";
 import { ShellFooter } from "./shell-footer";
@@ -121,14 +122,24 @@ function FeedRow({ job, now, position, featured }: { job: ShowcaseJob; now: stri
   </li>;
 }
 
+/** A homepage link that keeps the platform filter and the sort. */
+const homeHref = (platform: string, sort: Sort | "" = "") => {
+  const query = new URLSearchParams();
+  if (platform) query.set("platform", platform);
+  if (sort) query.set("sort", sort);
+  return query.size ? `/?${query}` : "/";
+};
+
 /** After this many unpinned jobs, the feed pauses for the Monday-jobs sign-up. */
 const SIGNUP_AFTER = 6;
 
 /**
- * Every open job, full width: Featured (paid) listings pinned on top, then guaranteed pay, then newest first. The Monday-jobs sign-up sits
- * in the list after a few jobs; the brand band follows it. The platform pills above swap the list (?platform=).
+ * Every open job, full width: Featured (paid) listings pinned on top, then newest first. The Monday-jobs sign-up sits
+ * in the list after a few jobs; the brand band follows it. The platform pills above swap the list (?platform=), and the
+ * sort links re-order it (?sort=, the same sorts as /jobs; Featured stays pinned in every sort).
  */
 function JobsFeed({ data, now }: { data: Showcase; now: string }) {
+  const sort = data.options.sort || "";
   const pinned = data.feed.filter(job => isFeatured(job, now)).length;
   const shown = data.feed.slice(0, 100);
   const head = shown.slice(0, pinned + SIGNUP_AFTER), rest = shown.slice(pinned + SIGNUP_AFTER);
@@ -138,17 +149,22 @@ function JobsFeed({ data, now }: { data: Showcase; now: string }) {
     <div className={`${PAD} flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-field-line py-3`}>
       <h1 className="text-[14px] font-bold">{platform ? `Paid ${platform} UGC jobs` : "Paid UGC jobs"}</h1>
       <p className="text-[12px] text-warm-gray-600">{data.total} open · every job reviewed by hand · never pay to apply</p>
+      <nav aria-label="Sort jobs" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px] sm:ml-auto">
+        <span className="text-warm-gray-500">Sort:</span>
+        {SORTS.map(value => <a key={value} href={homeHref(data.options.platform, value)} aria-current={sort === value ? "true" : undefined}
+          className={sort === value ? "font-bold text-warm-gray-900" : "text-warm-gray-600 underline-offset-4 hover:text-warm-gray-900 hover:underline"}>{SORT_LABELS[value]}</a>)}
+      </nav>
     </div>
     <div className="@container">
       <div aria-hidden="true" className={`${COLS} ${PAD} hidden border-b border-field-line py-2.5 text-[11px] font-medium tracking-[0.04em] text-warm-gray-500 @3xl:grid`}>
         <span /><span>JOB</span><span>PLATFORMS &amp; NICHE</span><span className="text-right">PAY</span><span className="text-right">POSTED</span><span />
       </div>
-      {shown.length ? <ol aria-label="UGC jobs: Featured first, then guaranteed pay, then newest first">
+      {shown.length ? <ol aria-label={`UGC jobs: Featured first, then ${SORT_LABELS[sort].toLowerCase()}`}>
         {head.map(row)}
         <li className="border-b border-field-line bg-peach-100 dark:bg-surface"><EmailSignup source="feed" variant="strip" instance="home" copy={{ title: "Get new jobs before they fill up", body: "One email on Mondays with every new paid job. Or create a free creator profile and apply in one tap." }} /></li>
         {rest.map((job, i) => row(job, i + head.length))}
-      </ol> : <p className={`${PAD} py-12 text-center text-[13px] text-warm-gray-600`}>No open {platform} jobs right now. <a href="/" className="font-medium text-warm-gray-900 underline underline-offset-4">Show every platform</a></p>}
-      {data.total > shown.length && <a href="/jobs" className="flex min-h-13 items-center justify-center border-b border-field-line px-4 py-2 text-center text-[14px] font-medium hover:bg-surface">Show all {data.total} jobs →</a>}
+      </ol> : <p className={`${PAD} py-12 text-center text-[13px] text-warm-gray-600`}>No open {platform} jobs right now. <a href={homeHref("", sort)} className="font-medium text-warm-gray-900 underline underline-offset-4">Show every platform</a></p>}
+      {data.total > shown.length && <a href={sort ? `/jobs?sort=${sort}` : "/jobs"} className="flex min-h-13 items-center justify-center border-b border-field-line px-4 py-2 text-center text-[14px] font-medium hover:bg-surface">Show all {data.total} jobs →</a>}
     </div>
     <BrandBand />
   </div>;
@@ -229,7 +245,7 @@ function ViewToggle({ jobs, creators }: { jobs?: number; creators?: number }) {
 
 /** The homepage's header row: Jobs / Creators, then (Jobs view) the platform filter and niche shortcuts. */
 export function HomeBar({ data, creators = null }: { data: Showcase | null; creators?: Creators | null }) {
-  const platform = data?.options.platform || "";
+  const platform = data?.options.platform || "", sort = data?.options.sort || "";
   const pill = "inline-flex h-8 shrink-0 items-center rounded-full border px-3 text-[12px] whitespace-nowrap";
   const off = `${pill} border-field-line bg-surface text-warm-gray-700 hover:border-field-line-strong hover:text-warm-gray-900`;
   const on = `${pill} border-ink bg-ink font-bold text-on-ink`;
@@ -237,8 +253,8 @@ export function HomeBar({ data, creators = null }: { data: Showcase | null; crea
     <ViewToggle jobs={data?.total} creators={creators?.total} />
     <nav data-home-panel="jobs" aria-label="Filter jobs" className="-my-px flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-2 pr-4 scrollbar-hide sm:pr-8">
       <span aria-hidden="true" className="mr-1 h-5 w-px shrink-0 bg-field-line" />
-      <a href="/" aria-current={!platform ? "true" : undefined} className={!platform ? on : off}>All</a>
-      {PLATFORM_TAGS.map(tag => <a key={tag} href={`/?platform=${tag}`} aria-current={platform === tag ? "true" : undefined} className={platform === tag ? on : off}>{SHORT_TAG[tag] || TAG_INFO[tag].label}</a>)}
+      <a href={homeHref("", sort)} aria-current={!platform ? "true" : undefined} className={!platform ? on : off}>All</a>
+      {PLATFORM_TAGS.map(tag => <a key={tag} href={homeHref(tag, sort)} aria-current={platform === tag ? "true" : undefined} className={platform === tag ? on : off}>{SHORT_TAG[tag] || TAG_INFO[tag].label}</a>)}
       {NICHES.map(tag => <a key={tag} href={tagPath(tag)} className={off}>{TAG_INFO[tag].label}</a>)}
     </nav>
   </div>;

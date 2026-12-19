@@ -1,5 +1,5 @@
 import { recordOutcome } from "@/lib/analytics/server";
-import { z } from "zod";
+import * as z from "zod";
 import { applicantSession } from "@/lib/job-board/applicant-access";
 import { boardBindings } from "@/lib/job-board/access";
 import { ApplicationError, saveStarterProfile, submitApplication } from "@/lib/job-board/applications";
@@ -7,6 +7,7 @@ import { sendApplicationEmail } from "@/lib/job-board/application-email";
 import { emailCalendar } from "@/lib/job-board/availability-links";
 import { applicationExtras } from "@/lib/job-board/application-extras";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
+import { subscribeApplicant } from "@/lib/email-list/apply-opt-in";
 export async function POST(request: Request, context: { params: Promise<{ jobId: string }> }) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
   try {
@@ -18,7 +19,11 @@ export async function POST(request: Request, context: { params: Promise<{ jobId:
     // A first-time applicant's profile comes with the application; counted apart from /apply-profile saves by path.
     if (await saveStarterProfile(db, user, body)) await recordOutcome(request, "profile_saved", "/jobs/:id/apply", {});
     const application = await submitApplication(db, user, (await context.params).jobId, body, send);
-    if (application.status === "sent") await recordOutcome(request, "application_sent", "/jobs/:id/apply", { jobId: (await context.params).jobId }, application.id);
+    if (application.status === "sent") {
+      await recordOutcome(request, "application_sent", "/jobs/:id/apply", { jobId: (await context.params).jobId }, application.id);
+      // Ticked "Email me new jobs every Monday" on the form.
+      if ((body as { jobsEmail?: unknown } | null)?.jobsEmail === true) await subscribeApplicant(request, db, user);
+    }
     return Response.json({ id: application.id, status: application.status });
   } catch (error) {
     if (error instanceof ApplicationError) return Response.json({ error: error.message, retryable: error.retryable }, { status: error.status });

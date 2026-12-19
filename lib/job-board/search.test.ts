@@ -50,10 +50,13 @@ test("the feed sorts by newest, highest pay and closing soon, and counts each fa
     await db.batch(rows.map(([id, type, published, closing, pay, featured]) => db.prepare("INSERT INTO board_jobs (id, status, company, title, description, compensation_type, created_at, updated_at, published_at, closing_at, pay_per_video_usd, featured_until) VALUES (?, 'published', 'Example', 'UGC opportunity', 'Create one product video.', ?, ?, ?, ?, ?, ?, ?)").bind(id, type, published, published, published, closing, pay, featured)));
     await db.batch([db.prepare("INSERT INTO board_job_tags (job_id, tag) VALUES ('a','tiktok'),('b','tiktok'),('c','instagram')")]);
     const order = async (sort: string) => (await listBoardJobs(db, { q: "", pay: "", page: 1, sort }, now)).jobs.map(job => job.id);
-    assert.deepEqual(await order(""), ["a", "b", "d", "c"], "featured first, then guaranteed pay newest first, then the rest");
-    assert.deepEqual(await order("new"), ["b", "c", "d", "a"]);
-    assert.deepEqual(await order("pay"), ["b", "a", "c", "d"]);
-    assert.deepEqual(await order("closing"), ["c", "a", "b", "d"], "open-ended listings last");
+    // "a" is the live Featured listing: pinned first in every sort.
+    assert.deepEqual(await order(""), ["a", "b", "c", "d"], "featured first, then newest");
+    assert.deepEqual(await order("new"), ["a", "b", "c", "d"], "the old newest sort is the default");
+    assert.deepEqual(await order("pay"), ["a", "b", "c", "d"]);
+    assert.deepEqual(await order("closing"), ["a", "c", "b", "d"], "open-ended listings last");
+    const later = await listBoardJobs(db, { q: "", pay: "", page: 1, sort: "pay" }, "2026-11-02T00:00:00.000Z");
+    assert.deepEqual(later.jobs.map(job => job.id), ["b", "a", "d"], "after the feature ends, it sorts normally (c has closed)");
     assert.equal(feedFilters({ sort: "closing" }).sort, "closing");
     assert.equal(feedFilters({ sort: "bogus" }).sort, "");
     const facets = await facetCounts(db, { pay: "cash", tag: "tiktok" }, now);

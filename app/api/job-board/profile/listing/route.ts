@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { recordOutcome } from "@/lib/analytics/server";
 import { LISTING_PROMPTS } from "@/lib/analytics/browser";
 import { applicantSession } from "@/lib/job-board/applicant-access";

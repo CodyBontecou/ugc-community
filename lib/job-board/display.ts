@@ -28,3 +28,14 @@ export const goPath = (jobId: string) => `/go/${encodeURIComponent(jobId)}`;
 
 /** rel for outbound Apply links: no noreferrer, so the destination sees ugc.community as the referrer. */
 export const APPLY_LINK_REL = "noopener nofollow";
+
+/**
+ * How a listing takes applications. A listing can take both: quick apply (its application email) and the brand's own
+ * page (its application link). Quick apply is then the primary action and the brand's page a secondary link under it.
+ * `site` is the counted /go path, or null when the link is missing or unsafe.
+ */
+export function applyOptions(job: { id: string; application_url: string; email_apply_enabled?: number | null }) {
+  const quick = Boolean(job.email_apply_enabled), site = applyLink(job.application_url, job.id) ? goPath(job.id) : null;
+  const how = quick && site ? "Quick apply by email, or on the brand’s site" : quick ? "Quick apply by email" : site ? "On the brand’s site" : "See the brief";
+  return { quick, site, how };
+}

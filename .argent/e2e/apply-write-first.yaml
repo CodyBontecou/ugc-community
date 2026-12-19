@@ -1,0 +1,45 @@
+# Quick apply, signed out ("write first, confirm last", lib/job-board/application-drafts.ts): a visitor opens the
+# Apply pop-up on a quick-apply job, writes the application without signing in, and asks for the confirm link.
+#
+# Prerequisites: Google Chrome over CDP with a fresh profile (signed out), window 1280x900, on
+# http://localhost:<port>/jobs/seed-email from `pnpm exec next dev`, local JOB_BOARD migrated to 0043
+# (`wrangler d1 migrations apply JOB_BOARD --local`) and seeded (`pnpm db:seed:local`). Pass an EMAIL that has no
+# draft for seed-email yet (`--var EMAIL=e2e-guest-<n>@example.test`): one draft per address and job, one resend a minute.
+# Side effects (local only): a board_application_drafts row and a confirm email under .wrangler/tmp/email/.
+# Continue with apply-write-first-confirm to confirm and send.
+version: 2
+requires:
+  platform: chromium
+vars:
+  EMAIL: e2e-guest-1@example.test
+executionPrerequisite: Google Chrome over CDP with a fresh signed-out profile, window
+  1280x900, showing http://localhost:<port>/jobs/seed-email from `pnpm exec next dev`
+  with local D1 migrated (0043) and seeded. EMAIL has no draft for seed-email yet.
+steps:
+  - await: { visible: { text: Fashion try-on haul } }
+  - echo: Signed out on a quick-apply job page. Tap Apply now; expect the pop-up offering to start the application without signing in
+  - tap: { text: Apply now }
+  - await: { visible: { text: Start your application }, timeout: 10000 }
+  - echo: Pop-up shown. Tap Start your application; expect the apply form with an email field, no sign-in
+  - tap: { text: Start your application }
+  - await: { visible: { id: apply-email }, timeout: 30000 }
+  - await: { idle: true }
+  - echo: Guest form shown. Fill name, email, work link and message
+  - type: { into: { id: apply-name }, text: Gia Guest, submit: false }
+  - type: { into: { id: apply-email }, text: "{{var:EMAIL}}", submit: false }
+  - type: { into: { id: apply-link }, text: tiktok.com/@giaguest, submit: false }
+  # Recorded as two Tabs into the message box below the fold; scroll-to does the same seeking without focus order.
+  - scroll-to: { target: { id: apply-message } }
+  - type: { into: { id: apply-message }, text: I film try-on hauls for fashion brands and would love to make your winter drop videos., submit: false }
+  - echo: Form filled. Continue to review; expect the review step showing the reply-to email
+  - scroll-to: { target: { text: Continue to review } }
+  - tap: { text: Continue to review }
+  - await: { visible: { text: Review your application }, timeout: 10000 }
+  - await: { idle: true }
+  - echo: Review shows the reply-to email. Give consent and ask for the confirm link; expect Check your email to send it
+  - scroll-to: { target: { id: apply-consent } }
+  - tap: { id: apply-consent }
+  # Recorded as two Tabs (consent → Back → send) to bring the send button below the fold into view.
+  - scroll-to: { target: { text: Email me the confirm link } }
+  - tap: { text: Email me the confirm link }
+  - await: { visible: { text: Check your email to send it }, timeout: 20000 }

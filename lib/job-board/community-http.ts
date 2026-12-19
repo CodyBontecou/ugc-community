@@ -1,5 +1,5 @@
 import "server-only";
-import { z } from "zod";
+import * as z from "zod";
 import { sendEmail } from "@/lib/email/transport";
 import { ApplicationError } from "./applications";
 import { applicantSession } from "./applicant-access";

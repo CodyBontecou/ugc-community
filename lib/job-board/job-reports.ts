@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database } from "@/cloudflare-env";
 import { ApplicationError } from "./applications";
 import { JOB_REPORT_REASONS, type JobReportReason } from "./job-report-reasons";

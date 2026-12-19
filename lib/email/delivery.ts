@@ -16,6 +16,8 @@ export class EmailDeliveryError extends Error {
   }
 }
 export async function deliverEmail(binding: EmailBinding, message: NativeEmail): Promise<string> {
+  // TikTok accounts have a non-routable placeholder address; never send to it.
+  if (/placeholder\.invalid/.test(JSON.stringify(message.to))) throw new EmailDeliveryError("E_PLACEHOLDER");
   try {
     const result = await binding.send(message);
     if (!result.messageId) throw new EmailDeliveryError("E_UNKNOWN_RESULT");

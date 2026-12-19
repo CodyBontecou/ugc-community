@@ -120,7 +120,7 @@ function Quiet({ report, featureHref }: { report: PostingReport; featureHref?: s
 
 const FOOTNOTE = "Metrics show consented activity for your own postings. Sessions are anonymous browser sessions, not people. Impressions count once per listing and session; brief opens and clicks can repeat. An external apply click shows intent; completion on another website is unknown. Applications and saves count every creator who applied through ugc.community or saved the listing, whether or not they allow analytics; an application is a message in your inbox, not a hire. Activity is kept for 90 days. “Sent to your site” counts every click through to your application page, including visitors we don’t otherwise measure, by whole days; those visits arrive tagged utm_source=ugc.community.";
 
-/** `offer` opens the Boost/Featured offer on a single listing (the link in the day-3 results email). */
+/** `offer` opens the Boost/Featured offer on a single listing (the link in the day-3 results email), or the renewal offer on a featured one (the renewal email). */
 export function PostingReportView({ report, featured, upgrade, offer }: { report: PostingReport; featured?: string; upgrade?: string; offer?: boolean }) {
   const url = (days = report.days, page = 1, job: string | null = report.jobId) => {
     const params = new URLSearchParams({ days: String(days) });
@@ -132,6 +132,7 @@ export function PostingReportView({ report, featured, upgrade, offer }: { report
     {featured === "success" && <Note tone="paid">Payment received. Your listing will be featured for its first 14 days after it’s published, and refunded automatically if it isn’t approved. It can take a minute to show here.</Note>}
     {upgrade === "success" && <Note tone="paid">Payment received. Your add-on starts when the listing is published (right away if it already is), and is refunded automatically if it isn’t approved. It can take a minute to show here.</Note>}
     {featured === "boost" && <Note tone="paid">Payment received. Your Boost (featured for 14 days, highlight and auto-bump for 30) starts when the listing is published, right away if it already is. Refunded in full if it isn’t approved. It can take a minute to show here.</Note>}
+    {featured === "renewed" && <Note tone="paid">Payment received. Your listing stays featured for 14 more days, starting when the current feature ends (right away if it already ended). It can take a minute to show here.</Note>}
     {featured === "added" && <Note tone="paid">Payment received. Your extra featured spots are live for the next 14 days. It can take a minute to show here.</Note>}
     {(featured === "cancelled" || upgrade === "cancelled") && <Note tone="cancelled">Checkout cancelled. You weren’t charged, and your listing is unchanged.</Note>}
   </>;
@@ -192,6 +193,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
           <Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4">{job.title}</Link>
           <span className="mt-1.5 block"><ListingPills job={facts(job)} now={now} compact /></span>
           <span className={`mt-1.5 block text-[13px] text-warm-gray-600 ${pending ? "" : "font-mono"}`}>{pending ? "Not live, nothing measured" : `${number(job.impressions)} views · ${number(job.clicks)} clicks · ${number(job.sentToSite)} to your site · ${number(job.applications)} applied`}</span>
+          <ApplicantsLink job={job} className="mt-1.5" />
         </li>;
       })}</ul>
       <div className="overflow-x-auto max-sm:hidden"><table className="w-full min-w-[820px] border-collapse text-sm">
@@ -208,6 +210,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
             <td className="px-[22px] py-3 [overflow-wrap:anywhere]">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700">{job.title}</Link><ListingPills job={facts(job)} now={now} compact /></span>
               <span className="block text-[13px] text-warm-gray-500">{job.company}</span>
+              <ApplicantsLink job={job} />
             </td>
             {cell(number(job.impressions))}{cell(number(job.briefs))}{cell(number(job.clicks))}{cell(number(job.sentToSite))}{cell(number(job.applications))}
             <td className={`py-3.5 pl-3 pr-[22px] text-right font-mono ${pending ? "text-[#857A70]" : ""}`}>{pending ? "—" : percent(job.conversions.emailRate)}</td>
@@ -227,6 +230,15 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
     <div className="mt-4"><DailyTable report={report} /></div>
     <p className="mt-5 text-xs leading-relaxed text-warm-gray-600">{FOOTNOTE}</p>
   </>;
+}
+
+const applicantsHref = (jobId: string) => `/dashboard/postings/${encodeURIComponent(jobId)}/applicants`;
+/** Every sent quick-apply application, whatever the period, with the ones not sorted yet. Nothing when there are none. */
+function ApplicantsLink({ job, className = "" }: { job: PostingRow; className?: string }) {
+  if (!job.applicantsTotal) return null;
+  return <Link href={applicantsHref(job.id)} data-testid={`applicants-link-${job.id}`} className={`inline-flex min-h-8 items-center text-[13px] font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700 ${className}`}>
+    Applicants ({number(job.applicantsTotal)}){job.applicantsNew ? <span className="ml-1.5 font-normal text-warm-gray-600">· {number(job.applicantsNew)} new</span> : null}
+  </Link>;
 }
 
 function statusLine(job: PostingRow, now: string) {
@@ -258,7 +270,9 @@ function ListingView({ report, job, url, offer }: { report: PostingReport; job: 
   const featuredDay = (d: string) => Boolean(start && until && d >= start && d <= until);
   const marker = start ? report.daily.findIndex(d => d.day >= start) : -1;
   const maxViews = Math.max(1, ...report.daily.map(d => d.impressions));
-  const rate = (value: number | null) => value === null ? "No measured views" : `${percent(value)} of views`;
+  // Rates count sessions that saw the listing in the feed and then acted, so they can differ from the totals above
+  // them (a creator who opens a shared link never saw it in the feed). Say so, or "1 open, 0%" reads as a bug.
+  const rate = (value: number | null) => value === null ? "No feed views yet" : `${percent(value)} of feed viewers`;
   const feature = featureLine(job, now);
   const measured = phase !== "review" && phase !== "changes" && phase !== "rejected";
   return <>
@@ -272,6 +286,10 @@ function ListingView({ report, job, url, offer }: { report: PostingReport; job: 
       {measured && <Period report={report} href={days => url(days)} />}
     </div>
     <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title }} now={now} openOffer={offer} /><Upgrades job={job} now={now} /></div>
+    {Boolean(job.applicantsTotal) && <section aria-label="Applicants" className={`${card} mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
+      <p className="text-sm text-warm-gray-900"><span className="font-mono">{number(job.applicantsTotal!)}</span> {job.applicantsTotal === 1 ? "creator" : "creators"} applied with quick apply{job.applicantsNew ? <>, <span className="font-mono">{number(job.applicantsNew)}</span> not sorted yet</> : null}.</p>
+      <Link href={applicantsHref(job.id)} className={secondary}>See applicants</Link>
+    </section>}
 
     {phase === "changes" ? <section className={`${card} p-7`}>
       <h2 className="mb-1.5 text-xl">Questions about your listing</h2>

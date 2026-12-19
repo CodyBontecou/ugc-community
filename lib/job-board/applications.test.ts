@@ -7,6 +7,7 @@ import type { D1Database } from "@/cloudflare-env";
 import { creatorProfileSchema, generateProfile, getCreatorProfile, linkField, saveCreatorProfile, setListed, starterProfile } from "./profiles";
 import { saveStarterProfile, submitApplication, type Application } from "./applications";
 import { applicationEmailContent } from "./application-email";
+import { linkHandle } from "./link-handle";
 import { listBoardJobs } from "./search";
 import { reviewJob, submitDirectJob } from "./store";
 import { submissionSchema } from "./model";
@@ -140,7 +141,7 @@ test("employer email escapes user HTML and contains a useful profile CTA", () =>
   const content = applicationEmailContent({ id: "opaque-id", job_title: "Launch <video>", company: "Brand", message: "<script>alert(1)</script>" } as Application, { ...profile, name: "<img src=x>" });
   assert.equal(content.html.includes("<script>"), false);
   assert.equal(content.html.includes("<img src=x>"), false);
-  assert.match(content.html, /View creator profile on ugc.community/);
+  assert.match(content.html, /View creator profile/);
   assert.match(content.text, /https:\/\/ugc.community\/applications\/opaque-id\/profile/);
 });
 
@@ -182,6 +183,9 @@ test("a starter profile from the apply page files the link by host and passes th
   assert.equal(starter.tiktok, "https://tiktok.com/@maya", "a link typed without https:// gets it");
   assert.equal(starter.name, "Maya");
   assert.match(starter.headline, /Skincare UGC creator/);
+  const several = starterProfile({ name: "Sam", link: "tiktok.com/@sam", niches: "Fashion, try-on hauls" });
+  assert.equal(several.headline, "Fashion UGC creator", "the headline names the first niche only");
+  assert.equal(several.bio.includes("try-on"), false, "the bio doesn't repeat the niches, which have their own field");
   assert.equal(creatorProfileSchema.safeParse(starter).success, true);
   assert.equal(creatorProfileSchema.safeParse(starterProfile({ name: "A", link: "", niches: "" })).success, false, "no link is refused");
   assert.equal(creatorProfileSchema.safeParse(starterProfile({ name: "A", link: "x.co", niches: "" })).success, true, "a one-letter name still makes a valid bio");
@@ -208,4 +212,18 @@ test("a first-time applicant's profile is saved with the application, unlisted, 
   assert.equal(JSON.parse(sent[0]).name, "Sam Starter");
   assert.equal(await saveStarterProfile(db, user("starter"), { ...input, profile: { ...starter, name: "Someone Else" } }), false);
   assert.equal((await getCreatorProfile(db, "starter"))?.profile.name, "Sam Starter", "an existing profile is kept");
+});
+
+test("work links read as handles, and the brand's email shows them and links to the applicant inbox", () => {
+  assert.equal(linkHandle("https://tiktok.com/@samtries", "TikTok"), "@samtries");
+  assert.equal(linkHandle("https://www.instagram.com/maya.films/", "Instagram"), "@maya.films");
+  assert.equal(linkHandle("https://instagram.com/p/abc123", "Instagram"), "Instagram", "a single post has no handle");
+  assert.equal(linkHandle("https://www.youtube.com/@maya", "YouTube"), "@maya");
+  assert.equal(linkHandle("https://youtube.com/channel/UC123", "YouTube"), "YouTube");
+  assert.equal(linkHandle("https://maya.studio/", "Portfolio"), "maya.studio");
+  assert.equal(linkHandle("not a link", "Portfolio"), "Portfolio");
+  const content = applicationEmailContent({ id: "app-1", job_id: "job 1", job_title: "Haul", company: "Brand", message: "Hi" } as Application, { ...profile, tiktok: "https://tiktok.com/@jamie" });
+  assert.match(content.html, />@jamie</);
+  assert.match(content.html, /href="https:\/\/ugc\.community\/dashboard\/postings\/job%201\/applicants"/);
+  assert.match(content.text, /See and sort all applicants for this listing: https:\/\/ugc\.community\/dashboard\/postings\/job%201\/applicants/);
 });

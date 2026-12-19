@@ -47,6 +47,17 @@ test("unfiltered listings stay indexable, tracking parameters included, and an e
   assert.doesNotMatch(noMatch, /How the job board works/);
 });
 
+test("a sorted homepage keeps the feed-first layout, is noindex,follow and keeps the platform in its links", async () => {
+  const html = await render("/?platform=tiktok&sort=pay", 1);
+  assert.equal(robots(html), "noindex,follow");
+  assert.equal(canonical(html), "https://ugc.community/");
+  assert.match(html, /aria-label="Sort jobs"/);
+  assert.match(html, /href="\/\?platform=tiktok&amp;sort=closing"/, "sort links keep the platform");
+  assert.match(html, /href="\/\?platform=tiktok"/, "newest is the default and needs no sort");
+  assert.match(html, /href="\/\?platform=instagram&amp;sort=pay"/, "platform pills keep the sort");
+  assert.doesNotMatch(html, /No jobs match these filters/, "not the old filtered feed");
+});
+
 test("empty-board guide links point to published tutorials in the sitemap", () => {
   const urls = sitemap().map(entry => new URL(entry.url).pathname);
   for (const guide of EMPTY_BOARD_GUIDES) assert.ok(urls.includes(guide.href), guide.href);

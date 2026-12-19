@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { ApplicationError } from "@/lib/job-board/applications";
 import { readBody } from "@/lib/job-board/http";
 import { creatorRoute, portfolioBucket as mediaBucket } from "@/lib/job-board/community-http";

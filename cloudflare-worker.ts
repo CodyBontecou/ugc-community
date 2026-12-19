@@ -73,6 +73,9 @@ const worker = {
       // Auto-bumped listings go back to the top of the newest jobs once a week.
       const { runAutoBumps } = await import("./lib/job-board/upgrades");
       await runAutoBumps(env.JOB_BOARD).catch(error => console.error("Auto-bump sweep failed", error));
+      // Signed-out application drafts past their 7 days, confirmed or not (lib/job-board/application-drafts.ts).
+      const { deleteExpiredDrafts } = await import("./lib/job-board/application-drafts");
+      await deleteExpiredDrafts(env.JOB_BOARD).catch(error => console.error("Application draft cleanup failed", error));
       // Company pages for listings saved before company slugs existed.
       const { fillCompanySlugs } = await import("./lib/job-board/companies");
       await fillCompanySlugs(env.JOB_BOARD).catch(error => console.error("Company slug backfill failed", error));
@@ -110,6 +113,38 @@ const worker = {
         await sendDueResultsEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
           .then(result => { if (result.sent || result.failed) console.log("Results emails", result); })
           .catch(error => console.error("Results email sweep failed", error));
+      }
+      // Featured renewal reminder: two days before a paid feature ends, its numbers and a one-click renewal. Needs the postal address (it carries an offer).
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueRenewalEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/renewal-email"), import("./lib/email/delivery")]);
+        await sendDueRenewalEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Renewal emails", result); })
+          .catch(error => console.error("Renewal email sweep failed", error));
+      }
+      // "Your featured run ended": once a paid feature is over and wasn't renewed, what it got while featured and a renewal link.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueFeaturedEndedEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/featured-ended-email"), import("./lib/email/delivery")]);
+        await sendDueFeaturedEndedEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Featured ended emails", result); })
+          .catch(error => console.error("Featured ended email sweep failed", error));
+      }
+      // "Your listing closes soon": two days before a listing's closing date, its numbers and a link to extend it.
+      // Uses the listing-email opt-out and unsubscribe headers, so it needs the postal address like the emails above.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueClosingEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/closing-email"), import("./lib/email/delivery")]);
+        const started = Date.now();
+        await sendDueClosingEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Closing emails", { ...result, ms: Date.now() - started }); })
+          .catch(error => console.error("Closing email sweep failed", error));
+      }
+      // "Applicants are waiting": quick-apply applications a poster hasn't opened in a day, with a link to the applicant
+      // inbox. Uses the listing-email opt-out and unsubscribe headers, like the closing email.
+      if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueApplicantsEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/applicants-email"), import("./lib/email/delivery")]);
+        const started = Date.now();
+        await sendDueApplicantsEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Applicants emails", { ...result, ms: Date.now() - started }); })
+          .catch(error => console.error("Applicants email sweep failed", error));
       }
       // Creator nudges: "create your profile" 3 days after sign-up, "add your photo and videos" 3 days after the profile.
       // Needs the postal address, like the other list-style emails.

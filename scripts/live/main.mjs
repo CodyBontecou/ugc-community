@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * ugc live: ugc.community's analytics, postings and applications, live. Read-only: it only SELECTs from prod D1.
+ * ugc live: ugc.community's analytics, postings and applications, live. It only SELECTs from prod D1; reviews go
+ * through the site (see Reviewing below).
  *
  *   node scripts/live/main.mjs              print it once
  *   node scripts/live/main.mjs --json       the snapshot as JSON (for scripts and scripts/live/ugc.lua)
@@ -8,6 +9,13 @@
  *
  * In the view: ↑/↓ (j/k) select, ⏎/space/click open or close a row's details, ←/→ close/open, Tab or 1–7 jump to a
  * section, o opens the row on the site (a: in admin) on the device running Rex, r re-reads, c clears changes, q quits.
+ *
+ * Reviewing: open a posting under "Needs review" (tap it) to read it, then tap ✓ Approve (publishes it as submitted),
+ * ✗ Reject (asks for an optional reason for the brand) or ? Ask for changes (asks for 1–4 questions); with the details
+ * open, y / x / e do the same. These are the only writes, and they go through POST /api/admin/live-review, which sends
+ * the same emails and refunds as the admin page. It needs the LIVE_REVIEW_TOKEN Worker secret, kept on this Mac in the
+ * keychain: `security add-generic-password -U -s ugc-live-review -a ugc.community -w <token>`
+ * (or set UGC_LIVE_REVIEW_TOKEN). Without it the view stays read-only.
  * Rex: scripts/live/ugc.lua adds "ugc: Live" (this view in a tab) and "ugc: Postings…" to the palette.
  */
 import { execFile } from "node:child_process";
@@ -16,14 +24,15 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  apply, buildOutreach, buildSnapshot, dropSeen, initialState, markSeen, parseInput, queries, render, sectionStarts, tabStatus,
-  trackChanges, urlFor, viewLines,
+  NARROW, apply, buildOutreach, buildSnapshot, dropSeen, editPrompt, initialState, markSeen, parseInput, promptFor, queries, render, sectionStarts,
+  sendPrompt, submitPrompt, tabStatus, trackChanges, urlFor, viewLines,
 } from "./core.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const WRANGLER = join(ROOT, "node_modules/.bin/wrangler");
 /** Where the brand outreach tasks keep their files (agents-cron ugc-brand-outreach and ugc-outreach-inbox). */
 const OUTREACH = process.env.UGC_OUTREACH_DIR ?? join(homedir(), "dev/ugc-metrics/outreach");
+const SITE = process.env.UGC_SITE ?? "https://ugc.community";
 
 function run(cmd, args, timeout) {
   return new Promise((resolve, reject) => {
@@ -54,6 +63,28 @@ async function readOutreach() {
   return { contactsCsv: await text("contacts.csv"), inbox: parse(await text("inbox.json")), runs };
 }
 
+/** The review token: UGC_LIVE_REVIEW_TOKEN, else the macOS keychain item "ugc-live-review". */
+async function reviewToken() {
+  if (process.env.UGC_LIVE_REVIEW_TOKEN) return process.env.UGC_LIVE_REVIEW_TOKEN.trim();
+  return (await run("/usr/bin/security", ["find-generic-password", "-s", "ugc-live-review", "-w"], 5_000).catch(() => "")).trim() || null;
+}
+
+/** Approve, reject or ask for changes through the site (lib/job-board/live-review.ts). Returns the site's answer. */
+export async function sendReview(body) {
+  const token = await reviewToken();
+  if (!token) throw new Error("no review token (see the top of scripts/live/main.mjs)");
+  const started = Date.now();
+  const response = await fetch(`${SITE}/api/admin/live-review`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "User-Agent": "ugc-live" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? `the site answered ${response.status}`);
+  return { ...result, ms: Date.now() - started };
+}
+
 function openUrl(url) {
   // In Rex, `rex open` opens it on the device whose app shows the tab (MacBook, phone); elsewhere, on this Mac.
   const viaRex = process.env.REX_BLOCK ? run("rex", ["open", url], 15_000) : Promise.reject(new Error("no rex"));
@@ -72,7 +103,7 @@ async function watch(seconds) {
   let layout = { rows: [], hits: [], page: 10, sections: {} };
   let status;
   let statusTimer;
-  const footer = `↑↓ select · ⏎/click details · tab/1–7 sections · o open · a admin · r refresh · c clear ✦ · q quit · every ${seconds}s`;
+  const wideFooter = `↑↓ select · ⏎/tap details or a section · tab/1–7 sections · o open · a admin · r refresh · c clear ✦ · q quit · every ${seconds}s`;
   const say = line => {
     status = line;
     clearTimeout(statusTimer);
@@ -88,9 +119,13 @@ async function watch(seconds) {
       return;
     }
     const tail = error ? `read failed (showing ${new Date(snap.at).toLocaleTimeString()}): ${error}` : status;
-    const screen = render(snap, state, { width, height, changes, footer: `${footer} · read ${snap.readMs} ms`, status: tail });
+    const footer = width < NARROW ? `tap to open/close · o open · r refresh · q quit` : `${wideFooter} · read ${snap.readMs} ms`;
+    const screen = render(snap, state, { width, height, changes, footer, status: tail });
     state = screen.state;
-    layout = { rows: screen.rows, hits: screen.hits, page: Math.max(1, height - 6), sections: sectionStarts(snap, screen.rows) };
+    layout = {
+      rows: screen.rows, hits: screen.hits, page: Math.max(1, height - 6), sections: sectionStarts(snap, screen.rows),
+      reviewKeys: snap.review.map(j => `job:${j.id}`),
+    };
     out.write(`\x1b[H${screen.lines.map(l => `${l}\x1b[K`).join("\r\n")}\x1b[J${tabStatus(snap, changes)}`);
   };
   const refresh = async () => {
@@ -110,6 +145,46 @@ async function watch(seconds) {
     draw();
   };
 
+  const setBusy = (key, text) => {
+    const busy = { ...state.busy };
+    if (text) busy[key] = text; else delete busy[key];
+    state = { ...state, busy };
+  };
+  const review = async ({ key, action, ...rest }) => {
+    const job = snap.review.find(j => `job:${j.id}` === key);
+    if (!job) return say("that posting is no longer waiting for review");
+    const name = `${job.company} — ${job.title}`;
+    const doing = { publish: "approving", reject: "rejecting", clarify: "asking for changes on" }[action];
+    setBusy(key, `${doing} it…`);
+    say(`${doing} ${name}…`);
+    try {
+      const result = await sendReview({ id: job.id, expectedUpdatedAt: job.updated_at, action, ...rest });
+      const done = { publish: `approved and live (campaign ${result.campaignKey})`, reject: "rejected; the brand gets an email", clarify: "sent the brand your questions" }[action];
+      say(`✓ ${name}: ${done} · ${result.ms} ms`);
+      await refresh();
+    } catch (e) {
+      say(`✗ ${name}: ${e.message}`);
+    } finally {
+      setBusy(key, null);
+      draw();
+    }
+  };
+  const startReview = (action, key) => {
+    if (action === "open") return;
+    const job = snap.review.find(j => `job:${j.id}` === key);
+    if (!job) return say("that posting is no longer waiting for review");
+    if (state.busy[key]) return say("already on it…");
+    const prompt = promptFor(action, job);
+    if (prompt) state = { ...state, prompt };
+    else void review({ key, action });
+  };
+  const promptResult = r => {
+    if (r.cancel) { state = { ...state, prompt: null }; return say("cancelled"); }
+    if (r.error) say(r.error);
+    if (r.prompt) state = { ...state, prompt: r.prompt };
+    if (r.submit) { state = { ...state, prompt: null }; void review(r.submit); }
+  };
+
   out.write("\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b[?1004h");
   let timer;
   await new Promise(resolve => {
@@ -124,7 +199,14 @@ async function watch(seconds) {
       input.setRawMode(true);
       input.resume();
       input.on("data", chunk => {
-        for (const event of parseInput(chunk.toString())) {
+        const data = chunk.toString();
+        // While a review prompt is open, typing goes to it; taps still work (its buttons, or a row).
+        if (state.prompt && !/^\x1b\[<\d+;\d+;\d+[Mm]/.test(data)) {
+          promptResult(editPrompt(state.prompt, data));
+          draw();
+          return;
+        }
+        for (const event of parseInput(data)) {
           if (event.type === "focus") {
             focused = event.in;
             if (!event.in) changes = dropSeen(changes);
@@ -138,7 +220,11 @@ async function watch(seconds) {
           if (effect === "quit") return quit();
           if (effect === "refresh") { say("reading…"); void refresh(); }
           if (effect === "clear") changes = [];
-          if (effect && typeof effect === "object") {
+          if (effect?.prompt) {
+            const p = state.prompt;
+            if (p) promptResult(effect.prompt === "cancel" ? { cancel: true } : effect.prompt === "send" ? sendPrompt(p) : submitPrompt(p));
+          } else if (effect?.review) startReview(effect.review, effect.key);
+          else if (effect && typeof effect === "object") {
             const key = effect.open ?? effect.admin;
             const url = urlFor(snap, key, Boolean(effect.admin));
             if (!url) say("nothing to open for this row");
@@ -179,7 +265,9 @@ async function main(args) {
   console.log([header, ...body.map(l => l.text)].join("\n"));
 }
 
-main(process.argv.slice(2)).catch(e => {
-  console.error(`ugc live: ${e.message}`);
-  process.exit(1);
-});
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).catch(e => {
+    console.error(`ugc live: ${e.message}`);
+    process.exit(1);
+  });
+}

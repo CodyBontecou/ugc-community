@@ -15,8 +15,10 @@ export type Metrics = { impressions: number; briefs: number; clicks: number; sen
 export type GroupStats = Metrics & { listingDays: number; listings: number };
 export type FeaturedPurchase = {
   id: string; title: string; company: string; status: string; paidAt: string; featuredFrom: string | null; featuredUntil: string | null;
-  /** The whole checkout: for a Boost, the feature plus the highlight and auto-bump it includes. */
+  /** The whole checkout: for a Boost, the feature plus the highlight and auto-bump it includes; plus any renewals. */
   amountCents: number; refundedAt: string | null; boost: boolean;
+  /** Paid renewals (each FEATURED_DAYS more), not refunded. */
+  renewals: number;
   /** Inside the report window, split by whether the listing was featured that day. */
   featured: GroupStats; unfeatured: GroupStats;
 };
@@ -59,7 +61,7 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
   const days = reportDays(String(options.days));
   const end = now.toISOString(), start = new Date(now.getTime() - days * DAY).toISOString();
   const firstDay = localDay(start), today = localDay(end);
-  const [jobs, events, clicks, placement, purchases, boosts, rail] = await Promise.all([
+  const [jobs, events, clicks, placement, purchases, boosts, rail, renewals] = await Promise.all([
     db.prepare(`SELECT id,title,company,status,published_at,closing_at,updated_at,featured_paid_at,featured_until,featured_amount_cents,featured_refunded_at
       FROM board_jobs WHERE status IN ('published','closed') AND published_at IS NOT NULL AND published_at<?`).bind(end).all<JobRow>(),
     db.prepare(`SELECT json_extract(properties,'$.jobId') AS jobId,date(received_at,'-4 hours') AS day,
@@ -81,6 +83,7 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
     db.prepare(`WITH paid(purchase, cents, refunded, active) AS (
         SELECT 1, featured_amount_cents, featured_refunded_at IS NOT NULL, featured_refunded_at IS NULL AND featured_until>?1 FROM board_jobs WHERE featured_paid_at IS NOT NULL
         UNION ALL SELECT 1, amount_cents, refunded_at IS NOT NULL, 0 FROM board_featured_spots
+        UNION ALL SELECT 1, amount_cents, refunded_at IS NOT NULL, 0 FROM board_featured_renewals
         UNION ALL SELECT payment_intent IS NOT NULL, amount_cents, refunded_at IS NOT NULL, 0 FROM board_job_upgrades)
       SELECT COALESCE(SUM(purchase),0) AS purchases, COALESCE(SUM(cents),0) AS grossCents,
         COALESCE(SUM(CASE WHEN refunded THEN cents END),0) AS refundedCents, COALESCE(SUM(active),0) AS activeNow FROM paid`)
@@ -94,9 +97,18 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
       WHERE e.origin='browser' AND e.name IN ('rail_impression','rail_click') AND e.received_at>=? AND e.received_at<?
       GROUP BY rail, jobId ORDER BY rail, jobId IS NULL, impressions DESC`).bind(start, end)
       .all<{ rail: "side" | "strip"; jobId: string | null; company: string | null; impressions: number; sessions: number; clicks: number }>(),
+    db.prepare("SELECT job_id AS jobId, amount_cents AS cents, previous_until AS previousUntil, starts_at AS startsAt, until FROM board_featured_renewals WHERE refunded_at IS NULL ORDER BY starts_at")
+      .all<{ jobId: string; cents: number | null; previousUntil: string | null; startsAt: string; until: string }>(),
   ]);
+  // A renewed listing's first window ends where its first renewal began; each renewal adds its own window.
+  const renewed = new Map<string, { cents: number; previousUntil: string | null; windows: [string, string][] }>();
+  for (const row of renewals.results) {
+    const entry = renewed.get(row.jobId) ?? { cents: 0, previousUntil: row.previousUntil, windows: [] };
+    entry.cents += Number(row.cents || 0); entry.windows.push([row.startsAt, row.until]);
+    renewed.set(row.jobId, entry);
+  }
   const boostExtras = new Map(boosts.results.map(row => [row.jobId, Number(row.cents || 0)]));
-  const paidCents = (job: JobRow) => Number(job.featured_amount_cents || 0) + (boostExtras.get(job.id) || 0);
+  const paidCents = (job: JobRow) => Number(job.featured_amount_cents || 0) + (boostExtras.get(job.id) || 0) + (renewed.get(job.id)?.cents || 0);
 
   const metrics = new Map<string, Metrics>();
   const at = (jobId: string, day: string) => {
@@ -116,12 +128,14 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
 
   for (const job of jobs.results) {
     const from = localDay(job.published_at!), last = lastLiveDay(job, today);
-    const featuredFrom = job.featured_refunded_at ? null : featuredFromIso(job.featured_until);
-    const fFrom = featuredFrom ? localDay(featuredFrom) : null, fUntil = job.featured_until && !job.featured_refunded_at ? localDay(job.featured_until) : null;
+    const renewal = renewed.get(job.id), firstUntil = renewal?.previousUntil ?? job.featured_until;
+    const featuredFrom = job.featured_refunded_at ? null : featuredFromIso(firstUntil);
+    const windows = job.featured_refunded_at || !featuredFrom || !firstUntil ? [] : [[featuredFrom, firstUntil] as [string, string], ...(renewal?.windows ?? [])]
+      .map(([a, b]) => [localDay(a), localDay(b)] as const);
     const own = { featured: empty(), unfeatured: empty() };
     for (const day of dayList) {
       if (day < from || day > last) continue;
-      const group = fFrom && fUntil && day >= fFrom && day <= fUntil ? "featured" : "unfeatured";
+      const group = windows.some(([a, b]) => day >= a && day <= b) ? "featured" : "unfeatured";
       const m = metrics.get(`${job.id}|${day}`) || { impressions: 0, briefs: 0, clicks: 0, sentToSite: 0, sent: 0 };
       for (const target of [totals[group], own[group]]) {
         target.listingDays++;
@@ -132,7 +146,7 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
       if (group === "featured") { d.featuredLive++; d.featuredImpressions += m.impressions; } else { d.unfeaturedLive++; d.unfeaturedImpressions += m.impressions; }
     }
     if (job.featured_paid_at) purchaseRows.push({ id: job.id, title: job.title, company: job.company, status: job.status, paidAt: job.featured_paid_at,
-      featuredFrom, featuredUntil: job.featured_refunded_at ? null : job.featured_until, amountCents: paidCents(job), refundedAt: job.featured_refunded_at, boost: boostExtras.has(job.id), ...own });
+      featuredFrom, featuredUntil: job.featured_refunded_at ? null : job.featured_until, amountCents: paidCents(job), refundedAt: job.featured_refunded_at, boost: boostExtras.has(job.id), renewals: renewal?.windows.length ?? 0, ...own });
   }
   totals.featured.listings = seen.featured.size; totals.unfeatured.listings = seen.unfeatured.size;
   // Paid listings that never went live (still in review, or rejected and refunded) still belong in the revenue list.
@@ -140,7 +154,7 @@ export async function featuredReport(db: D1Database, options: { days?: number } 
   const unpublished = await db.prepare(`SELECT id,title,company,status,featured_paid_at,featured_until,featured_amount_cents,featured_refunded_at FROM board_jobs
     WHERE featured_paid_at IS NOT NULL AND status NOT IN ('published','closed')`).all<JobRow>();
   for (const job of unpublished.results) if (!listed.has(job.id)) purchaseRows.push({ id: job.id, title: job.title, company: job.company, status: job.status, paidAt: job.featured_paid_at!,
-    featuredFrom: null, featuredUntil: null, amountCents: paidCents(job), refundedAt: job.featured_refunded_at, boost: boostExtras.has(job.id), featured: empty(), unfeatured: empty() });
+    featuredFrom: null, featuredUntil: null, amountCents: paidCents(job), refundedAt: job.featured_refunded_at, boost: boostExtras.has(job.id), renewals: 0, featured: empty(), unfeatured: empty() });
   purchaseRows.sort((a, b) => b.paidAt.localeCompare(a.paidAt));
 
   const gross = Number(purchases?.grossCents || 0), refunded = Number(purchases?.refundedCents || 0);

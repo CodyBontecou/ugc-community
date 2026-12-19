@@ -72,9 +72,10 @@ const statRow = (value: number, label: string, note = "") => `<tr><td style="pad
 /** Two weeks after a listing went live: its stats since then, then one question with three one-click answers. */
 export function reportEmail(job: Pick<Due, "id" | "title" | "company" | "name">, stats: ListingStats, token: string, postalAddress?: string) {
   const dashboard = `${SITE}/dashboard/postings?job=${encodeURIComponent(job.id)}`;
+  const applicants = `${SITE}/dashboard/postings/${encodeURIComponent(job.id)}/applicants`;
   const subject = oneLine(`Your listing's two weeks, and did you hire anyone? (${job.title})`).slice(0, 200);
   const rows = [
-    stats.emailApply ? statRow(stats.emailApplications, "applied by email", "Each application is in your inbox, from the creator's address.") : statRow(stats.sentToSite, "clicked through to your application page", "Every visitor, counted on our server."),
+    stats.emailApply ? statRow(stats.emailApplications, "applied by email", `Each application is in your inbox, from the creator's address.${stats.emailApplications ? ` <a href="${escape(applicants)}" style="color:#1A1614">See your applicants</a>` : ""}`) : statRow(stats.sentToSite, "clicked through to your application page", "Every visitor, counted on our server."),
     stats.emailApply && stats.sentToSite ? statRow(stats.sentToSite, "clicked through to your site") : "",
     statRow(stats.opened, "opened the full listing", "Visitors who allow analytics only, so the real number is higher."),
   ].join("");
@@ -91,7 +92,7 @@ export function reportEmail(job: Pick<Due, "id" | "title" | "company" | "name">,
 <p style="margin:20px 0 0;font-size:14px;color:#453D37"><a href="${escape(dashboard)}" style="color:#1A1614">See full stats</a> · Hiring for something else? <a href="${SITE}/post-job" style="color:#1A1614">Post another job</a>, it’s free.</p>
 </td></tr>`, f.html);
   const text = [`Hi ${firstName(job.name)}, here’s how ${job.title} at ${job.company} did in the two weeks since it went live.`, "",
-    stats.emailApply ? `${n(stats.emailApplications)} applied by email.` : `${n(stats.sentToSite)} clicked through to your application page (every visitor, counted on our server).`,
+    stats.emailApply ? `${n(stats.emailApplications)} applied by email.${stats.emailApplications ? ` See your applicants: ${applicants}` : ""}` : `${n(stats.sentToSite)} clicked through to your application page (every visitor, counted on our server).`,
     stats.emailApply && stats.sentToSite ? `${n(stats.sentToSite)} clicked through to your site.` : "",
     `${n(stats.opened)} opened the full listing (visitors who allow analytics only).`, "",
     stats.emailApply ? "" : `In your analytics these visits show up with utm_source=ugc.community (utm_content=${job.id}).`, "",

@@ -1,6 +1,6 @@
 // A creator's availability calendar. Client-safe except the D1 helpers at the bottom, which take the binding.
 // Hours are minutes after midnight in the creator's own time zone; dates are "YYYY-MM-DD" in that zone.
-import { z } from "zod";
+import * as z from "zod";
 import type { D1Database } from "@/cloudflare-env";
 
 export const DAY_KINDS = ["open", "limited", "booked", "away"] as const;
