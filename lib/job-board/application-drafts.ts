@@ -21,6 +21,8 @@ export const draftSchema = applicationSchema.extend({
   jobId: z.string().regex(/^[a-zA-Z0-9-]{1,100}$/),
   email: z.string().trim().toLowerCase().pipe(z.email("Enter the email address brands should reply to").max(254)),
   profile: creatorProfileSchema,
+  /** Ticked "Email me new jobs every Monday": subscribed to the jobs list once the application is sent. */
+  jobsEmail: z.boolean().optional(),
   /** Honeypot: a field people never see. Anything in it means a bot. */
   website: z.string().max(0, "Could not save your application").optional(),
 });
@@ -28,6 +30,7 @@ export const draftSchema = applicationSchema.extend({
 export interface DraftRow {
   id: string; job_id: string; email: string; profile_json: string; message: string; token_hash: string; ip_hash: string | null;
   sends: number; created_at: string; last_sent_at: string; expires_at: string; claimed_at: string | null; confirmed_at: string | null; application_id: string | null;
+  jobs_email: number;
 }
 
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -85,11 +88,11 @@ export async function saveApplicationDraft(db: D1Database, raw: unknown, options
   const profile = JSON.stringify({ ...input.profile, rates: undefined, ratesVisibility: undefined });
   const id = existing?.id ?? crypto.randomUUID();
   if (existing) {
-    await db.prepare(`UPDATE board_application_drafts SET profile_json=?, message=?, token_hash=?, ip_hash=?, sends=sends+1, last_sent_at=?, expires_at=?, claimed_at=NULL
-      WHERE id=? AND confirmed_at IS NULL`).bind(profile, input.message, tokenHash, options.ipHash, at, expires, id).run();
+    await db.prepare(`UPDATE board_application_drafts SET profile_json=?, message=?, token_hash=?, ip_hash=?, sends=sends+1, last_sent_at=?, expires_at=?, claimed_at=NULL, jobs_email=?
+      WHERE id=? AND confirmed_at IS NULL`).bind(profile, input.message, tokenHash, options.ipHash, at, expires, input.jobsEmail ? 1 : 0, id).run();
   } else {
-    await db.prepare(`INSERT INTO board_application_drafts (id, job_id, email, profile_json, message, token_hash, ip_hash, sends, created_at, last_sent_at, expires_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`).bind(id, job.id, email, profile, input.message, tokenHash, options.ipHash, at, at, expires).run();
+    await db.prepare(`INSERT INTO board_application_drafts (id, job_id, email, profile_json, message, token_hash, ip_hash, sends, created_at, last_sent_at, expires_at, jobs_email)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`).bind(id, job.id, email, profile, input.message, tokenHash, options.ipHash, at, at, expires, input.jobsEmail ? 1 : 0).run();
   }
   await countDraft(db, at, "saved");
   return { id, token, email, job, profile: JSON.parse(profile) as CreatorProfile };

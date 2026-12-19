@@ -5,6 +5,7 @@ import { completeDraft } from "@/lib/job-board/application-drafts";
 import { sendApplicationEmail } from "@/lib/job-board/application-email";
 import { emailCalendar } from "@/lib/job-board/availability-links";
 import { applicationExtras } from "@/lib/job-board/application-extras";
+import { subscribeApplicant } from "@/lib/email-list/apply-opt-in";
 
 /**
  * Where the confirm link's sign-in lands: send the claimed draft as the signed-in creator, then show the apply page,
@@ -20,11 +21,13 @@ export async function GET(request: Request, context: { params: Promise<{ draftId
   try {
     const user = await applicantSession();
     const send: typeof sendApplicationEmail = async (application, profile) => sendApplicationEmail(application, profile, await emailCalendar(db, user.id), await applicationExtras(db, user.id));
-    const { application, savedProfile } = await completeDraft(db, user, draftId, send);
+    const { application, savedProfile, draft } = await completeDraft(db, user, draftId, send);
     if (savedProfile) await recordOutcome(request, "profile_saved", "/jobs/:id/apply", {});
     if (application.status === "sent") {
       await recordOutcome(request, "application_confirmed", "/jobs/:id/apply", { jobId: row.job_id }, draftId);
       await recordOutcome(request, "application_sent", "/jobs/:id/apply", { jobId: row.job_id }, application.id);
+      // Ticked "Email me new jobs every Monday" when writing it; the confirm link verified the address.
+      if (draft.jobs_email) await subscribeApplicant(request, db, user);
     }
   } catch (error) {
     console.warn("Application draft not sent", error instanceof Error ? error.message : error);
