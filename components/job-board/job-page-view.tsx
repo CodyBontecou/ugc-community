@@ -1,8 +1,8 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Check, ExternalLink, Share2, X } from "lucide-react";
 import type { JobStats, ShowcaseJob } from "@/lib/job-board/showcase";
 import type { PublicJob } from "@/lib/job-board/job-page";
-import { brandSwatch, payFigure, totalLabel, videosLabel } from "@/lib/job-board/showcase-display";
+import { payFigure, totalLabel, videosLabel } from "@/lib/job-board/showcase-display";
 import { Shell } from "@/components/showcase/shell";
 import { BrandTile, JobCard } from "@/components/showcase/home";
 import { ShellFooter } from "@/components/showcase/shell-footer";
@@ -51,7 +51,7 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now, session 
   const { quick, site: applicationUrl, how } = applyOptions(job);
   const reviewed = shortDate(job.verified_at || job.published_at);
   const closes = shortDate(job.closing_at);
-  const swatch = brandSwatch(job.company), pay = payFigure(job), total = totalLabel(job);
+  const pay = payFigure(job), total = totalLabel(job);
   const website = job.company_website ? safeLink(job.company_website) : null;
   const button = "inline-flex h-10 items-center justify-center gap-1.5 rounded-[8px] px-4 text-sm font-semibold";
   const applyButton = (extra = "") => quick
@@ -59,7 +59,10 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now, session 
     : applicationUrl
       ? <a href={applicationUrl} target="_blank" rel={APPLY_LINK_REL} className={`primary-action ${button} ${extra}`}>Apply now<ExternalLink size={14} aria-hidden="true" /></a>
       : null;
-  const chip = "inline-flex h-7 items-center rounded-full bg-surface/80 px-2.5 text-[13px] text-warm-gray-700 dark:bg-black/30";
+  // Under the title: pay, closing date and how the listing ranks (this was the hiring banner; views are in the Apply clicks card).
+  const facts = [pay.numeric ? `Pays ${pay.value} per video` : null, closes ? `Closes ${closes}` : null,
+    stats?.payRank ? `#${stats.payRank} by pay of ${stats.openJobs}` : null].filter(Boolean) as string[];
+  const secondary = `${button} border border-field-line bg-surface font-medium text-warm-gray-900 hover:bg-peach-100`;
   const cards: [string, string, string][] = [
     ["Pay per video", pay.numeric ? pay.value : pay.value, pay.numeric ? "Guaranteed" : compensationSummary(job.compensation_text, job.compensation_type)],
     [job.video_period === "campaign" || !job.video_period ? "Total" : "Per month", total, total === "—" ? "Not stated" : "Pay × videos"],
@@ -82,22 +85,6 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now, session 
   return <Shell session={session}>
   <div className="mx-auto max-w-5xl px-4 py-6 @container md:py-8">
     {structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />}
-    {/* The hiring banner (TrustMRR's "This startup is for sale" strip). */}
-    <div style={{ "--tint": swatch.tint, "--tint-dark": swatch.tintDark, "--edge": swatch.edge, "--edge-dark": swatch.edgeDark } as CSSProperties} className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[14px] border border-[var(--edge)] bg-[var(--tint)] px-4 py-3.5 dark:border-[var(--edge-dark)] dark:bg-[var(--tint-dark)] sm:px-5">
-      <div className="min-w-0 flex-[1_1_360px]">
-        <p className="text-[14px] font-bold text-warm-gray-900">{job.company} is hiring creators. <span className="font-normal text-warm-gray-700">{pay.numeric ? <>Pays <span className="font-bold text-warm-gray-900">{pay.value} per video</span>{total !== "—" ? ` (${total.replace("/mo", " a month")})` : ""}.</> : compensationSummary(job.compensation_text, job.compensation_type)}</span></p>
-        <p className="mt-2 flex flex-wrap gap-1.5">
-          {stats?.payRank && <span className={chip}>#{stats.payRank} by pay of {stats.openJobs}</span>}
-          {stats && <span className={chip}>{stats.views} {stats.views === 1 ? "creator" : "creators"} saw this</span>}
-          {closes && <span className={chip}>Closes {closes}</span>}
-        </p>
-      </div>
-      <div data-analytics-job-id={job.id} className="flex shrink-0 gap-2">
-        <SaveJobButton jobId={job.id} saved={saved} />
-        {applyButton() ?? null}
-      </div>
-    </div>
-
     <nav aria-label="Breadcrumb" className="mb-6 flex min-w-0 items-center gap-2 text-[13px] text-warm-gray-600">
       <a href="/" className="inline-flex items-center gap-1.5 font-bold hover:text-warm-gray-900">
         {/* eslint-disable-next-line @next/next/no-img-element -- Static public asset. */}
@@ -111,13 +98,22 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now, session 
       <BrandTile company={job.company} logo={job.company_logo} size={64} eager />
       <div className="min-w-0 flex-[1_1_360px]">
         <h1 className="flex flex-wrap items-center gap-2 break-words text-[clamp(1.75rem,4vw,2.25rem)] font-bold leading-[1.1] tracking-[-0.03em]">{job.title}{reviewed && <span title={`Reviewed ${reviewed}`} className="inline-flex size-6 items-center justify-center rounded-full bg-[#1F9D55] text-white"><Check size={14} strokeWidth={3} aria-hidden="true" /><span className="sr-only">Reviewed {reviewed}</span></span>}</h1>
-        <p className="mt-1 text-[14px] text-warm-gray-600">{job.company_slug ? <a href={companyPath(job.company_slug)} className="underline-offset-4 hover:text-warm-gray-900 hover:underline">{job.company}</a> : job.company}</p>
+        {/* Every item has a "·" before it in the -ml-4 gutter; overflow-hidden clips the one that starts each line. */}
+        <div className="mt-1 overflow-hidden text-[14px] text-warm-gray-600">
+          <p className="-ml-4 flex flex-wrap gap-y-0.5">
+            {[<>{job.company_slug ? <a href={companyPath(job.company_slug)} className="underline-offset-4 hover:text-warm-gray-900 hover:underline">{job.company}</a> : job.company}</>, ...facts].map((item, index) =>
+              <span key={index} className="relative pl-4 before:absolute before:left-[0.3rem] before:content-['·']">{item}</span>)}
+          </p>
+        </div>
         <p className="mt-3 line-clamp-3 max-w-[680px] text-[15px] leading-[1.6] text-warm-gray-700">{lede}</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2"><PayType type={job.compensation_type} /><JobTags job={job} /></div>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        <button type="button" data-share="" className={`${button} border border-field-line bg-surface font-medium text-warm-gray-900 hover:bg-peach-100`}><Share2 size={14} aria-hidden="true" /><span data-share-label="">Share</span></button>
-        {website && <a href={website} target="_blank" rel="noopener nofollow" className={`${button} bg-warm-gray-900 font-bold text-warm-white hover:opacity-90`}>Visit<ExternalLink size={14} aria-hidden="true" /></a>}
+        {/* Under the tags so the title keeps the full width. Apply is the one primary button; the rest are secondary. */}
+        <div data-analytics-job-id={job.id} className="mt-5 flex flex-wrap gap-2">
+          {applyButton() ?? null}
+          <SaveJobButton jobId={job.id} saved={saved} />
+          <button type="button" data-share="" className={secondary}><Share2 size={14} aria-hidden="true" /><span data-share-label="">Share</span></button>
+          {website && <a href={website} target="_blank" rel="noopener nofollow" className={secondary}>Visit<ExternalLink size={14} aria-hidden="true" /></a>}
+        </div>
       </div>
     </header>
 

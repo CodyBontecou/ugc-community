@@ -1,6 +1,6 @@
 # Job page apply buttons when a listing takes quick apply AND links to the brand's own page (lib/job-board/display.ts
 # applyOptions): quick apply stays the one primary button and "Or apply on <company>'s site" sits beside it as a
-# secondary link. Also checks the two single-route cases are unchanged: quick apply only (seed-email) and link only (qa-3).
+# secondary link, and the header (no hiring banner) shows the pay. Also checks the two single-route cases are unchanged: quick apply only (seed-email) and link only (qa-3).
 #
 # Prerequisites: Chromium over CDP at 1280x900 (signed in or out), `pnpm exec next dev -p <port>` with local JOB_BOARD
 # migrated (`wrangler d1 migrations apply JOB_BOARD --local`) and seeded (`pnpm db:seed:local`: qa-2 takes both).
@@ -18,6 +18,13 @@ steps:
       visible:
         text: Skincare unboxing reels
       timeout: 60000
+  # The header carries pay (closing date and rank depend on the seed date), and the apply actions; the old hiring banner is gone.
+  - assert:
+      visible:
+        text: Pays $150 per video
+  - assert:
+      hidden:
+        text: Glowly is hiring creators.
   - scroll-to:
       target:
         text: Or apply on Glowly’s site
