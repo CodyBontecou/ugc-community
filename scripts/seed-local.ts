@@ -178,11 +178,11 @@ for (const [user, value] of [["seed-maya", calendar(mayaDays, true)], ["seed-jor
 type Job = {
   id: string; status?: string; company: string; title: string; description: string; type?: (typeof PAY_TYPES)[number]; pay?: number | null; payText?: string;
   deliverables: string; eligibility?: string; usage?: string; email?: string | null; posted: number; closes?: number;
-  featured?: boolean; highlight?: boolean; owner?: string; website?: string;
+  featured?: boolean; highlight?: boolean; owner?: string; website?: string; alsoLink?: boolean;
 };
 const jobs: Job[] = [
   { id: "qa-1", company: "Exelo", title: "Morning routine TikToks", description: "Film short morning routine TikTok clips using our habit app.", pay: 16.67, deliverables: "30 TikTok videos a month, 20-40s", posted: -1, featured: true, owner: "seed-brand", website: "https://example.com/exelo" },
-  { id: "qa-2", company: "Glowly", title: "Skincare unboxing reels", description: "Unbox and review our serum in an Instagram Reel.", pay: 150, deliverables: "3 Instagram Reels", eligibility: "Worldwide", usage: "Paid ads 30 days", email: "apply@example.test", posted: -2, featured: true },
+  { id: "qa-2", company: "Glowly", title: "Skincare unboxing reels", description: "Unbox and review our serum in an Instagram Reel.", pay: 150, deliverables: "3 Instagram Reels", eligibility: "Worldwide", usage: "Paid ads 30 days", email: "apply@example.test", posted: -2, featured: true, alsoLink: true },
   { id: "qa-3", company: "FitPal", title: "Workout app demos", description: "Show a 10 minute workout with the app, filmed for TikTok.", pay: 75, deliverables: "4 TikTok videos a week", posted: 0 },
   { id: "qa-4", company: "Brewhaus", title: "Coffee pour-over shorts", description: "Make a cozy coffee YouTube Short.", type: "gifted_or_unpaid", pay: null, payText: "Free product", deliverables: "1 YouTube Short", posted: -6 },
   { id: "qa-5", company: "Petly", title: "Dog toy review", description: "Review our chew toy with your dog on TikTok.", pay: 40, deliverables: "2 TikTok videos", posted: -4 },
@@ -220,7 +220,8 @@ for (const job of jobs) {
     id: job.id, status, company: job.company, title: job.title, description: job.description,
     compensation_type: type, compensation_text: payText, cash_amount: type === "cash" ? job.pay ?? null : null,
     deliverables: job.deliverables, eligibility: job.eligibility || "US creators", usage_rights: job.usage || "Organic 90 days",
-    application_url: job.email ? "" : `https://example.com/apply/${job.id}`, application_email: job.email || null,
+    // qa-2 takes both: quick apply and the brand's own page.
+    application_url: job.email && !job.alsoLink ? "" : `https://example.com/apply/${job.id}`, application_email: job.email || null,
     closing_at: iso(job.closes ?? (status === "closed" ? -5 : 30)), verified_at: live ? iso(job.posted) : null,
     review_notes: status === "rejected" ? "Unpaid exposure offers are not listed." : "",
     submitter_user_id: job.owner || null, submitter_email: job.owner ? "brand@example.test" : null,

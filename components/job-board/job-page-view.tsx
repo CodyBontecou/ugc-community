@@ -9,7 +9,7 @@ import { ShellFooter } from "@/components/showcase/shell-footer";
 import { ApplyHeading, ApplyNotice, primaryButton } from "@/components/job-board/apply-panels";
 import { PayType, shortDate } from "@/components/job-board/pay-type";
 import { applicantCountries } from "@/lib/job-board/countries";
-import { APPLY_LINK_REL, applyLink, goPath, safeLink } from "@/lib/job-board/display";
+import { APPLY_LINK_REL, applyOptions, safeLink } from "@/lib/job-board/display";
 import { compensationSummary } from "@/lib/job-board/presentation";
 import { jobPostingData, jsonLd, remoteStatement } from "@/lib/seo/job-posting";
 import { EmailSignup } from "@/components/email/email-signup";
@@ -47,13 +47,14 @@ export interface JobPageData { job: PublicJob; saved: boolean; stats: JobStats |
 export function JobPageView({ job, saved, stats, more, applyPanel, now, session }: JobPageData & { now: string; session?: boolean }) {
   const countries = applicantCountries(job.applicant_countries);
   const structured = jobPostingData(job);
-  const applicationUrl = applyLink(job.application_url, job.id) ? goPath(job.id) : null;
+  // Quick apply and the brand's own page can both be on: quick apply is then the one primary button.
+  const { quick, site: applicationUrl, how } = applyOptions(job);
   const reviewed = shortDate(job.verified_at || job.published_at);
   const closes = shortDate(job.closing_at);
   const swatch = brandSwatch(job.company), pay = payFigure(job), total = totalLabel(job);
   const website = job.company_website ? safeLink(job.company_website) : null;
   const button = "inline-flex h-10 items-center justify-center gap-1.5 rounded-[8px] px-4 text-sm font-semibold";
-  const applyButton = (extra = "") => job.email_apply_enabled
+  const applyButton = (extra = "") => quick
     ? <a href={`/jobs/${job.id}/apply`} data-open-dialog="apply-dialog" aria-haspopup="dialog" className={`primary-action ${button} ${extra}`}>Apply now</a>
     : applicationUrl
       ? <a href={applicationUrl} target="_blank" rel={APPLY_LINK_REL} className={`primary-action ${button} ${extra}`}>Apply now<ExternalLink size={14} aria-hidden="true" /></a>
@@ -76,7 +77,7 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now, session 
     ["Where", countries.length ? `Remote, ${remoteStatement(countries).replace(/\.$/, "")}` : "Remote"],
     ["Closes", closes || "Open until filled"],
     ["Reviewed", reviewed || "—"],
-    ["How to apply", job.email_apply_enabled ? "Quick apply by email" : applicationUrl ? "On the brand’s site" : "See the brief"],
+    ["How to apply", how],
   ];
   return <Shell session={session}>
   <div className="mx-auto max-w-5xl px-4 py-6 @container md:py-8">
@@ -145,7 +146,8 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now, session 
       <ExampleVideos json={job.example_videos} company={job.company} />
       <div data-analytics-job-id={job.id} className="mt-6 flex flex-wrap items-center gap-3 border-t border-field-line pt-5">
         {applyButton("h-11 px-6 text-[15px]") ?? <p className="text-sm text-warm-gray-700">This listing has no application link. Report it below and we’ll fix or close it.</p>}
-        <span className="text-[12px] text-warm-gray-600">{job.email_apply_enabled ? "Sends your saved profile and a short note to the brand by email." : applicationUrl ? `${job.company} takes applications on its own site.` : ""}</span>
+        {quick && applicationUrl && <a href={applicationUrl} target="_blank" rel={APPLY_LINK_REL} className={`${button} h-11 border border-field-line bg-surface font-medium text-warm-gray-900 hover:bg-peach-100`}>Or apply on {job.company}’s site<ExternalLink size={14} aria-hidden="true" /></a>}
+        <span className="text-[12px] text-warm-gray-600">{quick ? `Quick apply sends your saved profile and a short note to ${job.company} by email.` : applicationUrl ? `${job.company} takes applications on its own site.` : ""}</span>
       </div>
       <p className="mt-5 text-xs text-warm-gray-600">Terms provided by the brand. The employer is not independently verified. Never pay to apply for a job.</p>
       <div className="mt-1"><ReportJob jobId={job.id} /></div>

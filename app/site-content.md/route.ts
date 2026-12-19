@@ -29,7 +29,7 @@ export async function GET(request: Request) {
         const application = safeLink(job.application_url);
         if (job.email_apply_enabled) body += `[Quick apply by email](https://ugc.community/jobs/${encodeURIComponent(job.id)}/apply)\n\n`;
         // Through /go, like the site's own buttons, so clicks from AI answers are counted and the brand sees where they came from.
-        else if (application) body += `[Apply on the brand’s site](https://ugc.community${goPath(job.id)})\n\n`;
+        if (application) body += `[${job.email_apply_enabled ? "Or apply on" : "Apply on"} the brand’s site](https://ugc.community${goPath(job.id)})\n\n`;
       }
       if (result.page * result.pageSize < result.total) {
         const next = new URLSearchParams(url.searchParams);
