@@ -48,13 +48,11 @@ test("homepage feed rows carry their video counts", async () => {
   assert.ok(show.total >= 6);
 });
 
-test("job table: live Featured listings pinned first, then guaranteed pay newest first, then the rest newest first", async () => {
+test("job table: live Featured listings pinned first, then newest first", async () => {
   const oldFeatured = await listing({ age: 20, featuredDays: 5 });
-  const rich = await listing({ pay: 500, age: 10 });
-  const fresh = await listing({ age: 0.1 });
-  const commission = await listing({ age: 0.05, type: "affiliate" });
   const featuredCommission = await listing({ age: 15, featuredDays: 5, type: "affiliate" });
-  const base = await listing({ age: 12, type: "mixed" });
+  const rich = await listing({ pay: 500, age: 10 });
+  const commission = await listing({ age: 0.05, type: "affiliate" });
   await listing({ age: 0.2, featuredDays: -1 }); // feature ended: back in the normal order
   const { feed } = await homeShowcase(db, now.toISOString());
   const featured = feed.filter(job => job.featured_until && job.featured_until > now.toISOString());
@@ -62,29 +60,26 @@ test("job table: live Featured listings pinned first, then guaranteed pay newest
   assert.ok(featured.some(job => job.id === featuredCommission), "Featured pins whatever the pay type");
   assert.deepEqual(feed.slice(0, featured.length).map(job => job.id), featured.map(job => job.id));
   const rest = feed.slice(featured.length);
-  const guaranteed = (job: (typeof rest)[number]) => job.compensation_type === "cash" || job.compensation_type === "mixed";
-  const split = rest.findIndex(job => !guaranteed(job));
-  assert.ok(split > 0 && rest.slice(split).every(job => !guaranteed(job)), "guaranteed pay comes before the rest");
   const at = (job: (typeof rest)[number]) => Date.parse(job.bumped_at || job.published_at!);
-  const newestFirst = (list: typeof rest) => list.every((job, i) => i === 0 || at(list[i - 1]) >= at(job));
-  assert.ok(newestFirst(rest.slice(0, split)) && newestFirst(rest.slice(split)), "each group is newest first");
-  assert.ok(rest.findIndex(job => job.id === base) < rest.findIndex(job => job.id === commission), "base + bonus counts as guaranteed");
-  assert.ok(rest.findIndex(job => job.id === fresh) < rest.findIndex(job => job.id === rich), "the amount does not move a job up");
+  assert.ok(rest.every((job, i) => i === 0 || at(rest[i - 1]) >= at(job)), "the rest is newest first");
+  assert.ok(rest.findIndex(job => job.id === commission) < rest.findIndex(job => job.id === rich), "pay type does not move a job up");
 });
 
-test("homepage feed sorts: newest, highest pay and closing soon pin nothing, like /jobs", async () => {
+test("homepage feed sorts: highest pay and closing soon keep Featured pinned, like /jobs", async () => {
   const featured = await listing({ age: 30, featuredDays: 5 });
   const options = (sort: string) => topOptions({ sort });
-  const at = (job: ShowcaseJob) => Date.parse(job.bumped_at || job.published_at!);
-  const newest = (await homeShowcase(db, now.toISOString(), options("new"))).feed;
-  assert.ok(newest.every((job, i) => i === 0 || at(newest[i - 1]) >= at(job)), "newest first");
-  assert.ok(newest.findIndex(job => job.id === featured) > 0, "a Featured listing is not pinned");
-  const pay = (await homeShowcase(db, now.toISOString(), options("pay"))).feed.map(job => job.pay_per_video_usd);
+  for (const sort of ["", "new", "pay", "closing"]) {
+    const feed = (await homeShowcase(db, now.toISOString(), options(sort))).feed;
+    assert.ok(feed.findIndex(job => job.id === featured) < feed.findIndex(job => !(job.featured_until && job.featured_until > now.toISOString())), `Featured pinned in sort "${sort}"`);
+  }
+  const unpinned = (feed: ShowcaseJob[]) => feed.filter(job => !(job.featured_until && job.featured_until > now.toISOString()));
+  const pay = unpinned((await homeShowcase(db, now.toISOString(), options("pay"))).feed).map(job => job.pay_per_video_usd);
   const paid = pay.filter(value => value !== null);
   assert.ok(paid.every((value, i) => i === 0 || paid[i - 1]! >= value!), "highest pay first");
   assert.ok(pay.slice(paid.length).every(value => value === null), "listings without pay last");
   const show = await homeShowcase(db, now.toISOString(), options("closing"));
   assert.equal(show.options.sort, "closing");
+  assert.equal(topOptions({ sort: "new" }).sort, "", "the old newest sort is the default");
   assert.equal(topOptions({ sort: "bogus" }).sort, "", "unknown sorts fall back to the default");
 });
 

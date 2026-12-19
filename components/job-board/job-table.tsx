@@ -16,7 +16,7 @@ import { CompanyLogo } from "./company-logo";
 export function JobTable({ jobs, sort = "", sortUrl, offset, lockAfter, lockedTotal, signInHref = "/sign-in" }: { jobs: BoardJob[]; sort?: Sort; sortUrl?: (sort: Sort) => string; offset?: number; lockAfter?: number; lockedTotal?: number; signInHref?: string }) {
   const now = new Date().toISOString();
   const header = (label: string, value: Sort, className = "") => sortUrl
-    ? <a href={sortUrl(sort === value ? "" : value)} aria-label={sort === value ? `Sorted by ${SORT_LABELS[value].toLowerCase()}. Sort by featured first` : `Sort by ${SORT_LABELS[value].toLowerCase()}`} className={`inline-flex items-center gap-1 hover:text-warm-gray-900 ${sort === value ? "font-medium text-warm-gray-900" : ""} ${className}`}>{label}<ArrowDown size={12} aria-hidden="true" className={sort === value ? "" : "opacity-0"} /></a>
+    ? <a href={sortUrl(sort === value ? "" : value)} aria-label={sort === value ? `Sorted by ${SORT_LABELS[value].toLowerCase()}. Sort by newest` : `Sort by ${SORT_LABELS[value].toLowerCase()}`} className={`inline-flex items-center gap-1 hover:text-warm-gray-900 ${sort === value ? "font-medium text-warm-gray-900" : ""} ${className}`}>{label}<ArrowDown size={12} aria-hidden="true" className={sort === value ? "" : "opacity-0"} /></a>
     : <span className={className}>{label}</span>;
   return (
     <div className="relative">

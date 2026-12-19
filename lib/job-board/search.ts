@@ -3,7 +3,6 @@ import type { BoardJob } from "./model";
 import { PAY_TYPES } from "./display";
 import { isTag } from "./tags";
 import { maxPayValue, minPayValue } from "./pay";
-import { GUARANTEED_TYPES } from "./listing-tips";
 
 export interface JobFilters {
   q: string; pay: string; page: number;
@@ -13,8 +12,8 @@ export interface JobFilters {
   minPay?: number | null;
   /** Maximum guaranteed pay per video in approximate USD, or null for no upper limit. */
   maxPay?: number | null;
-  /** "pay": highest guaranteed pay per video first. "new": newest first. "closing": soonest closing date first,
-   *  open-ended listings last. Empty: featured first, then guaranteed pay, then newest (DEFAULT_ORDER). */
+  /** "pay": highest guaranteed pay per video first. "closing": soonest closing date first, open-ended listings last.
+   *  Empty (or the old "new"): newest first. Live Featured listings come first in every sort (feedOrder). */
   sort?: string;
 }
 // tags is a comma-separated list. highlight_until and the pay column feed the row's look and pay filter.
@@ -32,22 +31,18 @@ export const VISIBLE = "status='published' AND (closing_at IS NULL OR closing_at
 export function visibleBindings(now: string) { return [now]; }
 /** Newest first, where an auto-bumped listing counts as new again from its last bump. */
 export const RECENCY = "COALESCE(bumped_at, published_at)";
-/**
- * Listings with guaranteed pay (cash, or base + bonus) rank above commission-only, results-only and gifted ones, newest
- * first within each group (owner decision 2026-12-13). In the feed, creators opened 15% of the guaranteed-pay listings
- * they saw and 6% of the rest, and the one that got most apply clicks lost them as newer listings pushed it down.
- */
-export const GUARANTEED_FIRST = `CASE WHEN compensation_type IN (${GUARANTEED_TYPES.map(t => `'${t}'`).join(",")}) THEN 0 ELSE 1 END`;
 
 /**
- * ORDER BY for a feed sort (JobFilters.sort), shared by /jobs and the homepage feed. The chosen sorts ignore Featured;
- * the default pins live Featured listings first, newest payment first.
+ * ORDER BY for a feed sort (JobFilters.sort), shared by /jobs and the homepage feed. Whatever the sort, live Featured
+ * listings come first, newest payment first (owner decision 2026-12-19); the sort orders them and the rest. No sort
+ * (or the old "new") is newest first.
  */
 export function feedOrder(sort: string | undefined, now: string): { sql: string; values: string[] } {
-  if (sort === "pay") return { sql: `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`, values: [] };
-  if (sort === "new") return { sql: `${RECENCY} DESC, id`, values: [] };
-  if (sort === "closing") return { sql: `closing_at IS NULL, closing_at, ${RECENCY} DESC, id`, values: [] };
-  return { sql: `CASE WHEN featured_until>? THEN 0 ELSE 1 END, CASE WHEN featured_until>? THEN featured_paid_at END DESC, ${GUARANTEED_FIRST}, ${RECENCY} DESC, id`, values: [now, now] };
+  const featured = "CASE WHEN featured_until>? THEN 0 ELSE 1 END, CASE WHEN featured_until>? THEN featured_paid_at END DESC";
+  const by = sort === "pay" ? `pay_per_video_usd IS NULL, pay_per_video_usd DESC, ${RECENCY} DESC, id`
+    : sort === "closing" ? `closing_at IS NULL, closing_at, ${RECENCY} DESC, id`
+    : `${RECENCY} DESC, id`;
+  return { sql: `${featured}, ${by}`, values: [now, now] };
 }
 
 /** The WHERE clause and bindings for a set of feed filters (also used by alerts and RSS). */

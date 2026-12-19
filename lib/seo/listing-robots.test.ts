@@ -52,7 +52,8 @@ test("a sorted homepage keeps the feed-first layout, is noindex,follow and keeps
   assert.equal(robots(html), "noindex,follow");
   assert.equal(canonical(html), "https://ugc.community/");
   assert.match(html, /aria-label="Sort jobs"/);
-  assert.match(html, /href="\/\?platform=tiktok&amp;sort=new"/, "sort links keep the platform");
+  assert.match(html, /href="\/\?platform=tiktok&amp;sort=closing"/, "sort links keep the platform");
+  assert.match(html, /href="\/\?platform=tiktok"/, "newest is the default and needs no sort");
   assert.match(html, /href="\/\?platform=instagram&amp;sort=pay"/, "platform pills keep the sort");
   assert.doesNotMatch(html, /No jobs match these filters/, "not the old filtered feed");
 });

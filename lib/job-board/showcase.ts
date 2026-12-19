@@ -1,6 +1,6 @@
 import type { D1Database } from "@/cloudflare-env";
 import type { BoardJob } from "./model";
-import { GUARANTEED_FIRST, PUBLIC_FIELDS, RECENCY, VISIBLE, feedOrder, visibleBindings } from "./search";
+import { PUBLIC_FIELDS, RECENCY, VISIBLE, feedOrder, visibleBindings } from "./search";
 import { sortValue, type Sort } from "./pay";
 import { FEATURED_SPOTS, isFeatured } from "./featured-terms";
 
@@ -32,7 +32,7 @@ export async function featuredJobs(db: D1Database, limit: number, now = new Date
 export const FEED_LIMIT = 200;
 /**
  * How the homepage's job table is narrowed (its platform menu) and sorted (its sort links, the same sorts as /jobs).
- * No sort: Featured first, then guaranteed pay, then newest.
+ * Featured listings are pinned first in every sort; no sort is newest first.
  */
 export type TopOptions = { platform?: string; sort?: Sort };
 export const topOptions = (params: Record<string, string | string[] | undefined>): TopOptions => {
@@ -52,24 +52,22 @@ const BOARD_STATS = `COUNT(*) AS total,
   MAX(pay_per_video_usd * json_extract(submission_terms,'$.deliverables.videos')
     * CASE json_extract(submission_terms,'$.deliverables.per') WHEN 'month' THEN 1 WHEN 'week' THEN 4 WHEN 'day' THEN 30 END) AS maxMonthly`;
 
-/** The homepage feed (Featured pinned, then guaranteed pay, then newest first, unless a sort was chosen) and the board's size. */
+/** The homepage feed (Featured pinned, then the chosen sort, newest first by default) and the board's size. */
 export async function homeShowcase(db: D1Database, now = new Date().toISOString(), options: TopOptions = {}) {
   const select = (where: string, order: string, limit: number, ...extra: (string | number)[]) =>
     db.prepare(`SELECT ${SHOWCASE_FIELDS} FROM board_jobs WHERE ${VISIBLE}${where} ORDER BY ${order} LIMIT ?`).bind(...visibleBindings(now), ...extra, limit).all<ShowcaseJob>().then(r => r.results);
   const sort = sortValue(options.sort);
-  // A chosen sort orders the whole feed like /jobs does and pins nothing.
-  const chosen = sort ? feedOrder(sort, now) : null;
-  const order = chosen?.sql || `${GUARANTEED_FIRST}, ${RECENCY} DESC, id`;
+  // Ordered like /jobs: the sort (newest first by default; bumps count as new), with Featured pinned above it below.
+  const order = feedOrder(sort, now);
   const [newest, count] = await Promise.all([
-    // The default feed: guaranteed pay first, then newest (bumps count as new); Featured listings are pinned above it below.
     options.platform
-      ? select(" AND id IN (SELECT job_id FROM board_job_tags WHERE tag=?)", order, FEED_LIMIT, options.platform, ...chosen?.values || [])
-      : select("", order, FEED_LIMIT, ...chosen?.values || []),
+      ? select(" AND id IN (SELECT job_id FROM board_job_tags WHERE tag=?)", order.sql, FEED_LIMIT, options.platform, ...order.values)
+      : select("", order.sql, FEED_LIMIT, ...order.values),
     db.prepare(`SELECT ${BOARD_STATS} FROM board_jobs WHERE ${VISIBLE}`).bind(...visibleBindings(now)).first<BoardStats>(),
   ]);
-  // Paid (Featured) listings are pinned at the top; the rest keep the order above.
+  // Paid (Featured) listings are pinned at the top in every sort; the rest keep the order above.
   const live = (job: ShowcaseJob) => isFeatured(job, now);
-  const feed = sort ? newest : [...newest.filter(live), ...newest.filter(job => !live(job))];
+  const feed = [...newest.filter(live), ...newest.filter(job => !live(job))];
   const stats: BoardStats = { total: Number(count?.total || 0), cash: Number(count?.cash || 0), minPay: count?.minPay ?? null, maxPay: count?.maxPay ?? null, maxMonthly: count?.maxMonthly ?? null };
   return { feed, total: stats.total, stats, options: { platform: options.platform || "", sort } };
 }
