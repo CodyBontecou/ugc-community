@@ -1,0 +1,67 @@
+# Job page apply buttons when a listing takes quick apply AND links to the brand's own page (lib/job-board/display.ts
+# applyOptions): quick apply stays the one primary button and "Or apply on <company>'s site" sits beside it as a
+# secondary link, and the header (no hiring banner) shows the pay, with no Apply clicks card. Also checks the two single-route cases are unchanged: quick apply only (seed-email) and link only (qa-3).
+#
+# Prerequisites: Chromium over CDP at 1280x900 (signed in or out), `pnpm exec next dev -p <port>` with local JOB_BOARD
+# migrated (`wrangler d1 migrations apply JOB_BOARD --local`) and seeded (`pnpm db:seed:local`: qa-2 takes both).
+# Pass `--var BASE=http://localhost:<port>`. Side effects: page views counted in the local database only; no clicks.
+version: 3
+requires:
+  platform: chromium
+vars:
+  BASE: http://localhost:3417
+steps:
+  - tool: open-url
+    args:
+      url: "{{var:BASE}}/jobs/qa-2"
+  - await:
+      visible:
+        text: Skincare unboxing reels
+      timeout: 60000
+  # The header carries pay (closing date and rank depend on the seed date), and the apply actions; the old hiring banner is gone.
+  - assert:
+      visible:
+        text: Pays $150 per video
+  - assert:
+      hidden:
+        text: Glowly is hiring creators.
+  - assert:
+      hidden:
+        text: Apply clicks
+  - scroll-to:
+      target:
+        text: Or apply on Glowly’s site
+      direction: down
+  - assert:
+      visible:
+        text: Quick apply by email, or on the brand’s site
+  - assert:
+      visible:
+        text: Quick apply sends your saved profile and a short note to Glowly by email.
+  - tool: open-url
+    args:
+      url: "{{var:BASE}}/jobs/seed-email"
+  - scroll-to:
+      target:
+        text: Quick apply sends your saved profile and a short note to Velvet Studio by
+          email.
+      direction: down
+  - assert:
+      hidden:
+        text: Or apply on Velvet Studio’s site
+  - assert:
+      visible:
+        text: Quick apply by email
+  - tool: open-url
+    args:
+      url: "{{var:BASE}}/jobs/qa-3"
+  - scroll-to:
+      target:
+        text: FitPal takes applications on its own site.
+      direction: down
+  - assert:
+      visible:
+        text: On the brand’s site
+  - assert:
+      hidden:
+        text: Or apply on FitPal’s site

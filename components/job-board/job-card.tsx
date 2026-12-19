@@ -1,10 +1,11 @@
 import { ExternalLink, CalendarDays } from "lucide-react";
-import { APPLY_LINK_REL, PAY_LABELS, applyLink, goPath } from "@/lib/job-board/display";
+import { APPLY_LINK_REL, PAY_LABELS, applyOptions } from "@/lib/job-board/display";
 import type { BoardJob } from "@/lib/job-board/model";
 import { companyPath } from "@/lib/job-board/company-path";
 import { JobTags, SaveJobButton } from "./job-meta";
 
 export function JobCard({ job }: { job: BoardJob }) {
+  const { quick, site } = applyOptions(job);
   return <article className="rounded-3xl border border-peach-200 bg-surface p-5 sm:p-7">
     <JobTags job={job} className="mb-4" />
     <p className="mb-5 max-w-3xl whitespace-pre-line break-words leading-relaxed text-warm-gray-700">{job.description}</p>
@@ -23,7 +24,9 @@ export function JobCard({ job }: { job: BoardJob }) {
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <SaveJobButton jobId={job.id} />
-        {job.email_apply_enabled ? <a href={`/jobs/${job.id}/apply`} className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Quick apply by email</a> : applyLink(job.application_url, job.id) && <a href={goPath(job.id)} target="_blank" rel={APPLY_LINK_REL} className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Apply on the brand’s site<ExternalLink size={15} aria-hidden="true" /></a>}
+        {/* One primary action: quick apply when the listing takes it, with the brand's own page as a secondary link. */}
+        {quick && site && <a href={site} target="_blank" rel={APPLY_LINK_REL} className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-field-line bg-surface px-5 font-medium text-warm-gray-900 hover:bg-peach-100">Brand’s site<ExternalLink size={15} aria-hidden="true" /></a>}
+        {quick ? <a href={`/jobs/${job.id}/apply`} className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Quick apply by email</a> : site && <a href={site} target="_blank" rel={APPLY_LINK_REL} className="primary-action inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold">Apply on the brand’s site<ExternalLink size={15} aria-hidden="true" /></a>}
       </div>
     </div>
   </article>;
