@@ -117,7 +117,8 @@ export async function listPublicCreators(db: D1Database, limit = 500) {
     .all<{ user_id: string; profile_json: string; public_slug: string; updated_at: string }>();
   return rows.results.flatMap(row => {
     const profile = readProfile(row.profile_json);
-    return profile ? [{ profile, slug: row.public_slug, updatedAt: row.updated_at, userId: row.user_id }] : [];
+    // A slug publicCreator would refuse is left out: its page would 404.
+    return profile && /^[a-z0-9-]{1,60}$/.test(row.public_slug) ? [{ profile, slug: row.public_slug, updatedAt: row.updated_at, userId: row.user_id }] : [];
   });
 }
 

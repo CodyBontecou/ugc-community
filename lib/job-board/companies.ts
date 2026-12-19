@@ -48,7 +48,8 @@ export async function companyPage(db: D1Database, slug: string, now = new Date()
 export async function sitemapCompanies(db: D1Database, now = new Date().toISOString()) {
   const rows = await db.prepare(`SELECT company_slug AS slug, MAX(updated_at) AS updated FROM board_jobs WHERE company_slug IS NOT NULL AND company_slug<>'' AND ${VISIBLE}
     GROUP BY company_slug ORDER BY updated DESC LIMIT 5000`).bind(...visibleBindings(now)).all<{ slug: string; updated: string }>();
-  return rows.results;
+  // A slug companyPage would refuse is left out: its page would 404.
+  return rows.results.filter(row => SLUG.test(row.slug) && row.slug.length <= 80);
 }
 
 /** Fills company_slug on listings saved before it existed. Run from the cron, a batch at a time. */

@@ -4,6 +4,7 @@ import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
 import { applyJobBoardMigrations, jobBoardMigrations } from "./test-migrations";
 import { publicJob, sitemapJobs } from "./job-page";
+import { companyPage, sitemapCompanies } from "./companies";
 import { reviewJob, type ReviewInput } from "./store";
 
 async function withDb(run: (db: D1Database) => Promise<void>) {
@@ -59,4 +60,20 @@ test("review saves applicant countries, keeps them when omitted, and clears them
   assert.equal(await review(["US", "GB", "US"]), '["US","GB"]');
   assert.equal(await review(), '["US","GB"]');
   assert.equal(await review([]), null);
+}));
+
+test("every job and company in the sitemaps resolves on its page, so none 404s", () => withDb(async db => {
+  await applyJobBoardMigrations(db);
+  await insert(db, "open");
+  await insert(db, "expired", { closing: "2026-12-02T00:00:00.000Z" });
+  await insert(db, "closed", { status: "closed" });
+  await insert(db, "odd id!");
+  await db.prepare("UPDATE board_jobs SET company_slug=CASE id WHEN 'open' THEN 'brand' WHEN 'odd id!' THEN 'Bad Slug' ELSE 'brand' END").run();
+  const now = "2026-12-05T00:00:00.000Z";
+  const jobs = await sitemapJobs(db, now);
+  assert.deepEqual(jobs.map(row => row.id), ["open"]);
+  for (const { id } of jobs) assert.ok(await publicJob(db, id, now), id);
+  const companies = await sitemapCompanies(db, now);
+  assert.deepEqual(companies.map(row => row.slug), ["brand"]);
+  for (const { slug } of companies) assert.ok(await companyPage(db, slug, now), slug);
 }));
