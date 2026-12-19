@@ -59,7 +59,7 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now, session 
     : applicationUrl
       ? <a href={applicationUrl} target="_blank" rel={APPLY_LINK_REL} className={`primary-action ${button} ${extra}`}>Apply now<ExternalLink size={14} aria-hidden="true" /></a>
       : null;
-  // Under the title: pay, closing date and how the listing ranks (this was the hiring banner; views are in the Apply clicks card).
+  // Under the title: pay, closing date and how the listing ranks (this was the hiring banner).
   const facts = [pay.numeric ? `Pays ${pay.value} per video` : null, closes ? `Closes ${closes}` : null,
     stats?.payRank ? `#${stats.payRank} by pay of ${stats.openJobs}` : null].filter(Boolean) as string[];
   const secondary = `${button} border border-field-line bg-surface font-medium text-warm-gray-900 hover:bg-peach-100`;
@@ -67,7 +67,6 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now, session 
     ["Pay per video", pay.numeric ? pay.value : pay.value, pay.numeric ? "Guaranteed" : compensationSummary(job.compensation_text, job.compensation_type)],
     [job.video_period === "campaign" || !job.video_period ? "Total" : "Per month", total, total === "—" ? "Not stated" : "Pay × videos"],
     ["Videos", videosLabel(job), job.videos ? (job.video_period === "campaign" ? "In total" : `Per ${job.video_period}`) : "See deliverables"],
-    ["Apply clicks", stats ? String(stats.applies) : "—", stats ? `${stats.views} ${stats.views === 1 ? "view" : "views"} all time` : ""],
   ];
   const prose = "whitespace-pre-line break-words text-[14px] leading-[1.7] text-warm-gray-700";
   const card = "rounded-[14px] border border-field-line bg-surface";
@@ -117,11 +116,11 @@ export function JobPageView({ job, saved, stats, more, applyPanel, now, session 
       </div>
     </header>
 
-    <dl className="mb-4 grid grid-cols-2 gap-3 @3xl:grid-cols-4">
+    <dl className="mb-4 grid grid-cols-3 gap-3">
       {cards.map(([term, value, note]) => <div key={term} className={`min-w-0 px-4 py-4 ${card}`}>
         <dt className="text-[13px] text-warm-gray-600">{term}</dt>
         <dd className={`mt-1.5 truncate font-bold tabular-nums tracking-[-0.02em] ${value.length > 10 ? "text-lg" : "text-[26px]"}`}>{value}</dd>
-        {note && <dd className="mt-0.5 line-clamp-1 text-xs text-warm-gray-500">{note}</dd>}
+        {note && <dd className="mt-0.5 line-clamp-2 text-xs text-warm-gray-500">{note}</dd>}
       </div>)}
     </dl>
 
