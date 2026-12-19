@@ -134,13 +134,13 @@ const homeHref = (platform: string, sort: Sort | "" = "") => {
 const SIGNUP_AFTER = 6;
 
 /**
- * Every open job, full width: Featured (paid) listings pinned on top, then guaranteed pay, then newest first. The Monday-jobs sign-up sits
+ * Every open job, full width: Featured (paid) listings pinned on top, then newest first. The Monday-jobs sign-up sits
  * in the list after a few jobs; the brand band follows it. The platform pills above swap the list (?platform=), and the
- * sort links re-order it (?sort=, the same sorts as /jobs; a chosen sort pins nothing).
+ * sort links re-order it (?sort=, the same sorts as /jobs; Featured stays pinned in every sort).
  */
 function JobsFeed({ data, now }: { data: Showcase; now: string }) {
   const sort = data.options.sort || "";
-  const pinned = sort ? 0 : data.feed.filter(job => isFeatured(job, now)).length;
+  const pinned = data.feed.filter(job => isFeatured(job, now)).length;
   const shown = data.feed.slice(0, 100);
   const head = shown.slice(0, pinned + SIGNUP_AFTER), rest = shown.slice(pinned + SIGNUP_AFTER);
   const row = (job: ShowcaseJob, i: number) => <FeedRow key={job.id} job={job} now={now} position={i + 1} featured={i < pinned} />;
@@ -159,7 +159,7 @@ function JobsFeed({ data, now }: { data: Showcase; now: string }) {
       <div aria-hidden="true" className={`${COLS} ${PAD} hidden border-b border-field-line py-2.5 text-[11px] font-medium tracking-[0.04em] text-warm-gray-500 @3xl:grid`}>
         <span /><span>JOB</span><span>PLATFORMS &amp; NICHE</span><span className="text-right">PAY</span><span className="text-right">POSTED</span><span />
       </div>
-      {shown.length ? <ol aria-label={sort ? `UGC jobs, ${SORT_LABELS[sort].toLowerCase()}` : "UGC jobs: Featured first, then guaranteed pay, then newest first"}>
+      {shown.length ? <ol aria-label={`UGC jobs: Featured first, then ${SORT_LABELS[sort].toLowerCase()}`}>
         {head.map(row)}
         <li className="border-b border-field-line bg-peach-100 dark:bg-surface"><EmailSignup source="feed" variant="strip" instance="home" copy={{ title: "Get new jobs before they fill up", body: "One email on Mondays with every new paid job. Or create a free creator profile and apply in one tap." }} /></li>
         {rest.map((job, i) => row(job, i + head.length))}
