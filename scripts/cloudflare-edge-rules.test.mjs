@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { isProbePath, merge, customRules, PAGE_PREFIXES } from "./cloudflare-edge-rules.mjs";
+import { isProbePath, merge, customRules, PAGE_PREFIXES, SCRAPER_EXPRESSION } from "./cloudflare-edge-rules.mjs";
+import { SCRAPER_USER_AGENTS } from "../lib/analytics/scraper-user-agents.mjs";
 
 // Every path the site serves: app routes ([param] segments filled in) and public files.
 function sitePaths() {
@@ -43,8 +44,15 @@ test("merge replaces our rules and keeps everyone else's", () => {
     { id: "b", ref: "someone-else", expression: "ip.src eq 1.2.3.4", action: "block", version: "1", last_updated: "x" },
   ];
   const merged = merge(existing, customRules("secret"));
-  assert.deepEqual(merged.map(rule => rule.ref), ["ugc-skip-rate-limit", "ugc-block-probes", "someone-else"]);
-  assert.equal(merged[2].id, "b");
-  assert.equal(merged[2].version, undefined);
+  assert.deepEqual(merged.map(rule => rule.ref), ["ugc-skip-rate-limit", "ugc-block-probes", "ugc-challenge-scrapers", "someone-else"]);
+  assert.equal(merged[3].id, "b");
+  assert.equal(merged[3].version, undefined);
   assert.deepEqual(merge(existing, []).map(rule => rule.ref), ["someone-else"]);
+});
+
+test("the scraper challenge names each user agent exactly, spares verified bots, and leaves the API and MCP alone", () => {
+  for (const ua of SCRAPER_USER_AGENTS) assert.ok(SCRAPER_EXPRESSION.includes(JSON.stringify(ua)), ua);
+  assert.match(SCRAPER_EXPRESSION, /^http\.user_agent in \{"[^{}]+"\} and not cf\.client\.bot and not \(/);
+  for (const prefix of ["/api/", "/mcp", "/.well-known/"]) assert.ok(SCRAPER_EXPRESSION.includes(`starts_with(http.request.uri.path, "${prefix}")`), prefix);
+  assert.ok(customRules("secret").length <= 5, "the Free plan allows 5 custom rules");
 });
