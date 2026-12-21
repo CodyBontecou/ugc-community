@@ -88,4 +88,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           DEPLOY_PREBUILT: "1"
+          # Lets the live checks past the edge page rate limit (scripts/cloudflare-edge-rules.mjs).
+          UGC_LIVE_CHECK_TOKEN: ${{ secrets.UGC_LIVE_CHECK_TOKEN }}
         run: pnpm run deploy

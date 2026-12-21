@@ -23,7 +23,7 @@
     "migrate:single-portfolio": "npx tsx scripts/migrate-single-portfolio.ts",
     "portfolio:config:init": "tsx scripts/generate-portfolio-upload-config.ts",
     "portfolio:upload": "tsx scripts/upload-portfolio.ts",
-    "test": "node --import tsx --experimental-test-module-mocks --test 'lib/**/*.test.ts' 'packages/cli/test/*.test.mjs'",
+    "test": "node --import tsx --experimental-test-module-mocks --test 'lib/**/*.test.ts' 'packages/cli/test/*.test.mjs' scripts/cloudflare-edge-rules.test.mjs",
     "test:auth": "node --import tsx --experimental-test-module-mocks --test lib/auth/*.test.ts",
     "test:creator-database": "tsx --test lib/creator-database/*.test.ts",
     "db:creators:migrate": "wrangler d1 migrations apply CREATOR_DATABASE --remote",
@@ -48,7 +48,9 @@
     "test:performance": "node --import tsx --test lib/performance/*.test.ts",
     "test:i18n": "node --import tsx --test lib/i18n/*.test.ts",
     "test:seo": "node --import tsx --test lib/seo/*.test.ts",
-    "verify:sitemap": "node scripts/verify-sitemap.mjs"
+    "verify:sitemap": "node scripts/verify-sitemap.mjs",
+    "edge:rules": "node scripts/cloudflare-edge-rules.mjs",
+    "measure:bots": "node scripts/measure-bot-traffic.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",
