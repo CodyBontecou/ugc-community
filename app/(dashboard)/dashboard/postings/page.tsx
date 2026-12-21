@@ -17,5 +17,5 @@ export default async function YourPostingsPage({ searchParams }: { searchParams:
     console.error("Loading posting analytics failed", error);
     return <PostingReportUnavailable />;
   }
-  return <PostingReportView report={report} featured={params.featured} upgrade={params.upgrade} offer={params.offer === "1"} />;
+  return <PostingReportView report={report} featured={params.featured} upgrade={params.upgrade} offer={params.offer === "1"} accountEmail={session.user.email} />;
 }

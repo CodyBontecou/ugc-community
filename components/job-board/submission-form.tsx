@@ -382,7 +382,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
     : payType === "affiliate" ? `${preview.commissionPercent || "—"}% commission` : PAY_LABELS[payType];
   const previewDeliverables = preview.videos ? `${preview.videos} ${preview.videos === "1" ? "video" : "videos"}${preview.minSeconds && preview.maxSeconds ? `, ${preview.minSeconds}–${preview.maxSeconds}s` : ""}` : "Deliverables";
 
-  if (state === "success") return <Submitted jobId={jobId} submittedAt={submittedAt} title={preview.title} company={preview.company} deliverables={previewDeliverables} pay={previewPay} />;
+  if (state === "success") return <Submitted jobId={jobId} submittedAt={submittedAt} title={preview.title} company={preview.company} deliverables={previewDeliverables} pay={previewPay} inboxEmail={applyMethod === "link" && accountEmail ? accountEmail : null} />;
 
   const err = (name: string): ReactNode => { const message = errorFor(name); return message ? <span id={`${name}-error`} className="mt-1.5 flex items-center gap-1.5 text-[13px] font-normal text-[#C4262F] dark:text-[#FF8A8F]"><ErrorIcon />{message}</span> : null; };
   const describe = (name: string) => errorFor(name) ? `${name}-error` : undefined;
@@ -609,7 +609,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
   }
 }
 
-function Submitted({ jobId, submittedAt, title, company, deliverables, pay }: { jobId: string; submittedAt: string; title: string; company: string; deliverables: string; pay: string }) {
+function Submitted({ jobId, submittedAt, title, company, deliverables, pay, inboxEmail }: { jobId: string; submittedAt: string; title: string; company: string; deliverables: string; pay: string; inboxEmail: string | null }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   const timeline: [string, string, string][] = [
@@ -640,7 +640,7 @@ function Submitted({ jobId, submittedAt, title, company, deliverables, pay }: { 
       {jobId && <div className="rounded-[12px] border border-field-line bg-surface px-[22px] py-5">
         <h3 className="mb-1 text-[17px] font-semibold">Want more creators to see it?</h3>
         <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval and lead the Monday jobs email. Everything starts when the listing is published.</p>
-        <FeatureButton jobId={jobId} />
+        <FeatureButton jobId={jobId} inboxEmail={inboxEmail} />
       </div>}
       <AccountOptIn list="creators" source="posted" framed />
     </div>
