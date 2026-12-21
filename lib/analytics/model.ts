@@ -43,6 +43,8 @@ export const propertiesSchema = z.object({
   boost: z.boolean().optional(),
   // featured_checkout, feature_offer_view, feature_offer_click: renewing a feature that ran (or runs) on this listing, rather than featuring it for the first time.
   renew: z.boolean().optional(),
+  // featured_checkout, feature_offer_click: a link-only listing kept the "applications to your inbox" switch on (featured.ts inboxOffer).
+  inbox: z.boolean().optional(),
   action: z.enum(["shown", "used"]).optional(),
   // applicant_status_set: the label the poster chose (lib/job-board/applicant-inbox-terms.ts).
   applicantStatus: z.enum(APPLICANT_STATUSES).optional(),

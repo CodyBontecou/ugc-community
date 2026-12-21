@@ -121,7 +121,8 @@ function Quiet({ report, featureHref }: { report: PostingReport; featureHref?: s
 const FOOTNOTE = "Metrics show consented activity for your own postings. Sessions are anonymous browser sessions, not people. Impressions count once per listing and session; brief opens and clicks can repeat. An external apply click shows intent; completion on another website is unknown. Applications and saves count every creator who applied through ugc.community or saved the listing, whether or not they allow analytics; an application is a message in your inbox, not a hire. Activity is kept for 90 days. “Sent to your site” counts every click through to your application page, including visitors we don’t otherwise measure, by whole days; those visits arrive tagged utm_source=ugc.community.";
 
 /** `offer` opens the Boost/Featured offer on a single listing (the link in the day-3 results email), or the renewal offer on a featured one (the renewal email). */
-export function PostingReportView({ report, featured, upgrade, offer }: { report: PostingReport; featured?: string; upgrade?: string; offer?: boolean }) {
+/** `accountEmail`: the signed-in poster's address, shown in the Feature offer of a link-only listing (where its applications would go). */
+export function PostingReportView({ report, featured, upgrade, offer, accountEmail }: { report: PostingReport; featured?: string; upgrade?: string; offer?: boolean; accountEmail?: string }) {
   const url = (days = report.days, page = 1, job: string | null = report.jobId) => {
     const params = new URLSearchParams({ days: String(days) });
     if (page > 1) params.set("page", String(page));
@@ -137,7 +138,7 @@ export function PostingReportView({ report, featured, upgrade, offer }: { report
     {(featured === "cancelled" || upgrade === "cancelled") && <Note tone="cancelled">Checkout cancelled. You weren’t charged, and your listing is unchanged.</Note>}
   </>;
   const selected = report.jobId ? report.jobs[0] : null;
-  if (selected) return <div className="min-w-0">{notes}<ListingView report={report} job={selected} url={url} offer={offer} /></div>;
+  if (selected) return <div className="min-w-0">{notes}<ListingView report={report} job={selected} url={url} offer={offer} accountEmail={accountEmail} /></div>;
   return <div className="min-w-0">{notes}<Overview report={report} url={url} /></div>;
 }
 
@@ -264,7 +265,7 @@ function featureLine(job: PostingRow, now: string) {
   }
 }
 
-function ListingView({ report, job, url, offer }: { report: PostingReport; job: PostingRow; url: Url; offer?: boolean }) {
+function ListingView({ report, job, url, offer, accountEmail }: { report: PostingReport; job: PostingRow; url: Url; offer?: boolean; accountEmail?: string }) {
   const now = report.endsAt, phase = listingPhase(facts(job), now), m: PostingMetrics = report.current;
   const from = featuredFrom(facts(job)), until = job.featuredUntil?.slice(0, 10), start = from?.slice(0, 10);
   const featuredDay = (d: string) => Boolean(start && until && d >= start && d <= until);
@@ -285,7 +286,7 @@ function ListingView({ report, job, url, offer }: { report: PostingReport; job: 
       </div>
       {measured && <Period report={report} href={days => url(days)} />}
     </div>
-    <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title }} now={now} openOffer={offer} /><Upgrades job={job} now={now} /></div>
+    <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title, inboxOffer: job.linkOnly && accountEmail ? accountEmail : null }} now={now} openOffer={offer} /><Upgrades job={job} now={now} /></div>
     {Boolean(job.applicantsTotal) && <section aria-label="Applicants" className={`${card} mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
       <p className="text-sm text-warm-gray-900"><span className="font-mono">{number(job.applicantsTotal!)}</span> {job.applicantsTotal === 1 ? "creator" : "creators"} applied with quick apply{job.applicantsNew ? <>, <span className="font-mono">{number(job.applicantsNew)}</span> not sorted yet</> : null}.</p>
       <Link href={applicantsHref(job.id)} className={secondary}>See applicants</Link>

@@ -7,7 +7,7 @@ import { reviewJob, submitDirectJob } from "./store";
 import { applyJobBoardMigrations } from "./test-migrations";
 import {
   createFeaturedCheckout, FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_SPOTS, FEATURED_STEP_CENTS, FeatureUnavailable, markRenewalRefunded,
-  recordFeaturedPayment, renewableJob, renewalQuote, type CheckoutSession,
+  inboxOffer, recordFeaturedPayment, renewableJob, renewalQuote, type CheckoutSession,
 } from "./featured";
 import { renewalEmail, sendDueRenewalEmails, RENEW_NOTICE_DAYS } from "./renewal-email";
 import { optOutOfResults, resultsToken } from "./results-email";
@@ -198,4 +198,15 @@ test("the email states today's price plainly when the kept price no longer appli
   assert.match(email.html, /\$124<\/strong>\./);
   assert.doesNotMatch(email.html, /same as you paid/);
   assert.match(email.text, /84 views and 21 apply clicks/);
+});
+
+test("renewing a link-only listing with the inbox switch on moves it to quick apply", async () => {
+  const { id, user } = await featuredListing({ endsIn: -1 });
+  await clearOthers(id);
+  assert.equal(inboxOffer(await renewableJob(db, id, user)), "brand@example.com");
+  const { metadata } = renewal(id, 7);
+  await recordFeaturedPayment(db, { ...renewal(id, 7), metadata: { ...metadata!, inbox: "1" } });
+  const row = await db.prepare("SELECT application_email FROM board_jobs WHERE id=?").bind(id).first<{ application_email: string | null }>();
+  assert.equal(row?.application_email, "brand@example.com");
+  assert.equal(inboxOffer(await renewableJob(db, id, user)), null, "no switch offered once it takes applications");
 });

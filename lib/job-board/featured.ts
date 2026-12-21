@@ -37,6 +37,7 @@ export async function featuredQuote(db: D1Database, count: number, now = new Dat
 export interface FeaturableJob {
   id: string; title: string; company: string; status: string; submitter_user_id: string | null;
   closing_at: string | null; featured_paid_at: string | null; featured_refunded_at: string | null; featured_until?: string | null;
+  application_email?: string | null; submitter_email?: string | null;
 }
 export class FeatureUnavailable extends Error {}
 
@@ -45,8 +46,8 @@ export class FeatureUnavailable extends Error {}
  * for a listing that is already featured and live; each purchase runs its own FEATURED_DAYS.
  */
 export async function featurableJob(db: D1Database, jobId: string, userId: string, now = new Date().toISOString(), mode: FeatureMode = "feature") {
-  const job = await db.prepare(`SELECT id, title, company, status, submitter_user_id, closing_at, featured_paid_at, featured_refunded_at, featured_until
-    FROM board_jobs WHERE id=?`).bind(jobId).first<FeaturableJob>();
+  const job = await db.prepare(`SELECT id, title, company, status, submitter_user_id, closing_at, featured_paid_at, featured_refunded_at, featured_until,
+      application_email, submitter_email FROM board_jobs WHERE id=?`).bind(jobId).first<FeaturableJob>();
   if (!job || job.submitter_user_id !== userId) throw new FeatureUnavailable("Listing not found");
   if (job.featured_refunded_at) throw new FeatureUnavailable("This listing can no longer be featured");
   if (job.closing_at && job.closing_at <= now) throw new FeatureUnavailable("This listing has closed");
@@ -73,7 +74,7 @@ export interface RenewableJob extends FeaturableJob { featured_until: string | n
 /** Returns the job when its owner may renew its feature: a published, open listing that was featured and not refunded. */
 export async function renewableJob(db: D1Database, jobId: string, userId: string, now = new Date().toISOString()) {
   const job = await db.prepare(`SELECT id, title, company, status, submitter_user_id, closing_at, featured_paid_at, featured_refunded_at, featured_until,
-      featured_amount_cents, featured_spots FROM board_jobs WHERE id=?`).bind(jobId).first<RenewableJob>();
+      featured_amount_cents, featured_spots, application_email, submitter_email FROM board_jobs WHERE id=?`).bind(jobId).first<RenewableJob>();
   if (!job || job.submitter_user_id !== userId) throw new FeatureUnavailable("Listing not found");
   if (!job.featured_paid_at) throw new FeatureUnavailable("This listing hasn't been featured yet");
   if (job.featured_refunded_at) throw new FeatureUnavailable("This listing can no longer be featured");
@@ -97,6 +98,22 @@ export async function renewalQuote(db: D1Database, job: Pick<RenewableJob, "id" 
   return { cents: keepsPrice ? lastCents : featuredPriceCents(activeFeatured, highestHeldCents), keepsPrice, holding, spotFree: holding || spotsLeft(activeFeatured) > 0 };
 }
 
+// --- Quick apply on Featured (owner decision 2026-12-21, after a featured brand couldn't count its applications). ---
+/**
+ * The inbox a link-only listing can switch to when it's featured or renewed: the poster's account email. Null when the
+ * listing already takes quick-apply applications (or has no poster email). The offer is ticked by default.
+ */
+export function inboxOffer(job: Pick<FeaturableJob, "application_email" | "submitter_email">) {
+  return !job.application_email && job.submitter_email ? job.submitter_email : null;
+}
+/**
+ * Paid with the inbox switch on: applications now go to the poster's account email (quick apply). The brand's own
+ * page stays on the listing as the second way to apply. Never replaces an inbox the brand already set.
+ */
+export async function switchToQuickApply(db: D1Database, jobId: string) {
+  await db.prepare("UPDATE board_jobs SET application_email=submitter_email WHERE id=? AND application_email IS NULL AND submitter_email IS NOT NULL").bind(jobId).run();
+}
+
 export type StripeFetch = typeof fetch;
 /** A form-encoded POST to the Stripe API. Shared with lib/job-board/upgrades.ts. */
 export async function stripe<T>(secretKey: string, path: string, params: URLSearchParams, options: { idempotencyKey?: string; fetcher?: StripeFetch } = {}) {
@@ -117,8 +134,10 @@ export async function stripe<T>(secretKey: string, path: string, params: URLSear
  * `boost` sells the Boost bundle (lib/job-board/boost-terms.ts): `priceCents` is then the whole bundle and `featuredCents`
  * the featured part of it, which is what the listing records as its featured price (the ladder floor reads it).
  */
-export async function createFeaturedCheckout(secretKey: string, input: { job: FeaturableJob; email: string; origin: string; priceCents: number; spots?: number; mode?: FeatureMode; boost?: boolean; featuredCents?: number }, fetcher?: StripeFetch) {
+export async function createFeaturedCheckout(secretKey: string, input: { job: FeaturableJob; email: string; origin: string; priceCents: number; spots?: number; mode?: FeatureMode; boost?: boolean; featuredCents?: number; inbox?: boolean }, fetcher?: StripeFetch) {
   const { job, origin, priceCents } = input, spots = Math.max(1, Math.floor(input.spots || 1)), add = input.mode === "add", renew = input.mode === "renew";
+  // Only a link-only listing switches; the flag is a yes/no, the address is read from the listing when it's paid.
+  const inbox = Boolean(input.inbox) && !add && Boolean(inboxOffer(job));
   const boost = Boolean(input.boost) && !add && !renew;
   const params = new URLSearchParams({
     mode: "payment",
@@ -130,6 +149,7 @@ export async function createFeaturedCheckout(secretKey: string, input: { job: Fe
     "metadata[spots]": String(spots),
     ...(add ? { "metadata[mode]": "add" } : renew ? { "metadata[mode]": "renew" } : {}),
     ...(boost ? { "metadata[boost]": "1", "metadata[featured_cents]": String(input.featuredCents ?? priceCents) } : {}),
+    ...(inbox ? { "metadata[inbox]": "1" } : {}),
     "payment_intent_data[metadata][kind]": FEATURED_KIND,
     "payment_intent_data[metadata][job_id]": job.id,
     "line_items[0][quantity]": "1",
@@ -145,7 +165,7 @@ export async function createFeaturedCheckout(secretKey: string, input: { job: Fe
   });
   // Double clicks reuse the same session; a price change opens a new one at the new price.
   const session = await stripe<{ id: string; url: string }>(secretKey, "checkout/sessions", params,
-    { idempotencyKey: `featured-checkout-${job.id}-${priceCents}-${spots}${add ? "-add" : ""}${renew ? "-renew" : ""}${boost ? "-boost" : ""}-${Math.floor(Date.now() / 3600_000)}`, fetcher });
+    { idempotencyKey: `featured-checkout-${job.id}-${priceCents}-${spots}${add ? "-add" : ""}${renew ? "-renew" : ""}${boost ? "-boost" : ""}${inbox ? "-inbox" : ""}-${Math.floor(Date.now() / 3600_000)}`, fetcher });
   return session;
 }
 
@@ -204,6 +224,7 @@ export async function recordFeaturedPayment(db: D1Database, session: CheckoutSes
   // A second payment for an already featured listing (two tabs) is refunded.
   if (job.featured_checkout_id !== session.id) return { handled: true as const, jobId, refund: session.payment_intent, duplicate: true };
   const unavailable = !["pending_review", "published"].includes(job.status) || Boolean(job.closing_at && job.closing_at <= now);
+  if (!unavailable && session.metadata?.inbox === "1") await switchToQuickApply(db, jobId);
   return { handled: true as const, jobId, refund: unavailable && !job.featured_refunded_at ? job.featured_payment_intent : null };
 }
 
@@ -247,6 +268,7 @@ async function recordRenewal(db: D1Database, session: CheckoutSession, jobId: st
       WHERE id=?2 AND status='published' AND featured_until IS NOT NULL AND featured_until<?1`).bind(renewal.until, jobId).run();
   }
   const extended = Boolean(job?.featured_until && renewal && job.featured_until >= renewal.until);
+  if ((usable || extended) && session.metadata?.inbox === "1") await switchToQuickApply(db, jobId);
   return { handled: true as const, jobId, refund: !usable && !extended && renewal && !renewal.refunded_at ? session.payment_intent ?? null : null, renewed: session.id, duplicate: false };
 }
 export async function markRenewalRefunded(db: D1Database, checkoutId: string, now = new Date().toISOString()) {
