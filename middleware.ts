@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prefersMarkdown } from "./lib/agent-content/negotiation";
+import { agentRedirect, jobMarkdownId, MARKDOWN_PATH_HEADER } from "./lib/agent-content/agent-paths";
 import { RETURN_TO_HEADER } from "./lib/auth/callback";
 import type { NextRequest } from "next/server";
 
@@ -36,6 +37,16 @@ function isRetiredPortfolioHost(request: NextRequest): boolean {
   return !!subdomain && !subdomain.includes(".") && !NON_PORTFOLIO_HOSTS.has(subdomain);
 }
 
+/**
+ * Rewrites to the Markdown route. The page path also goes in a request header: on Next/OpenNext the route handler
+ * sees the original URL, not the rewritten query, so `?path=` alone served every page as the job feed.
+ */
+function markdownRewrite(request: NextRequest, url: URL, path: string) {
+  const headers = new Headers(request.headers);
+  headers.set(MARKDOWN_PATH_HEADER, path);
+  return NextResponse.rewrite(url, { request: { headers } });
+}
+
 export function middleware(request: NextRequest) {
   if (isRetiredPortfolioHost(request)) {
     const baseDomain = process.env.NEXT_PUBLIC_DOMAIN || "ugc.community";
@@ -67,12 +78,23 @@ export function middleware(request: NextRequest) {
     }
   }
 
+  // Guessed URLs (a folder's llms.txt, Apple's sized touch icons) go where the real thing is (lib/agent-content/agent-paths.ts).
+  const redirect = ["GET", "HEAD"].includes(request.method) ? agentRedirect(pathname) : null;
+  if (redirect) return NextResponse.redirect(new URL(redirect, request.url), 301);
+  const markdownJob = ["GET", "HEAD"].includes(request.method) ? jobMarkdownId(pathname, request.headers.get("Accept")) : null;
+  if (markdownJob) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/site-content.md";
+    url.searchParams.set("path", `/jobs/${markdownJob}`);
+    return markdownRewrite(request, url, `/jobs/${markdownJob}`);
+  }
+
   const markdownPaths = new Set(["/", "/jobs", "/about", "/contact", "/guide", "/docs"]);
   if (["GET", "HEAD"].includes(request.method) && markdownPaths.has(pathname) && prefersMarkdown(request.headers.get("Accept"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/site-content.md";
     url.searchParams.set("path", pathname);
-    return NextResponse.rewrite(url);
+    return markdownRewrite(request, url, pathname);
   }
 
   // The dashboard layout sends signed-out visitors to /sign-in with this as the return path (lib/auth/callback.ts),
