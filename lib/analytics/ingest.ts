@@ -1,6 +1,7 @@
 import type { D1Database } from "@/cloudflare-env";
 import { batchSchema, HOSTING_ASNS, privacySignal, regionRule, sessionCookie } from "./model";
 import { writeEvents } from "./store";
+import { isScraperUserAgent } from "./scraper-user-agents.mjs";
 import { readBody, sameOrigin } from "../job-board/http";
 
 export type AnalyticsBindings = { JOB_BOARD: D1Database; PUBLIC_API_RATE_LIMITER?: { limit(input: { key: string }): Promise<{ success: boolean }> } };
@@ -13,6 +14,8 @@ export async function collectEvents(request: Request, bindings: () => Promise<An
   if (!request.headers.get("origin") || !sameOrigin(request) || request.headers.get("sec-fetch-site") === "cross-site") return new Response(null, { status: 403, headers });
   if (privacySignal(request.headers) || /bot|spider|crawler|headless/i.test(request.headers.get("user-agent") || "")) return new Response(null, { status: 204, headers });
   if (asn !== null && HOSTING_ASNS.has(asn)) return new Response(null, { status: 204, headers });
+  // Scrapers that run our script from rotating proxy IPs, which the ASN list can't keep up with (scraper-user-agents.mjs).
+  if (isScraperUserAgent(request.headers.get("user-agent"))) return new Response(null, { status: 204, headers });
   let batch;
   try { batch = batchSchema.parse(await readBody(request, 24_000)); }
   catch { return Response.json({ error: "Invalid analytics batch" }, { status: 400, headers }); }
