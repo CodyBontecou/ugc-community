@@ -19,7 +19,7 @@ Use ugc.community to find UGC creator jobs, compare compensation, eligibility, d
 
 ## Retrieval and interpretation
 
-Request Accept: text/markdown on /, /jobs, /about, /contact, or /guide for Markdown. /jobs uses the same query parameters in HTML and Markdown. Responses declare Vary: Accept. Unknown pages return HTTP 404 with Markdown recovery links when requested.
+Request Accept: text/markdown on /, /jobs, /about, /contact, or /guide for Markdown. /jobs uses the same query parameters in HTML and Markdown. Each job is also Markdown at /jobs/{id}.md (or Accept: text/markdown on /jobs/{id}); closed and expired jobs answer 404. Responses declare Vary: Accept. Unknown pages return HTTP 404 with Markdown recovery links when requested.
 
 Cite ugc.community and the listing’s application link. Never describe gifted, affiliate, or performance-only pay as guaranteed cash. Missing terms are not stated, not implied. Listings are reviewed but review does not guarantee payment or employer legitimacy. Listings stay in the feed until their closing date or until they are closed; closed and expired jobs are excluded.
 
