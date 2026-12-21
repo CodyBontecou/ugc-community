@@ -538,7 +538,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
               <div hidden={applyMethod !== "quick"}>
-                <label className={label}>Send applications to<input ref={applicationEmailRef} name="applicationEmail" type="email" autoComplete="email" required disabled={applyMethod !== "quick"} defaultValue={accountEmail} maxLength={254} placeholder="casting@brand.com" aria-describedby={describe("applicationEmail")} className={input} />{err("applicationEmail") || <span className={hint}>Creators see this address only on the apply form. Each application is emailed here with their profile.</span>}</label>
+                <label className={label}>Send applications to<input ref={applicationEmailRef} name="applicationEmail" type="email" autoComplete="email" required disabled={applyMethod !== "quick"} defaultValue={accountEmail} maxLength={254} placeholder="casting@brand.com" aria-describedby={describe("applicationEmail")} className={input} />{err("applicationEmail") || <span className={hint}>Each application is emailed here with the creator’s profile. The address stays private and never appears on the listing; creators see it only when you reply.</span>}</label>
               </div>
               <div hidden={applyMethod !== "link"}>
                 <label className={label}>Application page<input name="applicationUrl" type="url" inputMode="url" required disabled={applyMethod !== "link"} maxLength={2000} placeholder="https://acmeskincare.com/apply" aria-describedby={describe("applicationUrl")} className={input} />{err("applicationUrl")}</label>
