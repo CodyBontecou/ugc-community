@@ -4,6 +4,8 @@ import { emailPlainText } from "@/lib/email/delivery";
 import { liftReport, listingLift, type Lift } from "./featured-lift";
 import { FEATURED_DAYS, RENEW_KEEP_PRICE_DAYS, priceLabel, renewalQuote } from "./featured";
 import { resultsToken } from "./results-email";
+import { CLOSING_NOTICE_DAYS } from "./closing-email";
+import { EXTEND_DAYS } from "./listing-state";
 
 // "Your featured run ended": once a paid feature is over (and wasn't renewed), one email to the brand with what the
 // listing got while it was featured, and a way to feature it again. One per feature window:
@@ -17,6 +19,7 @@ const BATCH = 10;
 const CAMPAIGN = "featured-ended";
 const utm = (url: string, content: string) => `${url}${url.includes("?") ? "&" : "?"}utm_source=email&utm_medium=email&utm_campaign=${CAMPAIGN}&utm_content=${content}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+const longDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 
 export interface FeaturedRun {
@@ -47,6 +50,9 @@ export interface FeaturedEndedInput {
   jobId: string; title: string; featuredFrom: string; featuredUntil: string; results: FeaturedRun; emailApply: boolean;
   /** Renewal offer: price, whether it's the price they paid (kept), and the last day that price holds. Null: no offer (listing closed or no spot free). */
   offer: { cents: number; keepsPrice: boolean; keepUntil: string } | null;
+  /** Where the listing stands: open as usual, closing within CLOSING_NOTICE_DAYS (this email then stands in for the
+   * "closes soon" reminder and offers the free extension), or already closed. */
+  listing: { state: "open" } | { state: "closing"; closingAt: string } | { state: "closed" };
   ownLift: Lift;
   origin: string; optOutUrl: string; postalAddress: string;
 }
@@ -72,10 +78,20 @@ export function featuredEndedEmail(input: FeaturedEndedInput) {
     ? stat(r.applications, "Applications sent", true)
     : stat(r.outboundClicks, "Clicks to your application page", true);
   const own = input.ownLift ? `<p style="margin:0 0 20px">Per day, that’s <strong>${input.ownLift.times}× the ${input.ownLift.metric}</strong> of an average standard listing.</p>` : "";
-  const offer = input.offer
-    ? `<p style="margin:0 0 18px">It’s now back among the other listings. To put it at the top of the feed and first in the Monday jobs email for another ${FEATURED_DAYS} days: <strong>${priceLabel(input.offer.cents)}</strong>${input.offer.keepsPrice ? `, the same as you paid, if you renew by ${escape(shortDay(input.offer.keepUntil))}` : ""}.</p>
+  const extendUrl = utm(analytics, "extend") + "#listing-actions";
+  const where = input.listing.state === "closed" ? "The listing has closed, so it no longer shows on the job board or takes applications."
+    : input.listing.state === "closing" ? `It’s now back among the other listings until it closes ${escape(longDay(input.listing.closingAt))}, when it comes off the job board and stops taking applications.`
+    : "It’s now back among the other listings.";
+  const renew = input.offer ? `To put it at the top of the feed and first in the Monday jobs email for another ${FEATURED_DAYS} days: <strong>${priceLabel(input.offer.cents)}</strong>${input.offer.keepsPrice ? `, the same as you paid, if you renew by ${escape(shortDay(input.offer.keepUntil))}` : ""}${input.listing.state === "closing" ? ". That keeps it open at least as long" : ""}.` : "";
+  const button = (href: string, text: string, primary: boolean) => `<a href="${escape(href)}" style="display:inline-block;margin:0 8px 8px 0;padding:12px 20px;${primary ? "background:#1A1614;color:#FFFFFF" : "background:#FFFFFF;color:#1A1614;border:1px solid #D6CCC4"};border-radius:6px;text-decoration:none;font-weight:600">${text}</a>`;
+  const offer = input.listing.state === "closing"
+    ? `<p style="margin:0 0 18px">${where} Still hiring? Extend it by ${EXTEND_DAYS} days for free from your dashboard.${renew ? ` ${renew}` : ""}</p>
+<p style="margin:0 0 16px">${button(extendUrl, "Extend my listing", true)}${input.offer ? `
+${button(renewUrl, "Feature it again", false)}` : ""}</p>`
+    : input.offer
+      ? `<p style="margin:0 0 18px">${where} ${renew}</p>
 <p style="margin:0 0 24px"><a href="${escape(renewUrl)}" style="display:inline-block;padding:12px 20px;background:#1A1614;color:#FFFFFF;border-radius:6px;text-decoration:none;font-weight:600">Feature it again</a></p>`
-    : `<p style="margin:0 0 24px">It’s now back among the other listings.</p>`;
+      : `<p style="margin:0 0 24px">${where}</p>`;
   const inner = `<tr><td style="padding:36px 36px 28px;font-size:15px;line-height:1.55;color:#292524">
 <p style="margin:0 0 28px;font-size:16px;font-weight:600;color:#1A1614"><img src="https://ugc.community/icon.png" alt="" width="24" height="24" style="vertical-align:middle;border:0;margin-right:8px">ugc.community</p>
 <h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;color:#1A1614">Your featured run has ended</h1>
@@ -126,16 +142,22 @@ export async function sendDueFeaturedEndedEmails(db: D1Database, send: FeaturedE
     const claimed = await db.prepare(`UPDATE board_jobs SET featured_ended_email_for=featured_until
       WHERE id=? AND featured_until=? AND (featured_ended_email_for IS NULL OR featured_ended_email_for<>featured_until)`).bind(row.id, row.featured_until).run();
     if (!claimed.meta.changes) continue;
+    const open = row.status === "published" && (!row.closing_at || row.closing_at > iso);
+    // Closing within CLOSING_NOTICE_DAYS: this email gives the date and the free extension, so the "closes soon" reminder
+    // for that date isn't sent minutes later (closing-email.ts). The cron runs this before the closing reminders.
+    const closingAt = open && row.closing_at && Date.parse(row.closing_at) <= now.getTime() + CLOSING_NOTICE_DAYS * DAY ? row.closing_at : null;
+    const tookClosing = closingAt ? (await db.prepare(`UPDATE board_jobs SET closing_email_for=closing_at
+      WHERE id=? AND closing_at=? AND (closing_email_for IS NULL OR closing_email_for<>closing_at)`).bind(row.id, closingAt).run()).meta.changes > 0 : false;
     try {
       // The feature starts when the paid listing went live, or at payment if it was already live.
       const from = [row.published_at, row.featured_paid_at].filter(Boolean).sort().pop()!;
-      const open = row.status === "published" && (!row.closing_at || row.closing_at > iso);
       const quote = open ? await renewalQuote(db, row, iso) : null;
       const token = await resultsToken(options.secret, row.id);
       const content = featuredEndedEmail({
         jobId: row.id, title: row.title, featuredFrom: from, featuredUntil: row.featured_until,
         results: await featuredRunResults(db, row.id, from, row.featured_until), emailApply: Boolean(row.application_email?.trim()),
         offer: quote?.spotFree ? { cents: quote.cents, keepsPrice: quote.keepsPrice, keepUntil: new Date(Date.parse(row.featured_until) + RENEW_KEEP_PRICE_DAYS * DAY).toISOString() } : null,
+        listing: closingAt ? { state: "closing", closingAt } : open ? { state: "open" } : { state: "closed" },
         ownLift: report ? listingLift(report, row.id) : null,
         origin, optOutUrl: `${origin}/email/listing-results?token=${encodeURIComponent(token)}`, postalAddress: options.postalAddress,
       });
@@ -145,6 +167,7 @@ export async function sendDueFeaturedEndedEmails(db: D1Database, send: FeaturedE
       failed++;
       console.error("Featured ended email failed", row.id, error instanceof Error ? error.message : error);
       await db.prepare("UPDATE board_jobs SET featured_ended_email_for=NULL WHERE id=? AND featured_ended_email_for=?").bind(row.id, row.featured_until).run();
+      if (tookClosing) await db.prepare("UPDATE board_jobs SET closing_email_for=NULL WHERE id=? AND closing_email_for=?").bind(row.id, closingAt).run();
     }
   }
   return { sent, failed, status: "ran" as const };
