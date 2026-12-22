@@ -115,7 +115,8 @@ test("a closed listing gets the numbers without a renewal offer", async () => {
   const sent: Sent[] = [];
   assert.equal((await sendDueFeaturedEndedEmails(db, async m => { sent.push(m); }, options)).sent, 1);
   assert.doesNotMatch(sent[0].html, /Feature it again/);
-  assert.match(sent[0].html, /back among the other listings/);
+  assert.match(sent[0].html, /The listing has closed/);
+  assert.doesNotMatch(sent[0].html, /back among the other listings/, "a closed listing isn't in the feed");
 });
 
 test("the summary respects the opt-out, needs the postal address, skips refunds and releases failed sends", async () => {
@@ -137,10 +138,59 @@ test("the summary respects the opt-out, needs the postal address, skips refunds 
 test("email-apply listings show applications; a quiet run gets a plain subject", () => {
   const email = featuredEndedEmail({ jobId: "j1", title: "UGC creators", featuredFrom: "2026-12-04T22:27:36.707Z", featuredUntil: "2026-12-18T22:27:36.707Z",
     results: { impressions: 0, opens: 0, applySessions: 0, outboundClicks: 0, applications: 0 }, emailApply: true,
-    offer: { cents: 12400, keepsPrice: false, keepUntil: "2026-12-25T22:27:36.707Z" }, ownLift: null, origin: "https://ugc.community", optOutUrl: "https://ugc.community/x", postalAddress: "1 Test St" });
+    offer: { cents: 12400, keepsPrice: false, keepUntil: "2026-12-25T22:27:36.707Z" }, listing: { state: "open" }, ownLift: null, origin: "https://ugc.community", optOutUrl: "https://ugc.community/x", postalAddress: "1 Test St" });
   assert.match(email.subject, /Your featured run for “UGC creators” has ended/);
   assert.match(email.text, /featured for 14 days, December 4 to December 18/);
   assert.match(email.html, /Applications sent/);
   assert.doesNotMatch(email.html, /application page/);
   assert.match(email.html, /\$124<\/strong>\./);
+});
+
+test("a feature ending the day its listing closes sends one email at each step, not three on the last day", async () => {
+  const { sendDueRenewalEmails } = await import("./renewal-email");
+  const { sendDueClosingEmails } = await import("./closing-email");
+  await clearOthers();
+  // The first paid listing's shape: featured for 14 days, closing 90 minutes after the feature ends.
+  const { id } = await featuredListing({ email: "sameday@example.com", endsIn: 1.5, closesIn: 1.5 + 1.5 / 24 });
+  await startedBefore(id);
+  const end = Date.parse((await db.prepare("SELECT featured_until FROM board_jobs WHERE id=?").bind(id).first<{ featured_until: string }>())!.featured_until);
+  const mine = (sent: Sent[]) => sent.filter(m => m.to === "sameday@example.com");
+
+  // Two days out: the renewal reminder also gives the closing date, and takes the place of the "closes soon" reminder.
+  const before: Sent[] = [];
+  await sendDueRenewalEmails(db, async m => { before.push(m); }, options);
+  await sendDueClosingEmails(db, async m => { before.push(m); }, options);
+  assert.equal(mine(before).length, 1);
+  assert.match(mine(before)[0].html, /Your listing also closes/);
+  assert.match(mine(before)[0].html, /email you once more when the featured spot ends/);
+  assert.doesNotMatch(mine(before)[0].html, /drops back among the other listings/);
+
+  // Minutes after the feature ends (the cron sends these in this order): one email with the closing date and the free extension.
+  const after: Sent[] = [], later = new Date(end + 5 * 60_000);
+  await sendDueFeaturedEndedEmails(db, async m => { after.push(m); }, options, later);
+  await sendDueClosingEmails(db, async m => { after.push(m); }, options, later);
+  assert.equal(mine(after).length, 1, "no separate closing reminder");
+  assert.match(mine(after)[0].html, /until it closes/);
+  assert.match(mine(after)[0].html, /Extend my listing/);
+  assert.match(mine(after)[0].html, /utm_content=extend#listing-actions/);
+  assert.match(mine(after)[0].html, /Feature it again/);
+  assert.match(mine(after)[0].html, /keeps it open at least as long/);
+});
+
+test("a featured listing that closes well before its feature ends still gets the usual closing reminder", async () => {
+  const { sendDueRenewalEmails } = await import("./renewal-email");
+  const { sendDueClosingEmails } = await import("./closing-email");
+  await clearOthers();
+  const early = await featuredListing({ email: "early-close@example.com", endsIn: 8, closesIn: 1 });
+  await startedBefore(early.id); // live for 6 days, so it isn't a brand-new listing
+  const late = await featuredListing({ email: "late-close@example.com", endsIn: 1.5, closesIn: 10 });
+  const sent: Sent[] = [];
+  await sendDueClosingEmails(db, async m => { sent.push(m); }, options);
+  assert.deepEqual(sent.filter(m => m.to.endsWith("-close@example.com")).map(m => m.to), ["early-close@example.com"]);
+  // Closing long after the feature ends: the renewal reminder says nothing about closing, and the closing reminder comes later on its own.
+  await sendDueRenewalEmails(db, async m => { sent.push(m); }, options);
+  const renewal = sent.find(m => m.to === "late-close@example.com");
+  assert.ok(renewal);
+  assert.doesNotMatch(renewal.html, /also closes/);
+  assert.equal((await db.prepare("SELECT closing_email_for FROM board_jobs WHERE id=?").bind(late.id).first<{ closing_email_for: string | null }>())?.closing_email_for, null);
 });
