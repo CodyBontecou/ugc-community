@@ -50,8 +50,9 @@ const hostOf = url => {
  * Outreach as the view shows it, from the files the outreach tasks write (null when there are none):
  * contacts.csv (every brand emailed), inbox.json (replies, opt-outs and bounces the inbox check found),
  * runs/<date>.json (what each weekly run sent). `jobs` are the snapshot's board_jobs rows, to spot brands that posted.
+ * `cleared` (cleared.json, written by this view) holds the rows the owner cleared; the totals still count them.
  */
-export function buildOutreach({ contactsCsv, inbox, runs = [] }, jobs, now) {
+export function buildOutreach({ contactsCsv, inbox, runs = [], cleared }, jobs, now) {
   if (!contactsCsv && !inbox && !runs.length) return null;
   const contacts = contactsCsv ? parseCsv(contactsCsv) : [];
   const count = status => contacts.filter(c => c.status === status).length;
@@ -65,9 +66,11 @@ export function buildOutreach({ contactsCsv, inbox, runs = [] }, jobs, now) {
   const items = (inbox?.items ?? [])
     .filter(i => Date.parse(i.at) >= monthAgo)
     .map(i => ({ ...i, id: `reach:${i.id}`, needsOwner: Boolean(i.needs_owner) }))
+    .filter(i => !isCleared(cleared, i))
     .sort((a, b) => Number(b.needsOwner) - Number(a.needsOwner) || b.at.localeCompare(a.at));
   const recentRuns = runs
     .map(r => ({ ...r, id: `run:${r.date ?? r.at}`, sent: r.sent ?? [], followups: r.followups ?? [], skipped: r.skipped ?? [] }))
+    .filter(r => !isCleared(cleared, r))
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))
     .slice(0, 4);
   return {
@@ -83,6 +86,33 @@ export function buildOutreach({ contactsCsv, inbox, runs = [] }, jobs, now) {
     items,
     runs: recentRuns,
   };
+}
+
+/** A cleared row stays hidden until something newer happens in it (the brand writes again). */
+function isCleared(cleared, row) {
+  const at = cleared?.[row.id];
+  return at !== undefined && !(Date.parse(row.at) > Date.parse(at));
+}
+
+/** cleared.json with `rows` added: row id → the time of the message or run that was cleared. Forgets entries over 60 days old. */
+export function clearRows(cleared, rows, now) {
+  const next = { ...cleared, ...Object.fromEntries(rows.map(r => [r.id, r.at])) };
+  return Object.fromEntries(Object.entries(next).filter(([, at]) => !(Date.parse(at) < now.getTime() - 60 * 86_400_000)));
+}
+
+/** cleared.json with `ids` taken back out. */
+export function restoreRows(cleared, ids) {
+  return Object.fromEntries(Object.entries(cleared ?? {}).filter(([id]) => !ids.includes(id)));
+}
+
+export const isOutreachRow = key => /^(reach|run):/.test(key ?? "");
+
+/** Where the selection goes when `ids` are cleared: the next outreach row, else the one before, else the section's title. */
+export function selectAfterClear(rows, selected, ids) {
+  if (!ids.includes(selected)) return selected;
+  const at = rows.indexOf(selected);
+  const left = key => isOutreachRow(key) && !ids.includes(key);
+  return rows.slice(at + 1).find(left) ?? rows.slice(0, Math.max(0, at)).findLast(left) ?? "section:outreach";
 }
 
 // ── Text ─────────────────────────────────────────────────────────────────────
@@ -313,6 +343,11 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
         s.posted.length ? green(`${s.posted.length} posted (${s.posted.join(", ")})`) : "0 posted",
         dim(`inbox checked ${reach.checkedAt ? `${ago(reach.checkedAt, now)} ago` : "never"}`)];
       for (const l of pack(parts, width, { first: "  ", indent: "  " })) push(l);
+      const buttons = [
+        ...(rows.length ? [{ label: "✓ Clear all", action: "dismiss-all", color: "7" }] : []),
+        ...(state.undo?.length ? [{ label: `↩ Undo clear (${state.undo.length})`, action: "undo", color: "7" }] : []),
+      ];
+      if (buttons.length) pushButtons(buttons, "section:outreach");
       for (const r of rows) {
         const isRun = r.id.startsWith("run:");
         const tag = isRun ? cyan("run    ") : r.needsOwner ? yellow("reply  ") : r.kind === "reply" ? dim("replied") : r.kind === "bounce" ? yellow("bounce ") : dim("opt-out");
@@ -320,7 +355,7 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
         push(`${bar(isRun ? cyan : r.needsOwner ? yellow : dim)}${star(r.id)} ${tag} ${age(r.at)}  ${text}`, "row", r.id);
         if (state.expanded.has(r.id)) pushDetails(isRun ? runDetails(r, { dim }) : reachDetails(r, now, { dim, yellow }), r.id);
       }
-      if (!rows.length) push(dim("  no replies yet"));
+      if (!rows.length) push(dim("  nothing new"));
       push("", "blank");
     }
   }
@@ -372,7 +407,8 @@ function reachDetails(r, now, { dim, yellow }) {
   out.push(r.needsOwner
     ? { text: "waiting on you: the outreach task never answers replies", style: yellow }
     : { text: r.kind === "reply" ? "you've answered it" : "logged; never emailed again", style: dim });
-  out.push({ text: "o: open the Gmail thread · ⏎ close", style: dim });
+  out.push({ buttons: [{ label: "✓ Clear", action: "dismiss", color: "7" }, ...(r.url ? [{ label: "↗ Gmail thread", action: "open", color: "7" }] : [])] });
+  out.push({ text: "d clear · o open the Gmail thread · ⏎ close", style: dim });
   return out;
 }
 
@@ -382,6 +418,7 @@ function runDetails(r, { dim }) {
   for (const b of r.followups) out.push({ text: `follow-up → ${typeof b === "string" ? b : b.brand}`, style: dim });
   for (const x of r.skipped) out.push({ text: `skipped ${typeof x === "string" ? x : `${x.brand}: ${x.reason}`}`, style: dim, max: 2 });
   if (!out.length) out.push({ text: "nothing sent", style: dim });
+  out.push({ buttons: [{ label: "✓ Clear", action: "dismiss", color: "7" }] });
   return out;
 }
 
@@ -479,7 +516,8 @@ function trailLines(v, now, { dim, green, yellow }) {
 export function initialState() {
   // sections: a section opened or closed by hand (name → bool), else OPEN_SECTIONS. free: scrolled by the wheel (a swipe on
   // a phone), so the view stays where it was scrolled to instead of jumping back to the selected row.
-  return { selected: null, expanded: new Set(), sections: {}, scroll: 0, free: false, prompt: null, busy: {} };
+  // undo: the outreach rows the last clear hid.
+  return { selected: null, expanded: new Set(), sections: {}, scroll: 0, free: false, prompt: null, busy: {}, undo: [] };
 }
 
 /** Lays the view out for a terminal: { lines, state, hits } where hits maps screen rows to row keys. */
@@ -555,6 +593,7 @@ export function parseInput(data) {
       "\x1b": "collapse", k: "up", j: "down", g: "home", G: "end", h: "left", l: "right", "\r": "toggle", " ": "toggle",
       q: "quit", "\x03": "quit", r: "refresh", c: "clear", o: "open", a: "admin", "\t": "next-section",
       y: "review:publish", x: "review:reject", e: "review:clarify",
+      d: "dismiss", D: "dismiss-all", u: "undo",
       1: "section:review", 2: "section:outreach", 3: "section:sent", 4: "section:clicks", 5: "section:postings",
       6: "section:visitors", 7: "section:signups",
     };
@@ -564,7 +603,7 @@ export function parseInput(data) {
   return out;
 }
 
-/** Applies one input; returns the next state and an effect for main.mjs (quit, refresh, clear, open, admin) or null. */
+/** Applies one input; returns the next state and an effect for main.mjs (quit, refresh, clear, open, admin, dismiss, undo) or null. */
 export function apply(state, input, layout) {
   const result = step(state, input, layout);
   return input.type === "wheel" ? result : { ...result, state: { ...result.state, free: false } };
@@ -590,6 +629,9 @@ function step(state, input, layout) {
     if (hit?.key === "prompt") return { state, effect: button ? { prompt: button.action } : null };
     if (button) {
       if (button.action === "open") return { state: { ...state, selected: hit.key }, effect: { open: hit.key } };
+      if (button.action === "dismiss") return { state: { ...state, selected: hit.key }, effect: { dismiss: hit.key } };
+      if (button.action === "dismiss-all") return { state, effect: { dismiss: "all" } };
+      if (button.action === "undo") return { state, effect: "undo" };
       return { state: { ...state, selected: hit.key }, effect: { review: button.action, key: hit.key } };
     }
     if (!hit || !rows.includes(hit.key)) return { state, effect: null };
@@ -623,7 +665,9 @@ function step(state, input, layout) {
       const next = firsts[(mine + (k === "next-section" ? 1 : firsts.length - 1)) % firsts.length];
       return { state: next ? { ...state, selected: next } : state, effect: null };
     }
-    case "quit": case "refresh": case "clear": return { state, effect: k };
+    case "dismiss": return { state, effect: isOutreachRow(state.selected) ? { dismiss: state.selected } : null };
+    case "dismiss-all": return { state, effect: { dismiss: "all" } };
+    case "quit": case "refresh": case "clear": case "undo": return { state, effect: k };
     case "open": case "admin": return { state, effect: state.selected ? { [k]: state.selected } : null };
     default: return { state, effect: null };
   }

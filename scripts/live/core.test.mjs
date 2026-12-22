@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  apply, buildOutreach, buildSnapshot, changedKeys, cut, dayBounds, editPrompt, initialState, markSeen, parseCsv, parseInput, promptFor, render,
-  sectionStarts, sendPrompt, sparkline, tabStatus, trackChanges, urlFor, visibleWidth,
+  apply, buildOutreach, buildSnapshot, changedKeys, clearRows, cut, dayBounds, editPrompt, initialState, markSeen, parseCsv, parseInput, promptFor, render,
+  restoreRows, sectionStarts, selectAfterClear, sendPrompt, sparkline, tabStatus, trackChanges, urlFor, visibleWidth,
 } from "./core.mjs";
 
 const now = new Date(2026, 11, 7, 15, 0, 0); // local 15:00
@@ -221,6 +221,47 @@ test("outreach in the view, tab status, links and changes", () => {
   assert.ok(changes.some(c => c.key === "reach:t1" && c.text.startsWith("brand reply: Beta")));
   assert.ok(changes.some(c => c.key === "run:2026-12-08"));
   assert.ok(screen.lines.every(l => visibleWidth(l) <= 100));
+});
+
+test("cleared outreach stays hidden until the brand writes again", () => {
+  const files = { contactsCsv: CONTACTS, inbox: INBOX, runs: [RUN] };
+  const all = buildOutreach(files, [], now);
+  const cleared = clearRows({ "reach:ancient": at(9, 0, -90) }, [...all.items, ...all.runs], now);
+  assert.deepEqual(Object.keys(cleared), ["reach:t1", "reach:t2", "run:2026-12-08"], "old entries are forgotten");
+  const none = buildOutreach({ ...files, cleared }, [], now);
+  assert.deepEqual([none.items, none.runs, none.summary.waiting], [[], [], 0]);
+  assert.equal(none.summary.contacted, 3, "the totals still count them");
+  const again = { ...INBOX, items: INBOX.items.map(i => (i.id === "t1" ? { ...i, at: at(14) } : i)) };
+  assert.deepEqual(buildOutreach({ ...files, inbox: again, cleared }, [], now).items.map(i => i.id), ["reach:t1"]);
+  assert.deepEqual(buildOutreach({ ...files, cleared: restoreRows(cleared, ["reach:t2"]) }, [], now).items.map(i => i.id), ["reach:t2"]);
+});
+
+test("clearing outreach by key and by tap, on a desktop and a phone", () => {
+  const snap = buildSnapshot(fixture(), now);
+  snap.outreach = buildOutreach({ contactsCsv: CONTACTS, inbox: INBOX, runs: [RUN] }, [], now);
+  const open = { ...initialState(), selected: "reach:t1", expanded: new Set(["reach:t1"]), undo: ["reach:t2"] };
+  for (const width of [120, 44]) {
+    const screen = render(snap, open, { width, height: 80, color: false });
+    const tap = action => {
+      const row = screen.hits.find(h => h.buttons?.some(b => b.action === action));
+      const b = row.buttons.find(x => x.action === action);
+      assert.ok(b.to <= width, `${action} fits`);
+      return apply(screen.state, parseInput(`\x1b[<0;${b.from + 2};${row.row + 1}M`)[0], layoutOf(snap, screen)).effect;
+    };
+    assert.deepEqual(tap("dismiss"), { dismiss: "reach:t1" });
+    assert.deepEqual(tap("dismiss-all"), { dismiss: "all" });
+    assert.equal(tap("undo"), "undo");
+  }
+  const key = (k, selected) => apply({ ...open, selected }, parseInput(k)[0], { rows: [selected], hits: [], page: 10, sections: {} }).effect;
+  assert.deepEqual(key("d", "run:2026-12-08"), { dismiss: "run:2026-12-08" });
+  assert.equal(key("d", "job:j1"), null, "d only clears outreach");
+  assert.deepEqual(key("D", "job:j1"), { dismiss: "all" });
+  assert.equal(key("u", "job:j1"), "undo");
+  const rows = ["job:j2", "section:outreach", "reach:t1", "reach:t2", "run:r", "section:sent"];
+  assert.equal(selectAfterClear(rows, "reach:t1", ["reach:t1"]), "reach:t2");
+  assert.equal(selectAfterClear(rows, "run:r", ["run:r"]), "reach:t2");
+  assert.equal(selectAfterClear(rows, "reach:t1", ["reach:t1", "reach:t2", "run:r"]), "section:outreach");
+  assert.equal(selectAfterClear(rows, "job:j2", ["reach:t1"]), "job:j2");
 });
 
 // ── Reviewing from the view ──────────────────────────────────────────────────

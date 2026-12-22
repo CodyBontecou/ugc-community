@@ -10,6 +10,10 @@
  * In the view: ↑/↓ (j/k) select, ⏎/space/click open or close a row's details, ←/→ close/open, Tab or 1–7 jump to a
  * section, o opens the row on the site (a: in admin) on the device running Rex, r re-reads, c clears changes, q quits.
  *
+ * Clearing outreach: d (or ✓ Clear in an open row) clears an outreach reply or run, D (or ✓ Clear all) clears them all,
+ * u (or ↩ Undo clear) brings the last ones back. A cleared reply returns if the brand writes again. It only hides rows
+ * here: nothing changes in Gmail. Kept in cleared.json next to the outreach files.
+ *
  * Reviewing: open a posting under "Needs review" (tap it) to read it, then tap ✓ Approve (publishes it as submitted),
  * ✗ Reject (asks for an optional reason for the brand) or ? Ask for changes (asks for 1–4 questions); with the details
  * open, y / x / e do the same. These are the only writes, and they go through POST /api/admin/live-review, which sends
@@ -19,13 +23,13 @@
  * Rex: scripts/live/ugc.lua adds "ugc: Live" (this view in a tab) and "ugc: Postings…" to the palette.
  */
 import { execFile } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  NARROW, apply, buildOutreach, buildSnapshot, dropSeen, editPrompt, initialState, markSeen, parseInput, promptFor, queries, render, sectionStarts,
-  sendPrompt, submitPrompt, tabStatus, trackChanges, urlFor, viewLines,
+  NARROW, apply, buildOutreach, buildSnapshot, clearRows, dropSeen, editPrompt, initialState, markSeen, parseInput, promptFor, queries, render,
+  restoreRows, sectionStarts, selectAfterClear, sendPrompt, submitPrompt, tabStatus, trackChanges, urlFor, viewLines,
 } from "./core.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -60,7 +64,24 @@ async function readOutreach() {
   const parse = t => { try { return t ? JSON.parse(t) : null; } catch { return null; } };
   const names = (await readdir(join(OUTREACH, "runs")).catch(() => [])).filter(n => n.endsWith(".json")).sort().slice(-4);
   const runs = (await Promise.all(names.map(async n => parse(await text(join("runs", n)))))).filter(Boolean);
-  return { contactsCsv: await text("contacts.csv"), inbox: parse(await text("inbox.json")), runs };
+  return { contactsCsv: await text("contacts.csv"), inbox: parse(await text("inbox.json")), runs, cleared: await readCleared().catch(() => ({})) };
+}
+
+/** The outreach rows cleared in the view: {} when none were. An unreadable file throws, so a clear never overwrites it. */
+async function readCleared() {
+  const text = await readFile(join(OUTREACH, "cleared.json"), "utf8").catch(e => {
+    if (e.code === "ENOENT") return "{}";
+    throw e;
+  });
+  return JSON.parse(text);
+}
+
+/** Changes cleared.json, whole or not at all (written aside, then renamed). */
+async function updateCleared(change) {
+  const file = join(OUTREACH, "cleared.json");
+  const next = change(await readCleared());
+  await writeFile(`${file}.tmp`, `${JSON.stringify(next, null, 2)}\n`);
+  await rename(`${file}.tmp`, file);
 }
 
 /** The review token: UGC_LIVE_REVIEW_TOKEN, else the macOS keychain item "ugc-live-review". */
@@ -103,7 +124,7 @@ async function watch(seconds) {
   let layout = { rows: [], hits: [], page: 10, sections: {} };
   let status;
   let statusTimer;
-  const wideFooter = `↑↓ select · ⏎/tap details or a section · tab/1–7 sections · o open · a admin · r refresh · c clear ✦ · q quit · every ${seconds}s`;
+  const wideFooter = `↑↓ select · ⏎/tap details or a section · tab/1–7 sections · o open · a admin · d/D clear outreach · r refresh · c clear ✦ · q quit · every ${seconds}s`;
   const say = line => {
     status = line;
     clearTimeout(statusTimer);
@@ -169,6 +190,34 @@ async function watch(seconds) {
       draw();
     }
   };
+  /** Hides outreach rows (or brings the last ones back) and redraws from the files, without re-reading D1. */
+  const changeCleared = async (change, done) => {
+    try {
+      await updateCleared(change);
+      snap = { ...snap, outreach: buildOutreach(await readOutreach(), [...snap.review, ...snap.postings], new Date()) };
+      done();
+    } catch (e) {
+      say(`couldn't update the cleared list: ${e.message}`);
+    }
+  };
+  const dismiss = key => {
+    const rows = [...(snap.outreach?.items ?? []), ...(snap.outreach?.runs ?? [])].filter(r => key === "all" || r.id === key);
+    if (!rows.length) return say("no outreach to clear");
+    const ids = rows.map(r => r.id);
+    void changeCleared(cleared => clearRows(cleared, rows, new Date()), () => {
+      changes = changes.filter(c => !ids.includes(c.key));
+      state = { ...state, undo: ids, selected: selectAfterClear(layout.rows, state.selected, ids) };
+      say(`✓ cleared ${rows.length === 1 ? rows[0].brand ?? "the weekly run" : `${rows.length} outreach rows`} · u undo`);
+    });
+  };
+  const undoClear = () => {
+    const ids = state.undo;
+    if (!ids.length) return say("nothing to undo");
+    void changeCleared(cleared => restoreRows(cleared, ids), () => {
+      state = { ...state, undo: [], selected: ids[0] };
+      say(`brought back ${ids.length} outreach row${ids.length === 1 ? "" : "s"}`);
+    });
+  };
   const startReview = (action, key) => {
     if (action === "open") return;
     const job = snap.review.find(j => `job:${j.id}` === key);
@@ -220,7 +269,9 @@ async function watch(seconds) {
           if (effect === "quit") return quit();
           if (effect === "refresh") { say("reading…"); void refresh(); }
           if (effect === "clear") changes = [];
-          if (effect?.prompt) {
+          if (effect === "undo") undoClear();
+          if (effect?.dismiss) dismiss(effect.dismiss);
+          else if (effect?.prompt) {
             const p = state.prompt;
             if (p) promptResult(effect.prompt === "cancel" ? { cancel: true } : effect.prompt === "send" ? sendPrompt(p) : submitPrompt(p));
           } else if (effect?.review) startReview(effect.review, effect.key);
