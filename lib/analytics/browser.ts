@@ -32,7 +32,7 @@ export const BROWSER_EVENTS = [
 // screen, or the offer opened on /dashboard/postings; the path says which), once per listing and page. feature_offer_click:
 // they pressed its checkout button (properties: jobId, renew, and boost for a first feature). featured_checkout (server)
 // follows when Stripe Checkout actually opened.
-// applicants_viewed: a listing's poster first opened its applicant inbox with new applications in it (jobId); applicant_status_set: they labelled one (jobId, status).
+// applicants_viewed: a listing's poster first opened its applicant inbox with new applications in it (jobId); applicant_status_set: they labelled one, in the inbox or from the application email (jobId, status; the path says which).
 // featured_checkout: a brand opened Stripe Checkout for Featured or Boost (properties: jobId, boost, renew). Paid or not.
 export const SERVER_EVENTS = ["profile_saved", "application_sent", "application_draft_saved", "application_confirmed", "job_submitted", "email_subscribed", "creator_listed", "featured_checkout", "applicants_viewed", "applicant_status_set"] as const;
 /** Where a creator turned on the directory listing from (the `prompt` property of `creator_listed`). */
@@ -58,7 +58,7 @@ export function creatorProfilePage(value: string): { slug: string; page: Creator
 const STATIC_PATHS = new Set([
   "/", "/jobs", "/post-job", "/apply-profile", "/apply-profile/availability", "/sign-in", "/sign-up", "/about", "/contact",
   "/guide", "/docs", "/database", "/privacy", "/terms", "/tutorials", "/ugc-creators", "/ugc-jobs", "/advertise", "/alerts",
-  "/changelog", "/listing-report", "/account-suspended", "/auth/error",
+  "/changelog", "/listing-report", "/applicant-status", "/account-suspended", "/auth/error",
   "/dashboard", "/dashboard/settings", "/dashboard/jobs", "/dashboard/postings", "/dashboard/portfolio", "/dashboard/saved",
   "/dashboard/verified", "/dashboard/analytics/example",
   "/email/check-inbox", "/email/confirmed", "/email/creator-tips", "/email/invites", "/email/listing-reminders",
