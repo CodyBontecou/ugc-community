@@ -110,6 +110,8 @@ function FeedRow({ job, now, position, featured }: { job: ShowcaseJob; now: stri
       <span className="max-w-[96px] text-right leading-[1.1] @3xl:max-w-none">
         <span className={pay.numeric ? "text-[16px] font-bold tabular-nums @3xl:text-[17px]" : "text-[12px] text-warm-gray-600"}>{pay.value}</span>
         {pay.numeric && <span className="block text-[10px] text-warm-gray-600 @3xl:inline @3xl:text-[11px]"><span className="@3xl:hidden">per video</span><span className="hidden @3xl:inline">/video</span></span>}
+        {/* Phones, variant arm only (feed-mobile-apply-chip-2026-12): the desktop Apply chip, inside the row link. */}
+        <span data-exp-show="variant" aria-hidden="true" className={`mt-2 ml-auto flex h-7 w-fit items-center justify-center rounded-[8px] px-3 text-[12px] font-bold @3xl:hidden ${featured ? "bg-ink text-on-ink" : "border border-field-line-strong bg-surface font-medium"}`}>Apply</span>
       </span>
       <span className="hidden text-right text-[12px] text-warm-gray-600 @3xl:block">{ago}</span>
       <span aria-hidden="true" className={`hidden h-9 items-center justify-center justify-self-end rounded-[8px] px-3.5 text-[12px] font-bold @3xl:inline-flex ${featured ? "bg-ink text-on-ink" : "border border-field-line-strong bg-surface font-medium"}`}>Apply</span>

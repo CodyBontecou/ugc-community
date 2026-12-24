@@ -3,14 +3,16 @@
 The site runs one experiment at a time: control against a variant, measured
 with the first-party analytics in `docs/analytics.md`.
 
-## Running: `feed-mobile-brief-2026-12`
+## Running: `feed-mobile-apply-chip-2026-12`
 
-Started 2026-12-10, planned end 2026-12-24, exposure `/`, primary metric Opened
-a job. On phones (feed narrower than 768px) a feed row shows company and volume
-(control) against company and the one-line brief, clamped to two lines, plus up
-to three platform/niche pills (variant). The desktop row is the same in both
-arms. Baseline about 24%; at about 43 sessions a day (roughly 300 per arm) only
-a swing of about 12 points or more is detectable.
+Started 2026-12-24, planned end 2027-01-07, exposure `/`, primary metric Opened
+a job. On phones (feed narrower than 768px) a feed row has no button (control)
+against a small flat Apply button under the pay figure, styled like the desktop
+Apply chip: ink fill on Featured rows, outlined on the others, no gradient
+(variant). It is decoration inside the row link, so the whole row still goes to
+the job. The desktop row is the same in both arms. Baseline about 34% (the last
+result: 32.0% control, 34.6% variant); at about 43 sessions a day only a swing
+of about 12 points or more is detectable in two weeks.
 
 ## Who is in it
 
@@ -125,6 +127,10 @@ posted to the staff channel.
 
 ## Past experiments
 
+- `feed-mobile-apply-chip-2026-12` (2026-12-24 to 2027-01-07, running): phone feed rows
+  without a button (control) against a small flat Apply button under the pay
+  figure (variant). Primary: Opened a job (baseline about 34%; only a swing of
+  about 12 points or more is detectable).
 - `feed-mobile-brief-2026-12` (2026-12-10 to 12-24, ended, variant shipped):
   phone feed rows with company and volume (control, 194 sessions) against
   company, the one-line brief and up to three platform/niche pills (variant,
