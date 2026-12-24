@@ -19,17 +19,17 @@ import { REGION_KEY, CONSENT_KEY, regionRule } from "../analytics/browser";
 //   arm, and a cookie lets server outcomes (profile saved, application sent, job submitted) carry it too.
 // - ?exp=variant|control previews an arm for this tab without counting; ?exp=off ends the preview.
 export const EXPERIMENT = {
-  key: "feed-mobile-brief-2026-12",
-  title: "Homepage feed rows on phones: brief and pills",
-  description: "On phones, a feed row's second line is company and volume (control) against company and the one-line brief, two lines, plus up to three platform/niche pills (variant). The desktop row is the same in both arms.",
+  key: "feed-mobile-apply-chip-2026-12",
+  title: "Homepage feed rows on phones: Apply button",
+  description: "On phones, a feed row ends at the pay figure (control) against a small flat Apply button under the pay figure, in the same style as the desktop Apply chip (variant). The whole row still opens the job. The desktop row is the same in both arms.",
   arms: ["control", "variant"] as const,
-  labels: { control: "Company and volume (current)", variant: "Brief and pills" },
+  labels: { control: "No button (current)", variant: "Apply button" },
   // "running" assigns and tags; "paused" or "ended" shows control to everyone and stops tagging. Change it and deploy.
-  status: "ended" as "running" | "paused" | "ended",
-  startedAt: "2026-12-10T00:00:00Z",
+  status: "running" as "running" | "paused" | "ended",
+  startedAt: "2026-12-24T00:00:00Z",
   // A two-week check for a large loss or gain (owner decision 2026-12-09): ~43 homepage sessions a day can't resolve
-  // a small difference. No clear difference by then ships the variant (about 300 sessions per arm: only a swing of ~12 points or more on openedJob, baseline ~24%, is detectable).
-  plannedEnd: "2026-12-24T00:00:00Z",
+  // a small difference. No clear difference by then ships the variant (about 300 sessions per arm: only a swing of ~12 points or more on openedJob, baseline ~34%, is detectable).
+  plannedEnd: "2027-01-07T00:00:00Z",
   variantShare: 0.5,
   // Only sessions that viewed this page count: the variant changes nothing elsewhere.
   exposurePath: "/",
