@@ -80,7 +80,7 @@ function Badge({ featured, fresh }: { featured: boolean; fresh: boolean }) {
 }
 
 /**
- * Columns of a feed row. Phones: logo, the job (badge and age above the title, company and volume under it), pay.
+ * Columns of a feed row. Phones: logo, the job (badge and age above the title, company and brief under it), pay.
  * From a 768px-wide feed: logo, job (company and brief), platform pills, pay, posted, Apply.
  */
 const COLS = "grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 @3xl:grid-cols-[44px_minmax(0,2fr)_minmax(0,1.1fr)_112px_72px_84px] @3xl:gap-5";
@@ -89,7 +89,6 @@ const PAD = "px-4 sm:px-8";
 /** One job: the whole row is its link. Featured rows are pinned at the top on a butter band, like RemoteOK's. */
 function FeedRow({ job, now, position, featured }: { job: ShowcaseJob; now: string; position: number; featured: boolean }) {
   const pay = payFigure(job), fresh = isNew(job.published_at), ago = postedAgo(job.published_at), tags = rowTags(job);
-  const volume = videosLabel(job);
   return <li data-analytics-job-id={job.id} data-analytics-position={position} data-featured={featured || undefined}
     className={featured ? "border-b border-[#F0C96A] bg-butter-soft dark:border-[#3D2F10]" : "border-b border-field-line"}>
     <a href={`/jobs/${job.id}`} className={`group ${COLS} ${PAD} py-3.5 transition-colors ${featured ? "hover:bg-[#FFE9B8] dark:hover:bg-[#33280F]" : "hover:bg-surface"}`}>
@@ -100,12 +99,8 @@ function FeedRow({ job, now, position, featured }: { job: ShowcaseJob; now: stri
           <span className="line-clamp-2 text-[14px] font-bold leading-[1.3] group-hover:underline group-hover:underline-offset-4 @3xl:line-clamp-1 @3xl:text-[15px]">{job.title}</span>
           <span className="hidden @3xl:contents"><Badge featured={featured} fresh={fresh} /></span>
         </span>
-        {/* Phones, control: company and volume (or tags). */}
-        <span data-exp-show="control" className="mt-0.5 block truncate text-[12px] text-warm-gray-600 @3xl:hidden">
-          {job.company}{volume !== "—" ? ` · ${volume}` : tags.length ? ` · ${tags.slice(0, 2).join(", ")}` : ""}
-        </span>
-        {/* Phones, variant (feed-mobile-brief-2026-12): company and the brief, two lines, then the platform/niche pills. */}
-        <span data-exp-show="variant" className="@3xl:hidden">
+        {/* Phones: company and the brief, two lines, then the platform/niche pills (shipped from feed-mobile-brief-2026-12). */}
+        <span className="@3xl:hidden">
           <span className="mt-0.5 line-clamp-2 text-[12px] text-warm-gray-600">{job.company} · {oneLiner(job)}</span>
           {tags.length > 0 && <span className="mt-1.5 flex flex-wrap gap-1.5">{tags.map(tag => <span key={tag} className={`rounded-full border px-2 py-0.5 text-[11px] text-warm-gray-700 ${featured ? "border-[#E8C877] dark:border-[#4A3A15]" : "border-field-line"}`}>{tag}</span>)}</span>}
         </span>

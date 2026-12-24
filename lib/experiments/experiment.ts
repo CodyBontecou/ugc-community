@@ -25,7 +25,7 @@ export const EXPERIMENT = {
   arms: ["control", "variant"] as const,
   labels: { control: "Company and volume (current)", variant: "Brief and pills" },
   // "running" assigns and tags; "paused" or "ended" shows control to everyone and stops tagging. Change it and deploy.
-  status: "running" as "running" | "paused" | "ended",
+  status: "ended" as "running" | "paused" | "ended",
   startedAt: "2026-12-10T00:00:00Z",
   // A two-week check for a large loss or gain (owner decision 2026-12-09): ~43 homepage sessions a day can't resolve
   // a small difference. No clear difference by then ships the variant (about 300 sessions per arm: only a swing of ~12 points or more on openedJob, baseline ~24%, is detectable).
