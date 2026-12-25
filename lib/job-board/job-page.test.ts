@@ -30,7 +30,7 @@ test("0010 copies applicant countries from structured submissions, but not from 
   assert.deepEqual(rows, [{ id: "countries", applicant_countries: '["US","CA"]' }, { id: "legacy", applicant_countries: null }, { id: "worldwide", applicant_countries: null }]);
 }));
 
-test("the job page and job sitemap show open published jobs only, with the pay terms the markup needs", () => withDb(async db => {
+test("the job page shows open and expired published jobs (expired marked closed); the sitemap lists open ones only", () => withDb(async db => {
   await applyJobBoardMigrations(db);
   await insert(db, "open", { countries: '["US"]', terms: JSON.stringify({ pay: { unit: "per_week", currency: "EUR" } }) });
   await insert(db, "expired", { closing: "2026-12-02T00:00:00.000Z" });
@@ -41,7 +41,10 @@ test("the job page and job sitemap show open published jobs only, with the pay t
   assert.equal(job?.applicant_countries, '["US"]');
   assert.equal(job?.pay_unit, "per_week"); assert.equal(job?.pay_currency, "EUR");
   assert.equal("submitter_email" in job!, false);
-  for (const id of ["expired", "closed", "pending", "missing", "bad id!"]) assert.equal(await publicJob(db, id, now), null, id);
+  assert.equal(job?.closed, false);
+  assert.equal((await publicJob(db, "expired", now))?.closed, true, "an expired listing keeps its page, marked closed");
+  // status 'closed' only comes from listings that were never published (clarifications.ts): those still 404.
+  for (const id of ["closed", "pending", "missing", "bad id!"]) assert.equal(await publicJob(db, id, now), null, id);
   assert.deepEqual((await sitemapJobs(db, now)).map(row => row.id), ["open"]);
 }));
 
