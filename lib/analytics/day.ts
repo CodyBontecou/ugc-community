@@ -1,5 +1,6 @@
 import type { D1Database } from "@/cloudflare-env";
 import { RETENTION_DAYS } from "./model";
+import { PERSON_ACTIONS, PERSON_SECONDS } from "./email-visits";
 import { ENGAGED_SECONDS, ENGAGEMENT_EVENTS, windowReport, type WindowReport } from "./report";
 import { clickDay } from "../job-board/apply-clicks";
 
@@ -74,6 +75,9 @@ export function buildSessions(rows: EventRow[], titles: Map<string, string>): Da
     if (!last || last.kind !== step.kind || last.label !== step.label) s.steps.push(step);
   }
   for (const s of sessions.values()) if (s.seconds >= ENGAGED_SECONDS) s.engaged = true;
+  // As in report.ts: mail scanners open the job links in our emails, so an email visit also needs a sign of a person.
+  const acted = new Set(rows.filter(row => (PERSON_ACTIONS as readonly string[]).includes(row.name)).map(row => row.session_id));
+  for (const s of sessions.values()) if (s.source === "email" && s.seconds < PERSON_SECONDS && !acted.has(s.id)) s.engaged = false;
   return [...sessions.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
 }
 

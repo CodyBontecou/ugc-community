@@ -8,10 +8,13 @@ export interface Subscriber {
   id: string; email: string; list: EmailList; status: SubscriberStatus; token: string; confirm_token_hash: string | null;
   confirm_sent_at: string | null; confirm_count: number; confirm_window_at: string | null; user_id: string | null; source: EmailSource;
   created_at: string; confirmed_at: string | null; unsubscribed_at: string | null; unsubscribe_reason: string | null;
+  confirm_reminder_sent_at: string | null;
 }
 
 /** Confirmation links work for 7 days. */
 export const CONFIRM_TTL_MS = 7 * 86_400_000;
+/** Someone who hasn't confirmed a day after the confirmation email gets one reminder (confirm-reminder.ts). */
+export const CONFIRM_REMIND_AFTER_MS = 86_400_000;
 /** At most 3 confirmation emails per address and list in 24 hours, and one a minute, so the form can't flood an inbox. */
 export const CONFIRM_LIMIT = 3;
 const CONFIRM_WINDOW_MS = 86_400_000, CONFIRM_GAP_MS = 60_000;
@@ -74,21 +77,24 @@ export async function subscribe(db: D1Database, input: { email: string; list: Em
   const count = windowOpen ? row.confirm_count : 0;
   if (count >= CONFIRM_LIMIT || (row.confirm_sent_at && now.getTime() - Date.parse(row.confirm_sent_at) < CONFIRM_GAP_MS)) return { kind: "limited", subscriber: row };
   const confirmToken = randomToken();
-  await db.prepare(`UPDATE email_subscribers SET status='pending', source=?, confirm_token_hash=?, confirm_sent_at=?, confirm_count=?, confirm_window_at=? WHERE id=?`)
-    .bind(input.source, await hashToken(confirmToken), at, count + 1, windowOpen ? row.confirm_window_at : at, row.id).run();
+  await db.prepare(`UPDATE email_subscribers SET status='pending', source=?, confirm_token_hash=?, confirm_sent_at=?, confirm_count=?, confirm_window_at=?,
+      confirm_remind_at=CASE WHEN confirm_reminder_sent_at IS NULL THEN ? END WHERE id=?`)
+    .bind(input.source, await hashToken(confirmToken), at, count + 1, windowOpen ? row.confirm_window_at : at, new Date(now.getTime() + CONFIRM_REMIND_AFTER_MS).toISOString(), row.id).run();
   return { kind: "pending", subscriber: (await findSubscriber(db, input.email, input.list))!, confirmToken };
 }
 
 /** Undoes the count for a confirmation email that failed to send. Its link was never delivered, so it is dropped too. */
 export async function releaseConfirmation(db: D1Database, id: string) {
-  await db.prepare("UPDATE email_subscribers SET confirm_count=MAX(confirm_count-1, 0), confirm_sent_at=NULL, confirm_token_hash=NULL WHERE id=?").bind(id).run();
+  await db.prepare("UPDATE email_subscribers SET confirm_count=MAX(confirm_count-1, 0), confirm_sent_at=NULL, confirm_token_hash=NULL, confirm_remind_at=NULL WHERE id=?").bind(id).run();
 }
 
-/** Opens a confirmation link. Opening it twice is fine; an expired or replaced link returns null. */
+/** Opens a confirmation link, from the first email or the reminder; each works for 7 days from its own email. Opening it twice is fine; an expired or replaced link returns null. */
 export async function confirm(db: D1Database, token: unknown, now = new Date()): Promise<Subscriber | null> {
   if (!validToken(token)) return null;
-  const row = await db.prepare("SELECT * FROM email_subscribers WHERE confirm_token_hash=?").bind(await hashToken(token)).first<Subscriber>();
-  if (!row || !row.confirm_sent_at || now.getTime() - Date.parse(row.confirm_sent_at) > CONFIRM_TTL_MS) return null;
+  const hash = await hashToken(token);
+  const row = await db.prepare("SELECT * FROM email_subscribers WHERE confirm_token_hash=?1 OR confirm_reminder_hash=?1").bind(hash).first<Subscriber>();
+  const sentAt = row?.confirm_token_hash === hash ? row.confirm_sent_at : row?.confirm_reminder_sent_at;
+  if (!row || !sentAt || now.getTime() - Date.parse(sentAt) > CONFIRM_TTL_MS) return null;
   if (row.status === "pending") {
     await db.prepare("UPDATE email_subscribers SET status='subscribed', confirmed_at=?, unsubscribed_at=NULL, unsubscribe_reason=NULL WHERE id=? AND status='pending'").bind(now.toISOString(), row.id).run();
     return { ...row, status: "subscribed", confirmed_at: now.toISOString() };

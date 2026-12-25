@@ -1,4 +1,4 @@
-import { analyticsPath, creatorProfilePage, type EventProperties } from "./browser";
+import { analyticsPath, creatorProfilePage, emailCampaign, type EventProperties } from "./browser";
 import { observeListingImpressions, rowPlacement } from "./impressions";
 import { track, flush } from "./client";
 function formType(path: string, form: HTMLFormElement): EventProperties["form"] {
@@ -12,7 +12,8 @@ function formType(path: string, form: HTMLFormElement): EventProperties["form"] 
 export function observePage(pathname: string, query: string) {
   if (!analyticsPath(pathname)) return () => {};
   void import("./vitals").then(({ observeVitals }) => observeVitals());
-    track("page_view");
+    const email = emailCampaign(query);
+    track("page_view", email ? { email } : {});
     // A public creator profile counts as a view of that creator, unless the creator is looking at their own page
     // (the page marks that with data-analytics-own-profile).
     const creator = creatorProfilePage(pathname);
@@ -28,7 +29,8 @@ export function observePage(pathname: string, query: string) {
     const jobPage = pathname.match(/^\/jobs\/([a-zA-Z0-9-]+)$/)?.[1];
     // Monday email rows link with utm_content=featured or utm_content=listing (lib/email-list/emails.ts).
     const emailSlot = new URLSearchParams(query).get("utm_content");
-    if (jobPage) track("job_brief_open", { jobId: jobPage, ...(emailSlot === "featured" || emailSlot === "listing" ? { featured: emailSlot === "featured" } : {}) });
+    // Other emails use utm_content=listing too, so only the Monday email's own campaign counts.
+    if (jobPage) track("job_brief_open", { jobId: jobPage, ...(email === "monday-jobs" && (emailSlot === "featured" || emailSlot === "listing") ? { featured: emailSlot === "featured" } : {}) });
     const stopImpressions = ["/", "/jobs"].includes(pathname)
       ? observeListingImpressions((jobId, placement) => track("job_impression", { jobId, ...placement }, pathname))
       : () => {};

@@ -203,6 +203,13 @@ const worker = {
         const { jevDecider, sweepListingScores } = await import("./lib/job-board/decision-shadow");
         await sweepListingScores(env.JOB_BOARD, jevDecider(env.OPENROUTER_API_KEY)).catch(error => console.error("Decision shadow sweep failed", error));
       }
+      // One reminder, a day later, to people who signed up for a list and never confirmed.
+      if (env.EMAIL && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueConfirmReminders }, { deliverEmail }] = await Promise.all([import("./lib/email-list/confirm-reminder"), import("./lib/email/delivery")]);
+        await sendDueConfirmReminders(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed || result.throttled) console.log("Confirm reminders", result); })
+          .catch(error => console.error("Confirm reminder sweep failed", error));
+      }
       // Monday jobs email: a batch per run during the Monday window, until every confirmed subscriber has this week's.
       const { currentEdition } = await import("./lib/email-list/digest");
       if (currentEdition() && env.EMAIL) {
