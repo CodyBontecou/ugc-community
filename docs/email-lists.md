@@ -12,6 +12,7 @@ Both lists also get the monthly changelog email (first Thursday, their audience'
 ## How a sign-up works
 
 - **Double opt-in.** A typed address gets a confirmation link (`/api/email/confirm`, valid 7 days) and nothing else until it is clicked. A signed-in account turning a list on with its own verified address skips confirmation.
+- **One reminder.** A sign-up still unconfirmed a day after its confirmation email gets one reminder (`lib/email-list/confirm-reminder.ts`, 10-minute cron, migration `0049_confirm_reminder.sql`), with its own 7-day link; the first link keeps working. Never a second one, never to an address that unsubscribed from anything, and only when the confirmation email said a reminder may come: sign-ups from before 2026-12-26 were told we wouldn't write again, so they get none. Needs `EMAIL_POSTAL_ADDRESS`. Measure it with `SELECT COUNT(*), SUM(confirmed_at > confirm_reminder_sent_at) FROM email_subscribers WHERE confirm_reminder_sent_at IS NOT NULL`.
 - **Limits.** At most 3 confirmation emails per address and list per 24 hours, and one a minute. A send that fails doesn't count.
 - **No leaks.** A signed-out visitor always sees "Check your inbox", whether or not the address is already on the list.
 - **Unsubscribe.** Every list email has a `List-Unsubscribe` one-click header (RFC 8058, `POST /api/email/unsubscribe`) and a footer link to `/email/unsubscribe?token=…`. That page changes nothing on GET (mail scanners open links) and needs no sign-in. Settings › Email preferences has toggles for signed-in members.
@@ -35,6 +36,10 @@ Sign-up spots: homepage/`/jobs` band and empty state (static Worker HTML, plain 
 **Creator spotlight.** Optional, one per Monday, set on the admin page: a creator from the public directory plus a short blurb, shown after the jobs with their name, photo, niches and profile link. Saving requires ticking that the creator agreed to be featured. If they leave the directory before Monday, the email goes out without it.
 
 **Creators open to work (brands).** Creators listed in the directory who share their calendar and have an open or limited day in the 7 days from the edition (in their own time zone), soonest first, up to 12. Only what their public profile and shared calendar already show; never booked/away days or email addresses. Skipped under 3 (`MIN_DIGEST_CREATORS`). The calendar's share switch and the Privacy page say so.
+
+## Clicks
+
+Each email's links carry its `utm_campaign` (`EMAIL_CAMPAIGNS` in `lib/email-list/lists.ts`; add new ones there), and the landing `page_view` records it as `email`. `/dashboard/admin/email` shows visits per email and per Monday edition (the 7 days after its send), split into visits by people and visits with no activity: mail scanners run our script, so a visit needs 2 seconds of focus or a click to count (`lib/analytics/email-visits.ts`). Opens aren't tracked.
 
 ## Job alerts
 

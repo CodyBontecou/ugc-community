@@ -46,10 +46,26 @@ export function confirmationEmail(list: EmailList, confirmUrl: string) {
 <h1 style="margin:0 0 12px;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-0.03em">${copy.heading}</h1>
 <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#453D37">${copy.body}</p>
 <a href="${escape(confirmUrl)}" style="display:inline-block;padding:14px 24px;border-radius:6px;${SUNSET};color:#1A1614;font-weight:600;font-size:15px;text-decoration:none">Confirm My Email</a>
-<p style="margin:24px 0 0;font-size:13px;line-height:1.55;color:#625850">Didn’t ask for this? Ignore it and we won’t email you again. The link works for 7 days.</p>
+<p style="margin:24px 0 0;font-size:13px;line-height:1.55;color:#625850">Didn’t ask for this? Ignore it: we’ll remind you once, then stop. The link works for 7 days.</p>
 </td></tr>`, "You got this because someone entered this address at ugc.community.");
-  const text = `${copy.heading}\n\n${copy.body}\n\nConfirm your email: ${confirmUrl}\n\nDidn’t ask for this? Ignore it and we won’t email you again. The link works for 7 days.`;
+  const text = `${copy.heading}\n\n${copy.body}\n\nConfirm your email: ${confirmUrl}\n\nDidn’t ask for this? Ignore it: we’ll remind you once, then stop. The link works for 7 days.`;
   return { subject: copy.subject, html, text };
+}
+
+/** The one reminder, a day later, for a sign-up that hasn't been confirmed (confirm-reminder.ts). */
+export function confirmReminderEmail(list: EmailList, { confirmUrl, stopUrl, postalAddress }: { confirmUrl: string; stopUrl: string; postalAddress: string }) {
+  const [subject, body] = list === "jobs"
+    ? ["Still want the Monday jobs email?", "You asked for new UGC jobs every Monday, but this address isn’t confirmed yet, so nothing will arrive. One click fixes that."]
+    : ["Still want the weekly creator list?", "You asked for a weekly list of creators who are open to work, but this address isn’t confirmed yet, so nothing will arrive. One click fixes that."];
+  const note = "This is the only reminder. If you didn’t ask for this or changed your mind, ignore it and we won’t email you again. The link works for 7 days.";
+  const html = shell(`<tr><td style="padding:36px 36px 28px">${brand}
+<h1 style="margin:0 0 12px;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-0.03em">${subject}</h1>
+<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#453D37">${body}</p>
+<a href="${escape(confirmUrl)}" style="${buttonStyle}">Confirm My Email</a>
+<p style="margin:24px 0 0;font-size:13px;line-height:1.55;color:#625850">${note}</p>
+</td></tr>`, `You got this because someone entered this address at ugc.community. <a href="${escape(stopUrl)}" style="color:#625850">Don’t email me about this</a>.<br>ugc.community · ${escape(postalAddress)}`);
+  const text = `${subject}\n\n${body}\n\nConfirm your email: ${confirmUrl}\n\n${note}\n\nDon’t email me about this: ${stopUrl}\nugc.community · ${postalAddress}`;
+  return { subject, html, text };
 }
 
 export interface DigestJob { id: string; title: string; company: string; deliverables: string; compensation_type: string; compensation_text: string; closing_at: string | null; featured_until?: string | null }

@@ -1,4 +1,5 @@
 import tutorialPaths from "@/content/tutorial-paths.generated.json";
+import { EMAIL_CAMPAIGNS, type EmailCampaign } from "../email-list/lists";
 
 const publicTutorialPaths = new Set(tutorialPaths);
 
@@ -134,6 +135,12 @@ export function referralSource(referrer: string, origin: string, landingUrl?: st
     if (matches(SOCIAL_HOSTS)) return "social";
     return "other";
   } catch { return "other"; }
+}
+
+/** Which of our emails a landing URL's query came from, or undefined. */
+export function emailCampaign(query: string): EmailCampaign | undefined {
+  const search = new URLSearchParams(query);
+  return search.get("utm_medium") === "email" ? EMAIL_CAMPAIGNS.find(name => name === search.get("utm_campaign")) : undefined;
 }
 
 export type { EventProperties, EventBatch } from "./model";
