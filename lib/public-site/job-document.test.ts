@@ -50,6 +50,18 @@ test("the Worker job page renders the full brief, the signed-out apply pop-up an
     assert.ok(quickHtml.includes('data-open-dialog="apply-dialog"') && quickHtml.includes('id="apply-dialog"'), "quick apply opens the pop-up");
     assert.ok(quickHtml.includes("Start your application") && quickHtml.includes(`href="/jobs/${quick}/apply"`), "signed out: straight to the application, confirmed by email at the end");
 
+    // Past its closing date: the page stays, marked closed, with no apply, no JobPosting markup and noindex.
+    await db.prepare("UPDATE board_jobs SET closing_at=? WHERE id=?").bind(new Date(Date.now() - 86400_000).toISOString(), quick).run();
+    const closed = await publicJobDocument({ JOB_BOARD: db }, ASSETS, quick);
+    assert.equal(closed?.status, 200);
+    const closedHtml = await closed!.text();
+    for (const part of ["<title>Closed: Quick role at Brand — UGC job</title>", '<meta name="robots" content="noindex, follow"/>', "data-job-closed", "This job is closed",
+      'href="/jobs"', "Open UGC jobs you can apply to now", `href="/jobs/${link}"`, "The brief from Brand (closed)", "Get the next job like this"])
+      assert.ok(closedHtml.includes(part), part);
+    for (const part of ['"@type":"JobPosting"', 'id="apply-dialog"', "data-open-dialog", `/jobs/${quick}/apply`, `href="/go/${quick}"`, "Apply now", "/api/job-board/saved"])
+      assert.ok(!closedHtml.includes(part), part);
+    assert.ok(!html.includes('name="robots"'), "an open job stays indexable");
+
     // Not public (pending review, unknown): Next answers with its 404.
     assert.equal(await publicJobDocument({ JOB_BOARD: db }, ASSETS, hidden), null);
     assert.equal(await publicJobDocument({ JOB_BOARD: db }, ASSETS, "missing"), null);
