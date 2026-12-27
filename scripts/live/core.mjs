@@ -13,6 +13,17 @@ import {
 
 export { buildSnapshot, changedKeys, dayBounds, describeSession, dropSeen, markSeen, queries, trackChanges };
 
+/** Replaces control characters and bidi overrides in untrusted text with a space, so it can't drive the terminal. */
+export const cleanText = text => text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ");
+
+/** A copy of the snapshot with every string (keys included) cleaned; call before any styling is added. */
+export function sanitizeDeep(value) {
+  if (typeof value === "string") return cleanText(value);
+  if (Array.isArray(value)) return value.map(sanitizeDeep);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [cleanText(k), sanitizeDeep(v)]));
+  return value;
+}
+
 export const SITE = "https://ugc.community";
 
 // ── Brand outreach (local files from ~/dev/ugc-metrics/outreach) ─────────────

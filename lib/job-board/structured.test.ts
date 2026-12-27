@@ -121,3 +121,14 @@ test("a quick-apply listing without an application page is saved without a link 
   // No link flags: there is no link (other tests' listings from the same brand site add a repeat-submitter flag).
   assert.deepEqual(JSON.parse(row!.review_flags).map((flag: { code: string }) => flag.code).filter((code: string) => code !== "repeat_submitter"), []);
 });
+
+test("control characters are rejected in listing text, newlines and tabs stay in multi-line fields", () => {
+  const esc = "\u001b]52;c;eA==\u0007";
+  assert.deepEqual(issues({ title: `Reels${esc}` }), ["title"]);
+  assert.deepEqual(issues({ company: "Glow\rLab" }), ["company"]);
+  assert.deepEqual(issues({ description: `Hello\u001b[2J` }), ["description"]);
+  assert.deepEqual(issues({ description: "Hello‮world" }), ["description"]);
+  assert.deepEqual(issues({ pay: { ...base.pay, notes: `x\u009b2J` } }), ["pay.notes"]);
+  const ok = parse({ description: "Line one\r\nLine\ttwo\nLine three" });
+  assert.equal(ok.description, "Line one\nLine\ttwo\nLine three");
+});
