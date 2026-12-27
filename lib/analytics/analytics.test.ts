@@ -6,6 +6,7 @@ import { writeEvents, writeServerEvent, pruneEvents } from "./store";
 import { analyticsReport, reportCsv } from "./report";
 import { collectEvents } from "./ingest";
 import { SCRAPER_USER_AGENTS } from "./scraper-user-agents.mjs";
+import { EMAIL_CAMPAIGNS } from "../email-list/lists";
 import type { D1Database } from "@/cloudflare-env";
 import { applyJobBoardMigrations } from "../job-board/test-migrations";
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
@@ -153,6 +154,20 @@ test("collector drops events from cloud and hosting networks without reading the
   assert.equal(requestAsn({ asn: "16509" }), 16509);
   assert.equal(requestAsn({}), null);
   assert.equal(requestAsn(undefined), null);
+});
+test("collector ignores a brand's browser polling its postings list, but keeps what it does there", async () => {
+  const names = async () => (await db.prepare("SELECT name, path FROM analytics_events ORDER BY sequence").all<{ name: string; path: string }>()).results.map(row => `${row.name} ${row.path}`);
+  const path = "/dashboard/postings";
+  const passive: Parameters<typeof batch>[0] = [
+    { name: "page_view", path }, { name: "scroll_depth", path, properties: { depth: 50 } }, { name: "page_engagement", path, properties: { seconds: 15 } },
+    { name: "web_vital", path, properties: { metric: "LCP", value: 900, sample: "poll-1" } },
+  ];
+  assert.equal((await collectEvents(request(batch(passive)), bindings)).status, 204);
+  assert.deepEqual(await names(), [], "a passive visit is not stored");
+  assert.equal((await collectEvents(request(batch([...passive, { name: "navigation_click", path, properties: { destination: "post-job" } }, { name: "page_view", path: "/dashboard/postings/job-1/applicants" }])), bindings)).status, 204);
+  assert.deepEqual(await names(), ["navigation_click /dashboard/postings", "page_view /dashboard/postings/:id/applicants"]);
+  assert.equal((await collectEvents(request(batch([{ name: "page_view", path, properties: { email: EMAIL_CAMPAIGNS[0] } }])), bindings)).status, 204);
+  assert.equal((await names()).length, 3, "an arrival from one of our emails is counted");
 });
 test("collector rate limits and fails closed without production protections", async () => {
   const payload = batch([{ name: "page_view" }]);
