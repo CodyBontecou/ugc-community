@@ -145,7 +145,7 @@ async function watch(seconds) {
     state = screen.state;
     layout = {
       rows: screen.rows, hits: screen.hits, page: Math.max(1, height - 6), sections: sectionStarts(snap, screen.rows),
-      reviewKeys: snap.review.map(j => `job:${j.id}`),
+      reviewKeys: snap.review.map(j => `job:${j.id}`), unapprovable: screen.unapprovable,
     };
     out.write(`\x1b[H${screen.lines.map(l => `${l}\x1b[K`).join("\r\n")}\x1b[J${tabStatus(snap, changes)}`);
   };
