@@ -195,7 +195,7 @@ async function watch(seconds) {
   const changeCleared = async (change, done) => {
     try {
       await updateCleared(change);
-      snap = { ...snap, outreach: buildOutreach(await readOutreach(), [...snap.review, ...snap.postings], new Date()) };
+      snap = { ...snap, outreach: sanitizeDeep(buildOutreach(await readOutreach(), [...snap.review, ...snap.postings], new Date())) };
       done();
     } catch (e) {
       say(`couldn't update the cleared list: ${e.message}`);
