@@ -10,8 +10,15 @@ import { cadenceMismatch } from "./cadence";
 import { LOGO_FILE } from "./company-logo-path";
 import { exampleVideosSchema } from "./example-videos-schema";
 
-const text = (max: number) => z.string().trim().min(1).max(max);
-const notes = z.string().trim().max(1000).default("");
+/** Control characters (ESC, CR, BEL, C1, ...) and bidi overrides, which have no place in listing text. */
+const SINGLE_LINE_BAD = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
+const MULTI_LINE_BAD = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
+const CONTROL_MESSAGE = "Remove control characters";
+const plain = (max: number) => z.string().trim().max(max).refine(v => !SINGLE_LINE_BAD.test(v), CONTROL_MESSAGE);
+const multiline = (max: number) =>
+  z.string().transform(v => v.replace(/\r\n?/g, "\n")).pipe(z.string().trim().max(max).refine(v => !MULTI_LINE_BAD.test(v), CONTROL_MESSAGE));
+const text = (max: number) => plain(max).min(1);
+const notes = multiline(1000).default("");
 const money = z.number().positive().max(10_000_000);
 const link = (message: string) => text(2000).refine(value => Boolean(safeLink(value)), message);
 
@@ -23,7 +30,7 @@ export const structuredSubmissionSchema = z.object({
   /** A logo this account uploaded (POST /api/job-board/company-logo), or empty for none. */
   companyLogo: z.union([z.string().regex(LOGO_FILE, "Upload your logo again"), z.literal("")]).optional(),
   title: text(200),
-  description: text(12_000),
+  description: multiline(12_000).refine(v => v.length > 0, "Required"),
   /** Up to 3 TikTok, Instagram, YouTube or Vimeo links that show the style the brand wants, each with an optional note. */
   exampleVideos: exampleVideosSchema,
   niches: z.array(z.enum(NICHES)).min(1, "Choose your brand's niche").max(MAX_NICHES, `Choose up to ${MAX_NICHES} niches`),

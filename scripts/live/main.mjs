@@ -28,7 +28,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  NARROW, apply, buildOutreach, buildSnapshot, clearRows, dropSeen, editPrompt, initialState, markSeen, parseInput, promptFor, queries, render,
+  NARROW, apply, sanitizeDeep, buildOutreach, buildSnapshot, clearRows, dropSeen, editPrompt, initialState, markSeen, parseInput, promptFor, queries, render,
   restoreRows, sectionStarts, selectAfterClear, sendPrompt, submitPrompt, tabStatus, trackChanges, urlFor, viewLines,
 } from "./core.mjs";
 
@@ -54,8 +54,9 @@ export async function readSnapshot(now = new Date()) {
   const results = JSON.parse(out.slice(out.indexOf("[")));
   const snap = buildSnapshot(results.map(r => r.results ?? []), now);
   snap.outreach = buildOutreach(await readOutreach(), [...snap.review, ...snap.postings], now);
-  snap.readMs = Date.now() - started;
-  return snap;
+  const clean = sanitizeDeep(snap);
+  clean.readMs = Date.now() - started;
+  return clean;
 }
 
 /** The outreach files; any that are missing or unreadable are left out. */
@@ -194,7 +195,7 @@ async function watch(seconds) {
   const changeCleared = async (change, done) => {
     try {
       await updateCleared(change);
-      snap = { ...snap, outreach: buildOutreach(await readOutreach(), [...snap.review, ...snap.postings], new Date()) };
+      snap = { ...snap, outreach: sanitizeDeep(buildOutreach(await readOutreach(), [...snap.review, ...snap.postings], new Date())) };
       done();
     } catch (e) {
       say(`couldn't update the cleared list: ${e.message}`);

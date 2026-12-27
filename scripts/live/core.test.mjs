@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  apply, buildOutreach, buildSnapshot, changedKeys, clearRows, cut, dayBounds, editPrompt, initialState, markSeen, parseCsv, parseInput, promptFor, render,
+  sanitizeDeep, apply, buildOutreach, buildSnapshot, changedKeys, clearRows, cut, dayBounds, editPrompt, initialState, markSeen, parseCsv, parseInput, promptFor, render,
   restoreRows, sectionStarts, selectAfterClear, sendPrompt, sparkline, tabStatus, trackChanges, urlFor, visibleWidth,
 } from "./core.mjs";
 
@@ -338,6 +338,21 @@ test("reject takes an optional reason; ask for changes collects up to 4 question
   assert.equal(screen.lines.length, 30);
   const [tap] = parseInput(`\x1b[<0;${bar.buttons[0].from + 2};${bar.row + 1}M`);
   assert.deepEqual(apply(screen.state, tap, layoutOf(reviewSnap(), screen)).effect, { prompt: "submit" });
+});
+
+test("untrusted listing text never reaches the view with control characters", () => {
+  const evil = "x\u001b[2K\u001b]52;c;eA==\u0007\rSAFE\u009b2J\u202e";
+  const snap = sanitizeDeep(reviewSnap());
+  snap.review[0].title = evil;
+  snap.review[0].company = evil;
+  snap.review[0].details.description = evil;
+  const dirty = sanitizeDeep({ review: [{ title: evil, nested: [{ from: evil, to: evil }] }] });
+  assert.doesNotMatch(JSON.stringify(dirty).replace(/\\u00[0-9a-f]{2}|\\r|\\u20[0-9a-f]{2}/gi, "<ctl>"), /<ctl>/);
+  const clean = sanitizeDeep(snap);
+  const state = { ...initialState(), selected: "job:j2", expanded: new Set(["job:j2"]) };
+  const text = render(clean, state, { width: 120, height: 80, color: false }).lines.join("\n").replace(/\x1b\[[0-9;]*m/g, "");
+  assert.match(text, /SAFE/);
+  assert.doesNotMatch(text, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e]/);
 });
 
 test("long edits show the changed text, and cut text blocks approval", () => {
