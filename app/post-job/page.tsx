@@ -5,14 +5,19 @@ import { FormPage } from "@/components/showcase/page-shell";
 import { SubmissionForm } from "@/components/job-board/submission-form";
 import { boardBindings } from "@/lib/job-board/access";
 import { openClarification } from "@/lib/job-board/clarifications";
-import { relistDraft } from "@/lib/job-board/listing-actions";
+import { editDraft, relistDraft, type EditDraft } from "@/lib/job-board/listing-actions";
+import { editedListing } from "@/lib/job-board/listing-edits";
 import { openDraft } from "@/lib/job-board/post-drafts";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Post a UGC Job for Free — ugc.community", alternates: { canonical: "/post-job" } };
-export default async function PostJobPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+export default async function PostJobPage({ searchParams }: { searchParams: Promise<{ from?: string; edit?: string }> }) {
   const session = await getServerSession();
-  const from = (await searchParams).from?.slice(0, 100);
-  if (!session) redirect(`/sign-in?callbackUrl=${encodeURIComponent(from ? `/post-job?from=${from}` : "/post-job")}`);
+  const params = await searchParams, from = params.from?.slice(0, 100), edit = params.edit?.slice(0, 100);
+  if (!session) redirect(`/sign-in?callbackUrl=${encodeURIComponent(edit ? `/post-job?edit=${edit}` : from ? `/post-job?from=${from}` : "/post-job")}`);
+  if (edit) return <EditListing jobId={edit} user={session.user} />;
+  // An edit's own id (from an older link) opens the edit form for its live listing.
+  const edited = from ? await editedListing((await boardBindings()).JOB_BOARD, from, session.user.id).catch(() => null) : null;
+  if (edited) redirect(`/post-job?edit=${encodeURIComponent(edited)}`);
   // Posting a closed or rejected listing again starts from its saved terms. Only the owner's own listings load.
   let draft: [string, string][] | null = null;
   if (from) {
@@ -42,5 +47,31 @@ export default async function PostJobPage({ searchParams }: { searchParams: Prom
         <a href="/dashboard/postings" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900 max-sm:-mt-3 max-sm:min-h-8">Your postings and analytics →</a>
       </div>
       <SubmissionForm accountEmail={session.user.email} initialDraft={draft || undefined} savedDraft={saved || undefined} changes={changes ? { jobId: from!, questions: changes.questions, expiresAt: changes.expires_at } : undefined} />
+    </main></FormPage>;
+}
+
+/** The form for changing a live listing. The changes wait for review as an edit (lib/job-board/listing-edits.ts); the listing stays up. */
+async function EditListing({ jobId, user }: { jobId: string; user: { id: string; email: string } }) {
+  let draft: EditDraft | null = null, failed = false;
+  let questions: Awaited<ReturnType<typeof openClarification>> = null;
+  try {
+    const db = (await boardBindings()).JOB_BOARD;
+    draft = await editDraft(db, jobId, user.id);
+    if (draft?.openEditId) questions = await openClarification(db, draft.openEditId, user.id);
+  } catch (error) { failed = true; console.error("Loading listing to edit failed", error); }
+  const title = draft?.fields.find(([name]) => name === "title")?.[1];
+  return <FormPage wide>
+    <main className="mx-auto max-w-[1200px] px-4 pt-2 sm:px-6">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="mb-1.5 text-[32px] tracking-[-0.035em]">Edit your listing</h1>
+          <p className="max-w-[640px] text-[15px] text-warm-gray-600 [overflow-wrap:anywhere]">{draft
+            ? <>{draft.openEditId ? "These are the changes you already sent; saving replaces them. " : ""}“{title}” stays live as it is until we approve your changes. Its link, applications and stats stay the same.</>
+            : failed ? "We couldn’t load your listing. Please try again in a moment."
+            : <>Only a live listing can be edited, from the account that posted it. You’re signed in as {user.email}. A closed listing can be posted again from your postings.</>}</p>
+        </div>
+        <a href={draft ? `/dashboard/postings?job=${encodeURIComponent(jobId)}` : "/dashboard/postings"} className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900 max-sm:-mt-3 max-sm:min-h-8">{draft ? "Back to the listing" : "Your postings"} →</a>
+      </div>
+      {draft && <SubmissionForm accountEmail={user.email} initialDraft={draft.fields} edit={{ jobId }} changes={questions ? { jobId: draft.openEditId!, questions: questions.questions, expiresAt: questions.expires_at } : undefined} />}
     </main></FormPage>;
 }

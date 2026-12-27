@@ -329,7 +329,7 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
   section("review", "Needs review", snap.review, {
     key: j => `job:${j.id}`, color: yellow, name: j => `${j.company} — ${j.title}`,
     text: j => {
-      const tag = j.status === "needs_changes" ? yellow("changes ") : narrow ? "" : yellow("review  ");
+      const tag = j.status === "needs_changes" ? yellow("changes ") : j.edit_of ? yellow("edit    ") : narrow ? "" : yellow("review  ");
       return ` ${tag}${age(j.created_at)}  ${bold(j.company)} — ${j.title}${j.review_flags.length ? yellow(`  ⚑ ${j.review_flags.length}`) : ""}`;
     },
   }, j => jobDetails(j, now, { dim, yellow, green }, state.busy?.[`job:${j.id}`]), "nothing waiting");
@@ -440,6 +440,11 @@ function jobDetails(j, now, { dim, yellow, green }, busy) {
     `pay: ${money(j) || "not stated"}${d?.compensation_type ? dim(` (${d.compensation_type}${d.cash_amount ? `, $${d.cash_amount} guaranteed` : ""})`) : ""}${j.closing_at ? ` · closes ${j.closing_at.slice(0, 10)}` : dim(" · no closing date")}`,
     `applies via: ${j.application_email || j.application_url || "?"}`,
   ];
+  if (j.edit_of) {
+    out.push({ text: "changes to a live listing, which stays up as it is until you approve:", style: yellow });
+    for (const c of j.changes ?? []) out.push({ text: `${c.label}: ${c.from || "(empty)"}`, style: dim, max: 3 }, { text: `→ ${c.to || "(empty)"}`, max: 6 });
+    if (!j.changes?.length) out.push({ text: "no differences found", style: dim });
+  }
   if (j.company_website) out.push(`site: ${j.company_website}`);
   if (j.compensation_text && j.compensation_text !== money(j)) out.push({ text: `pay details: ${j.compensation_text}`, max: 3 });
   if (d) {

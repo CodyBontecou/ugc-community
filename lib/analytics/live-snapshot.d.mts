@@ -21,6 +21,8 @@ export interface LiveJob {
   updated_at: string;
   published_at: string | null;
   submitter_email: string | null;
+  /** The live listing these are changes to, and what they change (review rows only). */
+  edit_of?: string | null; changes?: { field: string; label: string; from: string; to: string }[] | null;
   review_flags: string[];
   review_notes: string | null;
   featured_until: string | null;

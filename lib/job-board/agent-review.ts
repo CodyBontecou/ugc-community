@@ -3,6 +3,7 @@ import type { D1Database } from "@/cloudflare-env";
 import { safeLink } from "./model";
 import { reviewSchema } from "./review-schema";
 import { agentClarifications, clarificationsFor } from "./clarifications";
+import { changesByEdit } from "./listing-edits";
 import { reviewJob } from "./store";
 
 export const agentDecisionSchema = z.object({
@@ -14,20 +15,25 @@ export const agentDecisionSchema = z.object({
   })).max(6),
 });
 
+/** Travels with each edit in the queue, so the review agent knows what it is looking at (its rules live in another repo). */
+export const EDIT_NOTE = "The brand's changes to its own listing `of`, which is already published and stays live as it was until this is decided. It is not a duplicate of that listing: judge it as an update. `changes` lists every field that differs. publish applies the changes to the live listing (keep campaign_key); reject keeps the live listing as it is and emails the brand rejectionReason; close drops the changes silently. Look hardest at a new application destination, a different brand, and pay that got worse or vaguer.";
+
 // No submitter identifiers or emails are needed by the review agent. Each listing carries its earlier clarification
 // rounds (questions and round only), so the agent doesn't ask the same thing twice.
 export async function agentReviewQueue(db: D1Database) {
-  const jobs = await db.prepare(`SELECT id, status, campaign_key,
+  const jobs = await db.prepare(`SELECT id, edit_of, status, COALESCE(campaign_key, (SELECT l.campaign_key FROM board_jobs l WHERE l.id=board_jobs.edit_of)) AS campaign_key,
     company, title, description, compensation_type, compensation_text, cash_amount,
     deliverables, eligibility, usage_rights, application_url, application_email, closing_at,
     verified_at, updated_at, review_notes, company_website, review_flags, submission_terms, example_videos,
     (featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL) AS featured_paid
     FROM board_jobs WHERE (status='pending_review' OR (status='published' AND (closing_at IS NULL OR closing_at>?)))
-    ORDER BY verified_at ASC, created_at ASC LIMIT 100`).bind(new Date().toISOString()).all<{ id: string; featured_paid: number } & Record<string, unknown>>();
+    ORDER BY verified_at ASC, created_at ASC LIMIT 100`).bind(new Date().toISOString()).all<{ id: string; edit_of: string | null; featured_paid: number } & Record<string, unknown>>();
   const campaigns = await db.prepare(`SELECT id, campaign_key, company, title, application_url, status
     FROM board_jobs WHERE campaign_key IS NOT NULL`).all();
   const rounds = await clarificationsFor(db, jobs.results.map(job => String(job.id)));
-  const withRounds = jobs.results.map(job => ({ ...job, clarifications: agentClarifications(rounds.get(String(job.id))) }));
+  const edits = await changesByEdit(db, jobs.results);
+  const withRounds = jobs.results.map(({ edit_of, ...job }) => ({ ...job, clarifications: agentClarifications(rounds.get(String(job.id))),
+    ...(edit_of ? { edit: { of: edit_of, about: EDIT_NOTE, changes: edits.get(job.id)?.changes ?? [] } } : {}) }));
   return { jobs: withRounds, campaigns: campaigns.results, limit: 100 };
 }
 
