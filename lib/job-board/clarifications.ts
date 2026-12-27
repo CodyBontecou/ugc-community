@@ -120,20 +120,22 @@ const escape = (text: string) => text.replace(/[&<>"']/g, value => ({ "&": "&amp
 const labelOf = (field: string) => field === "general" ? "About your listing" : field.replace(/([A-Z])/g, " $1").replace(/^./, letter => letter.toUpperCase());
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-export interface ClarificationEmailInput { title: string; company: string; questions: ClarificationQuestion[]; round: number; expiresAt: string; updateUrl: string; replyTo: string }
+export interface ClarificationEmailInput { title: string; company: string; questions: ClarificationQuestion[]; round: number; expiresAt: string; updateUrl: string; replyTo: string; /** The questions are about changes to a listing that is already live. */ edit?: boolean }
 
 /** The transactional email asking a brand to update its listing: plain, no marketing and no list footer, with the reason they got it. */
 export function clarificationEmail(input: ClarificationEmailInput) {
   const listing = `${input.title} at ${input.company}`;
-  const subject = `Changes needed before we can publish "${input.title}"`.slice(0, 200);
+  const subject = (input.edit ? `A question about your changes to "${input.title}"` : `Changes needed before we can publish "${input.title}"`).slice(0, 200);
+  const intro = input.edit ? `Your changes to <strong>${escape(listing)}</strong> are waiting in review on ugc.community, and we can't apply them as written. Your listing stays up as it was until then.`
+    : `Your listing <strong>${escape(listing)}</strong> is waiting in review on ugc.community. We can't publish it as written.`;
   const items = input.questions.map(question => `<li style="margin:0 0 14px 0"><strong>${escape(labelOf(question.field))}</strong><br>${escape(question.message)}</li>`).join("");
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#292524;line-height:1.55">${emailBrandMark()}`
-    + `<h1 style="font-size:20px">We need a few changes before publishing your listing</h1>`
-    + `<p>Your listing <strong>${escape(listing)}</strong> is waiting in review on ugc.community. We can't publish it as written. Could you answer the ${input.questions.length === 1 ? "question" : "questions"} below by updating the listing?</p>`
+    + `<h1 style="font-size:20px">${input.edit ? "We have a question about your changes" : "We need a few changes before publishing your listing"}</h1>`
+    + `<p>${intro} Could you answer the ${input.questions.length === 1 ? "question" : "questions"} below by updating the listing?</p>`
     + `<ol style="padding-left:20px">${items}</ol>`
     + `<p><a href="${escape(input.updateUrl)}" style="display:inline-block;padding:12px 20px;background:#1A1614;color:#FFFFFF;border-radius:24px;text-decoration:none">Update your listing</a></p>`
-    + `<p>The form opens with your listing filled in and the fields we asked about marked. Saving it sends the listing back to review.</p>`
-    + `<p>Please do this by <strong>${escape(day(input.expiresAt))}</strong>. After that the listing is closed, and you can always post it again.</p>`
+    + `<p>The form opens with your listing filled in and the fields we asked about marked. Saving it sends ${input.edit ? "your changes" : "the listing"} back to review.</p>`
+    + `<p>Please do this by <strong>${escape(day(input.expiresAt))}</strong>. ${input.edit ? "After that your changes are dropped, and you can always edit the listing again." : "After that the listing is closed, and you can always post it again."}</p>`
     + `<p style="font-size:13px;color:#625850">You received this because you submitted this listing on ugc.community (question round ${input.round} of ${MAX_ROUNDS}). Replies go to ${escape(input.replyTo)}.</p></div>`;
   return { subject, html, text: emailPlainText(html) };
 }
@@ -151,10 +153,10 @@ export const DEFAULT_REPLY_TO = "jobs@ugc.community";
 export async function sendPendingClarifications(db: D1Database, send: (message: ClarificationMessage) => Promise<unknown>, options: SendOptions = {}, now = new Date().toISOString()) {
   const appUrl = (options.appUrl || "https://ugc.community").replace(/\/$/, "");
   const replyTo = options.replyTo || DEFAULT_REPLY_TO;
-  const due = await db.prepare(`SELECT c.id, c.job_id, c.round, c.questions, c.expires_at, j.title, j.company, j.submitter_email
+  const due = await db.prepare(`SELECT c.id, c.job_id, c.round, c.questions, c.expires_at, j.title, j.company, j.submitter_email, j.edit_of
     FROM board_job_clarifications c JOIN board_jobs j ON j.id=c.job_id
     WHERE c.sent_at IS NULL AND c.outcome IS NULL AND j.status='needs_changes' AND j.submitter_email IS NOT NULL AND c.expires_at>? AND c.created_at>? LIMIT 10`)
-    .bind(now, new Date(new Date(now).getTime() - 2 * DAY).toISOString()).all<{ id: string; job_id: string; round: number; questions: string; expires_at: string; title: string; company: string; submitter_email: string }>();
+    .bind(now, new Date(new Date(now).getTime() - 2 * DAY).toISOString()).all<{ id: string; job_id: string; round: number; questions: string; expires_at: string; title: string; company: string; submitter_email: string; edit_of: string | null }>();
   let sent = 0, failed = 0;
   for (const row of due.results) {
     const claimed = await db.prepare("UPDATE board_job_clarifications SET sent_at=? WHERE id=? AND sent_at IS NULL").bind(now, row.id).run();
@@ -162,7 +164,7 @@ export async function sendPendingClarifications(db: D1Database, send: (message: 
     const parsed = parse({ ...row, created_at: now, sent_at: null, answered_at: null, outcome: null, created_by: "" });
     try {
       const content = clarificationEmail({ title: row.title, company: row.company, questions: parsed.questions, round: row.round, expiresAt: row.expires_at,
-        updateUrl: `${appUrl}/post-job?from=${encodeURIComponent(row.job_id)}`, replyTo });
+        updateUrl: `${appUrl}/post-job?${row.edit_of ? "edit" : "from"}=${encodeURIComponent(row.edit_of ?? row.job_id)}`, replyTo, edit: Boolean(row.edit_of) });
       await send({ to: row.submitter_email, from: { email: "jobs@ugc.community", name: "ugc.community" }, replyTo, headers: { "X-Clarification-ID": row.id }, ...content });
       sent++;
     } catch (error) {

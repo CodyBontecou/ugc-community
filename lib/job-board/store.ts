@@ -9,11 +9,15 @@ import { ownsCompanyLogo } from "./company-logos";
 import { parseVideoUrl } from "./space-video";
 import { deleteJobMedia, parseExampleVideos, resolveExampleVideos, unusedThumbnails, type ExampleVideo } from "./example-videos";
 import { askForChanges, closeOpenRound, markAnswered, type ClarificationQuestion } from "./clarifications";
+import { editChanges } from "./edit-changes.mjs";
+import { closeOpenEdit, MAX_EDITS_PER_DAY, OPEN_EDIT, openEdit } from "./listing-edits";
+import { listingPhase } from "./listing-state";
 import { baseDomain, checkApplicationLink, reviewFlags, stripReferral, toStoredSubmission, type LinkCheck, type ReviewFlag, type StructuredSubmission } from "./structured";
 
 export interface SubmissionExtras { companyWebsite: string; companyLogo?: string | null; terms: unknown; flags: ReviewFlag[]; applicantCountries?: string[] | null; tags?: Tag[]; payPerVideoUsd?: number | null; exampleVideos?: ExampleVideo[] }
 
-export async function submitDirectJob(db: D1Database, input: Submission, user: { id: string; email: string }, extras?: SubmissionExtras) {
+/** `editOf`: saves the submission as an edit of that live listing instead of a new one, with its own daily cap. */
+export async function submitDirectJob(db: D1Database, input: Submission, user: { id: string; email: string }, extras?: SubmissionExtras, editOf?: string) {
   const data = submissionSchema.parse(input);
   const id = crypto.randomUUID(), now = new Date().toISOString();
   // The server supplies the signed-in account ID for the daily cap.
@@ -21,16 +25,16 @@ export async function submitDirectJob(db: D1Database, input: Submission, user: {
   const saved = await db.prepare(`INSERT INTO board_jobs
     (id, company, title, description, compensation_type, compensation_text, cash_amount, deliverables, eligibility,
       usage_rights, application_url, application_email, closing_at, submitter_user_id, submitter_email, created_at, updated_at,
-      company_website, submission_terms, review_flags, applicant_countries, company_slug, pay_per_video_usd, company_logo, example_videos)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-    WHERE (SELECT COUNT(*) FROM board_jobs WHERE submitter_user_id=? AND created_at>=?) < 5`)
+      company_website, submission_terms, review_flags, applicant_countries, company_slug, pay_per_video_usd, company_logo, example_videos, edit_of)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    WHERE (SELECT COUNT(*) FROM board_jobs WHERE submitter_user_id=? AND created_at>=? AND edit_of IS ${editOf ? "NOT NULL" : "NULL"}) < ${editOf ? MAX_EDITS_PER_DAY : 5}`)
     .bind(id, data.company, data.title, data.description, data.compensationType, data.compensationText, data.cashAmount, data.deliverables,
       data.eligibility, data.usageRights, data.applicationUrl, data.applicationEmail || null, data.closingAt, user.id, user.email, now, now,
       extras?.companyWebsite ?? null, extras ? JSON.stringify(extras.terms) : null, JSON.stringify(extras?.flags ?? []),
       extras?.applicantCountries?.length ? JSON.stringify(extras.applicantCountries) : null,
-      companySlug(data.company) ?? "", extras?.payPerVideoUsd ?? null, extras?.companyLogo ?? null, storedVideos(extras?.exampleVideos),
+      companySlug(data.company) ?? "", extras?.payPerVideoUsd ?? null, extras?.companyLogo ?? null, storedVideos(extras?.exampleVideos), editOf ?? null,
       user.id, new Date(Date.now() - 86400_000).toISOString()).run();
-  if (!saved.meta.changes) throw new Error("Daily submission limit reached");
+  if (!saved.meta.changes) throw new Error(editOf ? "Daily edit limit reached" : "Daily submission limit reached");
   if (extras?.tags?.length) await setJobTags(db, id, extras.tags);
   return id;
 }
@@ -40,7 +44,7 @@ const storedVideos = (videos: ExampleVideo[] | undefined) => videos?.length ? JS
 /** Earlier submissions from the same account or the same brand website, for the repeat-submitter flag. */
 export async function priorSubmissionCount(db: D1Database, userId: string, companyWebsite: string) {
   const domain = baseDomain(new URL(companyWebsite).hostname);
-  const row = await db.prepare(`SELECT COUNT(*) AS n FROM board_jobs WHERE (submitter_user_id=?
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM board_jobs WHERE edit_of IS NULL AND (submitter_user_id=?
     OR (company_website IS NOT NULL AND (lower(company_website) LIKE ? OR lower(company_website) LIKE ?)))`)
     .bind(userId, `%://${domain}%`, `%.${domain}%`).first<{ n: number }>();
   return row?.n ?? 0;
@@ -50,12 +54,18 @@ export async function priorSubmissionCount(db: D1Database, userId: string, compa
 /**
  * `media`: where example video thumbnails go. Without it (tests, scripts) the videos are saved without a title or thumbnail.
  */
-export async function submitStructuredJob(db: D1Database, input: StructuredSubmission, user: { id: string; email: string }, check: (url: string) => Promise<LinkCheck> = checkApplicationLink, resubmitJobId?: string, media?: { bucket: R2Bucket; fetcher?: typeof fetch }) {
+export async function submitStructuredJob(db: D1Database, input: StructuredSubmission, user: { id: string; email: string }, check: (url: string) => Promise<LinkCheck> = checkApplicationLink, resubmitJobId?: string, media?: { bucket: R2Bucket; fetcher?: typeof fetch }, editJobId?: string) {
+  // Editing a live listing: changes go to the edit already waiting, or start a new one. The live row isn't touched here.
+  let live: BoardJob | null = null;
+  if (editJobId) {
+    live = await editableListing(db, editJobId, user.id);
+    resubmitJobId = (await openEdit(db, editJobId))?.id;
+  }
   // Quick-apply listings may have no application page at all; then there is no link to clean or check.
   const { url, removed } = input.applicationUrl ? stripReferral(input.applicationUrl) : { url: "", removed: [] as string[] };
   const link: LinkCheck = url ? await check(url) : "ok";
   if (link === "missing") throw new SubmissionError("Your application link returns \"not found\". Check it and try again.");
-  const flags = reviewFlags(input, { removedParams: removed, link, priorSubmissions: Math.max(0, await priorSubmissionCount(db, user.id, input.companyWebsite) - (resubmitJobId ? 1 : 0)) });
+  const flags = reviewFlags(input, { removedParams: removed, link, priorSubmissions: Math.max(0, await priorSubmissionCount(db, user.id, input.companyWebsite) - (resubmitJobId || editJobId ? 1 : 0)) });
   // A logo must be one this account uploaded; anything else is dropped rather than failing the whole submission.
   const companyLogo = input.companyLogo && await ownsCompanyLogo(db, user.id, input.companyLogo) ? input.companyLogo : null;
   const { contactEmail: _contact, applicationEmail: _apply, companyLogo: _logo, exampleVideos: videoInputs, ...terms } = input;
@@ -63,15 +73,23 @@ export async function submitStructuredJob(db: D1Database, input: StructuredSubmi
   const tags = submissionTags({ platforms: input.deliverables.platforms, niches: input.niches, worldwide: input.eligibility.worldwide });
   const payPerVideoUsd = perVideoUsd(input.pay.type, input.pay.amount, { unit: input.pay.unit, currency: input.pay.currency, per: input.deliverables.per, videos: input.deliverables.videos });
   // A listing being fixed keeps the titles and thumbnails of links it already had.
-  const previous = resubmitJobId ? parseExampleVideos((await db.prepare("SELECT example_videos FROM board_jobs WHERE id=? AND submitter_user_id=?")
+  const liveVideos = parseExampleVideos(live?.example_videos);
+  const saved = resubmitJobId ? parseExampleVideos((await db.prepare("SELECT example_videos FROM board_jobs WHERE id=? AND submitter_user_id=?")
     .bind(resubmitJobId, user.id).first<{ example_videos: string | null }>())?.example_videos) : [];
+  const previous = [...saved, ...liveVideos];
   const exampleVideos = media ? await resolveExampleVideos(media.bucket, videoInputs, previous, media.fetcher)
     : videoInputs.map(({ url, note }) => ({ ...(previous.find(old => old.url === url) ?? { url, platform: parseVideoUrl(url)!.platform, title: "", file: null }), note }));
   const extras = { companyWebsite: new URL(input.companyWebsite).href, companyLogo, terms, flags, applicantCountries, tags, payPerVideoUsd, exampleVideos };
+  const stored = toStoredSubmission(input, url);
+  if (live && !resubmitJobId && !editChanges(live, { company: stored.company, title: stored.title, description: stored.description, compensation_type: stored.compensationType,
+    compensation_text: stored.compensationText, cash_amount: stored.cashAmount, deliverables: stored.deliverables, eligibility: stored.eligibility, usage_rights: stored.usageRights,
+    application_url: stored.applicationUrl, application_email: stored.applicationEmail || null, closing_at: stored.closingAt, company_website: extras.companyWebsite,
+    company_logo: companyLogo, example_videos: storedVideos(exampleVideos), tags: tags.join(",") }).length) throw new SubmissionError("Nothing has changed yet. Edit something, then send it for review.");
   const added = unusedThumbnails(exampleVideos, previous);
   try {
-    const id = resubmitJobId ? await resubmitJob(db, resubmitJobId, toStoredSubmission(input, url), user, extras) : await submitDirectJob(db, toStoredSubmission(input, url), user, extras);
-    if (media) await deleteJobMedia(media.bucket, unusedThumbnails(previous, exampleVideos)).catch(error => console.error("Removing old example video thumbnails failed", error));
+    const id = resubmitJobId ? await resubmitJob(db, resubmitJobId, stored, user, extras) : await submitDirectJob(db, stored, user, extras, editJobId);
+    // Thumbnails the live listing still shows stay until an edit without them is approved.
+    if (media) await deleteJobMedia(media.bucket, unusedThumbnails(saved, [...exampleVideos, ...liveVideos])).catch(error => console.error("Removing old example video thumbnails failed", error));
     return id;
   } catch (error) {
     // Nothing was saved: drop the thumbnails stored for this attempt.
@@ -80,18 +98,27 @@ export async function submitStructuredJob(db: D1Database, input: StructuredSubmi
   }
 }
 
+/** The live listing this account may edit, or a SubmissionError the brand can read. */
+async function editableListing(db: D1Database, jobId: string, userId: string) {
+  const job = await db.prepare(`SELECT *, (SELECT group_concat(tag) FROM board_job_tags t WHERE t.job_id=board_jobs.id) AS tags
+    FROM board_jobs WHERE id=? AND submitter_user_id=? AND edit_of IS NULL`).bind(jobId, userId).first<BoardJob>();
+  if (!job || !["live", "closing"].includes(listingPhase({ status: job.status, closingAt: job.closing_at }))) throw new SubmissionError("Only a live listing on your account can be edited.");
+  return job;
+}
+
 /**
- * The brand's answer to a "needs changes" request: saves the form onto that listing (not a new one), puts it back in the
- * review queue with fresh review flags and ends the open question round as answered. Only the submitting account can do it.
+ * The brand's answer to a "needs changes" request, or new changes to an edit that is still waiting
+ * for review: saves the form onto that listing (not a new one), puts it back in the review queue with fresh review flags and ends the open question round as answered. Only the submitting account can do it.
  */
 export async function resubmitJob(db: D1Database, jobId: string, input: Submission, user: { id: string; email: string }, extras: SubmissionExtras) {
   const data = submissionSchema.parse(input), now = new Date().toISOString();
-  const job = await db.prepare("SELECT updated_at FROM board_jobs WHERE id=? AND submitter_user_id=? AND status='needs_changes'").bind(jobId, user.id).first<{ updated_at: string }>();
+  const waiting = "(status='needs_changes' OR (status='pending_review' AND edit_of IS NOT NULL))";
+  const job = await db.prepare(`SELECT updated_at FROM board_jobs WHERE id=? AND submitter_user_id=? AND ${waiting}`).bind(jobId, user.id).first<{ updated_at: string }>();
   if (!job) throw new SubmissionError("This listing isn't waiting for changes from your account.");
   const result = await db.prepare(`UPDATE board_jobs SET status='pending_review', verified_at=NULL, company=?, title=?, description=?, compensation_type=?, compensation_text=?,
     cash_amount=?, deliverables=?, eligibility=?, usage_rights=?, application_url=?, application_email=?, closing_at=?, submitter_email=?, company_website=?,
     submission_terms=?, review_flags=?, applicant_countries=?, company_slug=?, pay_per_video_usd=?, company_logo=?, example_videos=?, updated_at=?
-    WHERE id=? AND submitter_user_id=? AND status='needs_changes' AND updated_at=?`)
+    WHERE id=? AND submitter_user_id=? AND ${waiting} AND updated_at=?`)
     .bind(data.company, data.title, data.description, data.compensationType, data.compensationText, data.cashAmount, data.deliverables, data.eligibility, data.usageRights,
       data.applicationUrl, data.applicationEmail || null, data.closingAt, user.email, extras.companyWebsite, JSON.stringify(extras.terms), JSON.stringify(extras.flags),
       extras.applicantCountries?.length ? JSON.stringify(extras.applicantCountries) : null, companySlug(data.company) ?? "", extras.payPerVideoUsd ?? null, extras.companyLogo ?? null,
@@ -143,10 +170,22 @@ export interface ReviewInput {
   /** Takes the example videos off the listing. The caller then deletes their thumbnails (removedVideoFiles). */
   removeExampleVideos?: boolean;
 }
+// Pay can be corrected in review. With structured terms the comparable per-video figure follows it. Older listings
+// have no terms to work it out from, so the reviewer sets it, and a review that doesn't send one keeps it.
+function reviewedPayPerVideo(job: BoardJob, input: ReviewInput) {
+  const terms = storedPayTerms(job.submission_terms);
+  const guaranteed = ["cash", "mixed"].includes(input.compensationType);
+  return terms ? perVideoUsd(input.compensationType, input.cashAmount, terms)
+    : !guaranteed ? null
+    : input.payPerVideoUsd === undefined ? job.pay_per_video_usd ?? null
+    : input.payPerVideoUsd === null ? null : Math.round(input.payPerVideoUsd * 100) / 100;
+}
+
 export async function reviewJob(db: D1Database, input: ReviewInput) {
   const job = await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(input.id).first<BoardJob>();
   if (!job) throw new Error("Listing not found");
   if (job.updated_at !== input.expectedUpdatedAt) throw new Error("Listing changed; reload before reviewing");
+  if (job.edit_of && !["pending_review", "needs_changes"].includes(job.status)) throw new Error("Listing edit was already decided");
   if (input.action === "clarify") {
     if (!input.actor) throw new Error("Clarification needs the reviewer recorded");
     await askForChanges(db, { jobId: job.id, expectedUpdatedAt: input.expectedUpdatedAt, questions: input.questions, notes: input.notes, createdBy: input.actor });
@@ -161,18 +200,12 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
     if (input.closingAt && input.closingAt <= now) throw new Error("Closing date must be in the future");
     if (["cash", "mixed"].includes(input.compensationType) && !(Number(input.cashAmount) > 0)) throw new Error("Cash compensation requires an explicit guaranteed amount");
     if (input.compensationType === "unspecified" || !input.deliverables.trim() || !input.eligibility.trim() || !input.usageRights.trim() || !input.closingAt) throw new Error("Listings require compensation, deliverables, eligibility, usage rights, and a closing date");
+    if (job.edit_of) return applyEdit(db, job, input, applicationEmail, countries, now);
     const duplicate = await db.prepare("SELECT id FROM board_jobs WHERE campaign_key=? AND id<>?").bind(input.campaignKey.trim().toLowerCase(), job.id).first();
     if (duplicate) throw new Error("Campaign already exists; reject this duplicate or update its existing listing");
   }
   const status = input.action === "publish" ? "published" : input.action === "reject" ? "rejected" : "closed";
-  // Pay can be corrected in review. With structured terms the comparable per-video figure follows it. Older listings
-  // have no terms to work it out from, so the reviewer sets it, and a review that doesn't send one keeps it.
-  const terms = storedPayTerms(job.submission_terms);
-  const guaranteed = ["cash", "mixed"].includes(input.compensationType);
-  const payPerVideo = terms ? perVideoUsd(input.compensationType, input.cashAmount, terms)
-    : !guaranteed ? null
-    : input.payPerVideoUsd === undefined ? job.pay_per_video_usd ?? null
-    : input.payPerVideoUsd === null ? null : Math.round(input.payPerVideoUsd * 100) / 100;
+  const payPerVideo = reviewedPayPerVideo(job, input);
   const update = db.prepare(`UPDATE board_jobs SET status=?, company=?, title=?, description=?, compensation_type=?, compensation_text=?, cash_amount=?,
     deliverables=?, eligibility=?, usage_rights=?, application_url=?, application_email=?, applicant_countries=?, closing_at=?, campaign_key=?, review_notes=?, verified_at=?,
     company_slug=?, pay_per_video_usd=?, company_logo=?, example_videos=CASE WHEN ? THEN NULL ELSE example_videos END,
@@ -195,8 +228,45 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
   if (job.status === "needs_changes") await closeOpenRound(db, job.id, status as "published" | "rejected" | "closed");
   // Paid highlight and auto-bump windows start at publication, like the featured window.
   if (status === "published") await activateUpgrades(db, job.id, now);
+  else if (!job.edit_of) await closeOpenEdit(db, job.id, now);
   return {
     removedLogo: input.removeLogo ? job.company_logo ?? null : null,
-    removedVideoFiles: input.removeExampleVideos ? unusedThumbnails(parseExampleVideos(job.example_videos), []) : [],
+    // A turned-down edit drops the thumbnails only it used; its live listing keeps showing the rest.
+    removedVideoFiles: job.edit_of ? unusedThumbnails(parseExampleVideos(job.example_videos), parseExampleVideos((await db.prepare("SELECT example_videos FROM board_jobs WHERE id=?")
+      .bind(job.edit_of).first<{ example_videos: string | null }>())?.example_videos))
+      : input.removeExampleVideos ? unusedThumbnails(parseExampleVideos(job.example_videos), []) : [],
+  };
+}
+
+/**
+ * Approves an edit: copies it, with the reviewer's corrections, onto the live listing and closes the edit row. The live
+ * listing keeps its id, campaign, publication date, applications, stats and paid time. Both rows change or neither does.
+ */
+async function applyEdit(db: D1Database, edit: BoardJob, input: ReviewInput, applicationEmail: string | null, countries: string | null, now: string) {
+  const live = await db.prepare("SELECT updated_at, status, example_videos, company_logo FROM board_jobs WHERE id=?").bind(edit.edit_of)
+    .first<{ updated_at: string; status: string; example_videos: string | null; company_logo: string | null }>();
+  if (live?.status !== "published") throw new Error("Listing is no longer live, so this edit can't be applied; reject or close it");
+  const logo = input.removeLogo ? null : edit.company_logo ?? null, videos = input.removeExampleVideos ? null : edit.example_videos ?? null;
+  // The live row's updated_at must move even within one millisecond: the second statement recognises the first by it.
+  const stamp = now > live.updated_at ? now : new Date(Date.parse(live.updated_at) + 1).toISOString();
+  const [applied, closed] = await db.batch([
+    db.prepare(`UPDATE board_jobs SET company=?, title=?, description=?, compensation_type=?, compensation_text=?, cash_amount=?, deliverables=?, eligibility=?,
+        usage_rights=?, application_url=?, application_email=?, applicant_countries=?, closing_at=?, company_slug=?, pay_per_video_usd=?, company_logo=?, example_videos=?,
+        (submitter_email, company_website, submission_terms, review_flags)=(SELECT submitter_email, company_website, submission_terms, review_flags FROM board_jobs e WHERE e.id=?),
+        verified_at=?, updated_at=?
+      WHERE id=? AND status='published' AND updated_at=? AND EXISTS (SELECT 1 FROM board_jobs e WHERE e.id=? AND e.updated_at=? AND e.${OPEN_EDIT})`)
+      .bind(input.company, input.title, input.description, input.compensationType, input.compensationText, input.cashAmount, input.deliverables, input.eligibility,
+        input.usageRights, input.applicationUrl, applicationEmail, countries, input.closingAt, companySlug(input.company) ?? "", reviewedPayPerVideo(edit, input), logo, videos,
+        edit.id, now, stamp, edit.edit_of, live.updated_at, edit.id, input.expectedUpdatedAt),
+    db.prepare(`UPDATE board_jobs SET status='closed', edit_applied_at=?, review_notes=?, updated_at=? WHERE id=? AND updated_at=? AND ${OPEN_EDIT}
+      AND EXISTS (SELECT 1 FROM board_jobs l WHERE l.id=? AND l.updated_at=?)`)
+      .bind(now, input.notes, now, edit.id, input.expectedUpdatedAt, edit.edit_of, stamp),
+  ]);
+  if (!applied.meta.changes || !closed.meta.changes) throw new Error("Listing changed; reload before reviewing");
+  await setJobTags(db, edit.edit_of!, input.tags ?? await jobTags(db, edit.id));
+  if (edit.status === "needs_changes") await closeOpenRound(db, edit.id, "published");
+  return {
+    removedLogo: input.removeLogo ? edit.company_logo ?? null : null,
+    removedVideoFiles: unusedThumbnails([...parseExampleVideos(live.example_videos), ...parseExampleVideos(edit.example_videos)], parseExampleVideos(videos)),
   };
 }

@@ -22,6 +22,8 @@ export type Submission = z.infer<typeof submissionSchema>;
 export interface BoardJob {
   application_email?: string | null; email_apply_enabled?: number;
   id: string; status: string; campaign_key: string | null;
+  /** Set on a brand's changes to a live listing: the listing they are for (lib/job-board/listing-edits.ts). */
+  edit_of?: string | null; edit_applied_at?: string | null;
   company: string; title: string; description: string; compensation_type: string; compensation_text: string; cash_amount: number | null;
   deliverables: string; eligibility: string; usage_rights: string; application_url: string; closing_at: string | null;
   verified_at: string | null;

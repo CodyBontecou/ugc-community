@@ -67,6 +67,17 @@ Stay quiet for unchanged/non-actionable runs. Report meaningful publication/remo
 
 The view calls `POST /api/admin/live-review` (`lib/job-board/live-review.ts`) with `Authorization: Bearer <LIVE_REVIEW_TOKEN>`, a Worker secret on `ugc-community`; without it the route refuses everything. The route reads the stored row, builds the same review the admin form sends, and runs `reviewJob` and `finishReview` (`lib/job-board/finish-review.ts`, shared with `/api/job-board/review`), so emails, report resolution and refunds match. Clarification rounds record `admin:live-terminal` as the reviewer. On the Mac running the view the token lives in the keychain (`security add-generic-password -U -s ugc-live-review -a ugc.community -w <token>`) or `UGC_LIVE_REVIEW_TOKEN`. Rotate: put a new secret and update the keychain item.
 
+## Editing a live listing
+
+A brand changes its own live listing with **Edit listing** on `/dashboard/postings?job=<id>` (or the link in the live email): `/post-job?edit=<id>`, the usual form filled in. Code: `lib/job-board/listing-edits.ts`, `applyEdit` in `lib/job-board/store.ts`; migration `0050_listing_edits.sql`.
+
+- **Changes wait for review; the listing stays up as it was.** This stops an approved listing from being swapped for a scam link or worse pay. An edit is its own `board_jobs` row with `edit_of` set to the live listing, so it goes through the same queue on every review surface. It is never published itself. Lists and counts of a brand's listings must filter on `edit_of IS NULL`.
+- **Approving** copies the edit (with the reviewer's corrections) onto the live row in one batch and closes the edit row with `edit_applied_at`. The listing keeps its id, campaign identifier, publication date, applications, stats and Featured time. It is refused if the listing is no longer `published`. The brand gets one "Your changes are live" email.
+- **Rejecting** leaves the listing as it is; the brand gets the reason by email and on the dashboard. **Closing** an edit drops it without an email. **Ask for changes** works as below, but an unanswered edit is dropped instead of closing the listing.
+- **Limits.** Only the submitting account, only while the listing is live, one open edit per listing (editing again replaces it), 10 new edits a day per account.
+- **Reviewers see what changed**, field by field (`edit-changes.mjs`): on the admin page, in the live view, and in `pnpm jobs:review queue` as `edit: { of, about, changes }`. The form rebuilds pay and terms from the brand's structured answers, so wording a reviewer tidied earlier can show up as a change; correct it again when approving.
+- Closing a listing early, or rejecting or closing it in review, ends its open edit. Extending it moves the open edit's closing date too.
+
 ## Needs changes (asking a brand to fix a listing)
 
 When a submission is plausible but can't be published as written, a reviewer asks the brand specific questions instead of emailing by hand. Code: `lib/job-board/clarifications.ts`; migration `0026_needs_changes.sql`.

@@ -4,6 +4,8 @@ import { extendedClosing, listingPhase, type ListingFacts } from "./listing-stat
 import { COMMON_COUNTRIES } from "./structured-terms";
 import type { StructuredSubmission } from "./structured";
 import { parseExampleVideos } from "./example-videos-shared";
+import { closeOpenEdit, OPEN_EDIT, openEdit } from "./listing-edits";
+import { NICHES, parseTags } from "./tags";
 
 export class ListingActionError extends Error {}
 
@@ -11,7 +13,7 @@ type OwnedRow = { id: string; status: string; closing_at: string | null; feature
 const facts = (row: OwnedRow): ListingFacts => ({ status: row.status, closingAt: row.closing_at, featuredPaidAt: row.featured_paid_at, featuredUntil: row.featured_until, featuredRefundedAt: row.featured_refunded_at });
 
 async function owned(db: D1Database, jobId: string, userId: string) {
-  const row = await db.prepare("SELECT id,status,closing_at,featured_paid_at,featured_until,featured_refunded_at FROM board_jobs WHERE id=? AND submitter_user_id=?")
+  const row = await db.prepare("SELECT id,status,closing_at,featured_paid_at,featured_until,featured_refunded_at FROM board_jobs WHERE id=? AND submitter_user_id=? AND edit_of IS NULL")
     .bind(jobId, userId).first<OwnedRow>();
   if (!row) throw new ListingActionError("Listing not found");
   return row;
@@ -25,6 +27,7 @@ export async function closeListingEarly(db: D1Database, jobId: string, userId: s
   const result = await db.prepare("UPDATE board_jobs SET closing_at=?, updated_at=? WHERE id=? AND submitter_user_id=? AND status='published' AND closing_at>?")
     .bind(now, now, jobId, userId, now).run();
   if (!result.meta.changes) throw new ListingActionError("This listing changed. Reload and try again.");
+  await closeOpenEdit(db, jobId, now);
   return { closingAt: now };
 }
 
@@ -36,6 +39,8 @@ export async function extendListing(db: D1Database, jobId: string, userId: strin
   const result = await db.prepare("UPDATE board_jobs SET closing_at=?, updated_at=? WHERE id=? AND submitter_user_id=? AND status='published' AND closing_at=?")
     .bind(next, now, jobId, userId, row.closing_at).run();
   if (!result.meta.changes) throw new ListingActionError("This listing changed. Reload and try again.");
+  // An edit waiting for review was written against the old date; approving it must not undo the extension.
+  await db.prepare(`UPDATE board_jobs SET closing_at=?, updated_at=? WHERE edit_of=? AND ${OPEN_EDIT} AND closing_at<?`).bind(next, now, jobId, next).run();
   return { closingAt: next };
 }
 
@@ -83,4 +88,22 @@ export async function relistDraft(db: D1Database, jobId: string, userId: string)
   }
   put("applicationUrl", row.application_url); put("applicationEmail", row.application_email);
   return out;
+}
+
+export interface EditDraft { fields: [string, string][]; /** The edit already waiting, which saving updates. */ openEditId: string | null }
+
+/** The post-job form filled in for editing a live listing: from the edit already waiting if there is one, else the listing. */
+export async function editDraft(db: D1Database, jobId: string, userId: string, now = new Date().toISOString()): Promise<EditDraft | null> {
+  const job = await db.prepare("SELECT status, closing_at FROM board_jobs WHERE id=? AND submitter_user_id=? AND edit_of IS NULL")
+    .bind(jobId, userId).first<{ status: string; closing_at: string | null }>();
+  if (!job || !["live", "closing"].includes(listingPhase({ status: job.status, closingAt: job.closing_at }, now))) return null;
+  const open = await openEdit(db, jobId), source = open?.id ?? jobId;
+  const fields = await relistDraft(db, source, userId);
+  if (!fields) return null;
+  const row = await db.prepare("SELECT closing_at, (SELECT group_concat(tag) FROM board_job_tags t WHERE t.job_id=board_jobs.id) AS tags FROM board_jobs WHERE id=?")
+    .bind(source).first<{ closing_at: string | null; tags: string | null }>();
+  // relistDraft leaves the closing date out unless a listing is being fixed; an edit keeps the one it has.
+  if (row?.closing_at && !fields.some(([name]) => name === "closingDate")) fields.push(["closingDate", row.closing_at.slice(0, 10)]);
+  for (const tag of parseTags(row?.tags)) if ((NICHES as readonly string[]).includes(tag)) fields.push(["niches", tag]);
+  return { fields, openEditId: open?.id ?? null };
 }

@@ -122,8 +122,9 @@ function structuredBody(form: FormData) {
 function ErrorIcon() { return <AlertCircle size={14} aria-hidden="true" className="shrink-0" />; }
 
 /** `initialDraft`: fields to start from instead of a saved draft, e.g. when posting a closed listing again. */
+/** `edit`: the fields change this live listing, after review, instead of posting a new one. */
 /** `accountEmail`: the signed-in poster's email, the default address for quick-apply applications. */
-export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail = "" }: { initialDraft?: [string, string][]; savedDraft?: { fields: [string, string][]; updatedAt: string }; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string }; accountEmail?: string } = {}) {
+export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accountEmail = "" }: { initialDraft?: [string, string][]; savedDraft?: { fields: [string, string][]; updatedAt: string }; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string }; edit?: { jobId: string }; accountEmail?: string } = {}) {
   const [state, setState] = useState<Submit>("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
@@ -226,7 +227,8 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
   }
 
   function saveDraft(toServer = true) {
-    if (!formRef.current) return;
+    // An edit isn't kept as this device's draft: "Post a job" would open it and post the listing twice.
+    if (!formRef.current || edit) return;
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draftPairs())); localStorage.setItem(DRAFT_AT_KEY, String(Date.now())); setSaved(true); } catch { /* storage full or blocked */ }
     if (!toServer || !syncs) return;
     if (serverTimer.current) clearTimeout(serverTimer.current);
@@ -360,7 +362,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
     // The submission closes the server draft; a late draft save must not reopen it.
     if (serverTimer.current) { clearTimeout(serverTimer.current); serverTimer.current = null; }
     try {
-      const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...structuredBody(new FormData(event.currentTarget)), ...(changes ? { resubmitJobId: changes.jobId } : {}) }) });
+      const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...structuredBody(new FormData(event.currentTarget)), ...(edit ? { editJobId: edit.jobId } : changes ? { resubmitJobId: changes.jobId } : {}) }) });
       const result = await response.json().catch(() => ({})) as { id?: string; error?: string; field?: string };
       if (response.status === 401) { saveDraft(); setState("signed-out"); return; }
       if (response.status >= 500) { setState("failed"); return; }
@@ -370,7 +372,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
       }
       setJobId(typeof result.id === "string" ? result.id : "");
       setSubmittedAt(new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
-      try { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(DRAFT_AT_KEY); } catch { /* ignore */ }
+      if (!edit) try { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(DRAFT_AT_KEY); } catch { /* ignore */ }
       setState("success");
       window.scrollTo({ top: 0 });
     } catch { setState("failed"); }
@@ -382,6 +384,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
     : payType === "affiliate" ? `${preview.commissionPercent || "—"}% commission` : PAY_LABELS[payType];
   const previewDeliverables = preview.videos ? `${preview.videos} ${preview.videos === "1" ? "video" : "videos"}${preview.minSeconds && preview.maxSeconds ? `, ${preview.minSeconds}–${preview.maxSeconds}s` : ""}` : "Deliverables";
 
+  if (state === "success" && edit) return <EditSubmitted jobId={edit.jobId} />;
   if (state === "success") return <Submitted jobId={jobId} submittedAt={submittedAt} title={preview.title} company={preview.company} deliverables={previewDeliverables} pay={previewPay} inboxEmail={applyMethod === "link" && accountEmail ? accountEmail : null} />;
 
   const err = (name: string): ReactNode => { const message = errorFor(name); return message ? <span id={`${name}-error`} className="mt-1.5 flex items-center gap-1.5 text-[13px] font-normal text-[#C4262F] dark:text-[#FF8A8F]"><ErrorIcon />{message}</span> : null; };
@@ -392,7 +395,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
     {changes && <section aria-label="Changes we need" className="w-full rounded-[12px] border border-field-line bg-surface p-5">
       <h2 className="mb-2 text-[17px]">What we need from you</h2>
       <ul className="mb-2 list-disc space-y-1.5 pl-5 text-sm">{changes.questions.map((question, index) => <li key={index}>{question.field !== "general" && <span className="font-medium">{question.field}: </span>}{question.message}</li>)}</ul>
-      <p className="text-[13px] text-warm-gray-600">The fields we asked about are outlined. Save by {new Date(changes.expiresAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}, or the listing is closed.</p>
+      <p className="text-[13px] text-warm-gray-600">The fields we asked about are outlined. Save by {new Date(changes.expiresAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}, or {edit ? "your changes are dropped and the listing stays as it is" : "the listing is closed"}.</p>
     </section>}
     <div ref={topRef} className="min-w-0 flex-[999_1_560px] scroll-mt-24">
       <ol aria-label="Steps" className="mb-6 flex flex-wrap gap-2 text-[13px]">
@@ -554,18 +557,18 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
 
         {error && <div role="alert" className="flex items-start gap-3 border-t border-[#F5C2C4] bg-[#FFF5F5] px-5 py-3.5 text-sm text-[#A51D26] dark:border-[#5A2A2D] dark:bg-[#2A1517] dark:text-[#FF8A8F] sm:px-7"><AlertCircle size={18} aria-hidden="true" className="mt-px shrink-0" />{error}</div>}
         {state === "failed" && <div role="alert" className="flex items-start gap-3 border-t border-[#F5C2C4] bg-[#FFF5F5] px-5 py-3.5 dark:border-[#5A2A2D] dark:bg-[#2A1517] sm:px-7"><AlertCircle size={18} aria-hidden="true" className="mt-px shrink-0 text-[#C4262F]" /><span><span className="block text-sm font-semibold text-[#A51D26] dark:text-[#FF8A8F]">Submission failed</span><span className="block text-sm text-warm-gray-600">Please try again. Your answers are still here.</span></span></div>}
-        {state === "signed-out" && <div role="alert" className="flex items-start gap-3 border-t border-[#F6DDA8] bg-[#FFF8EC] px-5 py-3.5 dark:border-[#4A3A14] dark:bg-[#2A2210] sm:px-7"><Lock size={18} aria-hidden="true" className="mt-px shrink-0 text-[#8A5300] dark:text-[#FCD34D]" /><span><span className="block text-sm font-semibold text-[#7A4A00] dark:text-[#FCD34D]">Sign in to submit</span><span className="block text-sm text-warm-gray-600">Your session ended. Sign in and you’ll come back to this form with your answers.</span></span></div>}
+        {state === "signed-out" && <div role="alert" className="flex items-start gap-3 border-t border-[#F6DDA8] bg-[#FFF8EC] px-5 py-3.5 dark:border-[#4A3A14] dark:bg-[#2A2210] sm:px-7"><Lock size={18} aria-hidden="true" className="mt-px shrink-0 text-[#8A5300] dark:text-[#FCD34D]" /><span><span className="block text-sm font-semibold text-[#7A4A00] dark:text-[#FCD34D]">Sign in to submit</span><span className="block text-sm text-warm-gray-600">Your session ended. {edit ? "Sign in on another tab, then come back here and send your changes." : "Sign in and you’ll come back to this form with your answers."}</span></span></div>}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-field-line bg-warm-white px-5 py-4 sm:px-7">
-          <span role="status" className="text-sm text-warm-gray-600">{busy ? "Submitting your job…" : state === "failed" ? "Nothing was posted" : state === "signed-out" ? "Draft kept on this device" : saved ? (syncs ? "Draft saved" : "Draft saved on this device") : "All fields required unless marked optional"}</span>
+          <span role="status" className="text-sm text-warm-gray-600">{busy ? (edit ? "Sending your changes…" : "Submitting your job…") : edit ? "Your listing stays live while we review" : state === "failed" ? "Nothing was posted" : state === "signed-out" ? "Draft kept on this device" : saved ? (syncs ? "Draft saved" : "Draft saved on this device") : "All fields required unless marked optional"}</span>
           <span className="flex gap-2">
             {step > 0 && state !== "signed-out" && <button type="button" disabled={busy} onClick={() => go(step - 1)} className={secondary}>Back</button>}
-            {state === "signed-out"
+            {state === "signed-out" && !edit
               ? <a href="/sign-in?callbackUrl=/post-job" className={primary}>Sign in</a>
               : step < STEPS.length - 1
                 // Distinct keys: without them React reuses this button as the submit button mid-click, and the click submits the form.
                 ? <button key="next" type="button" onClick={next} className={primary}>Continue to {STEPS[step + 1]}</button>
-                : <button key="submit" type="submit" aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }} className={`${primary} aria-disabled:cursor-progress aria-disabled:opacity-85`}>{busy ? <><Spinner />Submitting…</> : state === "failed" ? "Try again" : "Submit for review"}</button>}
+                : <button key="submit" type="submit" aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }} className={`${primary} aria-disabled:cursor-progress aria-disabled:opacity-85`}>{busy ? <><Spinner />Submitting…</> : state === "failed" ? "Try again" : edit ? "Send changes for review" : "Submit for review"}</button>}
           </span>
         </div>
       </form>
@@ -607,6 +610,17 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, accountEmail
       setProblems(current => current.filter(problem => problem.name !== name));
     }
   }
+}
+
+function EditSubmitted({ jobId }: { jobId: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  return <section role="status" className="rounded-[12px] border border-field-line bg-surface p-6 sm:p-9">
+    <span aria-hidden="true" className="primary-action mb-5 flex size-12 items-center justify-center rounded-full"><Check size={24} strokeWidth={2.4} /></span>
+    <h2 ref={heading} tabIndex={-1} className="mb-2 text-[28px] tracking-[-0.03em] outline-none">Your changes are in review</h2>
+    <p className="mb-6 max-w-[560px] text-[15px] text-warm-gray-600">Your listing stays live as it was until we approve them. We’ll email you either way. Need to change something else? Edit it again and your new version replaces this one.</p>
+    <div className="flex flex-wrap gap-2"><a href={`/dashboard/postings?job=${encodeURIComponent(jobId)}`} className={secondary}>Back to the listing</a></div>
+  </section>;
 }
 
 function Submitted({ jobId, submittedAt, title, company, deliverables, pay, inboxEmail }: { jobId: string; submittedAt: string; title: string; company: string; deliverables: string; pay: string; inboxEmail: string | null }) {

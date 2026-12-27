@@ -18,6 +18,18 @@ const facts = (job: PostingRow): ListingFacts => ({ status: job.status, closingA
 const changeQuestions = (json?: string | null): { field: string; message: string }[] => { try { const value = JSON.parse(json || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } };
 const silent = (m: PostingMetrics) => !m.impressions && !m.briefs && !m.clicks && !m.sent && !m.sentToSite && !m.applications && !m.saves;
 
+/** Where the brand's changes to a live listing stand: waiting, waiting on the brand, or turned down. */
+function EditState({ job }: { job: PostingRow }) {
+  const questions = job.editStatus === "needs_changes" ? changeQuestions(job.editQuestions) : [];
+  if (!["pending_review", "needs_changes", "rejected"].includes(job.editStatus || "")) return null;
+  return <section aria-label="Your changes" data-testid="edit-state" className="mb-6 rounded-[12px] border border-field-line bg-surface px-5 py-4 text-sm text-warm-gray-600">
+    <p className="font-medium text-warm-gray-900">{job.editStatus === "pending_review" ? "Your changes are in review" : job.editStatus === "needs_changes" ? "We have a question about your changes" : "Your last changes weren’t approved"}</p>
+    {questions.length > 0 && <ul className="my-2 list-disc space-y-1.5 pl-5 text-warm-gray-900">{questions.map((question, index) => <li key={index}>{question.field !== "general" && <span className="font-medium">{question.field}: </span>}{question.message}</li>)}</ul>}
+    {job.editStatus === "rejected" && job.editRejectionReason && <p className="my-2 whitespace-pre-line border-l-2 border-warm-gray-200 pl-3 text-warm-gray-900">{job.editRejectionReason}</p>}
+    <p>{job.editStatus === "rejected" ? "The listing is still live as it was." : "The listing stays live as it was until we approve them."}</p>
+  </section>;
+}
+
 function Change({ now, before, days }: { now: number; before: number; days: number }) {
   if (!before) return <span className="block text-xs leading-snug text-warm-gray-600">{now ? `New: nothing in the prior ${days} days` : "No change"}</span>;
   const change = Math.round((now - before) / before * 100);
@@ -286,7 +298,8 @@ function ListingView({ report, job, url, offer, accountEmail }: { report: Postin
       </div>
       {measured && <Period report={report} href={days => url(days)} />}
     </div>
-    <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title, inboxOffer: job.linkOnly && accountEmail ? accountEmail : null }} now={now} openOffer={offer} /><Upgrades job={job} now={now} /></div>
+    <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title, editStatus: job.editStatus, inboxOffer: job.linkOnly && accountEmail ? accountEmail : null }} now={now} openOffer={offer} /><Upgrades job={job} now={now} /></div>
+    {["live", "closing"].includes(phase) && <EditState job={job} />}
     {Boolean(job.applicantsTotal) && <section aria-label="Applicants" className={`${card} mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
       <p className="text-sm text-warm-gray-900"><span className="font-mono">{number(job.applicantsTotal!)}</span> {job.applicantsTotal === 1 ? "creator" : "creators"} applied with quick apply{job.applicantsNew ? <>, <span className="font-mono">{number(job.applicantsNew)}</span> not sorted yet</> : null}.</p>
       <Link href={applicantsHref(job.id)} className={secondary}>See applicants</Link>

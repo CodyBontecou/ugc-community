@@ -47,7 +47,7 @@ export class FeatureUnavailable extends Error {}
  */
 export async function featurableJob(db: D1Database, jobId: string, userId: string, now = new Date().toISOString(), mode: FeatureMode = "feature") {
   const job = await db.prepare(`SELECT id, title, company, status, submitter_user_id, closing_at, featured_paid_at, featured_refunded_at, featured_until,
-      application_email, submitter_email FROM board_jobs WHERE id=?`).bind(jobId).first<FeaturableJob>();
+      application_email, submitter_email FROM board_jobs WHERE id=? AND edit_of IS NULL`).bind(jobId).first<FeaturableJob>();
   if (!job || job.submitter_user_id !== userId) throw new FeatureUnavailable("Listing not found");
   if (job.featured_refunded_at) throw new FeatureUnavailable("This listing can no longer be featured");
   if (job.closing_at && job.closing_at <= now) throw new FeatureUnavailable("This listing has closed");
