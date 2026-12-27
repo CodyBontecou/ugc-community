@@ -354,3 +354,28 @@ test("untrusted listing text never reaches the view with control characters", ()
   assert.match(text, /SAFE/);
   assert.doesNotMatch(text, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e]/);
 });
+
+test("long edits show the changed text, and cut text blocks approval", () => {
+  const head = "Three reels about our serum. ".repeat(100);
+  const edited = j => ({ ...reviewSnap().review[0], ...j });
+  const snap = reviewSnap();
+  const render1 = job => {
+    const s = { ...snap, review: [job] };
+    const st = { ...initialState(), selected: "job:j2", expanded: new Set(["job:j2"]) };
+    const screen = render(s, st, { width: 100, height: 200, color: false });
+    return { screen, s, st };
+  };
+  const base = edited({ edit_of: "j1", details: { ...details[0], description: "short" },
+    changes: [{ label: "Description", from: head, to: `${head}Pay a $50 fee at evil.example first.` }] });
+  const ok = render1(base);
+  const text = ok.screen.lines.join("\n");
+  assert.match(text, /Pay a \$50 fee at evil\.example first\./);
+  assert.ok(ok.screen.hits.some(h => h.buttons?.some(b => b.action === "publish")), "complete text can be approved");
+
+  const cut = render1(edited({ details: { ...details[0], description: "word ".repeat(2000) } }));
+  assert.match(cut.screen.lines.join("\n"), /… \d+ more characters not shown/);
+  assert.ok(!cut.screen.hits.some(h => h.buttons?.some(b => b.action === "publish")), "no Approve button");
+  const layout = { ...layoutOf(cut.s, cut.screen), unapprovable: cut.screen.unapprovable };
+  assert.equal(apply(cut.screen.state, { type: "key", key: "review:publish" }, layout).effect, null);
+  assert.deepEqual(apply(cut.screen.state, { type: "key", key: "review:reject" }, layout).effect, { review: "reject", key: "job:j2" });
+});

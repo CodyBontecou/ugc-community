@@ -160,16 +160,41 @@ export function cut(line, width) {
   return out;
 }
 
+/** Wraps text into at most `max` lines. The returned array's `cut` is how many characters were left out (0 if none). */
 export function wrap(text, width, max = 4) {
   const out = [];
   let line = "";
-  for (const word of String(text).split(/\s+/).filter(Boolean)) {
-    if (line && line.length + 1 + word.length > width) { out.push(line); line = ""; }
+  const words = String(text).split(/\s+/).filter(Boolean);
+  let used = 0;
+  for (const word of words) {
+    if (line && line.length + 1 + word.length > width) {
+      out.push(line);
+      line = "";
+      if (out.length >= max) break;
+    }
     line = line ? `${line} ${word}` : word;
-    if (out.length >= max) break;
+    used++;
   }
   if (line && out.length < max) out.push(line);
-  return out.length ? out : [""];
+  const lines = out.length ? out : [""];
+  lines.cut = words.slice(used).reduce((n, w) => n + w.length + 1, 0);
+  return lines;
+}
+
+/** The part of from/to that differs, with a little shared context on each side. */
+export function changedSpan(from, to, context = 30) {
+  let p = 0;
+  while (p < from.length && p < to.length && from[p] === to[p]) p++;
+  let s = 0;
+  while (s < from.length - p && s < to.length - p && from[from.length - 1 - s] === to[to.length - 1 - s]) s++;
+  const start = Math.max(0, p - context);
+  const endFrom = Math.min(from.length, from.length - s + context);
+  const endTo = Math.min(to.length, to.length - s + context);
+  const lead = start > 0 ? "…" : "";
+  return {
+    from: from ? `${lead}${from.slice(start, endFrom)}${endFrom < from.length ? "…" : ""}` : "",
+    to: to ? `${lead}${to.slice(start, endTo)}${endTo < to.length ? "…" : ""}` : "",
+  };
 }
 
 const paint = (code, on) => text => (on && text ? `${ESC}${code}m${text}${ESC}0m` : text);
@@ -310,6 +335,7 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
       pieces.forEach((piece, i) => push(`${pad}${i ? "  " : ""}${d.style ? d.style(piece) : piece}`, "detail", key));
     }
     push("", "blank", key);
+    if (list.incomplete) body.at(-1).unapprovable = true;
   };
   const marked = changedKeys(changes.filter(c => !c.seen));
   const star = key => (marked.has(key) ? yellow("✦") : " ");
@@ -331,7 +357,10 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
       push(text, "row", key);
       // A row cut to fit a phone shows its whole name first when opened.
       const whole = row.name && visibleWidth(text) > width ? [{ text: row.name(item), max: 3 }] : [];
-      if (state.expanded.has(key)) pushDetails([...whole, ...details(item)], key);
+      if (state.expanded.has(key)) {
+        const list = details(item);
+        pushDetails(Object.assign([...whole, ...list], { incomplete: list.incomplete }), key);
+      }
     }
     push("", "blank");
   };
@@ -343,7 +372,7 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
       const tag = j.status === "needs_changes" ? yellow("changes ") : j.edit_of ? yellow("edit    ") : narrow ? "" : yellow("review  ");
       return ` ${tag}${age(j.created_at)}  ${bold(j.company)} — ${j.title}${j.review_flags.length ? yellow(`  ⚑ ${j.review_flags.length}`) : ""}`;
     },
-  }, j => jobDetails(j, now, { dim, yellow, green }, state.busy?.[`job:${j.id}`]), "nothing waiting");
+  }, j => jobDetails(j, now, { dim, yellow, green }, state.busy?.[`job:${j.id}`], width - pad.length - 2), "nothing waiting");
 
   const reach = snap.outreach;
   if (reach) {
@@ -444,33 +473,49 @@ export function padVisible(text, width) {
   return text + " ".repeat(Math.max(0, width - visibleWidth(text)));
 }
 
-function jobDetails(j, now, { dim, yellow, green }, busy) {
+function jobDetails(j, now, { dim, yellow, green }, busy, inner = 60) {
   const d = j.details;
   const out = [
     { text: `submitted ${clock(j.created_at, now)} by ${j.submitter_email ?? "?"}${j.status === "needs_changes" ? " · waiting on the brand's answers" : ""}`, style: dim },
     `pay: ${money(j) || "not stated"}${d?.compensation_type ? dim(` (${d.compensation_type}${d.cash_amount ? `, $${d.cash_amount} guaranteed` : ""})`) : ""}${j.closing_at ? ` · closes ${j.closing_at.slice(0, 10)}` : dim(" · no closing date")}`,
     `applies via: ${j.application_email || j.application_url || "?"}`,
   ];
+  // Text shown with a line limit: anything left out is said so, and the listing can't be approved from here.
+  let incomplete = false;
+  const add = item => {
+    out.push(item);
+    const cut = wrap(item.text, inner, item.max).cut;
+    if (cut > 0) {
+      incomplete = true;
+      out.push({ text: `… ${cut} more characters not shown, open the review page (o)`, style: yellow });
+    }
+  };
   if (j.edit_of) {
     out.push({ text: "changes to a live listing, which stays up as it is until you approve:", style: yellow });
-    for (const c of j.changes ?? []) out.push({ text: `${c.label}: ${c.from || "(empty)"}`, style: dim, max: 3 }, { text: `→ ${c.to || "(empty)"}`, max: 6 });
+    for (const c of j.changes ?? []) {
+      const span = changedSpan(c.from, c.to);
+      add({ text: `${c.label}: ${span.from || "(empty)"}`, style: dim, max: 3 });
+      add({ text: `→ ${span.to || "(empty)"}`, max: 6 });
+    }
     if (!j.changes?.length) out.push({ text: "no differences found", style: dim });
   }
   if (j.company_website) out.push(`site: ${j.company_website}`);
-  if (j.compensation_text && j.compensation_text !== money(j)) out.push({ text: `pay details: ${j.compensation_text}`, max: 3 });
+  if (j.compensation_text && j.compensation_text !== money(j)) add({ text: `pay details: ${j.compensation_text}`, max: 3 });
   if (d) {
-    if (d.description) out.push({ text: d.description, max: 8 });
+    if (d.description) add({ text: d.description, max: 8 });
     for (const [label, value] of [["deliverables", d.deliverables], ["eligibility", d.eligibility], ["usage rights", d.usage_rights]]) {
-      out.push(value ? { text: `${label}: ${value}`, max: 4 } : { text: `${label}: missing`, style: yellow });
+      if (value) add({ text: `${label}: ${value}`, max: 4 });
+      else out.push({ text: `${label}: missing`, style: yellow });
     }
     if (d.featured_paid) out.push({ text: "★ paid Featured: rejecting refunds the brand", style: yellow });
   }
   for (const f of j.review_flags) out.push({ text: `⚑ ${typeof f === "string" ? f : f.message ?? f.code ?? JSON.stringify(f)}`, style: yellow });
   if (j.review_notes) out.push({ text: `notes: ${j.review_notes}`, style: dim, max: 4 });
+  out.incomplete = incomplete;
   if (busy) out.push({ text: busy, style: dim });
   else {
-    out.push({ buttons: reviewButtons(j) });
-    out.push({ text: `tap a button, or y approve · x reject${canAskForChanges(j) ? " · e ask for changes" : ""} · o review page · ⏎ close`, style: dim });
+    out.push({ buttons: reviewButtons(j, incomplete) });
+    out.push({ text: `tap a button, or ${incomplete ? "" : "y approve · "}x reject${canAskForChanges(j) ? " · e ask for changes" : ""} · o review page · ⏎ close`, style: dim });
   }
   return out;
 }
@@ -480,9 +525,9 @@ export function canAskForChanges(j) {
   return j.status === "pending_review" && !j.details?.featured_paid;
 }
 
-export function reviewButtons(j) {
+export function reviewButtons(j, incomplete = false) {
   return [
-    { label: "✓ Approve", action: "publish", color: "1;30;42" },
+    ...(incomplete ? [] : [{ label: "✓ Approve", action: "publish", color: "1;30;42" }]),
     { label: "✗ Reject", action: "reject", color: "1;37;41" },
     ...(canAskForChanges(j) ? [{ label: "? Ask for changes", action: "clarify", color: "1;30;43" }] : []),
     { label: "↗ Review page", action: "open", color: "7" },
@@ -576,7 +621,7 @@ export function render(snap, state, { width, height, color = true, changes = [],
   // On a phone the position goes first, so it isn't the part that gets cut.
   const foot = !more ? (status ?? footer) : width < NARROW ? `${more} · ${status ?? footer}` : `${status ?? footer}  ${more}`;
   lines.push(cut(paint("2", color)(foot), width));
-  return { lines, hits, rows, state: { ...state, selected, scroll } };
+  return { lines, hits, rows, unapprovable: [...new Set(body.filter(l => l.unapprovable).map(l => l.key))], state: { ...state, selected, scroll } };
 }
 
 /** Splits terminal input into keys, clicks and wheel turns (SGR mouse reports) and focus changes. */
@@ -658,6 +703,8 @@ function step(state, input, layout) {
   if (k.startsWith("review:")) {
     // Only on a listing in review, and only once its details are open: a stray key never approves anything.
     const ok = state.selected && state.expanded.has(state.selected) && (layout.reviewKeys ?? []).includes(state.selected);
+    // A listing whose text was cut off on screen can't be approved from here.
+    if (ok && k === "review:publish" && (layout.unapprovable ?? []).includes(state.selected)) return { state, effect: null };
     return { state, effect: ok ? { review: k.slice(7), key: state.selected } : null };
   }
   if (k.startsWith("section:")) {
