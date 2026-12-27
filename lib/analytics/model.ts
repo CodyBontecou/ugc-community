@@ -72,6 +72,15 @@ export const batchSchema = z.object({
   arm: z.enum(EXPERIMENT.arms).optional(),
 }).strict();
 export type EventBatch = z.infer<typeof batchSchema>;
+const PASSIVE_EVENTS: ReadonlySet<string> = new Set(["page_view", "web_vital", "scroll_depth", "page_engagement"]);
+/**
+ * Just having /dashboard/postings open: signed-in brands run browsers on a timer that reload it to look for new
+ * applicants (about 35% of all sessions, 2026-12-25 to 12-27), from networks real visitors also use. A page view that
+ * came from one of our emails is a person's click, so it is kept.
+ */
+export function isPostingsPolling(event: EventBatch["events"][number]): boolean {
+  return PASSIVE_EVENTS.has(event.name) && !event.properties.email && analyticsPath(event.path) === "/dashboard/postings";
+}
 export function reportDays(value: string | null | undefined): number {
   return [7, 30, 90].includes(Number(value)) ? Number(value) : 30;
 }
