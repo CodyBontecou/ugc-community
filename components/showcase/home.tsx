@@ -145,7 +145,7 @@ function JobsFeed({ data, now }: { data: Showcase; now: string }) {
   return <div data-home-panel="jobs">
     <div className={`${PAD} flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-field-line py-3`}>
       <h1 className="text-[14px] font-bold">{platform ? `Paid ${platform} UGC jobs` : "Paid UGC jobs"}</h1>
-      <p className="text-[12px] text-warm-gray-600">{data.total} open · every job reviewed by hand · never pay to apply</p>
+      <p className="text-[12px] text-warm-gray-600">{data.total} open · every job reviewed before it’s listed · never pay to apply</p>
       <nav aria-label="Sort jobs" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px] sm:ml-auto">
         <span className="text-warm-gray-500">Sort:</span>
         {SORTS.map(value => <a key={value} href={homeHref(data.options.platform, value)} aria-current={sort === value ? "true" : undefined}

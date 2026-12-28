@@ -17,7 +17,7 @@ const features = [
   { icon: <Globe size={24} />, title: "Apply where the brand hires", description: "Follow the listing’s link straight to the brand, or quick apply by email when the brand accepts it." },
   { icon: <Palette size={24} />, title: "See the actual terms", description: "Review compensation, deliverables, eligibility, and usage rights before you apply." },
   { icon: <BarChart3 size={24} />, title: "Freshness matters", description: "Closing dates are enforced, so expired roles leave the feed on time." },
-  { icon: <Zap size={24} />, title: "Free to get started", description: "Creators can browse for free. Brands can submit a complete brief for manual review without a posting fee during launch." },
+  { icon: <Zap size={24} />, title: "Free to get started", description: "Creators can browse for free. Brands can submit a complete brief to be reviewed before it’s listed, without a posting fee during launch." },
 ];
 
 function FeatureCard({
