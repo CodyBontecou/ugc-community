@@ -29,7 +29,7 @@ export const structuredData = {
       provider: { "@id": "https://ugc.community/#organization" },
       featureList: [
         "Searchable UGC opportunities",
-        "Free job submissions with manual review",
+        "Free job submissions, reviewed before publication",
       ],
     },
     {
