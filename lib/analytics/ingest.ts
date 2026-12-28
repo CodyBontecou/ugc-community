@@ -1,5 +1,5 @@
 import type { D1Database } from "@/cloudflare-env";
-import { batchSchema, HOSTING_ASNS, isPostingsPolling, privacySignal, regionRule, sessionCookie } from "./model";
+import { batchSchema, HOSTING_ASNS, isDashboardPolling, privacySignal, regionRule, sessionCookie } from "./model";
 import { writeEvents } from "./store";
 import { isScraperUserAgent } from "./scraper-user-agents.mjs";
 import { readBody, sameOrigin } from "../job-board/http";
@@ -29,8 +29,8 @@ export async function collectEvents(request: Request, bindings: () => Promise<An
       await env.JOB_BOARD.prepare("DELETE FROM analytics_events WHERE session_id = ?").bind(batch.sessionId).run();
       return new Response(null, { status: 204, headers });
     }
-    // Brands' scheduled browsers reloading their postings list aren't visits; anything they do there still counts.
-    const events = batch.events.filter(event => !isPostingsPolling(event));
+    // Brands' scheduled browsers reloading their dashboard, postings or applicants aren't visits; anything they do there still counts.
+    const events = batch.events.filter(event => !isDashboardPolling(event));
     if (!events.length) return new Response(null, { status: 204, headers });
     // Do not persist or log the IP; the edge limiter uses it only as an opaque key.
     const key = request.headers.get("cf-connecting-ip");

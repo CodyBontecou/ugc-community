@@ -74,12 +74,14 @@ export const batchSchema = z.object({
 export type EventBatch = z.infer<typeof batchSchema>;
 const PASSIVE_EVENTS: ReadonlySet<string> = new Set(["page_view", "web_vital", "scroll_depth", "page_engagement"]);
 /**
- * Just having /dashboard/postings open: signed-in brands run browsers on a timer that reload it to look for new
- * applicants (about 35% of all sessions, 2026-12-25 to 12-27), from networks real visitors also use. A page view that
- * came from one of our emails is a person's click, so it is kept.
+ * Just having the dashboard, the postings list or an applicant inbox open: signed-in brands run browsers on a timer that
+ * reload them to look for new applicants (about 35% of all sessions, 2026-12-25 to 12-27, on the postings list; the same
+ * on the other two on 12-28), from networks real visitors also use. A page view that came from one of our emails is a
+ * person's click, so it is kept. Inbox opens are measured on the server (applicants_viewed), not from page views.
  */
-export function isPostingsPolling(event: EventBatch["events"][number]): boolean {
-  return PASSIVE_EVENTS.has(event.name) && !event.properties.email && analyticsPath(event.path) === "/dashboard/postings";
+const POLLED_PAGES: ReadonlySet<string> = new Set(["/dashboard", "/dashboard/postings", "/dashboard/postings/:id/applicants"]);
+export function isDashboardPolling(event: EventBatch["events"][number]): boolean {
+  return PASSIVE_EVENTS.has(event.name) && !event.properties.email && POLLED_PAGES.has(analyticsPath(event.path) ?? "");
 }
 export function reportDays(value: string | null | undefined): number {
   return [7, 30, 90].includes(Number(value)) ? Number(value) : 30;

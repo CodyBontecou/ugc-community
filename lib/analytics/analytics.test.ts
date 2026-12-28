@@ -155,19 +155,23 @@ test("collector drops events from cloud and hosting networks without reading the
   assert.equal(requestAsn({}), null);
   assert.equal(requestAsn(undefined), null);
 });
-test("collector ignores a brand's browser polling its postings list, but keeps what it does there", async () => {
+test("collector ignores a brand's browser polling its dashboard pages, but keeps what it does there", async () => {
   const names = async () => (await db.prepare("SELECT name, path FROM analytics_events ORDER BY sequence").all<{ name: string; path: string }>()).results.map(row => `${row.name} ${row.path}`);
-  const path = "/dashboard/postings";
-  const passive: Parameters<typeof batch>[0] = [
+  const passive = (path: string): Parameters<typeof batch>[0] => [
     { name: "page_view", path }, { name: "scroll_depth", path, properties: { depth: 50 } }, { name: "page_engagement", path, properties: { seconds: 15 } },
     { name: "web_vital", path, properties: { metric: "LCP", value: 900, sample: "poll-1" } },
   ];
-  assert.equal((await collectEvents(request(batch(passive)), bindings)).status, 204);
-  assert.deepEqual(await names(), [], "a passive visit is not stored");
-  assert.equal((await collectEvents(request(batch([...passive, { name: "navigation_click", path, properties: { destination: "post-job" } }, { name: "page_view", path: "/dashboard/postings/job-1/applicants" }])), bindings)).status, 204);
-  assert.deepEqual(await names(), ["navigation_click /dashboard/postings", "page_view /dashboard/postings/:id/applicants"]);
-  assert.equal((await collectEvents(request(batch([{ name: "page_view", path, properties: { email: EMAIL_CAMPAIGNS[0] } }])), bindings)).status, 204);
-  assert.equal((await names()).length, 3, "an arrival from one of our emails is counted");
+  const expected: string[] = [];
+  for (const [path, stored] of [["/dashboard", "/dashboard"], ["/dashboard/postings", "/dashboard/postings"], ["/dashboard/postings/job-1/applicants", "/dashboard/postings/:id/applicants"]]) {
+    assert.equal((await collectEvents(request(batch(passive(path))), bindings)).status, 204);
+    assert.deepEqual(await names(), expected, `a passive visit to ${path} is not stored`);
+    assert.equal((await collectEvents(request(batch([...passive(path), { name: "navigation_click", path, properties: { destination: "post-job" } }, { name: "page_view", path: "/post-job" }])), bindings)).status, 204);
+    expected.push(`navigation_click ${stored}`, "page_view /post-job");
+    assert.deepEqual(await names(), expected, "clicks and other pages are kept");
+    assert.equal((await collectEvents(request(batch([{ name: "page_view", path, properties: { email: EMAIL_CAMPAIGNS[0] } }])), bindings)).status, 204);
+    expected.push(`page_view ${stored}`);
+    assert.deepEqual(await names(), expected, "an arrival from one of our emails is counted");
+  }
 });
 test("collector rate limits and fails closed without production protections", async () => {
   const payload = batch([{ name: "page_view" }]);
