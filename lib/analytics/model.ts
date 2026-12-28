@@ -2,7 +2,7 @@ import { APPLICANT_STATUSES } from "@/lib/job-board/applicant-inbox-terms";
 import * as z from "zod";
 import { BROWSER_EVENTS, SOURCES, SESSION_COOKIE, analyticsPath } from "./browser";
 import { EXPERIMENT } from "../experiments/experiment";
-import { EMAIL_SOURCES } from "../email-list/lists";
+import { EMAIL_CAMPAIGNS, EMAIL_SOURCES } from "../email-list/lists";
 import { CREATOR_PAGES, LISTING_PROMPTS } from "./browser";
 export { CONSENT_KEY, REGION_KEY, OPT_IN_COUNTRIES, regionRule, SESSION_COOKIE, SESSION_SECONDS, RETENTION_DAYS, BROWSER_EVENTS, SERVER_EVENTS, SOURCES, analyticsPath, referralSource } from "./browser";
 export type { Source, Device, BrowserEvent, ServerEvent, RegionRule, ConsentMode } from "./browser";
@@ -18,6 +18,8 @@ export const propertiesSchema = z.object({
   fields: z.array(z.string().regex(/^[a-zA-Z0-9_.-]{1,60}$/)).max(20).optional(),
   // Which sign-up spot an email list sign-up came from (never the address).
   placement: z.enum(EMAIL_SOURCES).optional(),
+  // page_view: which of our emails the link was in (its utm_campaign, only if it's one of ours). Never who it was sent to.
+  email: z.enum(EMAIL_CAMPAIGNS).optional(),
   depth: z.union([z.literal(25), z.literal(50), z.literal(75), z.literal(100)]).optional(),
   seconds: z.number().int().min(0).max(60).optional(),
   hasQuery: z.boolean().optional(),
@@ -43,6 +45,8 @@ export const propertiesSchema = z.object({
   boost: z.boolean().optional(),
   // featured_checkout, feature_offer_view, feature_offer_click: renewing a feature that ran (or runs) on this listing, rather than featuring it for the first time.
   renew: z.boolean().optional(),
+  // featured_checkout, feature_offer_click: a link-only listing kept the "applications to your inbox" switch on (featured.ts inboxOffer).
+  inbox: z.boolean().optional(),
   action: z.enum(["shown", "used"]).optional(),
   // applicant_status_set: the label the poster chose (lib/job-board/applicant-inbox-terms.ts).
   applicantStatus: z.enum(APPLICANT_STATUSES).optional(),
@@ -68,6 +72,15 @@ export const batchSchema = z.object({
   arm: z.enum(EXPERIMENT.arms).optional(),
 }).strict();
 export type EventBatch = z.infer<typeof batchSchema>;
+const PASSIVE_EVENTS: ReadonlySet<string> = new Set(["page_view", "web_vital", "scroll_depth", "page_engagement"]);
+/**
+ * Just having /dashboard/postings open: signed-in brands run browsers on a timer that reload it to look for new
+ * applicants (about 35% of all sessions, 2026-12-25 to 12-27), from networks real visitors also use. A page view that
+ * came from one of our emails is a person's click, so it is kept.
+ */
+export function isPostingsPolling(event: EventBatch["events"][number]): boolean {
+  return PASSIVE_EVENTS.has(event.name) && !event.properties.email && analyticsPath(event.path) === "/dashboard/postings";
+}
 export function reportDays(value: string | null | undefined): number {
   return [7, 30, 90].includes(Number(value)) ? Number(value) : 30;
 }

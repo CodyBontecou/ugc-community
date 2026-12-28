@@ -59,22 +59,22 @@ export function PublicHead({ title, description, canonical, robots, assets, chil
 
 /**
  * A job page for a signed-out visitor (publicJobId), the same markup as the Next page (JobPageView) without loading
- * Next: most visitors land here from an AI answer, and a fresh Next isolate cost them 0.6-1 s. Returns null when the
- * job isn't public or the database fails, so the caller hands the request to Next (its 404 and error pages).
+ * Next: most visitors land here from an AI answer, and a fresh Next isolate cost them 0.6-1 s. Expired jobs render
+ * here too, marked closed (publicJob). Returns null when the job was never public or the database fails, so the caller hands the request to Next (its 404 and error pages).
  */
 export async function publicJobDocument(env: Pick<CloudflareEnv, "JOB_BOARD">, assets: PublicAssets, jobId: string): Promise<Response | null> {
  const db = env.JOB_BOARD, now = new Date().toISOString();
  const job = await publicJob(db, jobId, now).catch(() => null);
  if (!job) return null;
  const [stats, more] = await Promise.all([
-  jobStats(db, job).catch(() => null),
-  moreJobs(db, job.id, 3, now).catch(() => []),
+  job.closed ? null : jobStats(db, job).catch(() => null),
+  moreJobs(db, job.id, job.closed ? 6 : 3, now).catch(() => []),
  ]);
- const { title, description, canonical } = jobPageMeta(job);
+ const { title, description, canonical, robots } = jobPageMeta(job);
  const html = renderToStaticMarkup(<html lang="en" className={assets.htmlClass}><head>
- <PublicHead title={title} description={description} canonical={canonical} assets={assets}/>
+ <PublicHead title={title} description={description} canonical={canonical} robots={robots} assets={assets}/>
  </head><body>
- <JobPageView session={false} job={job} saved={false} stats={stats} more={more} applyPanel={job.email_apply_enabled ? <SignedOutApply job={job}/> : null} now={now}/>
+ <JobPageView session={false} job={job} saved={false} stats={stats} more={more} applyPanel={job.email_apply_enabled && !job.closed ? <SignedOutApply job={job}/> : null} now={now}/>
  <PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
  return htmlResponse(html);
 }

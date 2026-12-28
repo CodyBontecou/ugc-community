@@ -90,10 +90,14 @@ const worker = {
         await sendPendingClarifications(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO })
           .catch(error => console.error("Clarification email sweep failed", error));
         // "Your listing is live": tell the brand once its listing is published (transactional, so no postal address needed).
-        const [{ sendDueLiveEmails }, { DEFAULT_REPLY_TO }] = await Promise.all([import("./lib/job-board/live-email"), import("./lib/job-board/clarifications")]);
+        const [{ sendDueLiveEmails, sendDueEditLiveEmails }, { DEFAULT_REPLY_TO }] = await Promise.all([import("./lib/job-board/live-email"), import("./lib/job-board/clarifications")]);
         await sendDueLiveEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
           .then(result => { if (result.sent || result.failed) console.log("Live emails", result); })
           .catch(error => console.error("Live email sweep failed", error));
+        // "Your changes are live": the same for a brand's approved changes to a live listing.
+        await sendDueEditLiveEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed) console.log("Edit live emails", result); })
+          .catch(error => console.error("Edit live email sweep failed", error));
         // "Your listing wasn't approved": tell the brand once its listing is rejected, with the reviewer's reason.
         const { sendDueRejectionEmails } = await import("./lib/job-board/rejection-email");
         await sendDueRejectionEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
@@ -202,6 +206,13 @@ const worker = {
       if (env.OPENROUTER_API_KEY) {
         const { jevDecider, sweepListingScores } = await import("./lib/job-board/decision-shadow");
         await sweepListingScores(env.JOB_BOARD, jevDecider(env.OPENROUTER_API_KEY)).catch(error => console.error("Decision shadow sweep failed", error));
+      }
+      // One reminder, a day later, to people who signed up for a list and never confirmed.
+      if (env.EMAIL && env.EMAIL_POSTAL_ADDRESS) {
+        const [{ sendDueConfirmReminders }, { deliverEmail }] = await Promise.all([import("./lib/email-list/confirm-reminder"), import("./lib/email/delivery")]);
+        await sendDueConfirmReminders(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.failed || result.throttled) console.log("Confirm reminders", result); })
+          .catch(error => console.error("Confirm reminder sweep failed", error));
       }
       // Monday jobs email: a batch per run during the Monday window, until every confirmed subscriber has this week's.
       const { currentEdition } = await import("./lib/email-list/digest");

@@ -120,7 +120,7 @@ export async function scoreReportedSpace(db: D1Database, userId: string, decider
 export async function sweepListingScores(db: D1Database, decider: Decider, limit = 10) {
   const since = new Date(Date.now() - 7 * 86400_000).toISOString();
   const jobs = (await db.prepare(`SELECT j.id FROM board_jobs j LEFT JOIN decision_scores d ON d.subject_type='job' AND d.subject_id=j.id
-    WHERE j.status='pending_review' AND j.created_at>=? AND (d.subject_id IS NULL OR (d.error IS NOT NULL AND d.attempts<?))
+    WHERE j.status='pending_review' AND j.edit_of IS NULL AND j.created_at>=? AND (d.subject_id IS NULL OR (d.error IS NOT NULL AND d.attempts<?))
     ORDER BY j.created_at LIMIT ?`).bind(since, MAX_ATTEMPTS, limit).all<{ id: string }>()).results;
   let scored = 0;
   for (const job of jobs) if ((await scoreListing(db, job.id, decider)).ok) scored++;

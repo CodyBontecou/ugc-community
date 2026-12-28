@@ -193,7 +193,7 @@ export function LiveView({ initial }: { initial: LiveSnapshot | null }) {
       {snap.review.length ? <ul className="divide-y divide-warm-gray-200">{snap.review.map(j => <li key={j.id} className="py-3 first:pt-0 last:pb-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
           <Link href={`/dashboard/admin/opportunities#job-${j.id}`} className="font-medium underline-offset-4 hover:underline"><New on={marked.has(`job:${j.id}`)} />{j.company} — {j.title}</Link>
-          <span className={quiet}>{j.status === "needs_changes" ? "waiting on brand · " : ""}submitted {ago(j.created_at, now)}</span>
+          <span className={quiet}>{j.edit_of ? `changes to a live listing${j.changes?.length ? ` (${j.changes.map(c => c.label.toLowerCase()).join(", ")})` : ""} · ` : ""}{j.status === "needs_changes" ? "waiting on brand · " : ""}submitted {ago(j.created_at, now)}</span>
         </div>
         {(j.review_flags.length > 0 || j.submitter_email) && <p className="mt-1 text-sm text-warm-gray-600">{j.submitter_email}{j.review_flags.length > 0 && <span className="ms-2 text-[#8A4B00] dark:text-[#FCD34D]">⚑ {j.review_flags.join(" · ")}</span>}</p>}
       </li>)}</ul> : <Empty>Nothing waiting. <Link href="/dashboard/admin/opportunities" className={linkClass}>Job review</Link></Empty>}

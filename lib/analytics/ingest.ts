@@ -1,6 +1,7 @@
 import type { D1Database } from "@/cloudflare-env";
-import { batchSchema, HOSTING_ASNS, privacySignal, regionRule, sessionCookie } from "./model";
+import { batchSchema, HOSTING_ASNS, isPostingsPolling, privacySignal, regionRule, sessionCookie } from "./model";
 import { writeEvents } from "./store";
+import { isScraperUserAgent } from "./scraper-user-agents.mjs";
 import { readBody, sameOrigin } from "../job-board/http";
 
 export type AnalyticsBindings = { JOB_BOARD: D1Database; PUBLIC_API_RATE_LIMITER?: { limit(input: { key: string }): Promise<{ success: boolean }> } };
@@ -13,6 +14,8 @@ export async function collectEvents(request: Request, bindings: () => Promise<An
   if (!request.headers.get("origin") || !sameOrigin(request) || request.headers.get("sec-fetch-site") === "cross-site") return new Response(null, { status: 403, headers });
   if (privacySignal(request.headers) || /bot|spider|crawler|headless/i.test(request.headers.get("user-agent") || "")) return new Response(null, { status: 204, headers });
   if (asn !== null && HOSTING_ASNS.has(asn)) return new Response(null, { status: 204, headers });
+  // Scrapers that run our script from rotating proxy IPs, which the ASN list can't keep up with (scraper-user-agents.mjs).
+  if (isScraperUserAgent(request.headers.get("user-agent"))) return new Response(null, { status: 204, headers });
   let batch;
   try { batch = batchSchema.parse(await readBody(request, 24_000)); }
   catch { return Response.json({ error: "Invalid analytics batch" }, { status: 400, headers }); }
@@ -26,6 +29,9 @@ export async function collectEvents(request: Request, bindings: () => Promise<An
       await env.JOB_BOARD.prepare("DELETE FROM analytics_events WHERE session_id = ?").bind(batch.sessionId).run();
       return new Response(null, { status: 204, headers });
     }
+    // Brands' scheduled browsers reloading their postings list aren't visits; anything they do there still counts.
+    const events = batch.events.filter(event => !isPostingsPolling(event));
+    if (!events.length) return new Response(null, { status: 204, headers });
     // Do not persist or log the IP; the edge limiter uses it only as an opaque key.
     const key = request.headers.get("cf-connecting-ip");
     if (!env.PUBLIC_API_RATE_LIMITER || !key) {
@@ -33,7 +39,7 @@ export async function collectEvents(request: Request, bindings: () => Promise<An
     } else if (!(await env.PUBLIC_API_RATE_LIMITER.limit({ key: `analytics:${key}` })).success) {
       return new Response(null, { status: 429, headers: { ...headers, "Retry-After": "60" } });
     }
-    await writeEvents(env.JOB_BOARD, batch);
+    await writeEvents(env.JOB_BOARD, { ...batch, events });
     return new Response(null, { status: 204, headers });
   } catch { return new Response(null, { status: 503, headers }); }
 }

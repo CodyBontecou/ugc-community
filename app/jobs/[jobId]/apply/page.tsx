@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "@/lib/auth/session";
 import { boardBindings } from "@/lib/job-board/access";
 import { VISIBLE, visibleBindings } from "@/lib/job-board/search";
@@ -21,7 +21,8 @@ export default async function ApplyPage({ params }: { params: Promise<{ jobId: s
   const back = open ? `/jobs/${jobId}` : "/jobs";
 
   if (!await getServerSession()) {
-    if (!open) notFound();
+    // A published job past its closing date keeps its page (marked closed); send the visitor there, not to a 404.
+    if (!open) return job?.status === "published" && job.published_at ? redirect(`/jobs/${jobId}`) : notFound();
     // Write first, confirm last: a quick-apply listing takes the application now and emails one link that confirms
     // the address, signs in and sends it (lib/job-board/application-drafts.ts).
     if (job!.application_email) return <ApplyLayout back={back} job={job}><ApplicationForm jobId={jobId} company={job!.company} jobTitle={job!.title} email="" profile={starterProfile({ name: "", link: "", niches: "" })} guest unlisted signInHref={`/sign-in?callbackUrl=${encodeURIComponent(`/jobs/${jobId}/apply`)}`} /></ApplyLayout>;

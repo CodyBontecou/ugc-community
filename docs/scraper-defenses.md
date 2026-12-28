@@ -17,6 +17,7 @@ The board is meant to be read by machines: `/api/v1`, `/mcp`, `jobs.rss`, sitema
 | --- | --- | --- |
 | Custom rules | `ugc-skip-rate-limit` | Verified bots (`cf.client.bot`: Googlebot, Bingbot, ...) and requests with our `x-ugc-live-check` header skip the page rate limit. |
 | Custom rules | `ugc-block-probes` | Blocks paths nothing on the site serves and scanners ask for: dot-paths other than `/.well-known/`, `.php`, `/wp-`, and secret/backup endings (`.env`, `.sql`, `.key`, `.yml`, ...). `scripts/cloudflare-edge-rules.test.mjs` checks every app route and public file is left alone. |
+| Custom rules | `ugc-challenge-scrapers` | Managed challenge for the exact user agents in `lib/analytics/scraper-user-agents.mjs` (not verified bots; not `/api/`, `/mcp`, `/.well-known/`). The analytics collector drops the same user agents, so whatever gets through isn't counted as visitors. |
 | Rate limiting | `ugc-page-rate-limit` | More than 20 requests to `/`, `/jobs*`, `/ugc-jobs*`, `/ugc-creators*`, `/companies*`, `/creators*` or `/collabs*` in 10 s from one IP: blocked for 10 s. The API and MCP keep their own limit (120 a minute, `lib/public-api/http.ts`). |
 
 ```sh
@@ -44,3 +45,14 @@ Baseline, 2026-12-17 to 12-21 (sampled), before the rules:
 - 60,167 requests; 4,617 answered 404, of which 2,891 (63%) were scanner probes. One scanner on Google Cloud sent up to 1,685 a minute, all reaching the Worker.
 - 127 blocked at the edge (Cloudflare's free managed rules), none by our rules.
 - Busiest IP-minutes on page paths: a crawler with a generic "Android 10; K" user agent walking `/jobs` and every `/ugc-jobs/*` tag at 164 a minute; ShapBot at 110 a minute; our own `verify-sitemap` (Googlebot user agent, from the Mac mini) at about 100 a minute after each deploy. The busiest ordinary visitor: 29 a minute.
+
+## Proxy-pool scraper of the creator directory (2026-12-21)
+
+From 2026-12-18, creator-profile "visitors" went from 10-18 a day to 52-64: every one a single page, desktop, "direct", under 5 s, no click. Cloudflare's logs showed a scraper of `/ugc-creators` (the list and ~18 listed profiles, top of the list most) through a rotating proxy pool: one IP per request, from GTT, Oxylabs and its code200/Bite networks, Datacamp, M247, Web2Objects, Ace Data Centers, Leaseweb and others. The ASN list in `lib/analytics/model.ts` can't follow a pool that wide, and the per-IP rate limit never sees more than one request per IP. Two user agents, same pool:
+
+- Windows Chrome 152: loads whole pages, images and our script, so it was counted in analytics. 78-121 creator-page requests a day from 12-18 (9-27 before).
+- Mac Chrome 142: HTML only, never in analytics. 75-194 a day, already before 12-18.
+
+Real visitors ran Chrome 154-159 in the same days. The two exact strings are challenged at the edge and dropped by the collector (`ugc-challenge-scrapers`, `isScraperUserAgent`). The operator behind the pool is unknown. If the scraper changes its user agent, the numbers below come back: measure again before adding strings.
+
+Baseline before the rule (sampled, per day, 2026-12-18..21): creator-profile analytics sessions 52-64; Chrome 152 requests to `/ugc-creators*` 78-121; Chrome 142 requests 123-194; challenged 0.

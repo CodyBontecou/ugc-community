@@ -1,5 +1,6 @@
 import type { D1Database } from "@/cloudflare-env";
 import { RETENTION_DAYS } from "./model";
+import { PERSON_ACTIONS, PERSON_SECONDS } from "./email-visits";
 import { ENGAGED_SECONDS, ENGAGEMENT_EVENTS, windowReport, type WindowReport } from "./report";
 import { clickDay } from "../job-board/apply-clicks";
 
@@ -74,6 +75,9 @@ export function buildSessions(rows: EventRow[], titles: Map<string, string>): Da
     if (!last || last.kind !== step.kind || last.label !== step.label) s.steps.push(step);
   }
   for (const s of sessions.values()) if (s.seconds >= ENGAGED_SECONDS) s.engaged = true;
+  // As in report.ts: mail scanners open the job links in our emails, so an email visit also needs a sign of a person.
+  const acted = new Set(rows.filter(row => (PERSON_ACTIONS as readonly string[]).includes(row.name)).map(row => row.session_id));
+  for (const s of sessions.values()) if (s.source === "email" && s.seconds < PERSON_SECONDS && !acted.has(s.id)) s.engaged = false;
   return [...sessions.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
 }
 
@@ -90,7 +94,7 @@ export async function analyticsDayReport(db: D1Database, day: string, options: {
       SUM(name='page_view') AS pageviews, SUM(name='apply_click') AS applyClicks FROM analytics_events WHERE received_at >= ? AND received_at < ? GROUP BY hour`).bind(...range).all<{ hour: number; sessions: number; pageviews: number; applyClicks: number }>(),
     // better-auth stores account times as epoch milliseconds.
     db.prepare(`SELECT id, COALESCE(NULLIF(display_name,''), name) AS name, created_at AS createdAt FROM users WHERE created_at >= ? AND created_at < ? ORDER BY created_at`).bind(dayStart, endMs).all<{ id: string; name: string; createdAt: number }>(),
-    db.prepare(`SELECT id, title, company, status, created_at AS createdAt FROM board_jobs WHERE created_at >= ? AND created_at < ? ORDER BY created_at`).bind(...range).all<{ id: string; title: string; company: string; status: string; createdAt: string }>(),
+    db.prepare(`SELECT id, title, company, status, created_at AS createdAt FROM board_jobs WHERE created_at >= ? AND created_at < ? AND edit_of IS NULL ORDER BY created_at`).bind(...range).all<{ id: string; title: string; company: string; status: string; createdAt: string }>(),
     db.prepare(`SELECT job_id AS jobId, job_title AS title, company, COUNT(*) AS count FROM board_applications WHERE created_at >= ? AND created_at < ? AND status != 'failed' GROUP BY job_id ORDER BY count DESC, title`).bind(...range).all<{ jobId: string; title: string; company: string; count: number }>(),
     db.prepare(`SELECT list, source, COUNT(*) AS count FROM email_subscribers WHERE created_at >= ? AND created_at < ? GROUP BY list, source ORDER BY count DESC, list, source`).bind(...range).all<{ list: string; source: string; count: number }>(),
     db.prepare(`SELECT COUNT(*) AS n FROM board_saved_jobs WHERE created_at >= ? AND created_at < ?`).bind(...range).first<{ n: number }>(),

@@ -3,14 +3,16 @@
 The site runs one experiment at a time: control against a variant, measured
 with the first-party analytics in `docs/analytics.md`.
 
-## Running: `feed-mobile-brief-2026-12`
+## Running: `feed-mobile-apply-chip-2026-12`
 
-Started 2026-12-10, planned end 2026-12-24, exposure `/`, primary metric Opened
-a job. On phones (feed narrower than 768px) a feed row shows company and volume
-(control) against company and the one-line brief, clamped to two lines, plus up
-to three platform/niche pills (variant). The desktop row is the same in both
-arms. Baseline about 24%; at about 43 sessions a day (roughly 300 per arm) only
-a swing of about 12 points or more is detectable.
+Started 2026-12-24, planned end 2027-01-07, exposure `/`, primary metric Opened
+a job. On phones (feed narrower than 768px) a feed row has no button (control)
+against a small flat Apply button under the pay figure, styled like the desktop
+Apply chip: ink fill on Featured rows, outlined on the others, no gradient
+(variant). It is decoration inside the row link, so the whole row still goes to
+the job. The desktop row is the same in both arms. Baseline about 34% (the last
+result: 32.0% control, 34.6% variant); at about 43 sessions a day only a swing
+of about 12 points or more is detectable in two weeks.
 
 ## Who is in it
 
@@ -125,11 +127,22 @@ posted to the staff channel.
 
 ## Past experiments
 
-- `feed-mobile-brief-2026-12` (2026-12-10, running, planned end 2026-12-24):
-  phone feed rows with company and volume against company, the one-line brief
-  and up to three platform/niche pills. Primary: Opened a job (baseline 24%;
-  only a swing of about 12 points or more is detectable at ~300 sessions per
-  arm).
+- `feed-mobile-apply-chip-2026-12` (2026-12-24 to 2027-01-07, running): phone feed rows
+  without a button (control) against a small flat Apply button under the pay
+  figure (variant). Primary: Opened a job (baseline about 34%; only a swing of
+  about 12 points or more is detectable).
+- `feed-mobile-brief-2026-12` (2026-12-10 to 12-24, ended, variant shipped):
+  phone feed rows with company and volume (control, 194 sessions) against
+  company, the one-line brief and up to three platform/niche pills (variant,
+  156 sessions). Primary: Opened a job (baseline 24%; only a swing of about 12
+  points or more was detectable). Result: no clear difference, so the rule said
+  ship the variant. Opened a job 32.0% (62) vs 34.6% (54); engaged 30s or more
+  40.2% (78) vs 37.8% (59); scrolled 75% 24.7% (48) vs 26.3% (41); searched or
+  filtered jobs 2.6% (5) vs 8.3% (13), variant likely better; opened a brief
+  32.0% (62) vs 34.6% (54); clicked apply 12.4% (24) vs 10.3% (16); started a
+  form 12.4% (24) vs 15.4% (24); saved a profile 4.1% (8) vs 1.9% (3); sent an
+  application 2.6% (5) vs 1.9% (3) and submitted a job 1.5% (3) vs 2.6% (4),
+  both not enough data. Everything else was no clear difference.
 
 - `hero-stats-2026-12` (2026-12-09, ended the same day): the hero subhead
   against a live stat line of open jobs and pay. Primary: Opened a job

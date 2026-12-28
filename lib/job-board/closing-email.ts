@@ -8,8 +8,11 @@ import { listingResults, resultsToken, type ListingResults } from "./results-ema
 // to the brand with what the listing got and a link to the dashboard's Extend button (listing-actions.ts, extendListing).
 // After the closing date the listing is closed everywhere (feed, job page, apply) without anyone acting on it.
 // One per closing date: board_jobs.closing_email_for holds the closing_at it was sent for, so an extended listing gets its
-// own reminder before its new date. Listings with a running paid feature are left to the Featured renewal email
-// (renewal-email.ts), which already says the listing stays open while it's featured. Honours the listing-email opt-out
+// own reminder before its new date. A listing with a running paid feature that closes around its end (renewalCoversClosing)
+// is left to the Featured renewal email (renewal-email.ts), which gives the closing date and claims this reminder, and to the
+// "featured run ended" email (featured-ended-email.ts), which offers the free extension: one email at each step instead of
+// two on the same day (owner decision 2026-12-21). A featured listing that closes well before its feature ends gets this
+// reminder as usual. Honours the listing-email opt-out
 // (board_results_email_optouts). Measured by utm_campaign=listing-closing and by extensions after the send
 // (board_closing_emails, pnpm db:jobs:closing-email-report).
 
@@ -17,6 +20,17 @@ const DAY = 86400_000;
 export const CLOSING_NOTICE_DAYS = 2;
 /** A listing that went live this recently had its closing date in the live email; it gets no reminder. */
 export const MIN_LIVE_DAYS = 2;
+/** The renewal email goes out this long before a feature ends (renewal-email.ts RENEW_NOTICE_DAYS; kept here to avoid an import cycle). */
+const RENEW_NOTICE_DAYS = 2;
+/**
+ * Whether the Featured emails speak for this closing date: the listing closes after the renewal reminder goes out and no
+ * later than CLOSING_NOTICE_DAYS after the feature ends, so this reminder would land within a day or two of theirs.
+ */
+export function renewalCoversClosing(closingAt: string | null, featuredUntil: string | null) {
+  if (!closingAt || !featuredUntil) return false;
+  const close = Date.parse(closingAt), end = Date.parse(featuredUntil);
+  return close > end - RENEW_NOTICE_DAYS * DAY && close <= end + CLOSING_NOTICE_DAYS * DAY;
+}
 const BATCH = 10;
 const CAMPAIGN = "listing-closing";
 const utm = (url: string, content: string) => `${url}${url.includes("?") ? "&" : "?"}utm_source=email&utm_medium=email&utm_campaign=${CAMPAIGN}&utm_content=${content}`;
@@ -72,7 +86,8 @@ export async function sendDueClosingEmails(db: D1Database, send: ClosingSend, op
   const due = await db.prepare(`SELECT j.id, j.title, j.submitter_email, j.application_email, j.closing_at FROM board_jobs j
     WHERE j.status='published' AND j.closing_at>?1 AND j.closing_at<=?2 AND (j.closing_email_for IS NULL OR j.closing_email_for<>j.closing_at)
       AND j.published_at IS NOT NULL AND j.published_at<=?3
-      AND NOT (j.featured_paid_at IS NOT NULL AND j.featured_refunded_at IS NULL AND j.featured_until>?1)
+      AND NOT (j.featured_paid_at IS NOT NULL AND j.featured_refunded_at IS NULL AND j.featured_until>?1
+        AND j.closing_at>strftime('%Y-%m-%dT%H:%M:%fZ', j.featured_until, '-${RENEW_NOTICE_DAYS} days'))
       AND j.submitter_email IS NOT NULL AND j.submitter_email<>''
       AND NOT EXISTS (SELECT 1 FROM board_results_email_optouts o WHERE o.email=lower(j.submitter_email))
     ORDER BY j.closing_at LIMIT ${BATCH}`)

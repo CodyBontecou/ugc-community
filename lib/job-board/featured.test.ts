@@ -11,7 +11,7 @@ import { featuredJobs } from "./showcase";
 import {
   activeFeaturedCount, createFeaturedCheckout, currentFeaturedPrice, featurableJob, FeatureUnavailable, FEATURED_BASE_CENTS, FEATURED_DAYS, FEATURED_MAX_CENTS,
   FEATURED_STEP_CENTS, featuredPriceCents, markAddedSpotsRefunded, featuredQuote, featuredSpotPrices, priceLabel, recordFeaturedPayment,
-  refundRejectedFeatured, verifyStripeSignature, type CheckoutSession,
+  refundRejectedFeatured, verifyStripeSignature, inboxOffer, type CheckoutSession,
 } from "./featured";
 
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
@@ -315,4 +315,50 @@ test("add-spot checkout is labelled, carries the mode and returns to the added n
   assert.equal(sent?.get("metadata[mode]"), "add");
   assert.match(sent?.get("line_items[0][price_data][product_data][name]") || "", /1 more featured spot/);
   assert.match(sent?.get("success_url") || "", /featured=added/);
+});
+
+test("a link-only listing featured with the inbox switch on moves to quick apply at the poster's email", async () => {
+  const applyTo = (id: string) => db.prepare("SELECT application_email, application_url FROM board_jobs WHERE id=?").bind(id).first<{ application_email: string | null; application_url: string }>();
+  let sent: URLSearchParams | null = null, key: string | null = null;
+  const fetcher = (async (_url: string, init: RequestInit) => {
+    sent = new URLSearchParams(String(init.body)); key = new Headers(init.headers).get("Idempotency-Key");
+    return Response.json({ id: "cs_inbox", url: "https://checkout.stripe.com/c/pay/cs_inbox" });
+  }) as unknown as typeof fetch;
+
+  const id = await submit("inbox-user");
+  const job = await featurableJob(db, id, "inbox-user");
+  assert.equal(inboxOffer(job), "brand@example.com", "a link-only listing is offered the switch");
+  await createFeaturedCheckout("sk_test", { job, email: "brand@example.com", origin: "https://ugc.community", priceCents: 9900, inbox: true }, fetcher);
+  assert.equal(sent!.get("metadata[inbox]"), "1");
+  assert.ok(key!.includes("-inbox-"), "switching on or off opens its own checkout");
+  assert.deepEqual([...sent!.keys()].filter(name => name.startsWith("metadata[")).sort(),
+    ["metadata[inbox]", "metadata[job_id]", "metadata[kind]", "metadata[price_cents]", "metadata[spots]"], "only a yes/no goes to Stripe; the address is read from the listing when paid");
+
+  // Nothing changes until it's paid.
+  assert.equal((await applyTo(id))?.application_email, null);
+  await recordFeaturedPayment(db, { ...paid(id), metadata: { kind: "featured_listing", job_id: id, inbox: "1" } });
+  assert.deepEqual({ ...(await applyTo(id)) }, { application_email: "brand@example.com", application_url: "https://example.com/apply" }, "quick apply on, the brand's page kept");
+
+  // Switch off: the listing stays link-only.
+  const kept = await submit("inbox-off");
+  await recordFeaturedPayment(db, paid(kept));
+  assert.equal((await applyTo(kept))?.application_email, null);
+
+  // An inbox the brand already chose is never replaced, and isn't offered a switch.
+  const quick = await submit("inbox-own");
+  await db.prepare("UPDATE board_jobs SET application_email='casting@brand.example' WHERE id=?").bind(quick).run();
+  const quickJob = await featurableJob(db, quick, "inbox-own");
+  assert.equal(inboxOffer(quickJob), null);
+  sent = null;
+  await createFeaturedCheckout("sk_test", { job: quickJob, email: "brand@example.com", origin: "https://ugc.community", priceCents: 9900, inbox: true }, fetcher);
+  assert.equal(sent!.get("metadata[inbox]"), null);
+  await recordFeaturedPayment(db, { ...paid(quick), metadata: { kind: "featured_listing", job_id: quick, inbox: "1" } });
+  assert.equal((await applyTo(quick))?.application_email, "casting@brand.example");
+
+  // A payment that gets refunded (the listing closed meanwhile) doesn't switch it.
+  const closed = await submit("inbox-closed");
+  await db.prepare("UPDATE board_jobs SET status='closed' WHERE id=?").bind(closed).run();
+  const refunded = await recordFeaturedPayment(db, { ...paid(closed), metadata: { kind: "featured_listing", job_id: closed, inbox: "1" } });
+  assert.ok(refunded.handled && refunded.refund);
+  assert.equal((await applyTo(closed))?.application_email, null);
 });

@@ -82,12 +82,14 @@ let inbox = null;
 if (columnExists("board_applications", "brand_viewed_at") || columnExists("board_applications", "viewed_at")) {
   const viewed = columnExists("board_applications", "brand_viewed_at") ? "brand_viewed_at" : "viewed_at";
   const status = columnExists("board_applications", "brand_status") ? "brand_status" : null;
+  const via = columnExists("board_applications", "brand_status_via");
   const [row] = query(`SELECT COUNT(DISTINCT job_id) AS listings,
     COUNT(DISTINCT CASE WHEN ${viewed} IS NOT NULL AND julianday(${viewed})-julianday(created_at)<=3 THEN job_id END) AS viewed_3d,
     ${status ? `SUM(CASE WHEN ${status} IS NOT NULL AND ${status}<>'new' THEN 1 ELSE 0 END)` : "NULL"} AS status_set,
+    ${via ? "SUM(CASE WHEN brand_status_via='email' THEN 1 ELSE 0 END)" : "NULL"} AS set_from_email,
     COUNT(*) AS applications
     FROM board_applications WHERE status='sent' AND created_at>=${lit(from)} AND created_at<${lit(to)}`);
-  inbox = { listingsWithApplications: Number(row.listings), openedWithin3Days: Number(row.viewed_3d), applications: Number(row.applications), statusSet: row.status_set === null ? null : Number(row.status_set) };
+  inbox = { listingsWithApplications: Number(row.listings), openedWithin3Days: Number(row.viewed_3d), applications: Number(row.applications), statusSet: row.status_set === null ? null : Number(row.status_set), setFromEmail: row.set_from_email === null ? null : Number(row.set_from_email) };
 } else if (tableExists("board_applicant_status")) {
   inbox = { note: "board_applicant_status exists; extend this script to read it" };
 }

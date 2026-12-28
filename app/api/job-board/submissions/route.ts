@@ -23,8 +23,11 @@ export async function POST(request: Request) {
     const { JOB_BOARD } = await boardBindings();
     // Answering a "needs changes" request saves onto that listing instead of creating a new one.
     const resubmit = typeof (input as { resubmitJobId?: unknown })?.resubmitJobId === "string" ? (input as { resubmitJobId: string }).resubmitJobId.slice(0, 100) : undefined;
+    // Changes to a live listing wait for review as an edit of it (lib/job-board/listing-edits.ts).
+    const edit = typeof (input as { editJobId?: unknown })?.editJobId === "string" ? (input as { editJobId: string }).editJobId.slice(0, 100) : undefined;
     // Example video titles and thumbnails are fetched now (in parallel, 8 s timeouts), so the job page has them at publication.
-    const id = await submitStructuredJob(JOB_BOARD, parsed.data, { id: session.user.id, email: parsed.data.contactEmail }, undefined, resubmit, { bucket: await spaceMediaBucket() });
+    const id = await submitStructuredJob(JOB_BOARD, parsed.data, { id: session.user.id, email: parsed.data.contactEmail }, undefined, resubmit, { bucket: await spaceMediaBucket() }, edit);
+    if (edit) return Response.json({ id: edit, status: "pending_review" }, { status: 201 });
     // A new listing closes the account's saved draft, so no "finish your listing" email goes out for it.
     if (!resubmit) await markDraftPosted(JOB_BOARD, session.user.id, id).catch(error => console.error("Closing job draft failed", error instanceof Error ? error.message : error));
     await recordOutcome(request, "job_submitted", "/post-job", {}, id);
@@ -32,7 +35,7 @@ export async function POST(request: Request) {
     return Response.json({ id, status: "pending_review" }, { status: 201 });
   } catch (error) {
     if (error instanceof SubmissionError) return Response.json({ error: error.message, field: "applicationUrl" }, { status: 400 });
-    if (error instanceof Error && error.message === "Daily submission limit reached") return Response.json({ error: error.message }, { status: 429 });
+    if (error instanceof Error && /^Daily (submission|edit) limit reached$/.test(error.message)) return Response.json({ error: error.message }, { status: 429 });
     return Response.json({ error: "Could not save your job. Please try again." }, { status: 503 });
   }
 }

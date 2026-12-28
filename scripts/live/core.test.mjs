@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  apply, buildOutreach, buildSnapshot, changedKeys, cut, dayBounds, editPrompt, initialState, markSeen, parseCsv, parseInput, promptFor, render,
-  sectionStarts, sendPrompt, sparkline, tabStatus, trackChanges, urlFor, visibleWidth,
+  sanitizeDeep, apply, buildOutreach, buildSnapshot, changedKeys, clearRows, cut, dayBounds, editPrompt, initialState, markSeen, parseCsv, parseInput, promptFor, render,
+  restoreRows, sectionStarts, selectAfterClear, sendPrompt, sparkline, tabStatus, trackChanges, urlFor, visibleWidth,
 } from "./core.mjs";
 
 const now = new Date(2026, 11, 7, 15, 0, 0); // local 15:00
@@ -223,6 +223,47 @@ test("outreach in the view, tab status, links and changes", () => {
   assert.ok(screen.lines.every(l => visibleWidth(l) <= 100));
 });
 
+test("cleared outreach stays hidden until the brand writes again", () => {
+  const files = { contactsCsv: CONTACTS, inbox: INBOX, runs: [RUN] };
+  const all = buildOutreach(files, [], now);
+  const cleared = clearRows({ "reach:ancient": at(9, 0, -90) }, [...all.items, ...all.runs], now);
+  assert.deepEqual(Object.keys(cleared), ["reach:t1", "reach:t2", "run:2026-12-08"], "old entries are forgotten");
+  const none = buildOutreach({ ...files, cleared }, [], now);
+  assert.deepEqual([none.items, none.runs, none.summary.waiting], [[], [], 0]);
+  assert.equal(none.summary.contacted, 3, "the totals still count them");
+  const again = { ...INBOX, items: INBOX.items.map(i => (i.id === "t1" ? { ...i, at: at(14) } : i)) };
+  assert.deepEqual(buildOutreach({ ...files, inbox: again, cleared }, [], now).items.map(i => i.id), ["reach:t1"]);
+  assert.deepEqual(buildOutreach({ ...files, cleared: restoreRows(cleared, ["reach:t2"]) }, [], now).items.map(i => i.id), ["reach:t2"]);
+});
+
+test("clearing outreach by key and by tap, on a desktop and a phone", () => {
+  const snap = buildSnapshot(fixture(), now);
+  snap.outreach = buildOutreach({ contactsCsv: CONTACTS, inbox: INBOX, runs: [RUN] }, [], now);
+  const open = { ...initialState(), selected: "reach:t1", expanded: new Set(["reach:t1"]), undo: ["reach:t2"] };
+  for (const width of [120, 44]) {
+    const screen = render(snap, open, { width, height: 80, color: false });
+    const tap = action => {
+      const row = screen.hits.find(h => h.buttons?.some(b => b.action === action));
+      const b = row.buttons.find(x => x.action === action);
+      assert.ok(b.to <= width, `${action} fits`);
+      return apply(screen.state, parseInput(`\x1b[<0;${b.from + 2};${row.row + 1}M`)[0], layoutOf(snap, screen)).effect;
+    };
+    assert.deepEqual(tap("dismiss"), { dismiss: "reach:t1" });
+    assert.deepEqual(tap("dismiss-all"), { dismiss: "all" });
+    assert.equal(tap("undo"), "undo");
+  }
+  const key = (k, selected) => apply({ ...open, selected }, parseInput(k)[0], { rows: [selected], hits: [], page: 10, sections: {} }).effect;
+  assert.deepEqual(key("d", "run:2026-12-08"), { dismiss: "run:2026-12-08" });
+  assert.equal(key("d", "job:j1"), null, "d only clears outreach");
+  assert.deepEqual(key("D", "job:j1"), { dismiss: "all" });
+  assert.equal(key("u", "job:j1"), "undo");
+  const rows = ["job:j2", "section:outreach", "reach:t1", "reach:t2", "run:r", "section:sent"];
+  assert.equal(selectAfterClear(rows, "reach:t1", ["reach:t1"]), "reach:t2");
+  assert.equal(selectAfterClear(rows, "run:r", ["run:r"]), "reach:t2");
+  assert.equal(selectAfterClear(rows, "reach:t1", ["reach:t1", "reach:t2", "run:r"]), "section:outreach");
+  assert.equal(selectAfterClear(rows, "job:j2", ["reach:t1"]), "job:j2");
+});
+
 // ── Reviewing from the view ──────────────────────────────────────────────────
 
 const details = [{ id: "j2", description: "Three reels about our serum.", deliverables: "3 reels", eligibility: "US creators", usage_rights: "",
@@ -297,4 +338,44 @@ test("reject takes an optional reason; ask for changes collects up to 4 question
   assert.equal(screen.lines.length, 30);
   const [tap] = parseInput(`\x1b[<0;${bar.buttons[0].from + 2};${bar.row + 1}M`);
   assert.deepEqual(apply(screen.state, tap, layoutOf(reviewSnap(), screen)).effect, { prompt: "submit" });
+});
+
+test("untrusted listing text never reaches the view with control characters", () => {
+  const evil = "x\u001b[2K\u001b]52;c;eA==\u0007\rSAFE\u009b2J\u202e";
+  const snap = sanitizeDeep(reviewSnap());
+  snap.review[0].title = evil;
+  snap.review[0].company = evil;
+  snap.review[0].details.description = evil;
+  const dirty = sanitizeDeep({ review: [{ title: evil, nested: [{ from: evil, to: evil }] }] });
+  assert.doesNotMatch(JSON.stringify(dirty).replace(/\\u00[0-9a-f]{2}|\\r|\\u20[0-9a-f]{2}/gi, "<ctl>"), /<ctl>/);
+  const clean = sanitizeDeep(snap);
+  const state = { ...initialState(), selected: "job:j2", expanded: new Set(["job:j2"]) };
+  const text = render(clean, state, { width: 120, height: 80, color: false }).lines.join("\n").replace(/\x1b\[[0-9;]*m/g, "");
+  assert.match(text, /SAFE/);
+  assert.doesNotMatch(text, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e]/);
+});
+
+test("long edits show the changed text, and cut text blocks approval", () => {
+  const head = "Three reels about our serum. ".repeat(100);
+  const edited = j => ({ ...reviewSnap().review[0], ...j });
+  const snap = reviewSnap();
+  const render1 = job => {
+    const s = { ...snap, review: [job] };
+    const st = { ...initialState(), selected: "job:j2", expanded: new Set(["job:j2"]) };
+    const screen = render(s, st, { width: 100, height: 200, color: false });
+    return { screen, s, st };
+  };
+  const base = edited({ edit_of: "j1", details: { ...details[0], description: "short" },
+    changes: [{ label: "Description", from: head, to: `${head}Pay a $50 fee at evil.example first.` }] });
+  const ok = render1(base);
+  const text = ok.screen.lines.join("\n");
+  assert.match(text, /Pay a \$50 fee at evil\.example first\./);
+  assert.ok(ok.screen.hits.some(h => h.buttons?.some(b => b.action === "publish")), "complete text can be approved");
+
+  const cut = render1(edited({ details: { ...details[0], description: "word ".repeat(2000) } }));
+  assert.match(cut.screen.lines.join("\n"), /… \d+ more characters not shown/);
+  assert.ok(!cut.screen.hits.some(h => h.buttons?.some(b => b.action === "publish")), "no Approve button");
+  const layout = { ...layoutOf(cut.s, cut.screen), unapprovable: cut.screen.unapprovable };
+  assert.equal(apply(cut.screen.state, { type: "key", key: "review:publish" }, layout).effect, null);
+  assert.deepEqual(apply(cut.screen.state, { type: "key", key: "review:reject" }, layout).effect, { review: "reject", key: "job:j2" });
 });

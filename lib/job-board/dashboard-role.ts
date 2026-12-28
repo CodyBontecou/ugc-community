@@ -46,9 +46,9 @@ export async function posterSummary(db: D1Database, userId: string, limit = 5, n
     db.prepare(`SELECT COUNT(*) AS total,
         COALESCE(SUM(status='published' AND (closing_at IS NULL OR closing_at>?)),0) AS published,
         COALESCE(SUM(status='pending_review'),0) AS pending
-      FROM board_jobs WHERE submitter_user_id=?`).bind(now, userId).first<{ total: number; published: number; pending: number }>(),
+      FROM board_jobs WHERE submitter_user_id=? AND edit_of IS NULL`).bind(now, userId).first<{ total: number; published: number; pending: number }>(),
     db.prepare(`SELECT id,title,company,status,closing_at,created_at,featured_until FROM board_jobs
-      WHERE submitter_user_id=? ORDER BY created_at DESC,id LIMIT ?`).bind(userId, limit).all<PosterJob>(),
+      WHERE submitter_user_id=? AND edit_of IS NULL ORDER BY created_at DESC,id LIMIT ?`).bind(userId, limit).all<PosterJob>(),
   ]);
   return { total: counts?.total || 0, published: counts?.published || 0, pending: counts?.pending || 0, jobs: jobs.results };
 }

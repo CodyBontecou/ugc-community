@@ -1,17 +1,20 @@
 import { performanceReport } from "./performance";
 import type { D1Database } from "@/cloudflare-env";
 import { reportDays } from "./model";
+import { PERSON_SIGNAL } from "./email-visits";
 import { clickDay } from "../job-board/apply-clicks";
 import { topCreatorProfiles, type CreatorViewRow } from "./creator-views";
 
 export type MetricRow = { label: string; events: number; sessions: number; engaged?: number };
 // A session counts as engaged when someone did something or read for a while. Every visit, including audits and
 // crawlers that run scripts, sends a page_engagement event on departure, so its presence alone means nothing.
+// Visits from email also need a sign of a person: mail scanners open job links, which count as opened briefs (email-visits.ts).
 export const ENGAGED_SECONDS = 10;
 export const ENGAGEMENT_EVENTS = ["job_brief_open", "apply_click", "navigation_click", "job_search", "form_start", "profile_draft", "application_preview"] as const;
 const engagedSessions = (range: string) => `SELECT session_id FROM analytics_events WHERE origin='browser' AND ${range}
-  GROUP BY session_id HAVING SUM(CASE WHEN name='page_engagement' THEN COALESCE(json_extract(properties,'$.seconds'),0) ELSE 0 END) >= ${ENGAGED_SECONDS}
-  OR SUM(name IN (${ENGAGEMENT_EVENTS.map(name => `'${name}'`).join(",")})) > 0`;
+  GROUP BY session_id HAVING (SUM(CASE WHEN name='page_engagement' THEN COALESCE(json_extract(properties,'$.seconds'),0) ELSE 0 END) >= ${ENGAGED_SECONDS}
+  OR SUM(name IN (${ENGAGEMENT_EVENTS.map(name => `'${name}'`).join(",")})) > 0)
+  AND (MIN(source='email')=0 OR ${PERSON_SIGNAL})`;
 export type Summary = { sessions: number; pageviews: number; engaged: number; seconds: number; applyClicks: number; sent: number; profiles: number; submissions: number };
 export type FunnelStep = { label: string; sessions: number };
 export type AnalyticsReport = {

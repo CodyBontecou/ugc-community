@@ -18,9 +18,24 @@ function useOfferView(jobId: string, renew: boolean) {
   }, [jobId, renew]);
 }
 /** The checkout button was pressed. Sent now: a successful checkout leaves the page right after. */
-function trackOfferClick(jobId: string, renew: boolean, boost?: boolean) {
-  track("feature_offer_click", boost === undefined ? { jobId, renew } : { jobId, renew, boost });
+function trackOfferClick(jobId: string, renew: boolean, boost?: boolean, inbox?: boolean) {
+  track("feature_offer_click", { jobId, renew, ...(boost === undefined ? {} : { boost }), ...(inbox === undefined ? {} : { inbox }) });
   void flush();
+}
+
+/**
+ * For a listing that sends creators to the brand's own page: move applications to the poster's inbox (quick apply) when
+ * the feature is paid. Ticked by default (owner decision 2026-12-21): clicks to another site can't be counted, so a
+ * featured brand couldn't see what it got. Unticking keeps the listing as it is.
+ */
+function InboxSwitch({ email, checked, onChange }: { email: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return <label data-inbox-switch className={`mb-4 flex cursor-pointer gap-3 rounded-[10px] border p-3.5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 ${checked ? "border-ink bg-surface" : "border-field-line bg-surface"}`}>
+    <input type="checkbox" className="mt-1 size-4 shrink-0 accent-ink" checked={checked} onChange={event => onChange(event.target.checked)} />
+    <span className="min-w-0 flex-1">
+      <span className="block text-[15px] font-semibold text-warm-gray-900">Collect applications in your inbox</span>
+      <span className="mt-0.5 block text-[13px] text-warm-gray-600 [overflow-wrap:anywhere]">Creators apply with their ugc.community profile, and each application is emailed to <span className="font-medium text-warm-gray-900">{email}</span>, so you can count every one. Your own application page stays on the listing as a second option.</span>
+    </span>
+  </label>;
 }
 
 const STEPS = Math.round((FEATURED_MAX_CENTS - FEATURED_BASE_CENTS) / FEATURED_STEP_CENTS) + 1;
@@ -67,12 +82,15 @@ function PackagePicker({ boost, total, onChange }: { boost: boolean; total: numb
 // Sends the owner to Stripe Checkout for the featured-listing upgrade. The
 // price is dynamic, so it is read live; checkout charges the server's price.
 // One feature pins one listing at the top of the feed (owner decision 2026-12-09: no extra spots since the rails went).
-export function FeatureButton({ jobId, title, className = "" }: { jobId: string; title?: string; className?: string }) {
+/** `inboxEmail`: set for a link-only listing, the address its applications move to if the inbox switch stays on. */
+export function FeatureButton({ jobId, title, inboxEmail, className = "" }: { jobId: string; title?: string; inboxEmail?: string | null; className?: string }) {
   const [state, setState] = useState<"idle" | "loading">("idle"), [error, setError] = useState("");
   const [cents, setCents] = useState<number | null>(null);
   const [lift, setLift] = useState<Lift>(null);
   // Boost is the default: it's the package we recommend.
   const [boost, setBoost] = useState(true);
+  const [inbox, setInbox] = useState(true);
+  const switchInbox = Boolean(inboxEmail) && inbox;
   useOfferView(jobId, false);
   useEffect(() => {
     let live = true;
@@ -88,9 +106,9 @@ export function FeatureButton({ jobId, title, className = "" }: { jobId: string;
   const charge = total === null ? null : boost ? boostPriceCents(total) : total;
   async function start() {
     setState("loading"); setError("");
-    trackOfferClick(jobId, false, boost);
+    trackOfferClick(jobId, false, boost, inboxEmail ? switchInbox : undefined);
     try {
-      const response = await fetch("/api/job-board/featured", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, boost }) });
+      const response = await fetch("/api/job-board/featured", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, boost, inbox: switchInbox }) });
       const result = await response.json().catch(() => ({})) as { url?: string; error?: string };
       if (!response.ok || !result.url) throw new Error(result.error || "Could not start checkout. Please try again.");
       window.location.assign(result.url);
@@ -103,6 +121,7 @@ export function FeatureButton({ jobId, title, className = "" }: { jobId: string;
     </>}
     {lift && <p data-featured-lift className="mb-4 rounded-[10px] bg-peach-100 px-3.5 py-2.5 text-[13px] text-warm-gray-700"><span className="font-mono font-semibold text-warm-gray-900">{lift.times}×</span> the {lift.metric} of a standard listing, per day live: Featured listings over the last {LIFT_DAYS} days.</p>}
     <PackagePicker boost={boost} total={total} onChange={setBoost} />
+    {inboxEmail && <InboxSwitch email={inboxEmail} checked={inbox} onChange={setInbox} />}
     {cents !== null && <Ladder cents={cents} />}
     <button type="button" onClick={start} aria-disabled={state === "loading"} disabled={state === "loading"}
       className={`primary-action inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold ${state === "loading" ? "cursor-progress opacity-85" : ""}`}>
@@ -113,7 +132,7 @@ export function FeatureButton({ jobId, title, className = "" }: { jobId: string;
   </div>;
 }
 
-type RenewQuote = { cents: number; keepsPrice: boolean; holding: boolean; spotFree: boolean; featuredUntil: string | null };
+type RenewQuote = { cents: number; keepsPrice: boolean; holding: boolean; spotFree: boolean; featuredUntil: string | null; inboxEmail?: string | null };
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 
 /**
@@ -123,6 +142,8 @@ const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { mo
 export function RenewButton({ jobId, title, className = "" }: { jobId: string; title?: string; className?: string }) {
   const [state, setState] = useState<"idle" | "loading">("idle"), [error, setError] = useState("");
   const [quote, setQuote] = useState<RenewQuote | null>(null);
+  const [inbox, setInbox] = useState(true);
+  const inboxEmail = quote?.inboxEmail || null, switchInbox = Boolean(inboxEmail) && inbox;
   useOfferView(jobId, true);
   useEffect(() => {
     let live = true;
@@ -133,9 +154,9 @@ export function RenewButton({ jobId, title, className = "" }: { jobId: string; t
   }, [jobId]);
   async function start() {
     setState("loading"); setError("");
-    trackOfferClick(jobId, true);
+    trackOfferClick(jobId, true, undefined, inboxEmail ? switchInbox : undefined);
     try {
-      const response = await fetch("/api/job-board/featured", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, mode: "renew" }) });
+      const response = await fetch("/api/job-board/featured", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, mode: "renew", inbox: switchInbox }) });
       const result = await response.json().catch(() => ({})) as { url?: string; error?: string };
       if (!response.ok || !result.url) throw new Error(result.error || "Could not start checkout. Please try again.");
       window.location.assign(result.url);
@@ -147,6 +168,7 @@ export function RenewButton({ jobId, title, className = "" }: { jobId: string; t
     <p className="mb-4 text-sm text-warm-gray-600">{quote?.holding && quote.featuredUntil
       ? <>{FEATURED_DAYS} more days at the top of the feed and first in the Monday jobs email, starting {shortDay(quote.featuredUntil)} when the current feature ends. Your listing stays open at least that long.</>
       : <>{FEATURED_DAYS} more days at the top of the feed and first in the Monday jobs email, starting now. Your listing stays open at least that long.</>}</p>
+    {inboxEmail && <InboxSwitch email={inboxEmail} checked={inbox} onChange={setInbox} />}
     <button type="button" onClick={start} aria-disabled={state === "loading" || full} disabled={state === "loading" || full}
       className={`primary-action inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[8px] px-[18px] py-2 text-[15px] font-semibold disabled:opacity-60 ${state === "loading" ? "cursor-progress opacity-85" : ""}`}>
       {state === "loading" ? <><LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" />Opening checkout…</> : <>Renew for {FEATURED_DAYS} days{quote && <> · <span className="font-mono">{priceLabel(quote.cents)}</span></>}</>}

@@ -86,12 +86,17 @@ export async function setApplicantStatus(db: D1Database, userId: string, applica
   const row = await db.prepare(`SELECT a.job_id AS jobId FROM board_applications a JOIN board_jobs j ON j.id=a.job_id
     WHERE a.id=? AND a.status='sent' AND j.submitter_user_id=?`).bind(applicationId, userId).first<{ jobId: string }>();
   if (!row) throw new ApplicantInboxError("Application not found", 404);
-  const at = now.toISOString();
-  const statements = [db.prepare("UPDATE board_applications SET brand_status=?, brand_status_at=?, brand_viewed_at=COALESCE(brand_viewed_at, ?) WHERE id=?").bind(status, at, at, applicationId)];
-  if (status === "hired") statements.push(db.prepare(`INSERT INTO board_listing_reports (job_id, outcome, outcome_at) VALUES (?, 'hired', ?)
-    ON CONFLICT (job_id) DO UPDATE SET outcome='hired', outcome_at=excluded.outcome_at WHERE board_listing_reports.outcome IS NOT 'hired'`).bind(row.jobId, at));
-  await db.batch(statements);
+  await labelApplication(db, { id: applicationId, jobId: row.jobId }, status, "inbox", now);
   return { jobId: row.jobId, status };
+}
+
+/** Writes a label. Callers check permission first: the poster's session here, or the email link's token (applicant-status-links.ts). */
+export async function labelApplication(db: D1Database, application: { id: string; jobId: string }, status: ApplicantStatus, via: "inbox" | "email", now: Date) {
+  const at = now.toISOString();
+  const statements = [db.prepare("UPDATE board_applications SET brand_status=?, brand_status_at=?, brand_status_via=?, brand_viewed_at=COALESCE(brand_viewed_at, ?) WHERE id=?").bind(status, at, via, at, application.id)];
+  if (status === "hired") statements.push(db.prepare(`INSERT INTO board_listing_reports (job_id, outcome, outcome_at) VALUES (?, 'hired', ?)
+    ON CONFLICT (job_id) DO UPDATE SET outcome='hired', outcome_at=excluded.outcome_at WHERE board_listing_reports.outcome IS NOT 'hired'`).bind(application.jobId, at));
+  await db.batch(statements);
 }
 
 /**

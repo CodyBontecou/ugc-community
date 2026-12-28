@@ -151,7 +151,7 @@ export async function dueDraftReminders(db: D1Database, now = new Date()) {
       AND u.status='active' AND u.email_verified=1
       AND NOT EXISTS (SELECT 1 FROM board_post_draft_optouts o WHERE o.user_id=u.id)
       AND NOT EXISTS (SELECT 1 FROM email_subscribers s WHERE lower(s.email)=lower(u.email) AND s.status='unsubscribed')
-      AND NOT EXISTS (SELECT 1 FROM board_jobs j WHERE j.submitter_user_id=u.id AND j.created_at>=d.created_at)
+      AND NOT EXISTS (SELECT 1 FROM board_jobs j WHERE j.submitter_user_id=u.id AND j.edit_of IS NULL AND j.created_at>=d.created_at)
     ORDER BY d.updated_at LIMIT ${BATCH}`)
     .bind(new Date(now.getTime() - REMIND_AFTER_HOURS * 3600_000).toISOString(), new Date(now.getTime() - REMIND_WINDOW_DAYS * DAY).toISOString()).all<DueDraft>()).results;
 }

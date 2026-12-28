@@ -4,6 +4,7 @@ import { editionContent, MIN_DIGEST_CREATORS, MIN_DIGEST_JOBS, upcomingEdition }
 import { spotlightCandidates, upcomingSpotlights } from "@/lib/email-list/spotlights";
 import { SpotlightEditor } from "@/components/admin/spotlight-editor";
 import { PostDraftsSection } from "@/components/admin/post-drafts-section";
+import { EMAIL_VISITS_SINCE, emailVisits } from "@/lib/analytics/email-visits";
 import { editionWeeks, LIST_AUDIENCE, upcomingChangelogEdition } from "@/lib/changelog";
 export const dynamic = "force-dynamic";
 
@@ -22,14 +23,23 @@ export default async function AdminEmailPage() {
   const mondays = Array.from({ length: 8 }, (_, i) => new Date(Date.parse(`${next.edition}T00:00:00Z`) + i * 7 * 86_400_000).toISOString().slice(0, 10));
   let data;
   try {
-    const [counts, sends, jobs, creators, candidates, spotlights] = await Promise.all([
+    const [counts, sends, jobs, creators, candidates, spotlights, visits] = await Promise.all([
       db.prepare("SELECT list, status, COUNT(*) AS n FROM email_subscribers GROUP BY list, status").all<{ list: string; status: string; n: number }>(),
-      db.prepare(`SELECT s.list, e.edition, SUM(e.status='sent') AS sent, SUM(e.status='failed') AS failed, SUM(e.status='sending') AS sending
-        FROM email_sends e JOIN email_subscribers s ON s.id=e.subscriber_id GROUP BY s.list, e.edition ORDER BY e.edition DESC LIMIT 12`).all<{ list: string; edition: string; sent: number; failed: number; sending: number }>(),
+      db.prepare(`SELECT s.list, e.edition, SUM(e.status='sent') AS sent, SUM(e.status='failed') AS failed, SUM(e.status='sending') AS sending, MIN(e.sent_at) AS first_sent
+        FROM email_sends e JOIN email_subscribers s ON s.id=e.subscriber_id GROUP BY s.list, e.edition ORDER BY e.edition DESC LIMIT 12`).all<{ list: string; edition: string; sent: number; failed: number; sending: number; first_sent: string }>(),
       editionContent(db, "jobs", next.start, at), editionContent(db, "creators", next.start, at),
       spotlightCandidates(db), upcomingSpotlights(db, next.edition),
+      emailVisits(db, new Date(now.getTime() - 30 * 86_400_000).toISOString(), now.toISOString()),
     ]);
-    data = { counts: counts.results, sends: sends.results, content: { jobs, creators }, candidates, spotlights };
+    // A Monday edition's clicks: visits from its email in the 7 days after it went out. The changelog goes to both lists
+    // under one campaign, so it is only in the table by email.
+    const editions = await Promise.all(sends.results.map(async row => {
+      if (row.edition.startsWith("changelog-") || row.first_sent < EMAIL_VISITS_SINCE) return { ...row, clicks: null };
+      const week = await emailVisits(db, row.first_sent, new Date(Date.parse(row.first_sent) + 7 * 86_400_000).toISOString());
+      const own = week.filter(visit => visit.email.startsWith(row.list === "jobs" ? "monday-jobs" : "monday-creators"));
+      return { ...row, clicks: { people: own.reduce((sum, visit) => sum + visit.people, 0), noActivity: own.reduce((sum, visit) => sum + visit.noActivity, 0) } };
+    }));
+    data = { counts: counts.results, sends: editions, visits, content: { jobs, creators }, candidates, spotlights };
   } catch {
     return <p role="alert" className="rounded-2xl bg-surface p-6">The email lists are unavailable. Check the job-board binding and migrations 0018–0019.</p>;
   }
@@ -80,8 +90,15 @@ export default async function AdminEmailPage() {
     <section className="space-y-3">
       <h4 className="text-2xl">Past sends</h4>
       {data.sends.length === 0 ? <p className="text-sm text-warm-gray-600">Nothing sent yet.</p>
-        : <table className="w-full text-left text-sm"><thead className="text-warm-gray-600"><tr><th className="py-2 font-medium">Edition</th><th className="font-medium">List</th><th className="font-medium">Sent</th><th className="font-medium">Failed</th><th className="font-medium">In progress</th></tr></thead>
-          <tbody className="divide-y divide-warm-gray-200">{data.sends.map(row => <tr key={`${row.list}-${row.edition}`}><td className="py-2 font-mono">{row.edition}</td><td>{row.list === "jobs" ? "Monday jobs" : "Creators open to work"}{row.edition.startsWith("changelog-") ? " (changelog)" : ""}</td><td className="font-mono">{row.sent}</td><td className="font-mono">{row.failed}</td><td className="font-mono">{row.sending}</td></tr>)}</tbody></table>}
+        : <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead className="text-warm-gray-600"><tr><th className="py-2 font-medium">Edition</th><th className="font-medium">List</th><th className="font-medium">Sent</th><th className="font-medium">Failed</th><th className="font-medium">In progress</th><th className="font-medium">Visits by people</th><th className="font-medium">No activity</th></tr></thead>
+          <tbody className="divide-y divide-warm-gray-200">{data.sends.map(row => <tr key={`${row.list}-${row.edition}`}><td className="py-2 font-mono">{row.edition}</td><td>{row.list === "jobs" ? "Monday jobs" : "Creators open to work"}{row.edition.startsWith("changelog-") ? " (changelog)" : ""}</td><td className="font-mono">{row.sent}</td><td className="font-mono">{row.failed}</td><td className="font-mono">{row.sending}</td><td className="font-mono">{row.clicks?.people ?? "–"}</td><td className="font-mono">{row.clicks?.noActivity ?? "–"}</td></tr>)}</tbody></table></div>}
+    </section>
+
+    <section className="space-y-3">
+      <div><h4 className="text-2xl">Visits by email, last 30 days</h4><p className="text-sm text-warm-gray-600">Every email we send, by the link that was opened. “No activity” is mail scanners and tabs closed at once. Visitors with analytics off, and those in Europe who haven’t allowed it, aren’t counted. Recorded since December 26, 2026.</p></div>
+      {data.visits.length === 0 ? <p className="text-sm text-warm-gray-600">No visits recorded yet.</p>
+        : <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead className="text-warm-gray-600"><tr><th className="py-2 font-medium">Email</th><th className="font-medium">Visits by people</th><th className="font-medium">Clicked Apply</th><th className="font-medium">No activity</th></tr></thead>
+          <tbody className="divide-y divide-warm-gray-200">{data.visits.map(row => <tr key={row.email}><td className="py-2 font-mono">{row.email}</td><td className="font-mono">{row.people}</td><td className="font-mono">{row.applied}</td><td className="font-mono">{row.noActivity}</td></tr>)}</tbody></table></div>}
     </section>
   </div>;
 }

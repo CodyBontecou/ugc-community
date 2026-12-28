@@ -10,6 +10,8 @@
 // the x-ugc-live-check header so the rate limit never blocks a deploy's verification (deploy.yml).
 // Only rules whose ref starts with "ugc-" are ours; any other rule in the zone is left as it is.
 
+import { SCRAPER_USER_AGENTS } from "../lib/analytics/scraper-user-agents.mjs";
+
 /** Public page paths the rate limit counts ("/" too). The API and MCP have their own limiter. */
 export const PAGE_PREFIXES = ["/jobs", "/ugc-jobs", "/ugc-creators", "/companies", "/creators", "/collabs"];
 
@@ -34,6 +36,14 @@ export const PROBE_EXPRESSION = [
 ].join(" or ");
 export const PAGE_EXPRESSION = [`${PATH} eq "/"`, ...PAGE_PREFIXES.map(prefix => `starts_with(${PATH}, ${quote(prefix)})`)].join(" or ");
 
+/**
+ * Paths the scraper challenge leaves alone: the API, MCP, feeds and well-known files are for machines and can't show a
+ * challenge page, and the analytics collector drops these user agents itself.
+ */
+export const CHALLENGE_EXEMPT_PREFIXES = ["/api/", "/mcp", "/.well-known/"];
+export const SCRAPER_EXPRESSION = `http.user_agent in {${SCRAPER_USER_AGENTS.map(quote).join(" ")}} and not cf.client.bot and not (${
+  CHALLENGE_EXEMPT_PREFIXES.map(prefix => `starts_with(${PATH}, ${quote(prefix)})`).join(" or ")})`;
+
 /** Page requests one IP may make in 10 s. Busiest real visitor 2026-12-17..20: 29 a minute; scrapers 110-164. */
 export const PAGE_LIMIT = 20;
 
@@ -47,6 +57,7 @@ export function customRules(liveCheckToken) {
       action_parameters: { phases: ["http_ratelimit"] },
     },
     { ref: "ugc-block-probes", description: "ugc: block scanner probes for secrets and CMS files", expression: PROBE_EXPRESSION, action: "block" },
+    { ref: "ugc-challenge-scrapers", description: "ugc: managed challenge for known proxy-pool scraper user agents", expression: SCRAPER_EXPRESSION, action: "managed_challenge" },
   ];
 }
 

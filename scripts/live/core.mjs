@@ -13,6 +13,17 @@ import {
 
 export { buildSnapshot, changedKeys, dayBounds, describeSession, dropSeen, markSeen, queries, trackChanges };
 
+/** Replaces control characters and bidi overrides in untrusted text with a space, so it can't drive the terminal. */
+export const cleanText = text => text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ");
+
+/** A copy of the snapshot with every string (keys included) cleaned; call before any styling is added. */
+export function sanitizeDeep(value) {
+  if (typeof value === "string") return cleanText(value);
+  if (Array.isArray(value)) return value.map(sanitizeDeep);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [cleanText(k), sanitizeDeep(v)]));
+  return value;
+}
+
 export const SITE = "https://ugc.community";
 
 // ── Brand outreach (local files from ~/dev/ugc-metrics/outreach) ─────────────
@@ -50,8 +61,9 @@ const hostOf = url => {
  * Outreach as the view shows it, from the files the outreach tasks write (null when there are none):
  * contacts.csv (every brand emailed), inbox.json (replies, opt-outs and bounces the inbox check found),
  * runs/<date>.json (what each weekly run sent). `jobs` are the snapshot's board_jobs rows, to spot brands that posted.
+ * `cleared` (cleared.json, written by this view) holds the rows the owner cleared; the totals still count them.
  */
-export function buildOutreach({ contactsCsv, inbox, runs = [] }, jobs, now) {
+export function buildOutreach({ contactsCsv, inbox, runs = [], cleared }, jobs, now) {
   if (!contactsCsv && !inbox && !runs.length) return null;
   const contacts = contactsCsv ? parseCsv(contactsCsv) : [];
   const count = status => contacts.filter(c => c.status === status).length;
@@ -65,9 +77,11 @@ export function buildOutreach({ contactsCsv, inbox, runs = [] }, jobs, now) {
   const items = (inbox?.items ?? [])
     .filter(i => Date.parse(i.at) >= monthAgo)
     .map(i => ({ ...i, id: `reach:${i.id}`, needsOwner: Boolean(i.needs_owner) }))
+    .filter(i => !isCleared(cleared, i))
     .sort((a, b) => Number(b.needsOwner) - Number(a.needsOwner) || b.at.localeCompare(a.at));
   const recentRuns = runs
     .map(r => ({ ...r, id: `run:${r.date ?? r.at}`, sent: r.sent ?? [], followups: r.followups ?? [], skipped: r.skipped ?? [] }))
+    .filter(r => !isCleared(cleared, r))
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))
     .slice(0, 4);
   return {
@@ -83,6 +97,33 @@ export function buildOutreach({ contactsCsv, inbox, runs = [] }, jobs, now) {
     items,
     runs: recentRuns,
   };
+}
+
+/** A cleared row stays hidden until something newer happens in it (the brand writes again). */
+function isCleared(cleared, row) {
+  const at = cleared?.[row.id];
+  return at !== undefined && !(Date.parse(row.at) > Date.parse(at));
+}
+
+/** cleared.json with `rows` added: row id → the time of the message or run that was cleared. Forgets entries over 60 days old. */
+export function clearRows(cleared, rows, now) {
+  const next = { ...cleared, ...Object.fromEntries(rows.map(r => [r.id, r.at])) };
+  return Object.fromEntries(Object.entries(next).filter(([, at]) => !(Date.parse(at) < now.getTime() - 60 * 86_400_000)));
+}
+
+/** cleared.json with `ids` taken back out. */
+export function restoreRows(cleared, ids) {
+  return Object.fromEntries(Object.entries(cleared ?? {}).filter(([id]) => !ids.includes(id)));
+}
+
+export const isOutreachRow = key => /^(reach|run):/.test(key ?? "");
+
+/** Where the selection goes when `ids` are cleared: the next outreach row, else the one before, else the section's title. */
+export function selectAfterClear(rows, selected, ids) {
+  if (!ids.includes(selected)) return selected;
+  const at = rows.indexOf(selected);
+  const left = key => isOutreachRow(key) && !ids.includes(key);
+  return rows.slice(at + 1).find(left) ?? rows.slice(0, Math.max(0, at)).findLast(left) ?? "section:outreach";
 }
 
 // ── Text ─────────────────────────────────────────────────────────────────────
@@ -119,16 +160,41 @@ export function cut(line, width) {
   return out;
 }
 
+/** Wraps text into at most `max` lines. The returned array's `cut` is how many characters were left out (0 if none). */
 export function wrap(text, width, max = 4) {
   const out = [];
   let line = "";
-  for (const word of String(text).split(/\s+/).filter(Boolean)) {
-    if (line && line.length + 1 + word.length > width) { out.push(line); line = ""; }
+  const words = String(text).split(/\s+/).filter(Boolean);
+  let used = 0;
+  for (const word of words) {
+    if (line && line.length + 1 + word.length > width) {
+      out.push(line);
+      line = "";
+      if (out.length >= max) break;
+    }
     line = line ? `${line} ${word}` : word;
-    if (out.length >= max) break;
+    used++;
   }
   if (line && out.length < max) out.push(line);
-  return out.length ? out : [""];
+  const lines = out.length ? out : [""];
+  lines.cut = words.slice(used).reduce((n, w) => n + w.length + 1, 0);
+  return lines;
+}
+
+/** The part of from/to that differs, with a little shared context on each side. */
+export function changedSpan(from, to, context = 30) {
+  let p = 0;
+  while (p < from.length && p < to.length && from[p] === to[p]) p++;
+  let s = 0;
+  while (s < from.length - p && s < to.length - p && from[from.length - 1 - s] === to[to.length - 1 - s]) s++;
+  const start = Math.max(0, p - context);
+  const endFrom = Math.min(from.length, from.length - s + context);
+  const endTo = Math.min(to.length, to.length - s + context);
+  const lead = start > 0 ? "…" : "";
+  return {
+    from: from ? `${lead}${from.slice(start, endFrom)}${endFrom < from.length ? "…" : ""}` : "",
+    to: to ? `${lead}${to.slice(start, endTo)}${endTo < to.length ? "…" : ""}` : "",
+  };
 }
 
 const paint = (code, on) => text => (on && text ? `${ESC}${code}m${text}${ESC}0m` : text);
@@ -269,6 +335,7 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
       pieces.forEach((piece, i) => push(`${pad}${i ? "  " : ""}${d.style ? d.style(piece) : piece}`, "detail", key));
     }
     push("", "blank", key);
+    if (list.incomplete) body.at(-1).unapprovable = true;
   };
   const marked = changedKeys(changes.filter(c => !c.seen));
   const star = key => (marked.has(key) ? yellow("✦") : " ");
@@ -290,7 +357,10 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
       push(text, "row", key);
       // A row cut to fit a phone shows its whole name first when opened.
       const whole = row.name && visibleWidth(text) > width ? [{ text: row.name(item), max: 3 }] : [];
-      if (state.expanded.has(key)) pushDetails([...whole, ...details(item)], key);
+      if (state.expanded.has(key)) {
+        const list = details(item);
+        pushDetails(Object.assign([...whole, ...list], { incomplete: list.incomplete }), key);
+      }
     }
     push("", "blank");
   };
@@ -299,10 +369,10 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
   section("review", "Needs review", snap.review, {
     key: j => `job:${j.id}`, color: yellow, name: j => `${j.company} — ${j.title}`,
     text: j => {
-      const tag = j.status === "needs_changes" ? yellow("changes ") : narrow ? "" : yellow("review  ");
+      const tag = j.status === "needs_changes" ? yellow("changes ") : j.edit_of ? yellow("edit    ") : narrow ? "" : yellow("review  ");
       return ` ${tag}${age(j.created_at)}  ${bold(j.company)} — ${j.title}${j.review_flags.length ? yellow(`  ⚑ ${j.review_flags.length}`) : ""}`;
     },
-  }, j => jobDetails(j, now, { dim, yellow, green }, state.busy?.[`job:${j.id}`]), "nothing waiting");
+  }, j => jobDetails(j, now, { dim, yellow, green }, state.busy?.[`job:${j.id}`], width - pad.length - 2), "nothing waiting");
 
   const reach = snap.outreach;
   if (reach) {
@@ -313,6 +383,11 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
         s.posted.length ? green(`${s.posted.length} posted (${s.posted.join(", ")})`) : "0 posted",
         dim(`inbox checked ${reach.checkedAt ? `${ago(reach.checkedAt, now)} ago` : "never"}`)];
       for (const l of pack(parts, width, { first: "  ", indent: "  " })) push(l);
+      const buttons = [
+        ...(rows.length ? [{ label: "✓ Clear all", action: "dismiss-all", color: "7" }] : []),
+        ...(state.undo?.length ? [{ label: `↩ Undo clear (${state.undo.length})`, action: "undo", color: "7" }] : []),
+      ];
+      if (buttons.length) pushButtons(buttons, "section:outreach");
       for (const r of rows) {
         const isRun = r.id.startsWith("run:");
         const tag = isRun ? cyan("run    ") : r.needsOwner ? yellow("reply  ") : r.kind === "reply" ? dim("replied") : r.kind === "bounce" ? yellow("bounce ") : dim("opt-out");
@@ -320,7 +395,7 @@ export function viewLines(snap, state, { width, color = true, changes = [] }) {
         push(`${bar(isRun ? cyan : r.needsOwner ? yellow : dim)}${star(r.id)} ${tag} ${age(r.at)}  ${text}`, "row", r.id);
         if (state.expanded.has(r.id)) pushDetails(isRun ? runDetails(r, { dim }) : reachDetails(r, now, { dim, yellow }), r.id);
       }
-      if (!rows.length) push(dim("  no replies yet"));
+      if (!rows.length) push(dim("  nothing new"));
       push("", "blank");
     }
   }
@@ -372,7 +447,8 @@ function reachDetails(r, now, { dim, yellow }) {
   out.push(r.needsOwner
     ? { text: "waiting on you: the outreach task never answers replies", style: yellow }
     : { text: r.kind === "reply" ? "you've answered it" : "logged; never emailed again", style: dim });
-  out.push({ text: "o: open the Gmail thread · ⏎ close", style: dim });
+  out.push({ buttons: [{ label: "✓ Clear", action: "dismiss", color: "7" }, ...(r.url ? [{ label: "↗ Gmail thread", action: "open", color: "7" }] : [])] });
+  out.push({ text: "d clear · o open the Gmail thread · ⏎ close", style: dim });
   return out;
 }
 
@@ -382,6 +458,7 @@ function runDetails(r, { dim }) {
   for (const b of r.followups) out.push({ text: `follow-up → ${typeof b === "string" ? b : b.brand}`, style: dim });
   for (const x of r.skipped) out.push({ text: `skipped ${typeof x === "string" ? x : `${x.brand}: ${x.reason}`}`, style: dim, max: 2 });
   if (!out.length) out.push({ text: "nothing sent", style: dim });
+  out.push({ buttons: [{ label: "✓ Clear", action: "dismiss", color: "7" }] });
   return out;
 }
 
@@ -396,28 +473,49 @@ export function padVisible(text, width) {
   return text + " ".repeat(Math.max(0, width - visibleWidth(text)));
 }
 
-function jobDetails(j, now, { dim, yellow, green }, busy) {
+function jobDetails(j, now, { dim, yellow, green }, busy, inner = 60) {
   const d = j.details;
   const out = [
     { text: `submitted ${clock(j.created_at, now)} by ${j.submitter_email ?? "?"}${j.status === "needs_changes" ? " · waiting on the brand's answers" : ""}`, style: dim },
     `pay: ${money(j) || "not stated"}${d?.compensation_type ? dim(` (${d.compensation_type}${d.cash_amount ? `, $${d.cash_amount} guaranteed` : ""})`) : ""}${j.closing_at ? ` · closes ${j.closing_at.slice(0, 10)}` : dim(" · no closing date")}`,
     `applies via: ${j.application_email || j.application_url || "?"}`,
   ];
+  // Text shown with a line limit: anything left out is said so, and the listing can't be approved from here.
+  let incomplete = false;
+  const add = item => {
+    out.push(item);
+    const cut = wrap(item.text, inner, item.max).cut;
+    if (cut > 0) {
+      incomplete = true;
+      out.push({ text: `… ${cut} more characters not shown, open the review page (o)`, style: yellow });
+    }
+  };
+  if (j.edit_of) {
+    out.push({ text: "changes to a live listing, which stays up as it is until you approve:", style: yellow });
+    for (const c of j.changes ?? []) {
+      const span = changedSpan(c.from, c.to);
+      add({ text: `${c.label}: ${span.from || "(empty)"}`, style: dim, max: 3 });
+      add({ text: `→ ${span.to || "(empty)"}`, max: 6 });
+    }
+    if (!j.changes?.length) out.push({ text: "no differences found", style: dim });
+  }
   if (j.company_website) out.push(`site: ${j.company_website}`);
-  if (j.compensation_text && j.compensation_text !== money(j)) out.push({ text: `pay details: ${j.compensation_text}`, max: 3 });
+  if (j.compensation_text && j.compensation_text !== money(j)) add({ text: `pay details: ${j.compensation_text}`, max: 3 });
   if (d) {
-    if (d.description) out.push({ text: d.description, max: 8 });
+    if (d.description) add({ text: d.description, max: 8 });
     for (const [label, value] of [["deliverables", d.deliverables], ["eligibility", d.eligibility], ["usage rights", d.usage_rights]]) {
-      out.push(value ? { text: `${label}: ${value}`, max: 4 } : { text: `${label}: missing`, style: yellow });
+      if (value) add({ text: `${label}: ${value}`, max: 4 });
+      else out.push({ text: `${label}: missing`, style: yellow });
     }
     if (d.featured_paid) out.push({ text: "★ paid Featured: rejecting refunds the brand", style: yellow });
   }
   for (const f of j.review_flags) out.push({ text: `⚑ ${typeof f === "string" ? f : f.message ?? f.code ?? JSON.stringify(f)}`, style: yellow });
   if (j.review_notes) out.push({ text: `notes: ${j.review_notes}`, style: dim, max: 4 });
+  out.incomplete = incomplete;
   if (busy) out.push({ text: busy, style: dim });
   else {
-    out.push({ buttons: reviewButtons(j) });
-    out.push({ text: `tap a button, or y approve · x reject${canAskForChanges(j) ? " · e ask for changes" : ""} · o review page · ⏎ close`, style: dim });
+    out.push({ buttons: reviewButtons(j, incomplete) });
+    out.push({ text: `tap a button, or ${incomplete ? "" : "y approve · "}x reject${canAskForChanges(j) ? " · e ask for changes" : ""} · o review page · ⏎ close`, style: dim });
   }
   return out;
 }
@@ -427,9 +525,9 @@ export function canAskForChanges(j) {
   return j.status === "pending_review" && !j.details?.featured_paid;
 }
 
-export function reviewButtons(j) {
+export function reviewButtons(j, incomplete = false) {
   return [
-    { label: "✓ Approve", action: "publish", color: "1;30;42" },
+    ...(incomplete ? [] : [{ label: "✓ Approve", action: "publish", color: "1;30;42" }]),
     { label: "✗ Reject", action: "reject", color: "1;37;41" },
     ...(canAskForChanges(j) ? [{ label: "? Ask for changes", action: "clarify", color: "1;30;43" }] : []),
     { label: "↗ Review page", action: "open", color: "7" },
@@ -479,7 +577,8 @@ function trailLines(v, now, { dim, green, yellow }) {
 export function initialState() {
   // sections: a section opened or closed by hand (name → bool), else OPEN_SECTIONS. free: scrolled by the wheel (a swipe on
   // a phone), so the view stays where it was scrolled to instead of jumping back to the selected row.
-  return { selected: null, expanded: new Set(), sections: {}, scroll: 0, free: false, prompt: null, busy: {} };
+  // undo: the outreach rows the last clear hid.
+  return { selected: null, expanded: new Set(), sections: {}, scroll: 0, free: false, prompt: null, busy: {}, undo: [] };
 }
 
 /** Lays the view out for a terminal: { lines, state, hits } where hits maps screen rows to row keys. */
@@ -522,7 +621,7 @@ export function render(snap, state, { width, height, color = true, changes = [],
   // On a phone the position goes first, so it isn't the part that gets cut.
   const foot = !more ? (status ?? footer) : width < NARROW ? `${more} · ${status ?? footer}` : `${status ?? footer}  ${more}`;
   lines.push(cut(paint("2", color)(foot), width));
-  return { lines, hits, rows, state: { ...state, selected, scroll } };
+  return { lines, hits, rows, unapprovable: [...new Set(body.filter(l => l.unapprovable).map(l => l.key))], state: { ...state, selected, scroll } };
 }
 
 /** Splits terminal input into keys, clicks and wheel turns (SGR mouse reports) and focus changes. */
@@ -555,6 +654,7 @@ export function parseInput(data) {
       "\x1b": "collapse", k: "up", j: "down", g: "home", G: "end", h: "left", l: "right", "\r": "toggle", " ": "toggle",
       q: "quit", "\x03": "quit", r: "refresh", c: "clear", o: "open", a: "admin", "\t": "next-section",
       y: "review:publish", x: "review:reject", e: "review:clarify",
+      d: "dismiss", D: "dismiss-all", u: "undo",
       1: "section:review", 2: "section:outreach", 3: "section:sent", 4: "section:clicks", 5: "section:postings",
       6: "section:visitors", 7: "section:signups",
     };
@@ -564,7 +664,7 @@ export function parseInput(data) {
   return out;
 }
 
-/** Applies one input; returns the next state and an effect for main.mjs (quit, refresh, clear, open, admin) or null. */
+/** Applies one input; returns the next state and an effect for main.mjs (quit, refresh, clear, open, admin, dismiss, undo) or null. */
 export function apply(state, input, layout) {
   const result = step(state, input, layout);
   return input.type === "wheel" ? result : { ...result, state: { ...result.state, free: false } };
@@ -590,6 +690,9 @@ function step(state, input, layout) {
     if (hit?.key === "prompt") return { state, effect: button ? { prompt: button.action } : null };
     if (button) {
       if (button.action === "open") return { state: { ...state, selected: hit.key }, effect: { open: hit.key } };
+      if (button.action === "dismiss") return { state: { ...state, selected: hit.key }, effect: { dismiss: hit.key } };
+      if (button.action === "dismiss-all") return { state, effect: { dismiss: "all" } };
+      if (button.action === "undo") return { state, effect: "undo" };
       return { state: { ...state, selected: hit.key }, effect: { review: button.action, key: hit.key } };
     }
     if (!hit || !rows.includes(hit.key)) return { state, effect: null };
@@ -600,6 +703,8 @@ function step(state, input, layout) {
   if (k.startsWith("review:")) {
     // Only on a listing in review, and only once its details are open: a stray key never approves anything.
     const ok = state.selected && state.expanded.has(state.selected) && (layout.reviewKeys ?? []).includes(state.selected);
+    // A listing whose text was cut off on screen can't be approved from here.
+    if (ok && k === "review:publish" && (layout.unapprovable ?? []).includes(state.selected)) return { state, effect: null };
     return { state, effect: ok ? { review: k.slice(7), key: state.selected } : null };
   }
   if (k.startsWith("section:")) {
@@ -623,7 +728,9 @@ function step(state, input, layout) {
       const next = firsts[(mine + (k === "next-section" ? 1 : firsts.length - 1)) % firsts.length];
       return { state: next ? { ...state, selected: next } : state, effect: null };
     }
-    case "quit": case "refresh": case "clear": return { state, effect: k };
+    case "dismiss": return { state, effect: isOutreachRow(state.selected) ? { dismiss: state.selected } : null };
+    case "dismiss-all": return { state, effect: { dismiss: "all" } };
+    case "quit": case "refresh": case "clear": case "undo": return { state, effect: k };
     case "open": case "admin": return { state, effect: state.selected ? { [k]: state.selected } : null };
     default: return { state, effect: null };
   }
