@@ -19,8 +19,8 @@ function useOfferView(jobId: string, renew: boolean) {
   useEffect(() => trackOfferView(jobId, renew), [jobId, renew]);
 }
 /** The checkout button was pressed. Sent now: a successful checkout leaves the page right after. */
-function trackOfferClick(jobId: string, renew: boolean, boost?: boolean, inbox?: boolean) {
-  track("feature_offer_click", { jobId, renew, ...(boost === undefined ? {} : { boost }), ...(inbox === undefined ? {} : { inbox }) });
+export function trackOfferClick(jobId: string, renew: boolean, boost?: boolean, inbox?: boolean, onForm?: boolean) {
+  track("feature_offer_click", { jobId, renew, ...(boost === undefined ? {} : { boost }), ...(inbox === undefined ? {} : { inbox }), ...(onForm ? { onForm } : {}) });
   void flush();
 }
 
@@ -132,6 +132,45 @@ export function FeatureButton({ jobId, title, inboxEmail, defaultBoost = true, c
     {error ? <p role="alert" className="mt-2.5 flex items-center gap-1.5 text-[13px] text-[#C4262F] dark:text-[#FF8A8F]"><AlertCircle size={14} aria-hidden="true" className="shrink-0" />{error}</p>
       : <p className="mt-2.5 text-xs text-warm-gray-600">The price rises as the top of the feed fills up. Today’s price is locked when you check out. Not approved? You’re refunded in full.</p>}
   </div>;
+}
+
+/**
+ * Opens a Featured checkout for a listing that was just posted. It never charges more than `maxCents`, the price the
+ * button showed: if the price went up meanwhile, it returns the new one instead. Stripe sends them back to /post-job.
+ */
+export async function openFeaturedCheckout(jobId: string, maxCents: number): Promise<{ url?: string; error?: string; cents?: number; full?: boolean }> {
+  const failed = "Checkout couldn’t open.";
+  try {
+    const response = await fetch("/api/job-board/featured", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, boost: false, inbox: false, maxCents, returnTo: "post-job" }) });
+    const result = await response.json().catch(() => ({})) as { url?: string; error?: string; cents?: number; full?: boolean };
+    return response.ok && result.url ? { url: result.url } : { error: result.error || failed, cents: result.cents, full: result.full };
+  } catch { return { error: failed }; }
+}
+
+/** One button straight to a Featured checkout, for a brand that chose Featured on the job form and hasn't paid yet. */
+export function FeatureNow({ jobId, cents }: { jobId: string; cents: number }) {
+  const [price, setPrice] = useState(cents), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  useOfferView(jobId, false);
+  useEffect(() => {
+    // Back from Stripe can restore the page with the button still busy.
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) window.location.reload(); };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
+  async function start() {
+    setBusy(true); setError("");
+    trackOfferClick(jobId, false, false);
+    const checkout = await openFeaturedCheckout(jobId, price);
+    if (checkout.url) { window.location.assign(checkout.url); return; }
+    setBusy(false); setError(checkout.error || "");
+    if (checkout.cents) setPrice(checkout.cents);
+  }
+  return <>
+    <button type="button" data-testid="feature-now" onClick={start} disabled={busy} className={`primary-action inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold ${busy ? "cursor-progress opacity-85" : ""}`}>
+      {busy ? <><LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" />Opening checkout…</> : <>Feature it for {priceLabel(price)}</>}
+    </button>
+    {error ? <p role="alert" className="mt-2.5 text-[13px] text-[#C4262F] dark:text-[#FF8A8F]">{error}</p> : <p className="mt-2.5 text-xs text-warm-gray-600">One payment. It doesn’t renew by itself.</p>}
+  </>;
 }
 
 type RenewQuote = { cents: number; keepsPrice: boolean; holding: boolean; spotFree: boolean; featuredUntil: string | null; inboxEmail?: string | null };

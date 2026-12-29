@@ -8,13 +8,17 @@ import { openClarification } from "@/lib/job-board/clarifications";
 import { editDraft, relistDraft, type EditDraft } from "@/lib/job-board/listing-actions";
 import { editedListing } from "@/lib/job-board/listing-edits";
 import { openDraft } from "@/lib/job-board/post-drafts";
+import { featuredPrice } from "@/lib/job-board/listing-offer";
+import { postedListing } from "@/lib/job-board/posted-listing";
+import { Submitted } from "@/components/job-board/submitted";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Post a UGC Job for Free — ugc.community", alternates: { canonical: "/post-job" } };
-export default async function PostJobPage({ searchParams }: { searchParams: Promise<{ from?: string; edit?: string }> }) {
+export default async function PostJobPage({ searchParams }: { searchParams: Promise<{ from?: string; edit?: string; posted?: string; featured?: string }> }) {
   const session = await getServerSession();
-  const params = await searchParams, from = params.from?.slice(0, 100), edit = params.edit?.slice(0, 100);
-  if (!session) redirect(`/sign-in?callbackUrl=${encodeURIComponent(edit ? `/post-job?edit=${edit}` : from ? `/post-job?from=${from}` : "/post-job")}`);
+  const params = await searchParams, from = params.from?.slice(0, 100), edit = params.edit?.slice(0, 100), posted = params.posted?.slice(0, 100);
+  if (!session) redirect(`/sign-in?callbackUrl=${encodeURIComponent(posted ? `/post-job?posted=${posted}&featured=${params.featured === "success" ? "success" : "cancelled"}` : edit ? `/post-job?edit=${edit}` : from ? `/post-job?from=${from}` : "/post-job")}`);
   if (edit) return <EditListing jobId={edit} user={session.user} />;
+  if (posted) return <Posted jobId={posted} userId={session.user.id} featured={params.featured} />;
   // An edit's own id (from an older link) opens the edit form for its live listing.
   const edited = from ? await editedListing((await boardBindings()).JOB_BOARD, from, session.user.id).catch(() => null) : null;
   if (edited) redirect(`/post-job?edit=${encodeURIComponent(edited)}`);
@@ -36,6 +40,12 @@ export default async function PostJobPage({ searchParams }: { searchParams: Prom
     try { saved = await openDraft((await boardBindings()).JOB_BOARD, session.user.id); }
     catch (error) { console.error("Loading saved job draft failed", error); }
   }
+  // Standard or Featured is chosen while posting a new listing; one sent back for changes already had the choice.
+  let featured: Awaited<ReturnType<typeof featuredPrice>> | undefined;
+  if (!changes && process.env.STRIPE_SECRET_KEY) {
+    try { featured = await featuredPrice((await boardBindings()).JOB_BOARD); }
+    catch (error) { console.error("Loading the Featured price failed", error); }
+  }
   const title = draft?.find(([name]) => name === "title")?.[1];
   return <FormPage wide>
     <main className="mx-auto max-w-[1200px] px-4 pt-2 sm:px-6">
@@ -46,7 +56,21 @@ export default async function PostJobPage({ searchParams }: { searchParams: Prom
         </div>
         <a href="/dashboard/postings" className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900 max-sm:-mt-3 max-sm:min-h-8">Your postings and analytics →</a>
       </div>
-      <SubmissionForm accountEmail={session.user.email} initialDraft={draft || undefined} savedDraft={saved || undefined} changes={changes ? { jobId: from!, questions: changes.questions, expiresAt: changes.expires_at } : undefined} />
+      <SubmissionForm accountEmail={session.user.email} initialDraft={draft || undefined} savedDraft={saved || undefined} featured={featured} changes={changes ? { jobId: from!, questions: changes.questions, expiresAt: changes.expires_at } : undefined} />
+    </main></FormPage>;
+}
+
+/** Back from the checkout the form opened (or its Back button): the listing in review, and whether Featured was paid. */
+async function Posted({ jobId, userId, featured }: { jobId: string; userId: string; featured?: string }) {
+  const job = await postedListing((await boardBindings()).JOB_BOARD, jobId, userId).catch(error => { console.error("Loading the posted listing failed", error); return null; });
+  const result = featured === "success" ? "success" : "cancelled";
+  // Reviewed meanwhile, or not theirs: their postings say where every listing stands.
+  if (!job) redirect(`/dashboard/postings?featured=${result}`);
+  return <FormPage wide>
+    <main className="mx-auto max-w-[1200px] px-4 pt-2 sm:px-6">
+      <h1 className="sr-only">Job submitted</h1>
+      <Submitted jobId={job.id} submittedAt={job.submittedAt} title={job.title} company={job.company} deliverables={job.deliverables} pay={job.pay} inboxEmail={null}
+        outcome={job.paid ? { status: "paid" } : result === "success" ? { status: "confirming" } : { status: "unpaid", cents: job.cents, full: job.full }} />
     </main></FormPage>;
 }
 

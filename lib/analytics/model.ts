@@ -47,6 +47,8 @@ export const propertiesSchema = z.object({
   renew: z.boolean().optional(),
   // featured_checkout, feature_offer_click: a link-only listing kept the "applications to your inbox" switch on (featured.ts inboxOffer).
   inbox: z.boolean().optional(),
+  // feature_offer_click: Featured was chosen on the post-job form, so submitting the job opened the checkout.
+  onForm: z.boolean().optional(),
   action: z.enum(["shown", "used"]).optional(),
   // applicant_status_set: the label the poster chose (lib/job-board/applicant-inbox-terms.ts).
   applicantStatus: z.enum(APPLICANT_STATUSES).optional(),

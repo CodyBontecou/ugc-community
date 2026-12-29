@@ -134,11 +134,13 @@ export async function stripe<T>(secretKey: string, path: string, params: URLSear
  * `boost` sells the Boost bundle (lib/job-board/boost-terms.ts): `priceCents` is then the whole bundle and `featuredCents`
  * the featured part of it, which is what the listing records as its featured price (the ladder floor reads it).
  */
-export async function createFeaturedCheckout(secretKey: string, input: { job: FeaturableJob; email: string; origin: string; priceCents: number; spots?: number; mode?: FeatureMode; boost?: boolean; featuredCents?: number; inbox?: boolean }, fetcher?: StripeFetch) {
+export async function createFeaturedCheckout(secretKey: string, input: { job: FeaturableJob; email: string; origin: string; priceCents: number; spots?: number; mode?: FeatureMode; boost?: boolean; featuredCents?: number; inbox?: boolean; returnTo?: "post-job" }, fetcher?: StripeFetch) {
   const { job, origin, priceCents } = input, spots = Math.max(1, Math.floor(input.spots || 1)), add = input.mode === "add", renew = input.mode === "renew";
   // Only a link-only listing switches; the flag is a yes/no, the address is read from the listing when it's paid.
   const inbox = Boolean(input.inbox) && !add && Boolean(inboxOffer(job));
   const boost = Boolean(input.boost) && !add && !renew;
+  // Paid from the job form: back to its "in the review queue" screen (lib/job-board/posted-listing.ts).
+  const back = input.returnTo === "post-job" ? `/post-job?posted=${encodeURIComponent(job.id)}&` : "/dashboard/postings?";
   const params = new URLSearchParams({
     mode: "payment",
     client_reference_id: job.id,
@@ -160,12 +162,13 @@ export async function createFeaturedCheckout(secretKey: string, input: { job: Fe
       : add ? `${spots} more featured ${spots === 1 ? "spot" : "spots"} (${FEATURED_DAYS} days)`
       : spots > 1 ? `Featured listing, ${spots} spots (${FEATURED_DAYS} days)` : `Featured listing (${FEATURED_DAYS} days)`,
     "line_items[0][price_data][product_data][description]": `${job.title} at ${job.company}`.slice(0, 500),
-    success_url: `${origin}/dashboard/postings?featured=${add ? "added" : renew ? "renewed" : boost ? "boost" : "success"}`,
-    cancel_url: `${origin}/dashboard/postings?featured=cancelled`,
+    success_url: `${origin}${back}featured=${add ? "added" : renew ? "renewed" : boost ? "boost" : "success"}`,
+    cancel_url: `${origin}${back}featured=cancelled`,
   });
-  // Double clicks reuse the same session; a price change opens a new one at the new price.
+  // Double clicks reuse the same session; a price change opens a new one at the new price. Stripe refuses a key reused
+  // with other parameters, so the return page is part of it.
   const session = await stripe<{ id: string; url: string }>(secretKey, "checkout/sessions", params,
-    { idempotencyKey: `featured-checkout-${job.id}-${priceCents}-${spots}${add ? "-add" : ""}${renew ? "-renew" : ""}${boost ? "-boost" : ""}${inbox ? "-inbox" : ""}-${Math.floor(Date.now() / 3600_000)}`, fetcher });
+    { idempotencyKey: `featured-checkout-${job.id}-${priceCents}-${spots}${add ? "-add" : ""}${renew ? "-renew" : ""}${boost ? "-boost" : ""}${inbox ? "-inbox" : ""}${input.returnTo ? `-${input.returnTo}` : ""}-${Math.floor(Date.now() / 3600_000)}`, fetcher });
   return session;
 }
 

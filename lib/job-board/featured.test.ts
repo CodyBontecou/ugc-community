@@ -1,4 +1,5 @@
 import { after, before, test } from "node:test";
+import { postedListing } from "./posted-listing";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
@@ -145,6 +146,33 @@ test("checkout session carries the job, price and an idempotency key", async () 
   assert.equal(sent.body.get("metadata[price_cents]"), "12400");
   assert.equal(sent.body.get("success_url"), "https://ugc.community/dashboard/postings?featured=success");
   assert.ok(sent.key?.startsWith(`featured-checkout-${id}-12400-`), "a new price opens a new checkout");
+});
+
+test("a checkout from the job form returns to it, with its own idempotency key", async () => {
+  const sent: { body: URLSearchParams; key: string | null }[] = [];
+  const fetcher = (async (_url: string, init: RequestInit) => {
+    sent.push({ body: new URLSearchParams(String(init.body)), key: new Headers(init.headers).get("Idempotency-Key") });
+    return Response.json({ id: "cs_1", url: "https://checkout.stripe.com/c/pay/cs_1" });
+  }) as unknown as typeof fetch;
+  const id = await submit("brand-user"), job = await featurableJob(db, id, "brand-user");
+  const input = { job, email: "brand@example.com", origin: "https://ugc.community", priceCents: 9900 };
+  await createFeaturedCheckout("sk_test", { ...input, returnTo: "post-job" }, fetcher);
+  await createFeaturedCheckout("sk_test", input, fetcher);
+  assert.equal(sent[0].body.get("success_url"), `https://ugc.community/post-job?posted=${id}&featured=success`);
+  assert.equal(sent[0].body.get("cancel_url"), `https://ugc.community/post-job?posted=${id}&featured=cancelled`);
+  assert.notEqual(sent[0].key, sent[1].key, "Stripe refuses one key with two return pages");
+});
+
+test("the posted listing is its owner's, in review, and says whether Featured is paid", async () => {
+  const id = await submit("brand-user");
+  assert.equal(await postedListing(db, id, "someone-else"), null);
+  const before = await postedListing(db, id, "brand-user");
+  assert.equal(before?.paid, false);
+  assert.ok(before!.cents >= FEATURED_BASE_CENTS);
+  await recordFeaturedPayment(db, paid(id));
+  assert.equal((await postedListing(db, id, "brand-user"))?.paid, true);
+  await db.prepare("UPDATE board_jobs SET status='published' WHERE id=?").bind(id).run();
+  assert.equal(await postedListing(db, id, "brand-user"), null, "reviewed: their postings show it");
 });
 
 test("verifies Stripe webhook signatures", async () => {
