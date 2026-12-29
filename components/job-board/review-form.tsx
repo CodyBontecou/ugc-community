@@ -8,6 +8,7 @@ import { storedPayTerms } from "@/lib/job-board/pay";
 import { CompanyLogo } from "./company-logo";
 import { parseExampleVideos, platformLabel } from "@/lib/job-board/example-videos-shared";
 import { MAX_QUESTIONS, QUESTION_FIELDS } from "@/lib/job-board/clarifications";
+import { suggestedCampaignKey } from "@/lib/job-board/live-review";
 import { MAX_REJECTION_REASON } from "@/lib/job-board/rejection-email";
 
 export function ReviewForm({ job }: { job: BoardJob }) {
@@ -62,7 +63,7 @@ export function ReviewForm({ job }: { job: BoardJob }) {
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{TAGS.map(tag => <label key={tag} className="inline-flex items-center gap-1.5 font-normal"><input type="checkbox" name="tags" value={tag} defaultChecked={tags.includes(tag)} className="accent-rose" />{TAG_INFO[tag].label}</label>)}</div></fieldset>
     <label>Application email (only when email applications are explicitly accepted)<input name="applicationEmail" type="email" defaultValue={job.application_email || ""} maxLength={254} className={input} /><span className="text-xs text-warm-gray-600">Leave blank when applications go to the brand’s link.</span></label>
     <label>Application link<input name="applicationUrl" defaultValue={job.application_url} maxLength={2000} className={input} /></label>
-    <div className="grid sm:grid-cols-2 gap-4"><label>Closing date (UTC, if stated)<input name="closingDate" type="date" defaultValue={job.closing_at?.slice(0, 10) || ""} className={input} /></label><label>Unique campaign identifier<input name="campaignKey" defaultValue={job.campaign_key || (job.edit_of ? "unchanged" : "")} readOnly={Boolean(job.edit_of)} maxLength={200} placeholder="brand-role-brief-2026-10" className={input} /></label></div>
+    <div className="grid sm:grid-cols-2 gap-4"><label>Closing date (UTC, if stated)<input name="closingDate" type="date" defaultValue={job.closing_at?.slice(0, 10) || ""} className={input} /></label><label>Unique campaign identifier (generated if blank)<input name="campaignKey" defaultValue={job.campaign_key || (job.edit_of ? "unchanged" : suggestedCampaignKey(job))} readOnly={Boolean(job.edit_of)} maxLength={200} placeholder="brand-role-brief-2026-10" className={input} /></label></div>
     <label>Private review notes<textarea name="notes" defaultValue={job.review_notes} maxLength={3000} className={input} /></label>
     <label>Reason for the brand (emailed with a rejection and shown on their dashboard; leave empty for spam or scams to send a generic one)<textarea name="rejectionReason" defaultValue={job.rejection_reason ?? ""} maxLength={MAX_REJECTION_REASON} className={input} /></label>
     <label className="flex items-start gap-2"><input type="checkbox" name="verified" className="mt-1 accent-rose" /><span>I checked the employer, current application availability, pay terms, and destination. I reviewed duplicate campaigns.</span></label>
