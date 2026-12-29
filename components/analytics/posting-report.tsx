@@ -301,7 +301,7 @@ function ListingView({ report, job, url, offer, accountEmail }: { report: Postin
     <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title, editStatus: job.editStatus, inboxOffer: job.linkOnly && accountEmail ? accountEmail : null }} now={now} openOffer={offer} /><Upgrades job={job} now={now} /></div>
     {["live", "closing"].includes(phase) && <EditState job={job} />}
     {Boolean(job.applicantsTotal) && <section aria-label="Applicants" className={`${card} mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
-      <p className="text-sm text-warm-gray-900"><span className="font-mono">{number(job.applicantsTotal!)}</span> {job.applicantsTotal === 1 ? "creator" : "creators"} applied with quick apply{job.applicantsNew ? <>, <span className="font-mono">{number(job.applicantsNew)}</span> not sorted yet</> : null}.</p>
+      <div><p className="text-sm text-warm-gray-900"><span className="font-mono">{number(job.applicantsTotal!)}</span> {job.applicantsTotal === 1 ? "creator" : "creators"} applied with quick apply{job.applicantsNew ? <>, <span className="font-mono">{number(job.applicantsNew)}</span> not sorted yet</> : null}.</p><p className="mt-1 text-xs text-warm-gray-600">Creators see when you open their application, not how you sort it.</p></div>
       <Link href={applicantsHref(job.id)} className={secondary}>See applicants</Link>
     </section>}
 

@@ -37,7 +37,7 @@ export const BROWSER_EVENTS = [
 // featured_checkout: a brand opened Stripe Checkout for Featured or Boost (properties: jobId, boost, renew). Paid or not.
 export const SERVER_EVENTS = ["profile_saved", "application_sent", "application_draft_saved", "application_confirmed", "job_submitted", "email_subscribed", "creator_listed", "featured_checkout", "applicants_viewed", "applicant_status_set"] as const;
 /** Where a creator turned on the directory listing from (the `prompt` property of `creator_listed`). */
-export const LISTING_PROMPTS = ["profile", "portfolio", "applied"] as const;
+export const LISTING_PROMPTS = ["profile", "portfolio", "applied", "analytics"] as const;
 export const SOURCES = ["direct", "internal", "chatgpt", "perplexity", "claude", "copilot", "gemini", "google", "bing", "social", "email", "other"] as const;
 export type Source = typeof SOURCES[number];
 export type Device = "mobile" | "tablet" | "desktop";
@@ -61,7 +61,7 @@ const STATIC_PATHS = new Set([
   "/guide", "/docs", "/database", "/privacy", "/terms", "/tutorials", "/ugc-creators", "/ugc-jobs", "/advertise", "/alerts",
   "/changelog", "/listing-report", "/applicant-status", "/account-suspended", "/auth/error",
   "/dashboard", "/dashboard/settings", "/dashboard/jobs", "/dashboard/postings", "/dashboard/portfolio", "/dashboard/saved",
-  "/dashboard/verified", "/dashboard/analytics/example",
+  "/dashboard/verified", "/dashboard/analytics", "/dashboard/analytics/example",
   "/email/check-inbox", "/email/confirmed", "/email/creator-tips", "/email/invites", "/email/listing-reminders",
   "/email/listing-results", "/email/unsubscribe",
 ]);

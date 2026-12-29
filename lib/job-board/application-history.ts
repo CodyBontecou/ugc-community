@@ -8,13 +8,15 @@ export type ApplicationHistoryEntry = {
   status: string;
   failure_retryable: number;
   created_at: string;
+  /** When the brand opened it on ugc.community. Null doesn't mean unread: brands also get every application by email. */
+  seen_at?: string | null;
   /** From the listing, when it still exists. */
   compensation_text?: string | null;
   compensation_type?: string | null;
 };
 
 export async function listCreatorApplications(db: D1Database, userId: string) {
-  const result = await db.prepare(`SELECT a.id, a.job_id, a.job_title, a.company, a.status, a.failure_retryable, a.created_at,
+  const result = await db.prepare(`SELECT a.id, a.job_id, a.job_title, a.company, a.status, a.failure_retryable, a.created_at, a.seen_at,
       j.compensation_text, j.compensation_type
     FROM board_applications a LEFT JOIN board_jobs j ON j.id=a.job_id WHERE a.user_id=? ORDER BY a.created_at DESC LIMIT 50`)
     .bind(userId).all<ApplicationHistoryEntry>();

@@ -20,6 +20,7 @@ import {
   Bookmark,
   Clapperboard,
   BadgeCheck,
+  ChartNoAxesColumn,
 } from "lucide-react";
 import { signOut } from "@/lib/auth/client";
 
@@ -42,6 +43,7 @@ const creatorItems = [
   profileItem,
   { href: "/dashboard/portfolio", label: "Portfolio", icon: Clapperboard },
   { href: "/dashboard/verified", label: "Verified work", icon: BadgeCheck },
+  { href: "/dashboard/analytics", label: "Analytics", icon: ChartNoAxesColumn },
   browseJobsItem,
   { href: "/dashboard/saved", label: "Saved jobs", icon: Bookmark },
 ];
@@ -70,6 +72,8 @@ export function DashboardNav({ user, isAdmin = false, role = null }: DashboardNa
     ];
   }
 
+  // The creator links need about 1100px in one row; below that they live in the account menu, like on a phone.
+  const wide = role === "creator";
   const handleSignOut = async () => {
     await signOut();
     router.push("/");
@@ -82,10 +86,10 @@ export function DashboardNav({ user, isAdmin = false, role = null }: DashboardNa
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
       {/* Desktop links */}
-      <nav aria-label="Dashboard" className="hidden min-w-0 flex-1 items-center gap-0.5 md:flex">
+      <nav aria-label="Dashboard" className={`hidden min-w-0 flex-1 items-center gap-0.5 ${wide ? "min-[1120px]:flex" : "md:flex"}`}>
         {allNavItems.map(item => (
           <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? "page" : undefined}
-            className="inline-flex min-h-11 items-center rounded-[6px] px-2.5 text-sm text-warm-gray-600 hover:bg-peach-100 hover:text-warm-gray-900 aria-[current=page]:bg-peach-100 aria-[current=page]:font-medium aria-[current=page]:text-warm-gray-900">
+            className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-[6px] text-warm-gray-600 ${wide ? "px-2 text-[13px] xl:px-2.5 xl:text-sm" : "px-2.5 text-sm"} hover:bg-peach-100 hover:text-warm-gray-900 aria-[current=page]:bg-peach-100 aria-[current=page]:font-medium aria-[current=page]:text-warm-gray-900`}>
             {item.label}
           </Link>
         ))}
@@ -114,7 +118,7 @@ export function DashboardNav({ user, isAdmin = false, role = null }: DashboardNa
                   <p className="truncate text-sm font-medium text-warm-gray-900">{user.name}</p>
                   <p className="truncate text-xs text-warm-gray-600">{user.email}</p>
                 </div>
-                <div className="border-b border-field-line py-1 md:hidden">
+                <div className={`border-b border-field-line py-1 ${wide ? "min-[1120px]:hidden" : "md:hidden"}`}>
                   {allNavItems.map(item => (
                     <Link key={item.href} href={item.href} onClick={() => setIsOpen(false)} aria-current={isActive(item.href) ? "page" : undefined} className={`${menuItem} aria-[current=page]:bg-peach-100`}>
                       <item.icon size={16} aria-hidden="true" className="text-warm-gray-500" />{item.label}

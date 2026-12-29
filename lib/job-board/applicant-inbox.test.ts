@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
 import { applyJobBoardMigrations } from "./test-migrations";
+import { listCreatorApplications } from "./application-history";
 import { ApplicantInboxError, inboxEngagement, inboxJob, isPoster, listApplicants, markApplicantsViewed, setApplicantStatus } from "./applicant-inbox";
 
 const mf = new Miniflare({ modules: true, script: "export default { fetch() { return new Response('test'); } }", compatibilityDate: "2026-07-25", d1Databases: ["JOB_BOARD"] });
@@ -87,4 +88,24 @@ test("engagement: listings whose poster opened the inbox within 3 days, and how 
   const result = await inboxEngagement(db, "2026-12-01T00:00:00.000Z", "2026-12-31T00:00:00.000Z");
   assert.deepEqual(result, { listings: 2, openedIn3Days: 2, applications: 3, labelled: 3 });
   assert.deepEqual(await inboxEngagement(db, "2026-11-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z"), { listings: 0, openedIn3Days: 0, applications: 0, labelled: 0 });
+});
+
+test("creators are shown only opens from after brands were told about it", async () => {
+  await job("job-seen", "brand-3");
+  await application("app-seen", "job-seen", "creator-9", "sent", "2026-12-20T10:00:00.000Z");
+  await application("app-seen-failed", "job-seen", "creator-8", "failed", "2026-12-20T10:00:00.000Z");
+  await application("app-seen-labelled", "job-seen", "creator-7", "sent", "2026-12-20T11:00:00.000Z");
+  // Opened before the notice existed: measured, never shown.
+  await db.prepare("UPDATE board_applications SET brand_viewed_at='2026-12-21T10:00:00.000Z' WHERE id='app-seen'").run();
+  const seen = async (userId: string) => (await listCreatorApplications(db, userId))[0].seen_at;
+  assert.equal(await seen("creator-9"), null);
+  await setApplicantStatus(db, "brand-3", "app-seen-labelled", "not_a_fit", new Date("2027-01-02T10:00:00.000Z"));
+  const labelled = (await listCreatorApplications(db, "creator-7"))[0];
+  assert.equal(labelled.seen_at, "2027-01-02T10:00:00.000Z", "labelling counts as opening it");
+  assert.equal("brand_status" in labelled, false, "the label itself never reaches the creator");
+  assert.equal(await markApplicantsViewed(db, "job-seen", new Date("2027-01-03T10:00:00.000Z")), 0, "not a first view for the inbox measure");
+  assert.equal(await seen("creator-9"), "2027-01-03T10:00:00.000Z");
+  assert.equal(await seen("creator-8"), null, "a failed send never reached the brand");
+  await markApplicantsViewed(db, "job-seen", new Date("2027-01-05T10:00:00.000Z"));
+  assert.equal(await seen("creator-9"), "2027-01-03T10:00:00.000Z", "keeps the first time");
 });

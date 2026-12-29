@@ -31,7 +31,7 @@ export default async function ApplicantStatusPage({ searchParams }: { searchPara
     <h1 role={saved ? "status" : undefined} data-testid="applicant-status-heading" className="mb-1 text-[28px] leading-[1.15] tracking-[-0.03em] [overflow-wrap:anywhere]">{heading}</h1>
     <p className="mb-6 text-sm text-warm-gray-600 [overflow-wrap:anywhere]">{applicant.jobTitle} at {applicant.company}</p>
     {error && !saved && <p role="alert" className="mb-6 text-[15px] text-warm-gray-900">That didn’t save. Try again in a moment.</p>}
-    <p className="mb-4 text-[15px] text-warm-gray-700">{saved ? "Saved. We don’t tell the creator, so reply to their application email to get in touch. Changed your mind?" : "Only your team sees this. We don’t tell the creator."}</p>
+    <p className="mb-4 text-[15px] text-warm-gray-700">{saved ? "Saved. We don’t tell the creator your answer, so reply to their application email to get in touch. Changed your mind?" : "Only your team sees your answer. The creator just sees that you’ve opened their application."}</p>
     <div className="flex flex-wrap gap-2">{EMAIL_STATUSES.filter(key => key !== saved).map(key => <form key={key} method="post" action="/api/job-board/applicant-status">
       <input type="hidden" name="token" value={token as string} /><input type="hidden" name="status" value={key} />
       <button data-testid={`applicant-status-${key}`} className={key === asked ? primary : secondary}>{EMAIL_STATUS_ACTIONS[key]}</button>

@@ -57,7 +57,7 @@ ${a.message.trim() ? `<div style="margin-top:8px;font-size:14px;line-height:1.5;
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;margin:0 0 ${more ? "4" : "16"}px">${cards}</table>
 ${more ? `<p style="margin:0 0 16px;font-size:14px;color:#625850">and ${more} more</p>` : ""}
 <p style="margin:0 0 12px"><a href="${escape(inbox)}" style="display:inline-block;padding:12px 20px;background:#1A1614;color:#FFFFFF;border-radius:6px;text-decoration:none;font-weight:600">Review applicants</a></p>
-<p style="margin:0;font-size:13px;color:#625850">Sign in as ${escape(input.signInEmail)} to see them. Each application was also emailed to you when it came in.</p>
+<p style="margin:0;font-size:13px;color:#625850">Sign in as ${escape(input.signInEmail)} to see them. Each application was also emailed to you when it came in. Creators can see when you open their application, not how you sort it.</p>
 </td></tr>`;
   const footer = `You get this when applicants have waited a day without being seen, at most every ${EVERY_DAYS} days for a listing. <a href="${escape(input.optOutUrl)}" style="color:#625850">Turn listing emails off</a>.<br>${escape(input.postalAddress)}`;
   const html = shell(inner, footer);

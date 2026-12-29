@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ExternalLink, Mail } from "lucide-react";
+import { ChevronLeft, Eye, ExternalLink, Mail } from "lucide-react";
 import { getServerSession } from "@/lib/auth/session";
 import { isAdmin } from "@/lib/admin";
 import { recordOutcome } from "@/lib/analytics/server";
 import { boardBindings } from "@/lib/job-board/access";
 import { APPLICANT_STATUSES, APPLICANT_STATUS_LABELS, inboxJob, isApplicantStatus, isPoster, listApplicants, markApplicantsViewed, type Applicant } from "@/lib/job-board/applicant-inbox";
+import { APPLICANT_SEEN_NOTICE } from "@/lib/job-board/applicant-inbox-terms";
 import { ApplicantStatusControl } from "@/components/job-board/applicant-status";
 import { CreatorAvatar } from "@/components/job-board/creator-identity";
 export const dynamic = "force-dynamic";
@@ -44,6 +45,7 @@ export default async function ApplicantsPage({ params, searchParams }: { params:
       <h2 className="mb-1.5 text-xl">No applications yet</h2>
       <p className="text-sm text-warm-gray-600">Creators who quick apply to this listing show up here, and in your inbox by email. Listings that send creators to your own site get their applications there.</p>
     </section> : <>
+      <p data-testid="applicants-seen-notice" className={`${card} mb-4 flex gap-2.5 px-[18px] py-3.5 text-sm text-warm-gray-900`}><Eye size={18} aria-hidden="true" className="mt-px shrink-0" />{APPLICANT_SEEN_NOTICE}</p>
       <nav aria-label="Filter applicants by status" className="mb-4 flex gap-1.5 overflow-x-auto pb-1">
         {tabs.map(([key, label]) => <Link key={key} data-testid={`applicants-tab-${key}`} href={key === "all" ? base : `${base}?status=${key}`} aria-current={filter === key ? "page" : undefined}
           className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[6px] border border-field-line bg-surface px-3 text-[13px] font-medium text-warm-gray-700 hover:bg-peach-100 aria-[current=page]:border-ink aria-[current=page]:text-warm-gray-900">

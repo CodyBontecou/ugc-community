@@ -65,9 +65,16 @@ export async function listApplicants(db: D1Database, jobId: string): Promise<{ a
   return { applicants, counts };
 }
 
-/** Marks the listing's sent applications as seen by the poster. Returns how many were new to them (0 on later visits). */
+/**
+ * Marks the listing's sent applications as seen by the poster. Returns how many were new to them (0 on later visits).
+ * `seen_at` is what the creator is shown, so only call this from a page that tells the brand so (APPLICANT_SEEN_NOTICE).
+ */
 export async function markApplicantsViewed(db: D1Database, jobId: string, now = new Date()) {
-  const result = await db.prepare("UPDATE board_applications SET brand_viewed_at=? WHERE job_id=? AND status='sent' AND brand_viewed_at IS NULL").bind(now.toISOString(), jobId).run();
+  const at = now.toISOString();
+  const [result] = await db.batch([
+    db.prepare("UPDATE board_applications SET brand_viewed_at=? WHERE job_id=? AND status='sent' AND brand_viewed_at IS NULL").bind(at, jobId),
+    db.prepare("UPDATE board_applications SET seen_at=? WHERE job_id=? AND status='sent' AND seen_at IS NULL").bind(at, jobId),
+  ]);
   return result.meta.changes ?? 0;
 }
 
@@ -78,7 +85,7 @@ export class ApplicantInboxError extends Error {
 /**
  * Sets the poster's label on one application. Only the listing's poster can (admins read, they don't sort a brand's
  * applicants). "Hired" also answers the listing report's "did you hire anyone?" (board_listing_reports.outcome), so
- * the day-14 email doesn't ask again. Nothing is sent to the creator.
+ * the day-14 email doesn't ask again. The creator never sees the label, only that the application was opened.
  */
 export async function setApplicantStatus(db: D1Database, userId: string, applicationId: string, status: unknown, now = new Date()) {
   if (!isApplicantStatus(status)) throw new ApplicantInboxError("Unknown status");
@@ -93,7 +100,7 @@ export async function setApplicantStatus(db: D1Database, userId: string, applica
 /** Writes a label. Callers check permission first: the poster's session here, or the email link's token (applicant-status-links.ts). */
 export async function labelApplication(db: D1Database, application: { id: string; jobId: string }, status: ApplicantStatus, via: "inbox" | "email", now: Date) {
   const at = now.toISOString();
-  const statements = [db.prepare("UPDATE board_applications SET brand_status=?, brand_status_at=?, brand_status_via=?, brand_viewed_at=COALESCE(brand_viewed_at, ?) WHERE id=?").bind(status, at, via, at, application.id)];
+  const statements = [db.prepare("UPDATE board_applications SET brand_status=?, brand_status_at=?, brand_status_via=?, brand_viewed_at=COALESCE(brand_viewed_at, ?), seen_at=COALESCE(seen_at, ?) WHERE id=?").bind(status, at, via, at, at, application.id)];
   if (status === "hired") statements.push(db.prepare(`INSERT INTO board_listing_reports (job_id, outcome, outcome_at) VALUES (?, 'hired', ?)
     ON CONFLICT (job_id) DO UPDATE SET outcome='hired', outcome_at=excluded.outcome_at WHERE board_listing_reports.outcome IS NOT 'hired'`).bind(application.jobId, at));
   await db.batch(statements);
