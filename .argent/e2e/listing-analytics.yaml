@@ -1,0 +1,27 @@
+# Listing analytics: the poster of a quick-apply listing sees the feed-to-application path, the comparison
+# with their other listings, and goes to the applicants, where they're told creators can see it.
+# docs/analytics.md, "Job poster analytics".
+#
+# Prerequisites: see executionPrerequisite. Local stack only: `pnpm exec next dev -p 3137`, local D1 with
+# migration 0051 applied and seeded (`pnpm db:seed:local`). Sign in as brand@example.test with the
+# ugc-authenticated-qa skill's local-magic-link.sh.
+# Side effects: local D1 only. Marks seed-email's applications as seen, and writes page_view rows.
+version: 2
+requires:
+  platform: chromium
+executionPrerequisite: Chromium attached over CDP at a desktop width (1280x900), signed in as
+  brand@example.test on http://localhost:3137/dashboard/postings?job=seed-email, served by
+  `pnpm exec next dev -p 3137` on seeded local D1 with migration 0051.
+steps:
+  - await: { visible: { id: listing-steps }, timeout: 30000 }
+  - await: { visible: { text: Saw it in the feed } }
+  - await: { visible: { text: Counts every creator } }
+  - await: { visible: { id: listing-applicants } }
+  - scroll-to:
+      target: { text: Against your other listings }
+  - await: { visible: { text: Your usual } }
+  - echo: Path, applicants and comparison are shown. Open the applicants; expect the notice for brands
+  - scroll-to:
+      target: { id: see-applicants }
+  - tap: { id: see-applicants }
+  - await: { visible: { id: applicants-seen-notice }, timeout: 30000 }

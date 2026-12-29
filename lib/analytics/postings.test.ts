@@ -2,7 +2,7 @@ import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
-import { postingReport, postingPage, PostingNotFound } from "./postings";
+import { postingReport, postingPage, PostingNotFound, USUAL_MIN_VIEWS } from "./postings";
 import { writeEvents, writeServerEvent } from "./store";
 import type { EventBatch } from "./model";
 import { applyJobBoardMigrations } from "../job-board/test-migrations";
@@ -153,5 +153,26 @@ test("applications and saves count every creator from their records, not only co
   const today = report.daily.at(-1)!;
   assert.equal(today.day, "2026-10-25"); assert.equal(today.applications, 2); assert.equal(today.saves, 1); assert.equal(today.sentToSite, 3);
   assert.doesNotMatch(JSON.stringify(report), /creator@example|brand@example|Hello/);
+  await db.prepare("DELETE FROM board_applications").run(); await db.prepare("DELETE FROM board_saved_jobs").run();
+});
+
+test("a single listing shows its applicants by label and how the account's other listings did", async () => {
+  await job("alice-second", "alice");
+  const apply = (id: string, jobId: string, status: string, label: string) => db.prepare(`INSERT INTO board_applications(id,job_id,user_id,recipient,reply_email,job_title,company,profile_json,message,status,brand_status,created_at)
+    VALUES(?,?,?,'brand@example.com','creator@example.com','Listing','Test company','{}','Hello',?,?,?)`).bind(id, jobId, `creator-${id}`, status, label, new Date(now.getTime() - 60 * 86400_000).toISOString()).run();
+  await db.prepare("DELETE FROM board_applications").run(); await db.prepare("DELETE FROM board_saved_jobs").run();
+  await apply("l1", "alice-job", "sent", "new"); await apply("l2", "alice-job", "sent", "hired"); await apply("l3", "alice-job", "failed", "new"); await apply("l4", "alice-second", "sent", "new");
+  const view = () => postingReport(db, "alice", { jobId: "alice-job", days: 7 }, now);
+  for (let i = 0; i < USUAL_MIN_VIEWS - 1; i++) await activity("alice-second", i < 5 ? ["job_impression", "job_brief_open"] : ["job_impression"]);
+  await activity("alice-job", ["job_impression"]); for (let i = 0; i < 30; i++) await activity("bob-job", ["job_impression", "apply_click"]);
+  const thin = await view();
+  assert.deepEqual(thin.applicants, { new: 1, shortlisted: 0, not_a_fit: 0, hired: 1 }, "sent ones only, whatever the period");
+  assert.equal(thin.usual, null, "too few views on the other listings, and another brand's never count");
+  await activity("alice-second", ["job_impression", "apply_click"]);
+  await db.prepare("INSERT INTO board_saved_jobs(user_id,job_id,created_at) VALUES ('c1','alice-job',?1),('c2','alice-second',?1),('c3','alice-second',?1),('c4','bob-job',?1)").bind(recent.toISOString()).run();
+  assert.deepEqual((await view()).usual, { briefRate: 25, applyRate: 5, saves: 2, phoneRate: 100 });
+  const overview = await postingReport(db, "alice", { days: 7 }, now);
+  assert.equal(overview.usual, undefined); assert.equal(overview.applicants, undefined);
+  assert.equal(overview.jobs.find(row => row.id === "alice-job")?.ownSite, 1, "no application address: creators apply on the brand's site");
   await db.prepare("DELETE FROM board_applications").run(); await db.prepare("DELETE FROM board_saved_jobs").run();
 });
