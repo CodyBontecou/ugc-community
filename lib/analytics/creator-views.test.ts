@@ -5,6 +5,7 @@ import type { D1Database } from "@/cloudflare-env";
 import { analyticsPath, batchSchema, type EventBatch } from "./model";
 import { creatorProfilePage } from "./browser";
 import { creatorViewReport, topCreatorProfiles } from "./creator-views";
+import { creatorAnalytics, CREATOR_VIEWS_SINCE } from "./creator-report";
 import { analyticsReport, reportCsv } from "./report";
 import { writeEvents } from "./store";
 import { applyJobBoardMigrations } from "../job-board/test-migrations";
@@ -66,4 +67,27 @@ test("the admin report lists the most viewed creators with their names", async (
   const report = await analyticsReport(db, 7, now);
   assert.equal(report.creators[0].slug, "ada-films");
   assert.match(reportCsv(report), /"creator profile views","ada-films: Ada Lovelace","3","1"/);
+});
+test("a creator's analytics count their own sent applications and invites, and compare only fully counted periods", async () => {
+  const at = (days: number) => new Date(now.getTime() - days * 86400_000).toISOString();
+  await db.prepare("INSERT INTO board_jobs (id, status, company, title, description, application_url, created_at, updated_at) VALUES ('j1','published','Acme','Serum','A brief','https://acme.test',?1,?1),('j2','published','Acme','Serum','A brief','https://acme.test',?1,?1),('j3','published','Acme','Serum','A brief','https://acme.test',?1,?1)").bind(at(20)).run();
+  const apply = (id: string, job: string, user: string, status: string, created: string, seen: string | null) => db.prepare(`INSERT INTO board_applications (id, job_id, user_id, recipient, reply_email, job_title, company, profile_json, message, status, created_at, seen_at)
+    VALUES (?,?,?,'casting@acme.test','ada@example.com','Serum','Acme','{}','I film skincare every week.',?,?,?)`).bind(id, job, user, status, created, seen).run();
+  await apply("a1", "j1", "u-ada", "sent", at(1), at(0.5)); await apply("a2", "j2", "u-ada", "sent", at(10), at(9));
+  await apply("a3", "j3", "u-ada", "failed", at(1), null); await apply("a4", "j1", "u-bob", "sent", at(1), at(0.5));
+  const invite = (id: string, job: string, user: string, sent: string | null) => db.prepare("INSERT INTO board_invites (id, job_id, creator_user_id, brand_user_id, created_at, send_after, sent_at) VALUES (?,?,?,'brand',?,?,?)").bind(id, job, user, at(2), at(2), sent).run();
+  await invite("i1", "j1", "u-ada", at(2)); await invite("i2", "j2", "u-ada", null); await invite("i3", "j1", "u-bob", at(2));
+  await visit([view("ada-films")]);
+  const report = await creatorAnalytics(db, "u-ada", "ada-films", 7, now);
+  assert.equal(report.views.views, 1);
+  assert.deepEqual(report.applications, { current: 1, previous: 1, seen: 1 });
+  assert.deepEqual(report.invites, { current: 1, previous: 0 }, "a queued invite hasn't reached them");
+  assert.equal(report.comparable, false, "before counting started");
+  await assert.rejects(creatorAnalytics(db, "", "ada-films", 7, now));
+  const on = (day: string, days: number) => creatorAnalytics(db, "u-ada", "ada-films", days, new Date(`${day}T16:00:00Z`));
+  assert.equal((await on("2026-12-29", 7)).comparable, true);
+  assert.equal((await on("2026-12-29", 30)).comparable, false, "the 30 days before weren't counted");
+  assert.equal((await on("2026-12-29", 30)).countedSince, CREATOR_VIEWS_SINCE);
+  assert.equal((await on("2027-03-01", 30)).comparable, true); assert.equal((await on("2027-03-01", 30)).countedSince, null);
+  assert.equal((await on("2027-09-01", 90)).comparable, false, "events are kept for 90 days, so a 90-day period has nothing to compare with");
 });

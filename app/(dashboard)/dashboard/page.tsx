@@ -1,6 +1,7 @@
 import { getServerSession } from "@/lib/auth/session";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { PosterDashboard, type PosterStats } from "@/components/dashboard/poster-dashboard";
+import { creatorAnalytics, type CreatorAnalytics } from "@/lib/analytics/creator-report";
 import { postingReport } from "@/lib/analytics/postings";
 import { RoleChooser } from "@/components/dashboard/role-choice";
 import { boardBindings } from "@/lib/job-board/access";
@@ -58,6 +59,7 @@ export default async function DashboardPage() {
   let applications: ApplicationHistoryEntry[] | null = null;
   let community: { videos: number; collabs: Awaited<ReturnType<typeof listCreatorCollabs>> } | undefined;
   let brand: PublicBrand | null = null;
+  let analytics: CreatorAnalytics | null = null;
   if (JOB_BOARD) {
     const [profileResult, historyResult, portfolioResult, collabResult, brandResult] = await Promise.allSettled([
       getCreatorProfile(JOB_BOARD, session.user.id),
@@ -70,6 +72,11 @@ export default async function DashboardPage() {
     if (brandResult.status === "fulfilled") brand = brandResult.value;
     if (historyResult.status === "fulfilled") applications = historyResult.value;
     if (portfolioResult.status === "fulfilled" && collabResult.status === "fulfilled") community = { videos: portfolioResult.value.length, collabs: collabResult.value };
+    if (profile?.searchable && profile.publicSlug) {
+      // A bonus, like the brand side's stats: if it fails, the dashboard still shows everything else.
+      try { analytics = await creatorAnalytics(JOB_BOARD, session.user.id, profile.publicSlug, 30); }
+      catch (error) { console.error("Loading profile views failed", error); }
+    }
   }
-  return <DashboardShell userName={session.user.name || ""} profile={profile} applications={applications} community={community} brand={brand} />;
+  return <DashboardShell userName={session.user.name || ""} profile={profile} applications={applications} community={community} brand={brand} analytics={analytics} />;
 }

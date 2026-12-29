@@ -1,0 +1,29 @@
+# Creator analytics: a listed creator opens their profile analytics from the dashboard card, switches
+# the period, and sees that the brand opened an application. docs/analytics.md, "Creator profile views".
+#
+# Prerequisites: see executionPrerequisite. Local stack only: `pnpm exec next dev -p 3137`, local D1 with
+# migration 0051 applied and seeded (`pnpm db:seed:local`), then brand@example.test has opened
+# /dashboard/postings/seed-email/applicants once (that sets seen_at on Maya's application, seed-app-1).
+# Sign in as maya@example.test with the ugc-authenticated-qa skill's local-magic-link.sh.
+# Side effects: writes analytics page_view rows to local D1. Nothing remote.
+version: 2
+requires:
+  platform: chromium
+executionPrerequisite: Chromium attached over CDP at a desktop width (1280x900), signed in as
+  maya@example.test on http://localhost:3137/dashboard, served by `pnpm exec next dev -p 3137` on
+  seeded local D1 with migration 0051, after the seed brand opened seed-email's applicants page.
+steps:
+  - await: { visible: { id: profile-views-card }, timeout: 30000 }
+  - scroll-to:
+      target: { id: application-seen-seed-app-1 }
+  - echo: Maya's Velvet Studio application says Seen. Open the analytics from the views card
+  - await: { visible: { id: application-seen-seed-app-1 } }
+  - scroll-to:
+      target: { text: See analytics }
+  - tap: { text: See analytics }
+  - await: { visible: { id: creator-analytics }, timeout: 30000 }
+  - await: { visible: { text: 1 seen by the brand } }
+  - await: { visible: { text: Views per day } }
+  - echo: Report for 30 days. Switch to 7 days; expect a comparison with the 7 days before
+  - tap: { text: 7 days }
+  - await: { visible: { text: on the 7 days before }, timeout: 30000 }

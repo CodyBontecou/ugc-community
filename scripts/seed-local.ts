@@ -5,7 +5,7 @@
 //
 // What it makes, so every page type has something real to show:
 // - Creators (sign in as them with the QA skill's local-magic-link.sh):
-//   maya@example.test    public, portfolio space, shared calendar, applications, saved jobs
+//   maya@example.test    public, portfolio space, shared calendar, applications, saved jobs, two weeks of profile views
 //   jordan@example.test  public, fully booked calendar
 //   priya@example.test   private profile (share link only, not in the directory)
 //   anastasia@example.test public, long name and headline (layout stress), only a portfolio link
@@ -256,6 +256,14 @@ for (const app of apps) {
 }
 for (const job of ["qa-3", "seed-highlight", "seed-gaming"]) sql.push(insert("board_saved_jobs", { user_id: "seed-maya", job_id: job, created_at: iso(-1) }));
 for (let d = -13; d <= 0; d++) for (const job of ["qa-1", "seed-email"]) sql.push(insert("board_apply_clicks", { job_id: job, day: dateKey(d), clicks: 1 + ((d + 20) * 7) % 9 }));
+
+// ---- Two weeks of profile views for Maya's analytics ----------------------------------------------------------------
+let v = 0;
+for (let d = -13; d <= 0; d++) for (let i = 0; i < 3 + ((d + 20) * 5) % 9; i++) {
+  const at = new Date(now.getTime() + d * DAY - i * 11 * 60_000).toISOString(), page = i % 5 === 3 ? "kit" : i % 5 === 4 ? "availability" : "profile";
+  sql.push(insert("analytics_events", { id: `seed-cv-${v++}`, session_id: `seed-cs-${d}-${i - i % 2}`, name: "creator_profile_view", path: page === "profile" ? "/ugc-creators/:slug" : `/ugc-creators/:slug/${page}`,
+    source: ["google", "internal", "direct", "social", "chatgpt"][(i + d + 20) % 5], device: "mobile", properties: JSON.stringify({ creator: "maya-lopez-seed01", creatorPage: page }), origin: "browser", occurred_at: at, received_at: at }));
+}
 
 // ---- Two weeks of views for the brand's posting report -------------------------------------------------------------
 let n = 0;

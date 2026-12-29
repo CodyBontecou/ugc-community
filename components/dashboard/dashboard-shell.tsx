@@ -6,6 +6,8 @@ import type { ApplicationHistoryEntry } from "@/lib/job-board/application-histor
 import type { CreatorProfile } from "@/lib/job-board/profiles";
 import type { CreatorCollab } from "@/lib/job-board/collabs";
 import { hasRates } from "@/lib/job-board/rates";
+import { ProfileViewsCard } from "@/components/analytics/creator-report";
+import type { CreatorAnalytics } from "@/lib/analytics/creator-report";
 import { StandOut } from "@/components/community/stand-out";
 import { accentVars, type PublicBrand } from "@/lib/job-board/profile-brand-shared";
 import { CreatorAvatar, CreatorCover } from "@/components/job-board/creator-identity";
@@ -17,7 +19,7 @@ export const dashSecondary = "inline-flex h-10 items-center justify-center gap-2
 export const dashPrimary = "primary-action inline-flex h-11 items-center justify-center gap-2 rounded-[8px] px-[18px] text-[15px] font-semibold";
 
 /** The creator side of /dashboard: quick-apply profile and application history. */
-export function DashboardShell({ userName, profile, applications, community, brand = null }: {
+export function DashboardShell({ userName, profile, applications, community, brand = null, analytics = null }: {
   userName: string;
   /** undefined: couldn't load; null: none saved yet. */
   profile: DashboardProfile | null | undefined;
@@ -26,6 +28,8 @@ export function DashboardShell({ userName, profile, applications, community, bra
   community?: { videos: number; collabs: CreatorCollab[] };
   /** Their photo, header and accent, as their profile shows them. */
   brand?: PublicBrand | null;
+  /** The last 30 days of profile views; null for hidden profiles, or when they couldn't load. */
+  analytics?: CreatorAnalytics | null;
 }) {
   const collabsByApplication = community ? Object.fromEntries(community.collabs.map(collab => [collab.applicationId, collab])) : undefined;
   const firstName = userName.trim().split(/\s+/)[0] || "there";
@@ -42,6 +46,7 @@ export function DashboardShell({ userName, profile, applications, community, bra
 
       {!fresh && profile && community && <StandOut searchable={profile.searchable} videos={community.videos} hasRates={hasRates(profile.profile.rates)}
         verified={community.collabs.filter(collab => collab.status === "confirmed").length} hasPhoto={Boolean(brand?.photo)} />}
+      {!fresh && analytics && <ProfileViewsCard report={analytics} />}
       {fresh ? <GetReady /> : (
         <div className="flex flex-wrap items-start gap-6">
           <ProfileCard profile={profile} brand={brand} initial={firstName.charAt(0).toUpperCase()} />

@@ -46,12 +46,14 @@ export function ApplicationHistory({ applications, collabs }: { applications: Ap
           </span>
           <span className="flex items-center gap-3">
             <time dateTime={application.created_at} className="font-mono text-[13px] text-warm-gray-600">{shortDate(application.created_at)}</time>
-            <span className={`inline-flex h-6 items-center whitespace-nowrap rounded-full px-2 text-xs font-medium ${statusTone(application)}`}>{applicationStatusLabel(application)}</span>
+            {application.status === "sent" && application.seen_at
+              ? <span data-testid={`application-seen-${application.id}`} className="inline-flex h-6 items-center whitespace-nowrap rounded-full bg-ink px-2 text-xs font-medium text-on-ink">Seen {shortDate(application.seen_at)}</span>
+              : <span className={`inline-flex h-6 items-center whitespace-nowrap rounded-full px-2 text-xs font-medium ${statusTone(application)}`}>{applicationStatusLabel(application)}</span>}
           </span>
           {collabs && application.status === "sent" && <ConfirmHire applicationId={application.id} company={application.company} jobTitle={application.job_title} initial={collabs[application.id] ?? null} openRequests={openRequests} />}
         </li>;
       })}</ul>
-      <p className="border-t border-field-line bg-warm-white px-[22px] py-3 text-[13px] text-warm-gray-600">Applications sent by email through ugc.community appear here. Ones made on a brand’s own site are tracked by the brand.{applications.length === 50 ? " Showing your 50 most recent." : ""}</p>
+      <p className="border-t border-field-line bg-warm-white px-[22px] py-3 text-[13px] text-warm-gray-600">Applications sent by email through ugc.community appear here. “Seen” means the brand opened it here; many read it by email instead, which we can’t see. Ones made on a brand’s own site are tracked by the brand.{applications.length === 50 ? " Showing your 50 most recent." : ""}</p>
     </section>
   );
 }
