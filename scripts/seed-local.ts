@@ -267,7 +267,7 @@ for (let d = -13; d <= 0; d++) for (let i = 0; i < 3 + ((d + 20) * 5) % 9; i++) 
 
 // ---- Two weeks of views for the brand's posting report -------------------------------------------------------------
 let n = 0;
-for (let d = -13; d <= 0; d++) for (const job of ["qa-1", "seed-closed"]) {
+for (let d = -13; d <= 0; d++) for (const job of ["qa-1", "seed-email", "seed-closed"]) {
   // One session per view: a listing impression, then for some a brief open and an apply click, as a real visit goes.
   const views = 20 + ((d + 30) * 13) % 40;
   for (let i = 0; i < views; i++) {

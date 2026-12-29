@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { Check, ChevronLeft, CircleX, Plus } from "lucide-react";
+import { Check, ChevronLeft, CircleX, Eye, Plus } from "lucide-react";
 import type { PostingConversions } from "@/lib/analytics/conversions";
-import type { PostingMetrics, PostingReport, PostingRow } from "@/lib/analytics/postings";
+import { phoneShare, type PostingMetrics, type PostingReport, type PostingRow } from "@/lib/analytics/postings";
+import { APPLICANT_STATUS_LABELS } from "@/lib/job-board/applicant-inbox-terms";
+import { BarRows, bestDay, DayBars, sourceLabel, Trend } from "./report-parts";
 import { closesLabel, featurePhase, featuredFrom, listingPhase, type ListingFacts } from "@/lib/job-board/listing-state";
 import { ListingPills } from "@/components/job-board/listing-status";
 import { ListingActions } from "@/components/job-board/listing-actions";
@@ -114,7 +116,7 @@ function DailyTable({ report }: { report: PostingReport }) {
     <summary className="min-h-7 cursor-pointer text-[15px] font-semibold">Daily totals table</summary>
     <p className="mt-2.5 text-[13px] text-warm-gray-600">Puerto Rico calendar days. The first and last day may be partial.</p>
     <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] border-collapse text-sm">
-      <thead><tr className="text-left text-xs text-warm-gray-500">{["Date", "Impressions", "Brief opens", "Apply clicks", "Sent to your site", "Applications", "Saves"].map((label, index) => <th key={label} scope="col" className={`py-2 font-medium ${index ? "text-right" : ""}`}>{label}</th>)}</tr></thead>
+      <thead><tr className="text-left text-xs text-warm-gray-500">{["Date", report.jobId ? "Feed views" : "Impressions", "Brief opens", "Apply clicks", report.jobId ? "Went to your site" : "Sent to your site", "Applications", "Saves"].map((label, index) => <th key={label} scope="col" className={`py-2 font-medium ${index ? "text-right" : ""}`}>{label}</th>)}</tr></thead>
       <tbody>{report.daily.map(d => <tr key={d.day} className="border-t border-field-line dark:border-field-line"><th scope="row" className="whitespace-nowrap py-2 text-left font-mono font-normal">{d.day}</th>{[d.impressions, d.briefs, d.clicks, d.sentToSite, d.applications, d.saves].map((value, index) => <td key={index} className="py-2 text-right font-mono">{number(value)}</td>)}</tr>)}</tbody>
     </table></div>
   </details>;
@@ -277,15 +279,74 @@ function featureLine(job: PostingRow, now: string) {
   }
 }
 
+/** Feed to application, one step per column. Rates count sessions that saw it in the feed and then acted; the last step counts everyone. */
+function Steps({ report, job }: { report: PostingReport; job: PostingRow }) {
+  const m = report.current, { briefRate, applyRate } = report.conversions;
+  const wentLive = job.publishedAt && job.publishedAt >= report.startsAt ? `Went live ${day(job.publishedAt)}` : null;
+  const last = job.ownSite ? m.sentToSite : m.applications;
+  const rate = (value: number | null) => value === null ? "No feed views yet" : `${percent(value)} of feed viewers`;
+  const steps: { label: string; value: number; sub: React.ReactNode; bar: number }[] = [
+    { label: "Saw it in the feed", value: m.impressions, bar: m.impressions ? 100 : 0, sub: wentLive ?? <Trend now={m.impressions} before={report.previous.impressions} days={report.days} /> },
+    { label: "Opened the brief", value: m.briefs, bar: briefRate ?? 0, sub: rate(briefRate) },
+    { label: "Clicked apply", value: m.clicks, bar: applyRate ?? 0, sub: rate(applyRate) },
+    { label: job.ownSite ? "Went to your site" : "Applied", value: last, bar: m.impressions ? last / m.impressions * 100 : 0, sub: job.ownSite ? "Counts every visitor" : "Counts every creator" },
+  ];
+  return <section aria-label="From view to application" data-testid="listing-steps" className={`${card} grid overflow-hidden md:grid-cols-4 lg:col-span-2`}>{steps.map((step, index) =>
+    <div key={step.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-field-line px-[18px] py-4 md:block md:px-[22px] md:py-5 [&:not(:first-child)]:border-t md:[&:not(:first-child)]:border-l md:[&:not(:first-child)]:border-t-0">
+      <h2 className="text-[13px] font-medium tracking-normal text-warm-gray-600">{step.label}</h2>
+      <p className="font-mono text-[22px] font-medium leading-[1.3] tracking-[-0.02em] md:my-1.5 md:text-[30px]">{number(step.value)}</p>
+      <div className="col-span-2 font-mono text-xs text-warm-gray-600">{step.sub}</div>
+      <span aria-hidden="true" className="col-span-2 mt-3 block h-2 overflow-hidden rounded-[4px] bg-warm-gray-100"><span className={`block h-2 rounded-[4px] ${index === 3 ? "bg-ink" : "bg-warm-gray-400 dark:bg-[#6B6B6B]"}`} style={{ width: `${step.bar ? Math.min(100, Math.max(1.5, step.bar)) : 0}%` }} /></span>
+    </div>)}</section>;
+}
+
+/** What to do with the people who applied, or where to find them when they apply on the brand's own site. Comes first on phones when someone applied. */
+function Applicants({ report, job, live }: { report: PostingReport; job: PostingRow; live: boolean }) {
+  const counts = report.applicants ?? { new: 0, shortlisted: 0, not_a_fit: 0, hired: 0 };
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0), people = (n: number) => `${number(n)} ${n === 1 ? "applicant" : "applicants"}`;
+  const toSite = !job.ownSite && report.current.sentToSite ? <p className="mt-3 text-xs text-warm-gray-600">Your own site also got <span className="font-mono">{number(report.current.sentToSite)}</span> {report.current.sentToSite === 1 ? "visit" : "visits"} from this listing in this period.</p> : null;
+  if (total) return <section aria-label="Applicants" data-testid="listing-applicants" className={`${card} order-first min-w-0 px-[22px] py-5 lg:order-none`}>
+    <h2 className="mb-0.5 text-[17px]">{counts.new ? `${people(counts.new)} to sort` : `${people(total)}, all sorted`}</h2><p className="mb-2.5 text-xs text-warm-gray-600">All quick applications to this listing</p>
+    <dl className="text-sm">{(["new", "shortlisted", "not_a_fit", "hired"] as const).map(status => <div key={status} className="flex justify-between gap-3 border-field-line py-2 [&:not(:first-child)]:border-t"><dt>{APPLICANT_STATUS_LABELS[status]}</dt><dd className="font-mono">{number(counts[status])}</dd></div>)}</dl>
+    <Link href={applicantsHref(job.id)} data-testid="see-applicants" className={`${counts.new ? primary : secondary} mt-3.5`}>See applicants</Link>
+    <p className="mt-3.5 flex gap-2 text-xs leading-normal text-warm-gray-600"><Eye size={16} aria-hidden="true" className="mt-px shrink-0" />Creators see when you open their application, not how you sort it.</p>
+    {toSite}
+  </section>;
+  if (!job.ownSite) return <section aria-label="Applicants" data-testid="listing-applicants" className={`${card} min-w-0 px-[22px] py-5`}>
+    <h2 className="mb-1.5 text-[17px]">No applicants yet</h2><p className="text-[13px] text-warm-gray-600">{live ? "When a creator applies, we email you and you can sort them here." : "Nobody applied through ugc.community."}</p>{toSite}
+  </section>;
+  return <section aria-label="Applicants" data-testid="listing-own-site" className={`${card} min-w-0 px-[22px] py-5`}>
+    <h2 className="mb-1.5 text-[17px]">Applications happen on your site</h2>
+    <p className="mb-3 text-[13px] text-warm-gray-600">We can’t see who finishes there. In your own analytics, look for visits tagged:</p>
+    <p className="rounded-[8px] border border-field-line bg-warm-white px-3 py-2.5 font-mono text-xs">utm_source=ugc.community</p>
+    {live && <><p className="mb-3.5 mt-5 text-[13px] text-warm-gray-600">Want to see and sort applicants here? Let creators apply with their profile.</p>
+      <Link href={`/post-job?edit=${encodeURIComponent(job.id)}`} className={secondary}>Turn on quick apply</Link></>}
+  </section>;
+}
+
+/** This listing next to the account's others. Brands with nothing to compare still see saves and the phone share. */
+function Usual({ report }: { report: PostingReport }) {
+  const usual = report.usual, sessions = report.devices.reduce((sum, row) => sum + row.sessions, 0);
+  const share = (value: number | null) => value === null ? "—" : `${value}%`;
+  const rows = [
+    ...(usual ? [["Open the brief", percent(report.conversions.briefRate), percent(usual.briefRate)], ["Click apply", percent(report.conversions.applyRate), percent(usual.applyRate)]] : []),
+    ["Saved by creators", number(report.current.saves), usual ? usual.saves.toLocaleString("en-US") : ""],
+    ["On a phone", share(phoneShare(report.devices.find(row => row.label === "mobile")?.sessions, sessions)), usual ? share(usual.phoneRate) : ""],
+  ];
+  return <section data-testid="listing-usual" className={`${card} min-w-0 px-[22px] py-5`}>
+    <h2 className="mb-2 text-[17px]">{usual ? "Against your other listings" : "Saves and phones"}</h2>
+    <table className="w-full border-collapse text-sm">
+      <thead className={usual ? "" : "sr-only"}><tr className="text-xs text-warm-gray-600"><th scope="col" className="py-2 text-left font-normal"><span className="sr-only">Measure</span></th><th scope="col" className="py-2 text-right font-normal">This one</th>{usual && <th scope="col" className="py-2 text-right font-normal">Your usual</th>}</tr></thead>
+      <tbody>{rows.map(([label, mine, others]) => <tr key={label} className="border-t border-field-line"><th scope="row" className="py-3 text-left font-normal">{label}</th><td className="py-3 text-right font-mono font-medium">{mine}</td>{usual && <td className="py-3 text-right font-mono text-warm-gray-600">{others}</td>}</tr>)}</tbody>
+    </table>
+  </section>;
+}
+
 function ListingView({ report, job, url, offer, accountEmail }: { report: PostingReport; job: PostingRow; url: Url; offer?: boolean; accountEmail?: string }) {
   const now = report.endsAt, phase = listingPhase(facts(job), now), m: PostingMetrics = report.current;
   const from = featuredFrom(facts(job)), until = job.featuredUntil?.slice(0, 10), start = from?.slice(0, 10);
   const featuredDay = (d: string) => Boolean(start && until && d >= start && d <= until);
-  const marker = start ? report.daily.findIndex(d => d.day >= start) : -1;
-  const maxViews = Math.max(1, ...report.daily.map(d => d.impressions));
-  // Rates count sessions that saw the listing in the feed and then acted, so they can differ from the totals above
-  // them (a creator who opens a shared link never saw it in the feed). Say so, or "1 open, 0%" reads as a bug.
-  const rate = (value: number | null) => value === null ? "No feed views yet" : `${percent(value)} of feed viewers`;
+  const daily = report.daily.map(d => ({ day: d.day, value: d.impressions })), best = bestDay(daily), featuredShown = daily.some(d => featuredDay(d.day));
   const feature = featureLine(job, now);
   const measured = phase !== "review" && phase !== "changes" && phase !== "rejected";
   return <>
@@ -300,10 +361,6 @@ function ListingView({ report, job, url, offer, accountEmail }: { report: Postin
     </div>
     <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title, editStatus: job.editStatus, inboxOffer: job.linkOnly && accountEmail ? accountEmail : null }} now={now} openOffer={offer} /><Upgrades job={job} now={now} /></div>
     {["live", "closing"].includes(phase) && <EditState job={job} />}
-    {Boolean(job.applicantsTotal) && <section aria-label="Applicants" className={`${card} mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
-      <div><p className="text-sm text-warm-gray-900"><span className="font-mono">{number(job.applicantsTotal!)}</span> {job.applicantsTotal === 1 ? "creator" : "creators"} applied with quick apply{job.applicantsNew ? <>, <span className="font-mono">{number(job.applicantsNew)}</span> not sorted yet</> : null}.</p><p className="mt-1 text-xs text-warm-gray-600">Creators see when you open their application, not how you sort it.</p></div>
-      <Link href={applicantsHref(job.id)} className={secondary}>See applicants</Link>
-    </section>}
 
     {phase === "changes" ? <section className={`${card} p-7`}>
       <h2 className="mb-1.5 text-xl">Questions about your listing</h2>
@@ -319,37 +376,24 @@ function ListingView({ report, job, url, offer, accountEmail }: { report: Postin
       <p className="text-sm text-warm-gray-600">It never reached the feed. Edit and resubmit it to start over, and it goes back through review.</p>
     </section> : <>
       {silent(m) && <Quiet report={report} featureHref={["live", "closing"].includes(phase) && ["none", "ended"].includes(featurePhase(facts(job), now)) ? "#listing-actions" : undefined} />}
-      <section aria-label="From view to application" className={`${card} mb-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] overflow-hidden`}>
-        {([["Impressions", m.impressions, <Change key="c" now={m.impressions} before={report.previous.impressions} days={report.days} />],
-          ["Brief opens", m.briefs, rate(report.conversions.briefRate)], ["Apply clicks", m.clicks, rate(report.conversions.applyRate)],
-          ["Sent to your site", m.sentToSite, <Change key="s" now={m.sentToSite} before={report.previous.sentToSite} days={report.days} />],
-          ["Applications", m.applications, <Change key="a" now={m.applications} before={report.previous.applications} days={report.days} />],
-          ["Saves", m.saves, "Creators who saved it"]] as const).map(([label, value, sub], index) =>
-          <div key={label} className={`border-field-line px-5 py-[18px] [&:not(:first-child)]:border-l ${index === 4 ? "bg-warm-gray-50 dark:bg-[#171717]" : ""}`}>
-            <h2 className="text-[13px] font-medium tracking-normal text-warm-gray-600">{label}</h2>
-            <p className={`my-1.5 font-mono text-[30px] font-medium tracking-[-0.02em] ${index === 4 ? "text-warm-gray-900" : silent(m) ? "text-[#857A70]" : ""}`}>{number(value)}</p>
-            {typeof sub === "string" ? <span className="font-mono text-xs text-warm-gray-600">{sub}</span> : sub}
-          </div>)}
-      </section>
-      <div className="mb-4 flex flex-wrap gap-4">
-        <section className={`${card} min-w-0 flex-[999_1_560px] px-[22px] py-5`}>
-          <h2 className="mb-3 text-[17px]">Daily impressions</h2>
-          <div role="img" aria-label={`Daily impressions over the last ${report.days} days, peaking at ${number(Math.max(0, ...report.daily.map(d => d.impressions)))}${start ? `. Featured from ${day(start)}` : ""}.`} className="flex h-[200px] items-end gap-[3px] border-b border-field-line">
-            {report.daily.map(d => <span key={d.day} className={`flex-1 rounded-t-[2px] ${featuredDay(d.day) ? "bg-ink" : "bg-warm-gray-200"}`} style={{ height: `${d.impressions ? Math.max(2, d.impressions / maxViews * 100) : 0}%` }} />)}
-          </div>
-          <p className="mt-1.5 flex justify-between gap-2 font-mono text-xs text-warm-gray-600">
-            <span>{report.daily[0] && day(report.daily[0].day)}</span>
-            {marker > 0 && <span className="text-warm-gray-900">{day(report.daily[marker].day)} · featured from here</span>}
-            <span>{report.daily.at(-1) && `${day(report.daily.at(-1)!.day)} (partial)`}</span>
-          </p>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)]">
+        <Steps report={report} job={job} />
+        <section className={`${card} min-w-0 px-[22px] py-5`}>
+          <div className="mb-[18px] flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h2 className="text-[17px]">Feed views per day</h2>
+            {featuredShown ? <p className="text-[13px] text-warm-gray-600">Highlighted: featured days</p> : best && <p className="text-[13px] text-warm-gray-600">Best day: {day(best.day)}, {number(best.value)} {best.value === 1 ? "view" : "views"}</p>}</div>
+          <DayBars daily={daily} strong={featuredShown ? featuredDay : undefined} label={`Feed views per day over the last ${report.days} days.${best ? ` Most on ${day(best.day)}: ${number(best.value)}.` : ""}${featuredShown ? ` Featured from ${day(start!)}.` : ""}`} />
         </section>
-        <div className="flex flex-[1_1_300px] flex-col gap-4">
-          <Sources title="Where viewers came from" hint="Sessions that interacted with this listing" rows={report.sources} />
-          <Devices rows={report.devices} />
-        </div>
+        <Applicants report={report} job={job} live={["live", "closing"].includes(phase)} />
+      </div>
+      <div className="my-4 grid gap-4 lg:grid-cols-2">
+        <section className={`${card} min-w-0 px-[22px] py-5`}>
+          <h2 className="mb-0.5 text-[17px]">Where viewers came from</h2><p className="mb-4 text-xs text-warm-gray-600">Visits that saw or opened this listing</p>
+          {report.sources.length ? <BarRows rows={report.sources.slice(0, 7).map(row => ({ label: sourceLabel(row.label), value: row.sessions }))} /> : <p className="text-sm text-warm-gray-600">No measured visits yet.</p>}
+        </section>
+        <Usual report={report} />
       </div>
       <DailyTable report={report} />
-      <p className="mt-5 text-xs leading-relaxed text-warm-gray-600">{FOOTNOTE}</p>
+      <p className="mt-5 text-xs leading-relaxed text-warm-gray-600">Views, opens and clicks count visitors who allow analytics, so the real numbers are higher. Percentages count visitors who saw it in the feed first; the totals also include people who came from a link. {job.ownSite ? "“Went to your site” and saves count everyone, so it can be higher than apply clicks." : "Applications and saves count everyone."} Activity is kept for 90 days.</p>
     </>}
   </>;
 }
