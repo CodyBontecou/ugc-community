@@ -38,19 +38,23 @@ const WRANGLER = join(ROOT, "node_modules/.bin/wrangler");
 const OUTREACH = process.env.UGC_OUTREACH_DIR ?? join(homedir(), "dev/ugc-metrics/outreach");
 const SITE = process.env.UGC_SITE ?? "https://ugc.community";
 
-function run(cmd, args, timeout) {
+function run(cmd, args, timeout, env = {}) {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { cwd: ROOT, timeout, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(cmd, args, { cwd: ROOT, env: { ...process.env, ...env }, timeout, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(new Error((stderr || stdout || err.message).trim().split("\n").filter(Boolean).slice(-2).join(" ")));
       else resolve(stdout);
     });
   });
 }
 
-/** One wrangler call for every query (~1.5 s from the mini, measured 2026-12-07). */
+/**
+ * One wrangler call for every query (~1.5 s from the mini, measured 2026-12-07).
+ * Its debug log is off: at 3 MB per read, every 15 s, it can write 17 GB a day to ~/.wrangler/logs. Errors still
+ * reach the view through stderr. Set WRANGLER_WRITE_LOGS=true to get the logs back.
+ */
 export async function readSnapshot(now = new Date()) {
   const started = Date.now();
-  const out = await run(WRANGLER, ["d1", "execute", "ugc-job-board", "--remote", "--json", "--command", queries(now).join(";\n")], 45_000);
+  const out = await run(WRANGLER, ["d1", "execute", "ugc-job-board", "--remote", "--json", "--command", queries(now).join(";\n")], 45_000, { WRANGLER_WRITE_LOGS: process.env.WRANGLER_WRITE_LOGS ?? "false" });
   const results = JSON.parse(out.slice(out.indexOf("[")));
   const snap = buildSnapshot(results.map(r => r.results ?? []), now);
   snap.outreach = buildOutreach(await readOutreach(), [...snap.review, ...snap.postings], now);
