@@ -1,0 +1,27 @@
+# Featured offer on the brand's pages: the strip on the postings overview opens the listing's report with the options
+# open and Featured (the quoted price) chosen; the applicants page links to the same place.
+# docs/job-board.md, "Where Featured is offered".
+#
+# Prerequisites: see executionPrerequisite. Local stack only, local D1 seeded (`pnpm db:seed:local`). Sign in as
+# brand@example.test with the ugc-authenticated-qa skill's local-magic-link.sh. The offer strip must not have been
+# dismissed (cookie ugc_offer_strip).
+# Side effects: local D1 only. Marks seed-email's applications as seen and writes analytics events. Never presses the
+# checkout button.
+version: 2
+requires:
+  platform: chromium
+executionPrerequisite: Chromium attached over CDP at a desktop width (1280x900), signed in as brand@example.test on
+  /dashboard/postings, served by `pnpm exec next dev` on seeded local D1.
+steps:
+  - await: { visible: { id: offer-strip }, timeout: 30000 }
+  - tap: { text: Feature it for }
+  - await: { visible: { id: listing-offer-options }, timeout: 30000 }
+  - await: { visible: { text: Pinned at the top of the feed for 14 days } }
+  - await: { visible: { text: "Check out ·" }, timeout: 15000 }
+  - echo: The options are open with Featured chosen. Go to the applicants and back through their offer
+  - scroll-to:
+      target: { id: see-applicants }
+  - tap: { id: see-applicants }
+  - await: { visible: { id: applicants-offer }, timeout: 30000 }
+  - tap: { text: Feature it for }
+  - await: { visible: { id: listing-offer-options }, timeout: 30000 }

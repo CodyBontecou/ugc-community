@@ -9,13 +9,14 @@ import { flush, track } from "@/lib/analytics/client";
 
 // feature_offer_view counts once per listing and offer per page, however often the poster opens and closes it.
 const offersSeen = new Set<string>();
+export function trackOfferView(jobId: string, renew: boolean) {
+  const key = `${renew ? "renew" : "feature"}:${jobId}`;
+  if (offersSeen.has(key)) return;
+  offersSeen.add(key);
+  track("feature_offer_view", { jobId, renew });
+}
 function useOfferView(jobId: string, renew: boolean) {
-  useEffect(() => {
-    const key = `${renew ? "renew" : "feature"}:${jobId}`;
-    if (offersSeen.has(key)) return;
-    offersSeen.add(key);
-    track("feature_offer_view", { jobId, renew });
-  }, [jobId, renew]);
+  useEffect(() => trackOfferView(jobId, renew), [jobId, renew]);
 }
 /** The checkout button was pressed. Sent now: a successful checkout leaves the page right after. */
 function trackOfferClick(jobId: string, renew: boolean, boost?: boolean, inbox?: boolean) {
@@ -83,12 +84,13 @@ function PackagePicker({ boost, total, onChange }: { boost: boolean; total: numb
 // price is dynamic, so it is read live; checkout charges the server's price.
 // One feature pins one listing at the top of the feed (owner decision 2026-12-09: no extra spots since the rails went).
 /** `inboxEmail`: set for a link-only listing, the address its applications move to if the inbox switch stays on. */
-export function FeatureButton({ jobId, title, inboxEmail, className = "" }: { jobId: string; title?: string; inboxEmail?: string | null; className?: string }) {
+/** `defaultBoost`: false where the button that opened this quoted the Featured price. */
+export function FeatureButton({ jobId, title, inboxEmail, defaultBoost = true, className = "" }: { jobId: string; title?: string; inboxEmail?: string | null; defaultBoost?: boolean; className?: string }) {
   const [state, setState] = useState<"idle" | "loading">("idle"), [error, setError] = useState("");
   const [cents, setCents] = useState<number | null>(null);
   const [lift, setLift] = useState<Lift>(null);
-  // Boost is the default: it's the package we recommend.
-  const [boost, setBoost] = useState(true);
+  // Boost is the default unless the poster came for Featured: it's the package we recommend.
+  const [boost, setBoost] = useState(defaultBoost);
   const [inbox, setInbox] = useState(true);
   const switchInbox = Boolean(inboxEmail) && inbox;
   useOfferView(jobId, false);

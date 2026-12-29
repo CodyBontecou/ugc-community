@@ -12,6 +12,8 @@ test("a listing's dashboard page from a brand email survives sign-in, without tr
   assert.equal(signInCallback("/dashboard/postings?job=579992cd-d077-41dd-a461-226f2c713e9b&utm_source=email&utm_campaign=listing-closing&utm_content=extend"),
     "/dashboard/postings?job=579992cd-d077-41dd-a461-226f2c713e9b");
   assert.equal(signInCallback("/dashboard/postings?job=j1&offer=1&utm_campaign=results"), "/dashboard/postings?job=j1&offer=1");
+  assert.equal(signInCallback("/dashboard/postings?job=j1&offer=featured&utm_campaign=new-applicants"), "/dashboard/postings?job=j1&offer=featured");
+  assert.equal(signInCallback("/dashboard/postings?job=j1&offer=other"), "/dashboard/postings?job=j1");
   assert.equal(signInCallback("/dashboard/postings"), "/dashboard/postings");
 });
 

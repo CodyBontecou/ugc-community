@@ -3,15 +3,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertCircle, LoaderCircle } from "lucide-react";
-import { canFeature, canRenew, extendedClosing, listingPhase, type ListingFacts } from "@/lib/job-board/listing-state";
-import { FeatureButton, RenewButton } from "./feature-button";
+import { canFeature, extendedClosing, listingPhase, type ListingFacts } from "@/lib/job-board/listing-state";
+import { FeatureButton } from "./feature-button";
 
 export const smallButton = "inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] border border-field-line bg-surface px-3 text-[13px] font-medium text-warm-gray-900 hover:bg-peach-100 disabled:opacity-60";
 
 type Job = ListingFacts & { id: string; title: string; inboxOffer?: string | null; editStatus?: string | null };
 
 /**
- * What the poster can do next with one listing: feature it, close it early, extend it, or post it again.
+ * What the poster can do next with one listing: close it early, extend it, or post it again. A listing in review can be
+ * featured from here; a live one has the offer in its report (listing-offer.tsx).
  * Close early asks for a second click instead of a browser dialog.
  */
 export function ListingActions({ job, now, analyticsHref, openOffer = false }: { job: Job; now: string; analyticsHref?: string; openOffer?: boolean }) {
@@ -19,7 +20,7 @@ export function ListingActions({ job, now, analyticsHref, openOffer = false }: {
   const phase = listingPhase(job, now);
   const [busy, setBusy] = useState<"" | "close" | "extend">(""), [error, setError] = useState("");
   const [confirmClose, setConfirmClose] = useState(false), [offer, setOffer] = useState(openOffer);
-  const featurable = canFeature(job, now), renewable = canRenew(job, now), extendable = phase === "closing" && Boolean(extendedClosing(job, now));
+  const featurable = phase === "review" && canFeature(job, now), extendable = phase === "closing" && Boolean(extendedClosing(job, now));
 
   async function act(action: "close" | "extend") {
     setBusy(action); setError("");
@@ -39,8 +40,7 @@ export function ListingActions({ job, now, analyticsHref, openOffer = false }: {
       {analyticsHref && phase !== "review" && phase !== "changes" && phase !== "rejected" && <Link href={analyticsHref} className={smallButton}>Analytics</Link>}
       {(phase === "live" || phase === "closing") && <Link href={`/jobs/${encodeURIComponent(job.id)}`} className={smallButton}>View in feed</Link>}
       {(phase === "live" || phase === "closing") && <Link href={`/post-job?edit=${encodeURIComponent(job.id)}`} data-testid="edit-listing" className={smallButton}>{job.editStatus === "needs_changes" ? "Answer our questions" : job.editStatus === "pending_review" ? "Edit your changes" : "Edit listing"}</Link>}
-      {featurable && <button type="button" className={smallButton} aria-expanded={offer} onClick={() => setOffer(open => !open)}>{phase === "review" ? "Feature it" : "Feature this listing"}</button>}
-      {renewable && <button type="button" className={smallButton} aria-expanded={offer} onClick={() => setOffer(open => !open)}>Keep it featured</button>}
+      {featurable && <button type="button" className={smallButton} aria-expanded={offer} onClick={() => setOffer(open => !open)}>Feature it</button>}
       {phase === "closed" && <Link href={`/post-job?from=${encodeURIComponent(job.id)}`} className={smallButton}>Post it again</Link>}
       {phase === "changes" && <Link href={`/post-job?from=${encodeURIComponent(job.id)}`} className={smallButton}>Update your listing</Link>}
       {phase === "rejected" && <Link href={`/post-job?from=${encodeURIComponent(job.id)}`} className={smallButton}>Edit and resubmit</Link>}
@@ -56,6 +56,5 @@ export function ListingActions({ job, now, analyticsHref, openOffer = false }: {
     </div>}
     {error && <p role="alert" className="flex items-center gap-1.5 text-[13px] text-[#C4262F] dark:text-[#FF8A8F]"><AlertCircle size={14} aria-hidden="true" className="shrink-0" />{error}</p>}
     {offer && featurable && <div className="rounded-[12px] border border-field-line bg-surface p-[22px]"><FeatureButton jobId={job.id} title={job.title} inboxEmail={job.inboxOffer} /></div>}
-    {offer && renewable && <div className="rounded-[12px] border border-field-line bg-surface p-[22px]"><RenewButton jobId={job.id} title={job.title} /></div>}
   </div>;
 }

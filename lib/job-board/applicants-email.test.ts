@@ -158,3 +158,15 @@ test("content: one applicant by first name, five shown and the rest counted, eve
   assert.match(email.html, /m{150}…/);
   assert.doesNotMatch(email.html, /m{170}/);
 });
+
+test("the email offers Featured only when the listing can still be featured", async () => {
+  const plain = await listing(), featured = await listing();
+  for (const job of [plain, featured]) await apply(job.id, 30 * HOUR);
+  await db.prepare("UPDATE board_jobs SET featured_paid_at=?, featured_until=?, featured_amount_cents=9900, featured_spots=1 WHERE id=?").bind(at(-DAY), at(13 * DAY), featured.id).run();
+  const { sent, send } = collect();
+  assert.equal((await sendDueApplicantsEmails(db, send, options, now)).sent, 2);
+  const html = (id: string) => sent.find(message => message.headers["X-Listing-ID"] === id)!.html;
+  assert.match(html(plain.id), new RegExp(`postings\\?job=${plain.id}&amp;offer=featured&amp;utm_source=email`));
+  assert.match(html(plain.id), /from \$99/);
+  assert.doesNotMatch(html(featured.id), /offer=featured/);
+});

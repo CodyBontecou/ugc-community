@@ -4,9 +4,12 @@ import type { PostingConversions } from "@/lib/analytics/conversions";
 import { phoneShare, type PostingMetrics, type PostingReport, type PostingRow } from "@/lib/analytics/postings";
 import { APPLICANT_STATUS_LABELS } from "@/lib/job-board/applicant-inbox-terms";
 import { BarRows, bestDay, DayBars, sourceLabel, Trend } from "./report-parts";
-import { closesLabel, featurePhase, featuredFrom, listingPhase, type ListingFacts } from "@/lib/job-board/listing-state";
+import { canFeature, closesLabel, featurePhase, featuredFrom, listingPhase, type ListingFacts } from "@/lib/job-board/listing-state";
 import { ListingPills } from "@/components/job-board/listing-status";
 import { ListingActions } from "@/components/job-board/listing-actions";
+import { ListingOfferCard, OfferStrip } from "@/components/job-board/listing-offer";
+import { featuredComparison, featuredOfferPath, OFFER_MIN_VIEWS, offerReason, type ListingOffer } from "@/lib/job-board/listing-offer-terms";
+import { priceLabel } from "@/lib/job-board/featured-terms";
 import { UPGRADES, UPGRADE_KINDS } from "@/lib/job-board/upgrade-terms";
 
 const card = "rounded-[12px] border border-field-line bg-surface";
@@ -134,9 +137,10 @@ function Quiet({ report, featureHref }: { report: PostingReport; featureHref?: s
 
 const FOOTNOTE = "Metrics show consented activity for your own postings. Sessions are anonymous browser sessions, not people. Impressions count once per listing and session; brief opens and clicks can repeat. An external apply click shows intent; completion on another website is unknown. Applications and saves count every creator who applied through ugc.community or saved the listing, whether or not they allow analytics; an application is a message in your inbox, not a hire. Activity is kept for 90 days. “Sent to your site” counts every click through to your application page, including visitors we don’t otherwise measure, by whole days; those visits arrive tagged utm_source=ugc.community.";
 
-/** `offer` opens the Boost/Featured offer on a single listing (the link in the day-3 results email), or the renewal offer on a featured one (the renewal email). */
+/** `open` opens the offer on a single listing: "boost" from emails (offer=1), "featured" from buttons that quote the Featured price. */
+/** `offer`: what the selected live listing can buy. `price`: today's Featured price for the overview, null when there's no place free. */
 /** `accountEmail`: the signed-in poster's address, shown in the Feature offer of a link-only listing (where its applications would go). */
-export function PostingReportView({ report, featured, upgrade, offer, accountEmail }: { report: PostingReport; featured?: string; upgrade?: string; offer?: boolean; accountEmail?: string }) {
+export function PostingReportView({ report, featured, upgrade, open, offer = null, price = null, hideStrip = false, accountEmail }: { report: PostingReport; featured?: string; upgrade?: string; open?: "boost" | "featured"; offer?: ListingOffer | null; price?: number | null; hideStrip?: boolean; accountEmail?: string }) {
   const url = (days = report.days, page = 1, job: string | null = report.jobId) => {
     const params = new URLSearchParams({ days: String(days) });
     if (page > 1) params.set("page", String(page));
@@ -152,13 +156,19 @@ export function PostingReportView({ report, featured, upgrade, offer, accountEma
     {(featured === "cancelled" || upgrade === "cancelled") && <Note tone="cancelled">Checkout cancelled. You weren’t charged, and your listing is unchanged.</Note>}
   </>;
   const selected = report.jobId ? report.jobs[0] : null;
-  if (selected) return <div className="min-w-0">{notes}<ListingView report={report} job={selected} url={url} offer={offer} accountEmail={accountEmail} /></div>;
-  return <div className="min-w-0">{notes}<Overview report={report} url={url} /></div>;
+  if (selected) return <div className="min-w-0">{notes}<ListingView report={report} job={selected} url={url} open={open} offer={offer} accountEmail={accountEmail} /></div>;
+  return <div className="min-w-0">{notes}<Overview report={report} url={url} price={price} hideStrip={hideStrip} /></div>;
 }
 
 type Url = (days?: number, page?: number, job?: string | null) => string;
 
-function Overview({ report, url }: { report: PostingReport; url: Url }) {
+/** The live listing worth featuring first: not featured yet, with the most feed views. Null when none has enough to mention. */
+export function listingToFeature(report: PostingReport) {
+  const candidates = report.jobs.filter(job => listingPhase(facts(job), report.endsAt) === "live" && canFeature(facts(job), report.endsAt) && job.impressions >= OFFER_MIN_VIEWS);
+  return candidates.reduce<PostingRow | null>((top, job) => job.impressions > (top?.impressions ?? 0) ? job : top, null);
+}
+
+function Overview({ report, url, price, hideStrip }: { report: PostingReport; url: Url; price: number | null; hideStrip: boolean }) {
   const now = report.endsAt, { current, previous } = report;
   if (!report.totalJobs) return <>
     <h1 className="mb-6 text-[34px] leading-[1.05] tracking-[-0.035em]">Your job postings</h1>
@@ -167,6 +177,8 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
       <div className="flex-[1_1_240px]"><h2 className="mb-1.5 text-xl">Your first posting starts here</h2><p className="mb-3.5 text-sm text-warm-gray-600">Jobs you submit appear here, including those awaiting review. Post one to start measuring interest.</p><Link href="/post-job" className={primary}>Post a free job</Link></div>
     </section>
   </>;
+  const pick = price === null ? null : listingToFeature(report);
+  const pill = (job: PostingRow) => pick?.id === job.id && <Link href={featuredOfferPath(job.id)} className="inline-flex min-h-6 items-center rounded-full bg-butter px-2.5 text-xs font-medium text-amber-deep hover:underline">Feature it, {priceLabel(price!)}</Link>;
   const up = previous.applications ? Math.round((current.applications - previous.applications) / previous.applications * 100) : null;
   return <>
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -176,6 +188,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
       </div>
       <div className="flex flex-wrap items-center gap-2"><Period report={report} href={days => url(days)} /><Link href="/post-job" className={secondary}><Plus size={15} aria-hidden="true" />Post a job</Link></div>
     </div>
+    {pick && !hideStrip && <OfferStrip jobId={pick.id} cents={price!}><h2 className="text-[15px] font-medium [overflow-wrap:anywhere]">{pick.title}: {number(pick.impressions)} views{pick.applications ? <>, {number(pick.applications)} {pick.applications === 1 ? "application" : "applications"}</> : null} in the last {report.days} days</h2></OfferStrip>}
     <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
       {([["Listing impressions", "impressions"], ["Brief opens", "briefs"], ["Apply clicks", "clicks"], ["Sent to your site", "sentToSite"], ["Applications", "applications"], ["Saves", "saves"]] as const).map(([label, metric]) => <section key={metric} className={`${card} px-5 py-[18px] ${metric === "applications" ? "border-ink" : ""}`}>
         <h2 className="text-[13px] font-medium tracking-normal text-warm-gray-600">{label}</h2>
@@ -206,7 +219,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
         const pending = ["review", "changes", "rejected"].includes(listingPhase(facts(job), now));
         return <li key={job.id} className="border-t border-field-line px-[18px] py-3.5 first:border-t-0 [overflow-wrap:anywhere] dark:border-field-line">
           <Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4">{job.title}</Link>
-          <span className="mt-1.5 block"><ListingPills job={facts(job)} now={now} compact /></span>
+          <span className="mt-1.5 flex flex-wrap items-center gap-2"><ListingPills job={facts(job)} now={now} compact />{pill(job)}</span>
           <span className={`mt-1.5 block text-[13px] text-warm-gray-600 ${pending ? "" : "font-mono"}`}>{pending ? "Not live, nothing measured" : `${number(job.impressions)} views · ${number(job.clicks)} clicks · ${number(job.sentToSite)} to your site · ${number(job.applications)} applied`}</span>
           <ApplicantsLink job={job} className="mt-1.5" />
         </li>;
@@ -223,7 +236,7 @@ function Overview({ report, url }: { report: PostingReport; url: Url }) {
           const cell = (value: string) => <td className={`px-3 py-3.5 text-right font-mono ${pending ? "text-[#857A70]" : ""}`}>{pending ? "—" : value}</td>;
           return <tr key={job.id} className="border-t border-field-line hover:bg-warm-white dark:border-field-line">
             <td className="px-[22px] py-3 [overflow-wrap:anywhere]">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700">{job.title}</Link><ListingPills job={facts(job)} now={now} compact /></span>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><Link href={url(report.days, 1, job.id)} className="font-medium text-warm-gray-900 underline decoration-field-line-strong underline-offset-4 hover:decoration-warm-gray-700">{job.title}</Link><ListingPills job={facts(job)} now={now} compact />{pill(job)}</span>
               <span className="block text-[13px] text-warm-gray-500">{job.company}</span>
               <ApplicantsLink job={job} />
             </td>
@@ -342,7 +355,7 @@ function Usual({ report }: { report: PostingReport }) {
   </section>;
 }
 
-function ListingView({ report, job, url, offer, accountEmail }: { report: PostingReport; job: PostingRow; url: Url; offer?: boolean; accountEmail?: string }) {
+function ListingView({ report, job, url, open, offer, accountEmail }: { report: PostingReport; job: PostingRow; url: Url; open?: "boost" | "featured"; offer: ListingOffer | null; accountEmail?: string }) {
   const now = report.endsAt, phase = listingPhase(facts(job), now), m: PostingMetrics = report.current;
   const from = featuredFrom(facts(job)), until = job.featuredUntil?.slice(0, 10), start = from?.slice(0, 10);
   const featuredDay = (d: string) => Boolean(start && until && d >= start && d <= until);
@@ -359,7 +372,7 @@ function ListingView({ report, job, url, offer, accountEmail }: { report: Postin
       </div>
       {measured && <Period report={report} href={days => url(days)} />}
     </div>
-    <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title, editStatus: job.editStatus, inboxOffer: job.linkOnly && accountEmail ? accountEmail : null }} now={now} openOffer={offer} /><Upgrades job={job} now={now} /></div>
+    <div id="listing-actions" className="mb-6 scroll-mt-24"><ListingActions job={{ ...facts(job), id: job.id, title: job.title, editStatus: job.editStatus, inboxOffer: job.linkOnly && accountEmail ? accountEmail : null }} now={now} openOffer={Boolean(open)} /><Upgrades job={job} now={now} /></div>
     {["live", "closing"].includes(phase) && <EditState job={job} />}
 
     {phase === "changes" ? <section className={`${card} p-7`}>
@@ -375,7 +388,7 @@ function ListingView({ report, job, url, offer, accountEmail }: { report: Postin
         <p className="mb-3 whitespace-pre-line border-l-2 border-warm-gray-200 pl-3 text-sm text-warm-gray-900">{job.rejectionReason}</p></>}
       <p className="text-sm text-warm-gray-600">It never reached the feed. Edit and resubmit it to start over, and it goes back through review.</p>
     </section> : <>
-      {silent(m) && <Quiet report={report} featureHref={["live", "closing"].includes(phase) && ["none", "ended"].includes(featurePhase(facts(job), now)) ? "#listing-actions" : undefined} />}
+      {silent(m) && <Quiet report={report} featureHref={offer && !offer.running && !offer.full ? "#feature-offer" : undefined} />}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)]">
         <Steps report={report} job={job} />
         <section className={`${card} min-w-0 px-[22px] py-5`}>
@@ -385,6 +398,7 @@ function ListingView({ report, job, url, offer, accountEmail }: { report: Postin
         </section>
         <Applicants report={report} job={job} live={["live", "closing"].includes(phase)} />
       </div>
+      {offer && <div className="mt-4"><ListingOfferCard offer={offer} now={now} days={report.days} open={open} reason={offerReason(report.daily)} comparison={featuredComparison(report.daily, job)} /></div>}
       <div className="my-4 grid gap-4 lg:grid-cols-2">
         <section className={`${card} min-w-0 px-[22px] py-5`}>
           <h2 className="mb-0.5 text-[17px]">Where viewers came from</h2><p className="mb-4 text-xs text-warm-gray-600">Visits that saw or opened this listing</p>
