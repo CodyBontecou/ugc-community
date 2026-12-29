@@ -1,6 +1,6 @@
 # Product analytics
 
-The admin report lives at `/dashboard/admin/analytics`. Admin access uses the existing `ADMIN_EMAILS` allowlist, with a separate authorization check on JSON and CSV exports at `/api/analytics/report`. Supported rolling windows are 7, 30, and 90 days, with an equal previous-period comparison. Daily charts use America/Puerto_Rico (UTC−4); boundary days are partial.
+The admin report lives at `/dashboard/admin/analytics`. Admin access uses the existing `ADMIN_EMAILS` allowlist, with a separate authorization check on JSON and CSV exports at `/api/analytics/report`. Supported rolling windows are the last 24 hours (`?days=1`) and 7, 30, and 90 days, with an equal previous-period comparison. The 24-hour view charts clock hours instead of days; clicks sent to brand sites are stored per day, so there they cover all of yesterday and today. Poster and creator reports don't offer 24 hours. Daily charts use America/Puerto_Rico (UTC−4); boundary days are partial.
 
 ## Live tab
 

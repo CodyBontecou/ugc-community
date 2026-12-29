@@ -1,7 +1,7 @@
 import { before, after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { Miniflare } from "miniflare";
-import { analyticsPath, batchSchema, referralSource, regionRule, reportDays, requestAsn, SESSION_COOKIE, type EventBatch, type EventProperties } from "./model";
+import { adminReportDays, analyticsPath, batchSchema, referralSource, regionRule, reportDays, requestAsn, SESSION_COOKIE, type EventBatch, type EventProperties } from "./model";
 import { writeEvents, writeServerEvent, pruneEvents } from "./store";
 import { analyticsReport, reportCsv } from "./report";
 import { collectEvents } from "./ingest";
@@ -29,6 +29,10 @@ test("route templates discard queries and private profile identifiers", () => {
   for (const path of ["/dashboard/admin", "/api/auth/callback", "/reset-password/secret", "//evil.example", "/unknown"]) assert.equal(analyticsPath(path), null);
   assert.equal(reportDays("900"), 30);
   assert.equal(reportDays("7"), 7);
+  // The 24-hour period is for the admin report only.
+  assert.equal(reportDays("1"), 30);
+  assert.equal(adminReportDays("1"), 1);
+  assert.equal(adminReportDays("900"), 30);
 });
 test("referral matching uses hostname boundaries", () => {
   assert.equal(referralSource("https://chatgpt.com/c/private", "https://ugc.community"), "chatgpt");
@@ -67,6 +71,22 @@ test("funnels require ordered stages and handle out-of-order beacon arrival", as
   assert.equal(report.sources[0].label, "chatgpt");
   assert.equal(report.sources[0].sessions, 3);
   assert.equal(report.devices[0].label, "mobile");
+});
+test("the 24-hour report charts clock hours and compares with the 24 hours before", async () => {
+  const at = new Date("2026-10-25T16:20:00.000Z"), hoursAgo = (hours: number) => new Date(at.getTime() - hours * 3600_000);
+  await writeEvents(db, batch([{ name: "page_view" }, { name: "page_view", path: "/jobs" }]), hoursAgo(1));
+  await writeEvents(db, batch([{ name: "page_view" }], crypto.randomUUID()), hoursAgo(23.9));
+  await writeEvents(db, batch([{ name: "page_view" }], crypto.randomUUID()), hoursAgo(30));
+  await writeEvents(db, batch([{ name: "page_view" }], crypto.randomUUID()), hoursAgo(49));
+  const report = await analyticsReport(db, 1, at);
+  assert.equal(report.days, 1);
+  assert.equal(report.current.pageviews, 3); assert.equal(report.previous.pageviews, 1);
+  // 16:20 to 16:20 touches 25 clock hours; empty ones are kept.
+  assert.equal(report.hourly?.length, 25);
+  assert.equal(report.hourly?.[0].startsAt, "2026-10-24T16:00:00.000Z");
+  assert.deepEqual(report.hourly?.filter(hour => hour.pageviews).map(hour => [hour.startsAt, hour.pageviews, hour.sessions]), [["2026-10-24T16:00:00.000Z", 1, 1], ["2026-10-25T15:00:00.000Z", 2, 1]]);
+  assert.match(reportCsv(report), /"hourly pageviews","2026-10-25T15:00:00.000Z","2","1"/);
+  assert.equal((await analyticsReport(db, 7, at)).hourly, undefined);
 });
 test("reports separate browser traffic from server outcomes and compare prior windows", async () => {
   await writeEvents(db, batch([{ name: "page_view" }, { name: "page_engagement", properties: { seconds: 15 } }]), now);
