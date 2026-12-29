@@ -86,6 +86,11 @@ export function isDashboardPolling(event: EventBatch["events"][number]): boolean
 export function reportDays(value: string | null | undefined): number {
   return [7, 30, 90].includes(Number(value)) ? Number(value) : 30;
 }
+/** The admin report also offers the last 24 hours (1 day); brand and creator reports keep 7, 30 and 90 days. */
+export const ADMIN_REPORT_DAYS = [1, 7, 30, 90];
+export function adminReportDays(value: string | null | undefined): number {
+  return ADMIN_REPORT_DAYS.includes(Number(value)) ? Number(value) : 30;
+}
 /** The visitor's country from Cloudflare (the CF-IPCountry header, else request.cf.country). */
 export function requestCountry(headers: Headers, cf?: { country?: unknown } | null): string | null {
   const value = headers.get("cf-ipcountry") || (typeof cf?.country === "string" ? cf.country : null);

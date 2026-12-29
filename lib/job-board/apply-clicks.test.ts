@@ -63,4 +63,7 @@ test("clicks add up per listing and local day, and reports show them", async () 
   const admin = await analyticsReport(db, 7, now);
   assert.equal(admin.sentToSite.current, 3);
   assert.deepEqual(admin.jobs.map(j => [j.id, j.clicks, j.sentToSite]), [["live", 0, 3]]);
+  // 24 hours touch two local days, compared with the two before them.
+  assert.deepEqual((await analyticsReport(db, 1, now)).sentToSite, { current: 3, previous: 0 });
+  assert.deepEqual((await analyticsReport(db, 1, new Date(now.getTime() + 2 * 86400_000))).sentToSite, { current: 0, previous: 3 });
 });

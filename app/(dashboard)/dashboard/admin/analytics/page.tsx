@@ -3,15 +3,15 @@ import { redirect } from "next/navigation";
 import { boardAdmin } from "@/lib/job-board/access";
 import { analyticsDatabase } from "@/lib/analytics/server";
 import { analyticsReport } from "@/lib/analytics/report";
-import { reportDays } from "@/lib/analytics/model";
-import { AnalyticsReportView } from "@/components/analytics/analytics-report";
+import { adminReportDays } from "@/lib/analytics/model";
+import { AnalyticsReportView, periodLabel } from "@/components/analytics/analytics-report";
 import { liveVisitors } from "@/lib/analytics/live";
 import { LiveNow } from "@/components/analytics/live-now";
 import { outcomeSummary } from "@/lib/job-board/listing-reports";
 export const dynamic = "force-dynamic";
 export default async function ProductAnalyticsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   if (!await boardAdmin()) redirect("/sign-in");
-  const days = reportDays((await searchParams).days);
+  const days = adminReportDays((await searchParams).days);
   let report, live = null, outcomes = null;
   try {
     const db = await analyticsDatabase(), end = new Date(), start = new Date(end.getTime() - days * 86400_000);
@@ -27,7 +27,7 @@ function ListingOutcomes({ days, asked, hired, notYet, no }: { days: number; ask
   const rows: [string, number][] = [["Report emails sent", asked], ["Answered", answered], ["Hired someone", hired], ["Not yet", notYet], ["No one suitable", no]];
   return <section className="rounded-2xl border border-warm-gray-200 bg-surface p-6">
     <h3 className="text-xl font-semibold">Listing outcomes</h3>
-    <p className="mt-2 text-sm text-warm-gray-600">From the day-14 listing report emails to brands, last {days} days. Only listings posted from an account get them. {asked ? `${Math.round(answered / asked * 100)}% answered.` : ""}</p>
+    <p className="mt-2 text-sm text-warm-gray-600">From the day-14 listing report emails to brands, {periodLabel(days).toLowerCase()}. Only listings posted from an account get them. {asked ? `${Math.round(answered / asked * 100)}% answered.` : ""}</p>
     <dl className="mt-4 grid gap-4 sm:grid-cols-3">{rows.map(([label, value]) => <div key={label}><dt className="text-sm text-warm-gray-600">{label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{value.toLocaleString("en-US")}</dd></div>)}</dl>
   </section>;
 }

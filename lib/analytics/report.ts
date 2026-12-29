@@ -1,6 +1,6 @@
 import { performanceReport } from "./performance";
 import type { D1Database } from "@/cloudflare-env";
-import { reportDays } from "./model";
+import { adminReportDays } from "./model";
 import { PERSON_SIGNAL } from "./email-visits";
 import { clickDay } from "../job-board/apply-clicks";
 import { topCreatorProfiles, type CreatorViewRow } from "./creator-views";
@@ -21,6 +21,8 @@ export type AnalyticsReport = {
   performance?: Awaited<ReturnType<typeof performanceReport>>;
   days: number; startsAt: string; endsAt: string; current: Summary; previous: Summary;
   daily: { day: string; sessions: number; pageviews: number; applications: number }[];
+  /** Clock hours (start instant of each) in the 24-hour report; the first and last are partial. Absent for longer periods. */
+  hourly?: { startsAt: string; sessions: number; pageviews: number; applications: number }[];
   pages: MetricRow[]; sources: MetricRow[]; devices: MetricRow[]; events: MetricRow[];
   jobs: { id: string; title: string; briefs: number; clicks: number; sent: number; sentToSite: number }[];
   /** Most viewed public creator profiles (lib/analytics/creator-views.ts). */
@@ -55,7 +57,7 @@ async function funnel(db: D1Database, start: string, end: string, steps: { label
 }
 /** The instants a report covers, the comparison window before it, and the whole local days (UTC−4) for server-counted clicks. */
 export type ReportWindow = { start: string; end: string; prevStart: string; prevEnd: string; sentDays: [string, string]; prevSentDays: [string, string] };
-export type WindowReport = Omit<AnalyticsReport, "days" | "daily">;
+export type WindowReport = Omit<AnalyticsReport, "days" | "daily" | "hourly">;
 /** Everything in the admin report that depends only on the time window: the rolling report and the single-day report share it. */
 export async function windowReport(db: D1Database, w: ReportWindow): Promise<WindowReport> {
   const { start, end } = w;
@@ -90,14 +92,26 @@ export async function windowReport(db: D1Database, w: ReportWindow): Promise<Win
   const dimension = (type: string) => dimensions.results.filter(r => r.dimension === type).map(r => ({ label: r.label, events: r.sessions, sessions: r.sessions, engaged: Number(r.engaged || 0) })).sort((a, b) => b.sessions - a.sessions);
   return { performance, startsAt: start, endsAt: end, current: summary(current), previous: summary(previous), pages: pages.results, events: events.results, sources: dimension("source"), devices: dimension("device"), jobs: topJobs, creators, sentToSite: { current: [...sentByJob.values()].reduce((a, b) => a + b, 0), previous: Number(sentPrevious?.clicks || 0) }, browserFunnel, applicationFunnel, employerFunnel };
 }
+async function hourlyTraffic(db: D1Database, start: string, end: string) {
+  const rows = await db.prepare(`SELECT strftime('%Y-%m-%dT%H:00:00.000Z', received_at) AS startsAt, COUNT(DISTINCT CASE WHEN origin='browser' THEN session_id END) AS sessions, SUM(name='page_view') AS pageviews, SUM(name='application_sent') AS applications FROM analytics_events WHERE received_at >= ? AND received_at < ? GROUP BY startsAt`).bind(start, end).all<{ startsAt: string; sessions: number; pageviews: number; applications: number }>();
+  const hours = [];
+  for (let t = Math.floor(Date.parse(start) / 3600_000) * 3600_000; t < Date.parse(end); t += 3600_000) {
+    const startsAt = new Date(t).toISOString();
+    hours.push(rows.results.find(row => row.startsAt === startsAt) || { startsAt, sessions: 0, pageviews: 0, applications: 0 });
+  }
+  return hours;
+}
 export async function analyticsReport(db: D1Database, requestedDays = 30, now = new Date()): Promise<AnalyticsReport> {
-  const days = reportDays(String(requestedDays));
+  const days = adminReportDays(String(requestedDays));
   const end = now.toISOString(), start = new Date(now.getTime() - days * 86400_000).toISOString();
   const prior = new Date(now.getTime() - days * 2 * 86400_000).toISOString();
   const dayBefore = (iso: string) => clickDay(new Date(new Date(iso).getTime() - 86400_000));
-  const [base, dailyRows] = await Promise.all([
-    windowReport(db, { start, end, prevStart: prior, prevEnd: start, sentDays: [clickDay(new Date(start)), clickDay(now)], prevSentDays: [clickDay(new Date(prior)), dayBefore(start)] }),
+  // Clicks through /go are stored per local day. 24 hours touch two of them, so compare with the two days before those.
+  const prevSentDays: [string, string] = [days === 1 ? dayBefore(prior) : clickDay(new Date(prior)), dayBefore(start)];
+  const [base, dailyRows, hourly] = await Promise.all([
+    windowReport(db, { start, end, prevStart: prior, prevEnd: start, sentDays: [clickDay(new Date(start)), clickDay(now)], prevSentDays }),
     db.prepare(`SELECT date(received_at, '-4 hours') AS day, COUNT(DISTINCT CASE WHEN origin='browser' THEN session_id END) AS sessions, SUM(name='page_view') AS pageviews, SUM(name='application_sent') AS applications FROM analytics_events WHERE received_at >= ? AND received_at < ? GROUP BY day ORDER BY day`).bind(start, end).all<{ day: string; sessions: number; pageviews: number; applications: number }>(),
+    days === 1 ? hourlyTraffic(db, start, end) : undefined,
   ]);
   const daily = [];
   // Include both boundary days, because rolling windows can span days + 1 local dates.
@@ -105,13 +119,14 @@ export async function analyticsReport(db: D1Database, requestedDays = 30, now = 
     const day = new Date(t - 4 * 3600_000).toISOString().slice(0, 10);
     daily.push(dailyRows.results.find(row => row.day === day) || { day, sessions: 0, pageviews: 0, applications: 0 });
   }
-  return { ...base, days, daily };
+  return { ...base, days, daily, ...(hourly && { hourly }) };
 }
 export function reportCsv(report: AnalyticsReport) {
   const cell = (value: string | number) => `"${String(value).replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`;
   const rows: (string | number)[][] = [["Section", "Label", "Events", "Sessions", "Engaged sessions"]];
   for (const section of ["pages", "sources", "devices", "events"] as const) for (const row of report[section]) rows.push([section, row.label, row.events, row.sessions, row.engaged ?? ""]);
   for (const row of report.daily) rows.push(["daily pageviews", row.day, row.pageviews, row.sessions]);
+  for (const row of report.hourly || []) rows.push(["hourly pageviews", row.startsAt, row.pageviews, row.sessions]);
   for (const section of ["browserFunnel", "applicationFunnel", "employerFunnel"] as const) for (const row of report[section]) rows.push([section, row.label, "", row.sessions]);
   for (const row of report.jobs) rows.push(["job apply clicks", `${row.id}: ${row.title}`, row.clicks, ""]);
   for (const row of report.jobs) rows.push(["job sent to site", `${row.id}: ${row.title}`, row.sentToSite, ""]);

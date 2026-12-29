@@ -17,6 +17,8 @@ test("authorized report honors bounded periods and marks exports private", async
   const response = await GET(new Request("https://ugc.community/api/analytics/report?days=9999"));
   assert.equal(response.status, 200); assert.equal((await response.json()).days, 30);
   assert.equal(response.headers.get("vary"), "Cookie");
+  const lastDay = await GET(new Request("https://ugc.community/api/analytics/report?days=1"));
+  assert.equal((await lastDay.json()).days, 1);
   const csv = await GET(new Request("https://ugc.community/api/analytics/report?days=7&format=csv"));
   assert.equal(csv.status, 200); assert.equal(csv.headers.get("content-type"), "text/csv; charset=utf-8");
   assert.match(csv.headers.get("content-disposition") || "", /attachment/);
