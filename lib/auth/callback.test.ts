@@ -23,3 +23,9 @@ test("anything else lands on the dashboard", () => {
     assert.equal(signInCallback(path), "/dashboard", path);
   }
 });
+
+test("a brand back from the job form's checkout returns to its posted listing", () => {
+  assert.equal(signInCallback("/post-job?posted=abc-1&featured=success"), "/post-job?posted=abc-1&featured=success");
+  assert.equal(signInCallback("/post-job?posted=abc-1&featured=x&next=//evil"), "/post-job?posted=abc-1&featured=cancelled");
+  assert.equal(signInCallback("/post-job?posted=../admin"), "/dashboard");
+});

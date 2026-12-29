@@ -44,5 +44,6 @@ steps:
   - tap: { text: Recommended }
   - await: { visible: { text: Send applications to } }
   - echo: Submit for review; expect the review-queue confirmation
+  - scroll-to: { target: { text: Submit for review } }
   - tap: { text: Submit for review }
   - await: { visible: { text: Your job is in the review queue }, timeout: 15000 }

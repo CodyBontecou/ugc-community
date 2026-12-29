@@ -26,5 +26,8 @@ export function signInCallback(requested: string | null | undefined): string {
   try { url = new URL(requested, "https://ugc.community"); } catch { return "/dashboard"; }
   if (url.origin !== "https://ugc.community") return "/dashboard";
   if (url.pathname === "/dashboard/postings") return postingsDestination(url) ?? "/dashboard";
+  // Back from the checkout the job form opened (app/post-job/page.tsx), signed out meanwhile.
+  const posted = url.searchParams.get("posted");
+  if (url.pathname === "/post-job" && posted && JOB_ID.test(posted)) return `/post-job?posted=${posted}&featured=${url.searchParams.get("featured") === "success" ? "success" : "cancelled"}`;
   return "/dashboard";
 }

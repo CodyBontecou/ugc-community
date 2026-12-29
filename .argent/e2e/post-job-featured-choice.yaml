@@ -1,0 +1,25 @@
+# Post a job: the last step asks where the listing shows in the feed. Standard is chosen; Featured marks the feed
+# preview and turns the submit button into "Submit and pay $…". docs/job-board.md, "Where Featured is offered".
+#
+# Prerequisites: as post-job-quick-apply-default.yaml (local stack, brand@example.test signed in, /post-job at step 1
+# with a complete local draft for steps 1-2, analytics banner answered), with STRIPE_SECRET_KEY set to any test value: without it there is no choice.
+# Side effects: saves the draft (local D1 and localStorage). Never submits, so no listing and no checkout.
+version: 2
+requires:
+  platform: chromium
+executionPrerequisite: Chromium over CDP at 1280x900, local dev stack, signed in as brand@example.test, showing
+  /post-job at step 1 with a complete local draft for steps 1-2 (see the header comment).
+steps:
+  - await: { visible: { text: The brief } }
+  - await: { idle: true }
+  - tap: { text: How to apply }
+  - await: { visible: { text: Quick apply on ugc.community } }
+  - scroll-to: { target: { text: Submit for review } }
+  - await: { visible: { text: Where it shows in the feed } }
+  - echo: Standard is chosen and the button is free. Choose Featured; expect the paid button
+  - tap: { text: Pinned at the top of the feed and first in the Monday jobs email }
+  - await: { visible: { text: Submit and pay $ } }
+  - await: { visible: { text: "Next: secure checkout" } }
+  - echo: Back to Standard; expect the free button again
+  - tap: { text: "Listed by date, so newer jobs move it down" }
+  - await: { visible: { text: Submit for review } }

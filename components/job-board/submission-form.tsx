@@ -7,13 +7,14 @@ import {
   SUBMIT_PAY_TYPES, USAGE_DURATIONS, USAGE_DURATION_LABELS, VIDEO_PERIODS, VIDEO_PERIOD_LABELS,
 } from "@/lib/job-board/structured-terms";
 import { PayType } from "./pay-type";
-import { FeatureButton } from "./feature-button";
+import { openFeaturedCheckout, trackOfferClick } from "./feature-button";
+import { Submitted, type FeaturedOutcome } from "./submitted";
+import { FEATURED_DAYS, FEATURED_SPOTS, priceLabel } from "@/lib/job-board/featured-terms";
 import { MAX_NICHES, NICHES, TAG_INFO } from "@/lib/job-board/tags";
 import { cadenceMismatch } from "@/lib/job-board/cadence";
 import { basePayTip, statesPay, titlePay, withPay } from "@/lib/job-board/listing-tips";
 import { track } from "@/lib/analytics/client";
 import { Spinner } from "./apply-panels";
-import { AccountOptIn } from "@/components/email/account-opt-in";
 import { LogoField } from "./logo-field";
 import { CompanyLogo } from "./company-logo";
 import { EXAMPLE_VIDEO_LIMITS, exampleVideoProblem } from "@/lib/job-board/example-videos-shared";
@@ -124,7 +125,8 @@ function ErrorIcon() { return <AlertCircle size={14} aria-hidden="true" classNam
 /** `initialDraft`: fields to start from instead of a saved draft, e.g. when posting a closed listing again. */
 /** `edit`: the fields change this live listing, after review, instead of posting a new one. */
 /** `accountEmail`: the signed-in poster's email, the default address for quick-apply applications. */
-export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accountEmail = "" }: { initialDraft?: [string, string][]; savedDraft?: { fields: [string, string][]; updatedAt: string }; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string }; edit?: { jobId: string }; accountEmail?: string } = {}) {
+/** `featured`: today's Featured price. Set for a new listing, it adds the Standard or Featured choice to the last step. */
+export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accountEmail = "", featured }: { featured?: { cents: number; full: boolean }; initialDraft?: [string, string][]; savedDraft?: { fields: [string, string][]; updatedAt: string }; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string }; edit?: { jobId: string }; accountEmail?: string } = {}) {
   const [state, setState] = useState<Submit>("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
@@ -133,6 +135,10 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
   // How creators apply: quick apply on ugc.community (the default since 2026-12-17) or the brand's own page.
   const [applyMethod, setApplyMethod] = useState<"quick" | "link">("quick");
   const applicationEmailRef = useRef<HTMLInputElement>(null);
+  // Where it shows in the feed: Standard (free, always the default) or Featured, paid right after submitting.
+  const [reach, setReach] = useState<"standard" | "featured">("standard");
+  const [price, setPrice] = useState(featured), [outcome, setOutcome] = useState<FeaturedOutcome>(), [paying, setPaying] = useState(false);
+  const pinned = Boolean(price && !price.full && reach === "featured");
   const [logo, setLogo] = useState("");
   // Example video rows: one to start, another each time the brand asks, up to the limit.
   const [videoRows, setVideoRows] = useState(1);
@@ -158,11 +164,29 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
   const payTip = basePayTip(payType);
   const suggestedPay = cashRequired ? titlePay(preview.payAmount, preview.payUnit, preview.currency) : null;
   const suggestedTitle = suggestedPay && preview.title.trim() && !statesPay(preview.title) ? withPay(preview.title, suggestedPay) : null;
+  const [restoring, setRestoring] = useState<{ values: Map<string, string[]>; fromServer: boolean } | null>(null);
   const tipsShown = useRef(new Set<string>());
   useEffect(() => {
     const showing = [payTip && step === 1 && "base_pay", suggestedTitle && step === 1 && "pay_in_title"].filter(Boolean) as ("base_pay" | "pay_in_title")[];
     for (const tip of showing) if (!tipsShown.current.has(tip)) { tipsShown.current.add(tip); track("listing_tip", { tip, action: "shown" }); }
   }, [payTip, suggestedTitle, step]);
+
+  // The price moves with demand, and the form can stay open for a while: read it again on the step that shows it.
+  useEffect(() => {
+    if (!featured || step !== STEPS.length - 1) return;
+    let live = true;
+    fetch("/api/job-board/featured", { cache: "no-store" }).then(response => response.ok ? response.json() : null)
+      .then((now: { cents?: number; spotsLeft?: number } | null) => { if (live && typeof now?.cents === "number") setPrice({ cents: now.cents, full: now.spotsLeft === 0 }); }).catch(() => {});
+    return () => { live = false; };
+  }, [featured, step]);
+
+  // Coming back from Stripe with the browser's Back button can restore this page as it was left, mid-submit. The address
+  // already points at the posted listing (see submit), so load that instead of a form that would post it twice.
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => { if (event.persisted && new URLSearchParams(window.location.search).has("posted")) window.location.reload(); };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
 
   // Bring back a draft saved on this device (for example after signing in again).
   useEffect(() => {
@@ -187,35 +211,42 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
     // Drafts from before the choice existed: an email means quick apply, a link alone means the brand's own page.
     const method = values.get("applyMethod")?.[0];
     setApplyMethod(method === "link" || method === "quick" ? method : !values.get("applicationEmail")?.[0] && values.get("applicationUrl")?.[0] ? "link" : "quick");
+    if (values.get("reach")?.[0] === "featured") setReach("featured");
     setLogo(values.get("companyLogo")?.[0] || "");
     setVideoRows(Math.max(1, ...VIDEO_SLOTS.filter(slot => values.get(`exampleVideo${slot}`)?.[0] || values.get(`exampleVideoNote${slot}`)?.[0])));
-    // Wait a frame so fields that depend on the pay type exist before filling them in.
-    requestAnimationFrame(() => {
-      for (const field of form.querySelectorAll<Field>("input[name], textarea[name], select[name]")) {
-        const saved = values.get(field.name);
-        if (!saved || field.name === "compensationType" || field.name === "worldwide" || field.name === "companyLogo" || field.name === "applyMethod") continue;
-        // An empty application email in an older draft would wipe the prefilled account email.
-        if (field.name === "applicationEmail" && !saved[0]) continue;
-        // An empty closing date in an older draft would wipe the default.
-        if (field.name === "closingDate" && !saved[0]) continue;
-        if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) field.checked = saved.includes(field.value);
-        else field.value = saved[0];
-      }
-      const data = new FormData(form);
-      setPreview(current => Object.fromEntries(Object.keys(current).map(key => [key, String(data.get(key) ?? (current as Record<string, string>)[key])])) as typeof current);
-      // A listing being posted again becomes this device's draft, so "Draft saved" is true and a reload keeps it.
-      // A server draft is copied to this device without saving it back, so opening the page doesn't count as an edit.
-      if (initialDraft) saveDraft(); else if (fromServer) saveDraft(false); else setSaved(true);
-      serverSent.current = JSON.stringify(draftPairs());
-      // Mark the fields the reviewer asked about.
-      for (const question of changes?.questions || []) for (const field of form.querySelectorAll<Field>(`[name="${question.field}"]`)) { field.style.outline = "2px solid #D9A24A"; field.style.outlineOffset = "2px"; field.dataset.asked = "true"; }
-      refreshParts();
-      // Unlock every step the draft already completes, so the brand can jump straight to where they left off.
-      let done = 0;
-      while (done < STEPS.length - 1 && fieldsOf(done).every(field => field.checkValidity())) done++;
-      setReached(done);
-    });
+    setRestoring({ values, fromServer });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fill in the fields once the choices above are on the page: some fields depend on the pay type, and saving or checking
+  // the form any earlier would miss the controlled ones (worldwide, where it shows in the feed).
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form || !restoring) return;
+    const { values, fromServer } = restoring;
+    for (const field of form.querySelectorAll<Field>("input[name], textarea[name], select[name]")) {
+      const saved = values.get(field.name);
+      if (!saved || field.name === "compensationType" || field.name === "worldwide" || field.name === "companyLogo" || field.name === "applyMethod" || field.name === "reach") continue;
+      // An empty application email in an older draft would wipe the prefilled account email.
+      if (field.name === "applicationEmail" && !saved[0]) continue;
+      // An empty closing date in an older draft would wipe the default.
+      if (field.name === "closingDate" && !saved[0]) continue;
+      if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) field.checked = saved.includes(field.value);
+      else field.value = saved[0];
+    }
+    const data = new FormData(form);
+    setPreview(current => Object.fromEntries(Object.keys(current).map(key => [key, String(data.get(key) ?? (current as Record<string, string>)[key])])) as typeof current);
+    // A listing being posted again becomes this device's draft, so "Draft saved" is true and a reload keeps it.
+    // A server draft is copied to this device without saving it back, so opening the page doesn't count as an edit.
+    if (initialDraft) saveDraft(); else if (fromServer) saveDraft(false); else setSaved(true);
+    serverSent.current = JSON.stringify(draftPairs());
+    // Mark the fields the reviewer asked about.
+    for (const question of changes?.questions || []) for (const field of form.querySelectorAll<Field>(`[name="${question.field}"]`)) { field.style.outline = "2px solid #D9A24A"; field.style.outlineOffset = "2px"; field.dataset.asked = "true"; }
+    refreshParts();
+    // Unlock every step the draft already completes, so the brand can jump straight to where they left off.
+    let done = 0;
+    while (done < STEPS.length - 1 && fieldsOf(done).every(field => field.checkValidity())) done++;
+    setReached(done);
+  }, [restoring]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The logo lives in state (a hidden field), so changing it doesn't fire the form's change events: save the draft here.
   useEffect(() => { if (logoTouched.current) saveDraft(); }, [logo]);
@@ -370,9 +401,22 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
         if (typeof result.field === "string") go(STEP_OF(result.field));
         setState("idle"); setError(result.error || "Please check the form and try again"); return;
       }
-      setJobId(typeof result.id === "string" ? result.id : "");
-      setSubmittedAt(new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
+      const id = typeof result.id === "string" ? result.id : "";
+      setJobId(id);
+      setSubmittedAt(new Date().toISOString());
       if (!edit) try { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(DRAFT_AT_KEY); } catch { /* ignore */ }
+      // The listing is saved from here on: whatever happens at checkout, it stays in review as a free one.
+      if (id && pinned && price) {
+        setPaying(true);
+        trackOfferClick(id, false, false, undefined, true);
+        const checkout = await openFeaturedCheckout(id, price.cents);
+        if (checkout.url) {
+          window.history.replaceState(null, "", `/post-job?posted=${encodeURIComponent(id)}&featured=cancelled`);
+          window.location.assign(checkout.url);
+          return;
+        }
+        setOutcome({ status: "unpaid", cents: checkout.cents ?? price.cents, full: Boolean(checkout.full), message: checkout.error });
+      }
       setState("success");
       window.scrollTo({ top: 0 });
     } catch { setState("failed"); }
@@ -385,7 +429,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
   const previewDeliverables = preview.videos ? `${preview.videos} ${preview.videos === "1" ? "video" : "videos"}${preview.minSeconds && preview.maxSeconds ? `, ${preview.minSeconds}–${preview.maxSeconds}s` : ""}` : "Deliverables";
 
   if (state === "success" && edit) return <EditSubmitted jobId={edit.jobId} />;
-  if (state === "success") return <Submitted jobId={jobId} submittedAt={submittedAt} title={preview.title} company={preview.company} deliverables={previewDeliverables} pay={previewPay} inboxEmail={applyMethod === "link" && accountEmail ? accountEmail : null} />;
+  if (state === "success") return <Submitted jobId={jobId} submittedAt={submittedAt} title={preview.title} company={preview.company} deliverables={previewDeliverables} pay={previewPay} inboxEmail={applyMethod === "link" && accountEmail ? accountEmail : null} outcome={outcome} />;
 
   const err = (name: string): ReactNode => { const message = errorFor(name); return message ? <span id={`${name}-error`} className="mt-1.5 flex items-center gap-1.5 text-[13px] font-normal text-[#C4262F] dark:text-[#FF8A8F]"><ErrorIcon />{message}</span> : null; };
   const describe = (name: string) => errorFor(name) ? `${name}-error` : undefined;
@@ -551,6 +595,23 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
                 <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Closing date shortcuts">{DATE_CHIPS.map(([text, days]) => <button key={text} type="button" onClick={() => setClosingIn(days)} className="inline-flex h-8 items-center rounded-[6px] border border-field-line bg-surface px-2.5 text-[13px] text-warm-gray-900 hover:bg-peach-100">{text}</button>)}</div>
               </div>
             </div>
+            {price && <div role="radiogroup" aria-labelledby="feed-reach-title" className="border-t border-field-line pt-6" data-testid="feed-reach">
+              <h2 id="feed-reach-title" className={sectionTitle}>Where it shows in the feed</h2>
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+                {([
+                  ["standard", "Standard", "Free", "", "Listed by date, so newer jobs move it down."],
+                  ["featured", "Featured", priceLabel(price.cents), ` for ${FEATURED_DAYS} days`, price.full
+                    ? `All ${FEATURED_SPOTS} places are taken right now. You can feature your job from your postings when one opens.`
+                    : `Pinned at the top of the feed and first in the Monday jobs email. The ${FEATURED_DAYS} days start when your job goes live. If we don’t approve it, you get a full refund.`],
+                ] as const).map(([value, title, cost, per, text]) => {
+                  const chosen = (pinned ? "featured" : "standard") === value, off = value === "featured" && price.full;
+                  return <label key={value} className={`flex min-w-0 items-start gap-3 rounded-[8px] border px-4 py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose-deep ${chosen ? "border-warm-gray-900" : "border-field-line"} ${off ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                    <input type="radio" name="reach" value={value} checked={chosen} disabled={off} onChange={() => setReach(value)} className="mt-1 size-4 shrink-0 accent-[#E0457B]" />
+                    <span className="min-w-0 flex-1"><span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-medium text-warm-gray-900"><span>{title}</span><span className="font-mono">{off ? "Full" : cost}{!off && per && <span className="text-[13px] font-normal text-warm-gray-600">{per}</span>}</span></span><span className="mt-0.5 block text-[13px] text-warm-gray-600">{text}</span></span>
+                  </label>;
+                })}
+              </div>
+            </div>}
             <p className="text-sm text-warm-gray-600">We review every listing before it goes live. Your contact email stays private.</p>
           </fieldset>
         </div>
@@ -560,7 +621,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
         {state === "signed-out" && <div role="alert" className="flex items-start gap-3 border-t border-[#F6DDA8] bg-[#FFF8EC] px-5 py-3.5 dark:border-[#4A3A14] dark:bg-[#2A2210] sm:px-7"><Lock size={18} aria-hidden="true" className="mt-px shrink-0 text-[#8A5300] dark:text-[#FCD34D]" /><span><span className="block text-sm font-semibold text-[#7A4A00] dark:text-[#FCD34D]">Sign in to submit</span><span className="block text-sm text-warm-gray-600">Your session ended. {edit ? "Sign in on another tab, then come back here and send your changes." : "Sign in and you’ll come back to this form with your answers."}</span></span></div>}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-field-line bg-warm-white px-5 py-4 sm:px-7">
-          <span role="status" className="text-sm text-warm-gray-600">{busy ? (edit ? "Sending your changes…" : "Submitting your job…") : edit ? "Your listing stays live while we review" : state === "failed" ? "Nothing was posted" : state === "signed-out" ? "Draft kept on this device" : saved ? (syncs ? "Draft saved" : "Draft saved on this device") : "All fields required unless marked optional"}</span>
+          <span role="status" className="text-sm text-warm-gray-600">{busy ? (edit ? "Sending your changes…" : paying ? "Your job is saved. Opening checkout…" : "Submitting your job…") : edit ? "Your listing stays live while we review" : state === "failed" ? "Nothing was posted" : state === "signed-out" ? "Draft kept on this device" : pinned && step === STEPS.length - 1 ? "Next: secure checkout" : saved ? (syncs ? "Draft saved" : "Draft saved on this device") : "All fields required unless marked optional"}</span>
           <span className="flex gap-2">
             {step > 0 && state !== "signed-out" && <button type="button" disabled={busy} onClick={() => go(step - 1)} className={secondary}>Back</button>}
             {state === "signed-out" && !edit
@@ -568,7 +629,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
               : step < STEPS.length - 1
                 // Distinct keys: without them React reuses this button as the submit button mid-click, and the click submits the form.
                 ? <button key="next" type="button" onClick={next} className={primary}>Continue to {STEPS[step + 1]}</button>
-                : <button key="submit" type="submit" aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }} className={`${primary} aria-disabled:cursor-progress aria-disabled:opacity-85`}>{busy ? <><Spinner />Submitting…</> : state === "failed" ? "Try again" : edit ? "Send changes for review" : "Submit for review"}</button>}
+                : <button key="submit" type="submit" aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }} className={`${primary} aria-disabled:cursor-progress aria-disabled:opacity-85`}>{busy ? <><Spinner />{paying ? "Opening checkout…" : "Submitting…"}</> : state === "failed" ? "Try again" : edit ? "Send changes for review" : pinned && price ? `Submit and pay ${priceLabel(price.cents)}` : "Submit for review"}</button>}
           </span>
         </div>
       </form>
@@ -576,12 +637,13 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
 
     <aside aria-label="Listing preview" className="w-full min-w-0 max-w-[380px] flex-[1_1_340px] space-y-4 lg:sticky lg:top-24">
       <p className="font-mono text-xs text-warm-gray-600">PREVIEW · HOW IT APPEARS IN THE FEED</p>
-      <div className="rounded-[12px] border border-field-line bg-surface px-[18px] py-4">
+      <div data-testid="feed-preview" className={`rounded-[12px] border px-[18px] py-4 ${pinned ? "border-butter bg-butter-soft" : "border-field-line bg-surface"}`}>
         <div className="mb-3 flex items-start gap-3">
           <CompanyLogo company={preview.company || "Brand name"} file={logo} size={32} className="mt-0.5" />
           <div className="min-w-0">
+            {pinned && <span className="mb-1.5 inline-block rounded-[4px] bg-butter px-[7px] py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-amber-deep">Featured</span>}
             <p className="mb-1 break-words text-[15px] font-medium text-warm-gray-900">{preview.title || "Your job title"}</p>
-            <p className="break-words text-[13px] text-warm-gray-500">{preview.company || "Brand name"} · {previewDeliverables}</p>
+            <p className={`break-words text-[13px] ${pinned ? "text-warm-gray-700" : "text-warm-gray-500"}`}>{preview.company || "Brand name"} · {previewDeliverables}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-mono text-sm font-medium">{previewPay}</span><PayType type={payType} /></div>
@@ -620,43 +682,5 @@ function EditSubmitted({ jobId }: { jobId: string }) {
     <h2 ref={heading} tabIndex={-1} className="mb-2 text-[28px] tracking-[-0.03em] outline-none">Your changes are in review</h2>
     <p className="mb-6 max-w-[560px] text-[15px] text-warm-gray-600">Your listing stays live as it was until we approve them. We’ll email you either way. Need to change something else? Edit it again and your new version replaces this one.</p>
     <div className="flex flex-wrap gap-2"><a href={`/dashboard/postings?job=${encodeURIComponent(jobId)}`} className={secondary}>Back to the listing</a></div>
-  </section>;
-}
-
-function Submitted({ jobId, submittedAt, title, company, deliverables, pay, inboxEmail }: { jobId: string; submittedAt: string; title: string; company: string; deliverables: string; pay: string; inboxEmail: string | null }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
-  const timeline: [string, string, string][] = [
-    ["Submitted", submittedAt, "bg-[#0F6B33]"],
-    ["Review", "We check pay, deliverables and usage rights", "border-2 border-ink"],
-    ["Live in the job feed", "", "border-2 border-field-line-strong"],
-    ["Applications arrive", "By email or on your site", "border-2 border-field-line-strong"],
-  ];
-  return <section role="status" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,460px),1fr))] overflow-hidden rounded-[12px] border border-field-line bg-surface">
-    <div className="p-6 sm:p-9">
-      <span aria-hidden="true" className="primary-action mb-5 flex size-12 items-center justify-center rounded-full"><Check size={24} strokeWidth={2.4} /></span>
-      <h2 ref={heading} tabIndex={-1} className="mb-2 text-[28px] tracking-[-0.03em] outline-none">Your job is in the review queue</h2>
-      <p className="mb-6 text-[15px] text-warm-gray-600">It will appear in the feed after it passes our daily review. There’s no posting fee.</p>
-      <ol className="mb-7">
-        {timeline.map(([name, note, dot], index) => <li key={name} className={`flex gap-3 ${index < timeline.length - 1 ? "pb-4" : ""}`}>
-          <span aria-hidden="true" className={`mt-1 size-3 shrink-0 rounded-full ${dot}`} />
-          <span><span className={`block text-sm font-semibold ${index > 1 ? "text-warm-gray-600" : "text-warm-gray-900"}`}>{name}</span>{note && <span className={`block text-[13px] text-warm-gray-600 ${index === 0 ? "font-mono" : ""}`}>{note}</span>}</span>
-        </li>)}
-      </ol>
-      <div className="flex flex-wrap gap-2"><a href="/dashboard/postings" className={secondary}>Go to your postings</a><a href="/post-job" className={secondary}>Post another job</a></div>
-    </div>
-    <div className="flex flex-col gap-4 border-field-line bg-warm-gray-100 p-6 sm:p-9 dark:bg-none dark:bg-warm-white">
-      <div className="rounded-[12px] border border-field-line bg-surface px-[18px] py-4 shadow-[0_12px_30px_-18px_rgba(122,52,18,0.4)]">
-        <div className="flex items-start justify-between gap-3"><span className="break-words text-[15px] font-semibold text-warm-gray-900">{title || "Your job"}</span><span className="inline-flex h-6 shrink-0 items-center rounded-full bg-[#FFF4E0] px-2 text-xs font-medium text-[#8A4B00]">Awaiting review</span></div>
-        <span className="mt-0.5 block text-[13px] text-warm-gray-500">{company} · {deliverables}</span>
-        <span className="mt-3 block font-mono text-sm font-medium text-warm-gray-900">{pay}</span>
-      </div>
-      {jobId && <div className="rounded-[12px] border border-field-line bg-surface px-[22px] py-5">
-        <h3 className="mb-1 text-[17px] font-semibold">Want more creators to see it?</h3>
-        <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval and lead the Monday jobs email. Everything starts when the listing is published.</p>
-        <FeatureButton jobId={jobId} inboxEmail={inboxEmail} />
-      </div>}
-      <AccountOptIn list="creators" source="posted" framed />
-    </div>
   </section>;
 }

@@ -76,6 +76,9 @@ export async function POST(request: Request) {
   const mode = "feature" as const, spots = 1;
   // Boost: the feature plus a highlighted row and auto-bump in one payment.
   const boost = typeof input === "object" && input !== null && "boost" in input && input.boost === true;
+  // The job form's checkout: back to the form's own page, and never dearer than the price its button showed.
+  const returnTo = typeof input === "object" && input !== null && "returnTo" in input && input.returnTo === "post-job" ? "post-job" as const : undefined;
+  const maxCents = typeof input === "object" && input !== null && "maxCents" in input && typeof input.maxCents === "number" ? input.maxCents : Infinity;
   try {
     const { JOB_BOARD } = await boardBindings();
     const job = await featurableJob(JOB_BOARD, jobId, session.user.id, undefined, mode);
@@ -83,10 +86,11 @@ export async function POST(request: Request) {
     // The price is set here, on the server, and locked into this checkout.
     const { activeFeatured } = await featuredQuote(JOB_BOARD, 1);
     const left = spotsLeft(activeFeatured);
-    if (!left) throw new FeatureUnavailable(`All ${FEATURED_SPOTS} featured places are taken. One opens when a feature ends.`);
+    if (!left) return Response.json({ error: `All ${FEATURED_SPOTS} featured places are taken. One opens when a feature ends.`, full: true }, { status: 409 });
     const { total } = await featuredQuote(JOB_BOARD, spots);
     const cents = boost ? boostPriceCents(total) : total;
-    const checkout = await createFeaturedCheckout(secretKey, { job, email: session.user.email, origin, priceCents: cents, spots, mode, boost, featuredCents: total, inbox });
+    if (cents > maxCents) return Response.json({ error: `The price went up to ${priceLabel(cents)} because another brand was featured.`, cents }, { status: 409 });
+    const checkout = await createFeaturedCheckout(secretKey, { job, email: session.user.email, origin, priceCents: cents, spots, mode, boost, featuredCents: total, inbox, returnTo });
     // Counts checkouts opened, paid or not (payments are board_jobs.featured_paid_at). Path = the page with the button.
     let from: string | null = null;
     try { from = analyticsPath(new URL(request.headers.get("Referer") || "").pathname); } catch {}
