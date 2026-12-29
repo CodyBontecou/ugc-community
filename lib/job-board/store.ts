@@ -1,4 +1,5 @@
 import { featuredUntil } from "./featured-terms";
+import { suggestedCampaignKey } from "./live-review";
 import type { D1Database, R2Bucket } from "@/cloudflare-env";
 import { safeLink, submissionSchema, type BoardJob, type Submission } from "./model";
 import { companySlug } from "./companies";
@@ -195,13 +196,23 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
   const applicationEmail = input.applicationEmail === undefined ? job.application_email || null : input.applicationEmail || null;
   const countries = input.applicantCountries === undefined ? job.applicant_countries ?? null
     : input.applicantCountries.length ? JSON.stringify([...new Set(input.applicantCountries)]) : null;
+  // Left blank, the campaign identifier is generated; the duplicate check below still applies to it.
+  const campaignKey = (input.campaignKey.trim() || job.campaign_key || suggestedCampaignKey({ company: input.company, title: input.title, created_at: job.created_at })).toLowerCase();
   if (input.action === "publish") {
-    if (!input.verified || !input.company.trim() || !input.title.trim() || !input.compensationText.trim() || !(safeLink(input.applicationUrl) || applicationEmail) || input.campaignKey.trim().length < 3) throw new Error("Confirm the application destination, employer, terms, and campaign identifier");
+    const missing = [
+      !input.verified && "tick the box saying you checked the listing",
+      !input.company.trim() && "company",
+      !input.title.trim() && "title",
+      !input.compensationText.trim() && "compensation details",
+      !(safeLink(input.applicationUrl) || applicationEmail) && "a valid application link or email",
+      campaignKey.length < 3 && "a unique campaign identifier (3+ characters)",
+    ].filter(Boolean);
+    if (missing.length) throw new Error(`Before approving, add or confirm: ${missing.join("; ")}`);
     if (input.closingAt && input.closingAt <= now) throw new Error("Closing date must be in the future");
     if (["cash", "mixed"].includes(input.compensationType) && !(Number(input.cashAmount) > 0)) throw new Error("Cash compensation requires an explicit guaranteed amount");
     if (input.compensationType === "unspecified" || !input.deliverables.trim() || !input.eligibility.trim() || !input.usageRights.trim() || !input.closingAt) throw new Error("Listings require compensation, deliverables, eligibility, usage rights, and a closing date");
     if (job.edit_of) return applyEdit(db, job, input, applicationEmail, countries, now);
-    const duplicate = await db.prepare("SELECT id FROM board_jobs WHERE campaign_key=? AND id<>?").bind(input.campaignKey.trim().toLowerCase(), job.id).first();
+    const duplicate = await db.prepare("SELECT id FROM board_jobs WHERE campaign_key=? AND id<>?").bind(campaignKey, job.id).first();
     if (duplicate) throw new Error("Campaign already exists; reject this duplicate or update its existing listing");
   }
   const status = input.action === "publish" ? "published" : input.action === "reject" ? "rejected" : "closed";
@@ -214,7 +225,7 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
       WHEN ?='rejected' THEN NULL ELSE featured_until END, updated_at=? WHERE id=? AND updated_at=?`)
     .bind(status, input.company, input.title, input.description, input.compensationType, input.compensationText, input.cashAmount, input.deliverables,
       input.eligibility, input.usageRights, input.applicationUrl, applicationEmail, countries, input.closingAt,
-      input.action === "publish" ? input.campaignKey.trim().toLowerCase() : job.campaign_key, input.notes,
+      input.action === "publish" ? campaignKey : job.campaign_key, input.notes,
       input.action === "publish" ? now : null, companySlug(input.company) ?? "", payPerVideo, input.removeLogo ? null : job.company_logo ?? null, input.removeExampleVideos ? 1 : 0, status, now, status, featuredUntil(now), status, now, job.id, input.expectedUpdatedAt);
   // A rejection is emailed to the brand once (lib/job-board/rejection-email.ts). Rejecting an already rejected listing
   // again only updates the reason; any other review leaves the last rejection's record alone.

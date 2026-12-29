@@ -72,6 +72,21 @@ test("campaign dedupe prevents duplicate public jobs", async () => {
   assert.equal((await db.prepare("SELECT status FROM board_jobs WHERE id=?").bind(second).first<{ status: string }>())?.status, "rejected");
 });
 
+test("a blank campaign identifier is generated on approval, and still catches duplicates", async () => {
+  const first = await submit(), second = await submit();
+  await review(first, { campaignKey: "", title: "Generated key role" });
+  const row = await db.prepare("SELECT status, campaign_key FROM board_jobs WHERE id=?").bind(first).first<{ status: string; campaign_key: string }>();
+  assert.equal(row?.status, "published");
+  assert.match(row?.campaign_key ?? "", /^example-brand-generated-key-role-\d{4}-\d{2}$/);
+  await assert.rejects(() => review(second, { campaignKey: " ", title: "Generated key role" }), /Campaign already exists/);
+});
+
+test("a refused approval names what is missing", async () => {
+  const id = await submit();
+  await assert.rejects(() => review(id, { campaignKey: "ab" }), { message: "Before approving, add or confirm: a unique campaign identifier (3+ characters)" });
+  await assert.rejects(() => review(id, { verified: false, applicationUrl: "" }), /tick the box.*; a valid application link or email$/);
+});
+
 test("concurrent submissions enforce the daily cap atomically", async () => {
   const results = await Promise.allSettled(Array.from({ length: 6 }, () => submitDirectJob(db, { ...valid, company: "Rate limit brand" }, { id: "rate-limit-user", email: "limit@example.com" })));
   assert.equal(results.filter(result => result.status === "fulfilled").length, 5);
