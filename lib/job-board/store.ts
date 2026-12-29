@@ -57,10 +57,12 @@ export async function priorSubmissionCount(db: D1Database, userId: string, compa
  */
 export async function submitStructuredJob(db: D1Database, input: StructuredSubmission, user: { id: string; email: string }, check: (url: string) => Promise<LinkCheck> = checkApplicationLink, resubmitJobId?: string, media?: { bucket: R2Bucket; fetcher?: typeof fetch }, editJobId?: string) {
   // Editing a live listing: changes go to the edit already waiting, or start a new one. The live row isn't touched here.
-  let live: BoardJob | null = null;
+  // A listing still waiting for its review has no public version to protect: changes are saved onto it, in its place in the queue.
+  let live: BoardJob | null = null, waiting: BoardJob | null = null;
   if (editJobId) {
-    live = await editableListing(db, editJobId, user.id);
-    resubmitJobId = (await openEdit(db, editJobId))?.id;
+    const job = await editableListing(db, editJobId, user.id);
+    if (job.status === "pending_review") { waiting = job; resubmitJobId = job.id; }
+    else { live = job; resubmitJobId = (await openEdit(db, editJobId))?.id; }
   }
   // Quick-apply listings may have no application page at all; then there is no link to clean or check.
   const { url, removed } = input.applicationUrl ? stripReferral(input.applicationUrl) : { url: "", removed: [] as string[] };
@@ -82,13 +84,14 @@ export async function submitStructuredJob(db: D1Database, input: StructuredSubmi
     : videoInputs.map(({ url, note }) => ({ ...(previous.find(old => old.url === url) ?? { url, platform: parseVideoUrl(url)!.platform, title: "", file: null }), note }));
   const extras = { companyWebsite: new URL(input.companyWebsite).href, companyLogo, terms, flags, applicantCountries, tags, payPerVideoUsd, exampleVideos };
   const stored = toStoredSubmission(input, url);
-  if (live && !resubmitJobId && !editChanges(live, { company: stored.company, title: stored.title, description: stored.description, compensation_type: stored.compensationType,
+  const unedited = waiting ?? (resubmitJobId ? null : live);
+  if (unedited && !editChanges(unedited, { company: stored.company, title: stored.title, description: stored.description, compensation_type: stored.compensationType,
     compensation_text: stored.compensationText, cash_amount: stored.cashAmount, deliverables: stored.deliverables, eligibility: stored.eligibility, usage_rights: stored.usageRights,
     application_url: stored.applicationUrl, application_email: stored.applicationEmail || null, closing_at: stored.closingAt, company_website: extras.companyWebsite,
-    company_logo: companyLogo, example_videos: storedVideos(exampleVideos), tags: tags.join(",") }).length) throw new SubmissionError("Nothing has changed yet. Edit something, then send it for review.");
+    company_logo: companyLogo, example_videos: storedVideos(exampleVideos), tags: tags.join(",") }).length) throw new SubmissionError(`Nothing has changed yet. Edit something, then ${waiting ? "save it" : "send it for review"}.`);
   const added = unusedThumbnails(exampleVideos, previous);
   try {
-    const id = resubmitJobId ? await resubmitJob(db, resubmitJobId, stored, user, extras) : await submitDirectJob(db, stored, user, extras, editJobId);
+    const id = resubmitJobId ? await resubmitJob(db, resubmitJobId, stored, user, extras, Boolean(waiting)) : await submitDirectJob(db, stored, user, extras, editJobId);
     // Thumbnails the live listing still shows stay until an edit without them is approved.
     if (media) await deleteJobMedia(media.bucket, unusedThumbnails(saved, [...exampleVideos, ...liveVideos])).catch(error => console.error("Removing old example video thumbnails failed", error));
     return id;
@@ -99,23 +102,24 @@ export async function submitStructuredJob(db: D1Database, input: StructuredSubmi
   }
 }
 
-/** The live listing this account may edit, or a SubmissionError the brand can read. */
+/** The live or waiting listing this account may edit, or a SubmissionError the brand can read. */
 async function editableListing(db: D1Database, jobId: string, userId: string) {
   const job = await db.prepare(`SELECT *, (SELECT group_concat(tag) FROM board_job_tags t WHERE t.job_id=board_jobs.id) AS tags
     FROM board_jobs WHERE id=? AND submitter_user_id=? AND edit_of IS NULL`).bind(jobId, userId).first<BoardJob>();
-  if (!job || !["live", "closing"].includes(listingPhase({ status: job.status, closingAt: job.closing_at }))) throw new SubmissionError("Only a live listing on your account can be edited.");
+  if (!job || !["review", "live", "closing"].includes(listingPhase({ status: job.status, closingAt: job.closing_at }))) throw new SubmissionError("Only a listing on your account that is live or waiting for review can be edited.");
   return job;
 }
 
 /**
- * The brand's answer to a "needs changes" request, or new changes to an edit that is still waiting
+ * The brand's answer to a "needs changes" request, or new changes to a listing or edit that is still waiting
  * for review: saves the form onto that listing (not a new one), puts it back in the review queue with fresh review flags and ends the open question round as answered. Only the submitting account can do it.
  */
-export async function resubmitJob(db: D1Database, jobId: string, input: Submission, user: { id: string; email: string }, extras: SubmissionExtras) {
+export async function resubmitJob(db: D1Database, jobId: string, input: Submission, user: { id: string; email: string }, extras: SubmissionExtras, unreviewed = false) {
   const data = submissionSchema.parse(input), now = new Date().toISOString();
-  const waiting = "(status='needs_changes' OR (status='pending_review' AND edit_of IS NOT NULL))";
+  // `unreviewed`: the brand is editing a listing that waits for its review, so nothing was asked of it.
+  const waiting = unreviewed ? "status='pending_review'" : "(status='needs_changes' OR (status='pending_review' AND edit_of IS NOT NULL))";
   const job = await db.prepare(`SELECT updated_at FROM board_jobs WHERE id=? AND submitter_user_id=? AND ${waiting}`).bind(jobId, user.id).first<{ updated_at: string }>();
-  if (!job) throw new SubmissionError("This listing isn't waiting for changes from your account.");
+  if (!job) throw new SubmissionError(unreviewed ? "This listing changed. Reload it and try again." : "This listing isn't waiting for changes from your account.");
   const result = await db.prepare(`UPDATE board_jobs SET status='pending_review', verified_at=NULL, company=?, title=?, description=?, compensation_type=?, compensation_text=?,
     cash_amount=?, deliverables=?, eligibility=?, usage_rights=?, application_url=?, application_email=?, closing_at=?, submitter_email=?, company_website=?,
     submission_terms=?, review_flags=?, applicant_countries=?, company_slug=?, pay_per_video_usd=?, company_logo=?, example_videos=?, updated_at=?

@@ -62,7 +62,7 @@ export function Submitted({ jobId, submittedAt, title, company, deliverables, pa
           <span><span className={`block text-sm font-semibold ${index > 1 ? "text-warm-gray-600" : "text-warm-gray-900"}`}>{name}</span>{note && <span className={`block text-[13px] text-warm-gray-600 ${index === 0 ? "font-mono" : ""}`}>{note}</span>}</span>
         </li>)}
       </ol>
-      <div className="flex flex-wrap gap-2"><a href="/dashboard/postings" className={secondary}>Go to your postings</a><a href="/post-job" className={secondary}>Post another job</a></div>
+      <div className="flex flex-wrap gap-2"><a href="/dashboard/postings" className={secondary}>Go to your postings</a>{jobId && <a href={`/post-job?edit=${encodeURIComponent(jobId)}`} className={secondary}>Edit this job</a>}<a href="/post-job" className={secondary}>Post another job</a></div>
     </div>
     <div className="flex flex-col gap-4 border-field-line bg-warm-gray-100 p-6 sm:p-9 dark:bg-none dark:bg-warm-white">
       <div className={`rounded-[12px] border px-[18px] py-4 ${pinned ? "border-butter bg-butter-soft" : "border-field-line bg-surface shadow-[0_12px_30px_-18px_rgba(122,52,18,0.4)]"}`}>

@@ -123,10 +123,10 @@ function structuredBody(form: FormData) {
 function ErrorIcon() { return <AlertCircle size={14} aria-hidden="true" className="shrink-0" />; }
 
 /** `initialDraft`: fields to start from instead of a saved draft, e.g. when posting a closed listing again. */
-/** `edit`: the fields change this live listing, after review, instead of posting a new one. */
+/** `edit`: the fields change this listing instead of posting a new one: a live one after review, a `pending` one right away. */
 /** `accountEmail`: the signed-in poster's email, the default address for quick-apply applications. */
 /** `featured`: today's Featured price. Set for a new listing, it adds the Standard or Featured choice to the last step. */
-export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accountEmail = "", featured }: { featured?: { cents: number; full: boolean }; initialDraft?: [string, string][]; savedDraft?: { fields: [string, string][]; updatedAt: string }; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string }; edit?: { jobId: string }; accountEmail?: string } = {}) {
+export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accountEmail = "", featured }: { featured?: { cents: number; full: boolean }; initialDraft?: [string, string][]; savedDraft?: { fields: [string, string][]; updatedAt: string }; changes?: { jobId: string; questions: { field: string; message: string }[]; expiresAt: string }; edit?: { jobId: string; pending?: boolean }; accountEmail?: string } = {}) {
   const [state, setState] = useState<Submit>("idle"), [error, setError] = useState(""), [jobId, setJobId] = useState("");
   const [payType, setPayType] = useState("cash");
   const [step, setStep] = useState(0), [reached, setReached] = useState(0);
@@ -164,6 +164,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
   const payTip = basePayTip(payType);
   const suggestedPay = cashRequired ? titlePay(preview.payAmount, preview.payUnit, preview.currency) : null;
   const suggestedTitle = suggestedPay && preview.title.trim() && !statesPay(preview.title) ? withPay(preview.title, suggestedPay) : null;
+  const [editedLive, setEditedLive] = useState(true);
   const [restoring, setRestoring] = useState<{ values: Map<string, string[]>; fromServer: boolean } | null>(null);
   const tipsShown = useRef(new Set<string>());
   useEffect(() => {
@@ -394,7 +395,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
     if (serverTimer.current) { clearTimeout(serverTimer.current); serverTimer.current = null; }
     try {
       const response = await fetch("/api/job-board/submissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...structuredBody(new FormData(event.currentTarget)), ...(edit ? { editJobId: edit.jobId } : changes ? { resubmitJobId: changes.jobId } : {}) }) });
-      const result = await response.json().catch(() => ({})) as { id?: string; error?: string; field?: string };
+      const result = await response.json().catch(() => ({})) as { id?: string; error?: string; field?: string; live?: boolean };
       if (response.status === 401) { saveDraft(); setState("signed-out"); return; }
       if (response.status >= 500) { setState("failed"); return; }
       if (!response.ok) {
@@ -402,7 +403,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
         setState("idle"); setError(result.error || "Please check the form and try again"); return;
       }
       const id = typeof result.id === "string" ? result.id : "";
-      setJobId(id);
+      setJobId(id); setEditedLive(result.live !== false);
       setSubmittedAt(new Date().toISOString());
       if (!edit) try { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(DRAFT_AT_KEY); } catch { /* ignore */ }
       // The listing is saved from here on: whatever happens at checkout, it stays in review as a free one.
@@ -428,7 +429,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
     : payType === "affiliate" ? `${preview.commissionPercent || "—"}% commission` : PAY_LABELS[payType];
   const previewDeliverables = preview.videos ? `${preview.videos} ${preview.videos === "1" ? "video" : "videos"}${preview.minSeconds && preview.maxSeconds ? `, ${preview.minSeconds}–${preview.maxSeconds}s` : ""}` : "Deliverables";
 
-  if (state === "success" && edit) return <EditSubmitted jobId={edit.jobId} />;
+  if (state === "success" && edit) return <EditSubmitted jobId={edit.jobId} live={editedLive} />;
   if (state === "success") return <Submitted jobId={jobId} submittedAt={submittedAt} title={preview.title} company={preview.company} deliverables={previewDeliverables} pay={previewPay} inboxEmail={applyMethod === "link" && accountEmail ? accountEmail : null} outcome={outcome} />;
 
   const err = (name: string): ReactNode => { const message = errorFor(name); return message ? <span id={`${name}-error`} className="mt-1.5 flex items-center gap-1.5 text-[13px] font-normal text-[#C4262F] dark:text-[#FF8A8F]"><ErrorIcon />{message}</span> : null; };
@@ -621,7 +622,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
         {state === "signed-out" && <div role="alert" className="flex items-start gap-3 border-t border-[#F6DDA8] bg-[#FFF8EC] px-5 py-3.5 dark:border-[#4A3A14] dark:bg-[#2A2210] sm:px-7"><Lock size={18} aria-hidden="true" className="mt-px shrink-0 text-[#8A5300] dark:text-[#FCD34D]" /><span><span className="block text-sm font-semibold text-[#7A4A00] dark:text-[#FCD34D]">Sign in to submit</span><span className="block text-sm text-warm-gray-600">Your session ended. {edit ? "Sign in on another tab, then come back here and send your changes." : "Sign in and you’ll come back to this form with your answers."}</span></span></div>}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-field-line bg-warm-white px-5 py-4 sm:px-7">
-          <span role="status" className="text-sm text-warm-gray-600">{busy ? (edit ? "Sending your changes…" : paying ? "Your job is saved. Opening checkout…" : "Submitting your job…") : edit ? "Your listing stays live while we review" : state === "failed" ? "Nothing was posted" : state === "signed-out" ? "Draft kept on this device" : pinned && step === STEPS.length - 1 ? "Next: secure checkout" : saved ? (syncs ? "Draft saved" : "Draft saved on this device") : "All fields required unless marked optional"}</span>
+          <span role="status" className="text-sm text-warm-gray-600">{busy ? (edit ? (edit.pending ? "Saving your changes…" : "Sending your changes…") : paying ? "Your job is saved. Opening checkout…" : "Submitting your job…") : edit ? (edit.pending ? "Your job keeps its place in the queue" : "Your listing stays live while we review") : state === "failed" ? "Nothing was posted" : state === "signed-out" ? "Draft kept on this device" : pinned && step === STEPS.length - 1 ? "Next: secure checkout" : saved ? (syncs ? "Draft saved" : "Draft saved on this device") : "All fields required unless marked optional"}</span>
           <span className="flex gap-2">
             {step > 0 && state !== "signed-out" && <button type="button" disabled={busy} onClick={() => go(step - 1)} className={secondary}>Back</button>}
             {state === "signed-out" && !edit
@@ -629,7 +630,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
               : step < STEPS.length - 1
                 // Distinct keys: without them React reuses this button as the submit button mid-click, and the click submits the form.
                 ? <button key="next" type="button" onClick={next} className={primary}>Continue to {STEPS[step + 1]}</button>
-                : <button key="submit" type="submit" aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }} className={`${primary} aria-disabled:cursor-progress aria-disabled:opacity-85`}>{busy ? <><Spinner />{paying ? "Opening checkout…" : "Submitting…"}</> : state === "failed" ? "Try again" : edit ? "Send changes for review" : pinned && price ? `Submit and pay ${priceLabel(price.cents)}` : "Submit for review"}</button>}
+                : <button key="submit" type="submit" aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }} className={`${primary} aria-disabled:cursor-progress aria-disabled:opacity-85`}>{busy ? <><Spinner />{paying ? "Opening checkout…" : edit?.pending ? "Saving…" : "Submitting…"}</> : state === "failed" ? "Try again" : edit ? (edit.pending ? "Save changes" : "Send changes for review") : pinned && price ? `Submit and pay ${priceLabel(price.cents)}` : "Submit for review"}</button>}
           </span>
         </div>
       </form>
@@ -674,13 +675,15 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
   }
 }
 
-function EditSubmitted({ jobId }: { jobId: string }) {
+/** `live`: the listing is up and its changes wait for review. Otherwise the listing itself is still in review, now with the changes. */
+function EditSubmitted({ jobId, live }: { jobId: string; live: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   return <section role="status" className="rounded-[12px] border border-field-line bg-surface p-6 sm:p-9">
     <span aria-hidden="true" className="primary-action mb-5 flex size-12 items-center justify-center rounded-full"><Check size={24} strokeWidth={2.4} /></span>
-    <h2 ref={heading} tabIndex={-1} className="mb-2 text-[28px] tracking-[-0.03em] outline-none">Your changes are in review</h2>
-    <p className="mb-6 max-w-[560px] text-[15px] text-warm-gray-600">Your listing stays live as it was until we approve them. We’ll email you either way. Need to change something else? Edit it again and your new version replaces this one.</p>
+    <h2 ref={heading} tabIndex={-1} className="mb-2 text-[28px] tracking-[-0.03em] outline-none">{live ? "Your changes are in review" : "Your changes are saved"}</h2>
+    <p className="mb-6 max-w-[560px] text-[15px] text-warm-gray-600">{live ? "Your listing stays live as it was until we approve them. We’ll email you either way. Need to change something else? Edit it again and your new version replaces this one."
+      : "Your job is still waiting for review, and we’ll review this version. You can edit it again until then."}</p>
     <div className="flex flex-wrap gap-2"><a href={`/dashboard/postings?job=${encodeURIComponent(jobId)}`} className={secondary}>Back to the listing</a></div>
   </section>;
 }

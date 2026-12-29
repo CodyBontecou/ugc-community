@@ -276,7 +276,7 @@ function statusLine(job: PostingRow, now: string) {
     case "changes": return <>We need a few changes before this can be published. It stays off the board until you update it{job.changesExpiresAt && <> (by <span className="font-mono">{day(job.changesExpiresAt)}</span>)</>}.</>;
     case "live": return <>Closes <span className="font-mono">{day(job.closingAt!)}</span>.</>;
     case "closing": return <>{closesLabel(job.closingAt!, now)}. Need more time? Extend the closing date.</>;
-    case "closed": return <>Closed{job.closingAt && <> <span className="font-mono">{day(job.closingAt)}</span></>}. It no longer shows in the feed. {sent} in this period.</>;
+    case "closed": return !job.publishedAt ? <>Closed before it went live, so creators never saw it. You can post it again.</> : <>Closed{job.closingAt && <> <span className="font-mono">{day(job.closingAt)}</span></>}. It no longer shows in the feed. {sent} in this period.</>;
     case "rejected": return <>It didn’t pass review, so it isn’t in the feed. Listings must state pay, deliverables, eligibility, usage rights and a closing date.</>;
     default: return <>We couldn’t load this listing’s status. Your listing is still saved.</>;
   }
@@ -287,7 +287,7 @@ function featureLine(job: PostingRow, now: string) {
     case "pending": return "Featuring is paid. The 14 days start when it’s published.";
     case "active": return <>Pinned to the top of the feed until <span className="font-mono">{day(job.featuredUntil!)}</span>.{job.extraSpots ? ` Plus ${job.extraSpots} extra ${job.extraSpots === 1 ? "spot" : "spots"} bought earlier.` : ""}</>;
     case "ended": return "Featuring ended. It’s still in the feed, in date order.";
-    case "refunded": return "It wasn’t approved, so the featuring payment went back to your card.";
+    case "refunded": return job.status === "rejected" ? "It wasn’t approved, so the featuring payment went back to your card." : "The featuring payment went back to your card.";
     default: return null;
   }
 }
@@ -361,7 +361,8 @@ function ListingView({ report, job, url, open, offer, accountEmail }: { report: 
   const featuredDay = (d: string) => Boolean(start && until && d >= start && d <= until);
   const daily = report.daily.map(d => ({ day: d.day, value: d.impressions })), best = bestDay(daily), featuredShown = daily.some(d => featuredDay(d.day));
   const feature = featureLine(job, now);
-  const measured = phase !== "review" && phase !== "changes" && phase !== "rejected";
+  const neverLive = phase === "closed" && !job.publishedAt;
+  const measured = phase !== "review" && phase !== "changes" && phase !== "rejected" && !neverLive;
   return <>
     <Link href={url(report.days, 1, null)} className="-ml-1 inline-flex min-h-11 items-center gap-1.5 text-sm text-warm-gray-600 hover:text-warm-gray-900"><ChevronLeft size={16} aria-hidden="true" />All your postings</Link>
     <div className="mb-6 mt-2 flex flex-wrap items-end justify-between gap-4">
@@ -382,6 +383,9 @@ function ListingView({ report, job, url, open, offer, accountEmail }: { report: 
     </section> : phase === "review" ? <section className={`${card} p-7`}>
       <h2 className="mb-1.5 text-xl">No views yet: it isn’t live</h2>
       <p className="text-sm text-warm-gray-600">“{job.title}” is waiting for our daily review. Creators can’t see it until it’s approved, so there’s nothing to measure yet.</p>
+    </section> : neverLive ? <section className={`${card} p-7`}>
+      <h2 className="mb-1.5 text-xl">Nothing to measure</h2>
+      <p className="text-sm text-warm-gray-600">It never reached the feed. Post it again to start over, and it goes back through review.</p>
     </section> : phase === "rejected" ? <section className={`${card} border-[#F5C2C4] p-7 dark:border-[#5A2A2D]`}>
       <h2 className="mb-1.5 text-xl">Nothing to measure</h2>
       {job.rejectionReason && <><p className="mb-1.5 text-sm font-medium text-warm-gray-900">From our reviewer:</p>

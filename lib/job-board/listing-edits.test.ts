@@ -6,9 +6,9 @@ import { postingReport } from "../analytics/postings";
 import { agentReviewQueue } from "./agent-review";
 import { clarificationEmail, expireNeedsChanges, sendPendingClarifications, type ClarificationMessage } from "./clarifications";
 import { posterSummary } from "./dashboard-role";
-import { featurableJob } from "./featured";
+import { featurableJob, recordFeaturedPayment, refundRejectedFeatured } from "./featured";
 import { structuredInput } from "./fixtures/structured-submission";
-import { closeListingEarly, editDraft, extendListing } from "./listing-actions";
+import { closeListingEarly, editDraft, extendListing, withdrawListing } from "./listing-actions";
 import { changesByEdit, editedListing, openEdit } from "./listing-edits";
 import { sendDueEditLiveEmails, sendDueLiveEmails, type LiveMessage } from "./live-email";
 import { liveReviewInput } from "./live-review";
@@ -102,7 +102,71 @@ test("only the owner can edit, only a live listing, and only when something chan
   await assert.rejects(edit(id, user, { title: (await read(id)).title, closingAt: (await read(id)).closing_at }), /Nothing has changed/);
   await db.prepare("UPDATE board_jobs SET closing_at='2020-01-01T00:00:00.000Z' WHERE id=?").bind(id).run();
   assert.equal(await editDraft(db, id, user.id), null);
-  await assert.rejects(edit(id, user, { title: "Too late" }), /Only a live listing/);
+  await assert.rejects(edit(id, user, { title: "Too late" }), /live or waiting for review/);
+});
+
+async function waiting(overrides: Record<string, unknown> = {}) {
+  const user = { id: `edit-brand-${++n}`, email: `edit${n}@glowlab.com` };
+  return { user, id: await submitStructuredJob(db, parse({ title: `Waiting videos ${n}`, ...overrides }), user, async () => "ok") };
+}
+
+test("a listing still in review is changed in place, keeps its spot in the queue, and an older review of it is refused", async () => {
+  const { id, user } = await waiting();
+  await waiting(); // submitted later, so behind it in the queue
+  await db.prepare("UPDATE board_jobs SET created_at='2026-01-01T00:00:00.000Z', updated_at='2026-01-01T00:00:00.000Z' WHERE id=?").bind(id).run();
+  const seen = await read(id), order = async () => (await agentReviewQueue(db)).jobs.map(job => job.id);
+  const queued = await order();
+  const draft = await editDraft(db, id, user.id);
+  assert.equal(draft?.pending, true);
+  assert.equal(draft?.openEditId, null);
+  assert.equal(draft?.fields.find(([name]) => name === "title")?.[1], seen.title);
+  assert.deepEqual(draft?.fields.filter(([name]) => name === "closingDate"), [["closingDate", seen.closing_at!.slice(0, 10)]]);
+  assert.equal(await editDraft(db, id, "someone-else"), null);
+  await assert.rejects(edit(id, { id: "someone-else", email: "x@example.com" }, { title: "Hijacked" }), SubmissionError);
+  await assert.rejects(edit(id, user, { title: seen.title, closingAt: seen.closing_at }), /Nothing has changed/);
+  assert.equal(await edit(id, user, { title: "Typo fixed" }), id, "the same listing, not an edit of it");
+  const after = await read(id);
+  assert.equal(after.title, "Typo fixed");
+  assert.equal(after.status, "pending_review");
+  assert.equal(after.created_at, seen.created_at);
+  assert.deepEqual(await order(), queued);
+  assert.equal((await postingReport(db, user.id)).totalJobs, 1);
+  await assert.rejects(reviewJob(db, liveReviewInput(seen, { id, expectedUpdatedAt: seen.updated_at, action: "publish" }, "admin:test")), /changed/);
+  // Approved while the brand still had the form open: the live version stays, and the save waits for review.
+  await review(id, "publish");
+  const editId = await edit(id, user, { title: "Sent too late" });
+  assert.notEqual(editId, id);
+  assert.equal((await read(id)).title, "Typo fixed");
+});
+
+test("withdrawing takes a listing out of review, refunds Featured once, and only works for its owner before a decision", async () => {
+  const { id, user } = await waiting();
+  await recordFeaturedPayment(db, { id: `cs_${id}`, payment_status: "paid", payment_intent: `pi_${id}`, client_reference_id: id, metadata: { kind: "featured_listing", job_id: id } });
+  const seen = await read(id);
+  await assert.rejects(withdrawListing(db, id, "someone-else"), /not found/);
+  await withdrawListing(db, id, user.id);
+  const row = await read(id);
+  assert.equal(row.status, "closed");
+  assert.match(row.review_notes, /Withdrawn by the brand/);
+  assert.ok(!(await agentReviewQueue(db)).jobs.some(job => job.id === id));
+  await assert.rejects(withdrawListing(db, id, user.id), /isn’t waiting for review/);
+  await assert.rejects(edit(id, user, { title: "Too late" }), SubmissionError);
+  await assert.rejects(reviewJob(db, liveReviewInput(seen, { id, expectedUpdatedAt: seen.updated_at, action: "publish" }, "admin:test")), /changed/);
+  const calls: string[] = [];
+  const stripe = (async (_url: string, init: RequestInit) => { calls.push(String(init.body)); return Response.json({ id: "re_1", status: "succeeded" }); }) as unknown as typeof fetch;
+  assert.deepEqual(await refundRejectedFeatured(db, "sk_test", stripe, id), [id]);
+  assert.deepEqual(await refundRejectedFeatured(db, "sk_test", stripe, id), []);
+  assert.equal(calls.length, 1);
+  const sent: RejectionMessage[] = [];
+  await sendDueRejectionEmails(db, async message => { sent.push(message); }, options);
+  assert.ok(!sent.some(message => message.headers["X-Listing-ID"] === id), "no \"not approved\" email");
+  // A payment that lands after the withdrawal goes back too.
+  const late = await waiting();
+  await withdrawListing(db, late.id, late.user.id);
+  const paid = await recordFeaturedPayment(db, { id: `cs_${late.id}`, payment_status: "paid", payment_intent: `pi_${late.id}`, client_reference_id: late.id, metadata: { kind: "featured_listing", job_id: late.id } });
+  assert.equal(paid.handled && paid.refund, `pi_${late.id}`);
+  const published = await live();
+  await assert.rejects(withdrawListing(db, published.id, published.user.id), /isn’t waiting for review/);
 });
 
 test("editing again updates the waiting edit, and the form opens on it", async () => {
