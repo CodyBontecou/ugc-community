@@ -1,0 +1,23 @@
+# A job waiting for review: its brand opens it for editing, then withdraws it. docs/job-board.md, "Before the first review".
+#
+# Prerequisites: local stack (pnpm db:seed:local, pnpm dev), signed in as brand@example.test, analytics banner answered,
+# showing /dashboard/postings?job=seed-pending.
+# Side effects: local D1 only. seed-pending ends up closed; run pnpm db:seed:local before running this again.
+version: 2
+requires:
+  platform: chromium
+executionPrerequisite: Chromium over CDP at 1280x900, local dev stack freshly seeded, signed in as brand@example.test,
+  showing /dashboard/postings?job=seed-pending (see the header comment).
+steps:
+  - await: { visible: { text: Awaiting review } }
+  - await: { idle: true }
+  - tap: { id: edit-listing }
+  - await: { visible: { text: it keeps its place in the queue }, timeout: 30000 }
+  - echo: The form opens on the waiting job. Back to it, and withdraw
+  - tap: { text: Back to the listing }
+  - await: { visible: { id: withdraw-listing }, timeout: 30000 }
+  - tap: { id: withdraw-listing }
+  - await: { visible: { text: It leaves the review queue } }
+  - tap: { text: Withdraw it }
+  - await: { visible: { text: Closed before it went live }, timeout: 15000 }
+  - await: { visible: { text: Post it again } }

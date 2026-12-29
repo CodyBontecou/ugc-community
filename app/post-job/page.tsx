@@ -74,7 +74,10 @@ async function Posted({ jobId, userId, featured }: { jobId: string; userId: stri
     </main></FormPage>;
 }
 
-/** The form for changing a live listing. The changes wait for review as an edit (lib/job-board/listing-edits.ts); the listing stays up. */
+/**
+ * The form for changing a listing that is live or waiting for review. Changes to a live one wait for review as an edit
+ * (lib/job-board/listing-edits.ts) and the listing stays up; one still in review is updated in its place in the queue.
+ */
 async function EditListing({ jobId, user }: { jobId: string; user: { id: string; email: string } }) {
   let draft: EditDraft | null = null, failed = false;
   let questions: Awaited<ReturnType<typeof openClarification>> = null;
@@ -90,12 +93,13 @@ async function EditListing({ jobId, user }: { jobId: string; user: { id: string;
         <div className="min-w-0">
           <h1 className="mb-1.5 text-[32px] tracking-[-0.035em]">Edit your listing</h1>
           <p className="max-w-[640px] text-[15px] text-warm-gray-600 [overflow-wrap:anywhere]">{draft
-            ? <>{draft.openEditId ? "These are the changes you already sent; saving replaces them. " : ""}“{title}” stays live as it is until we approve your changes. Its link, applications and stats stay the same.</>
+            ? draft.pending ? <>“{title}” is waiting for review and isn’t live yet. We’ll review the version you save here, and it keeps its place in the queue.</>
+            : <>{draft.openEditId ? "These are the changes you already sent; saving replaces them. " : ""}“{title}” stays live as it is until we approve your changes. Its link, applications and stats stay the same.</>
             : failed ? "We couldn’t load your listing. Please try again in a moment."
-            : <>Only a live listing can be edited, from the account that posted it. You’re signed in as {user.email}. A closed listing can be posted again from your postings.</>}</p>
+            : <>Only a listing that is live or waiting for review can be edited, from the account that posted it. You’re signed in as {user.email}. A closed listing can be posted again from your postings.</>}</p>
         </div>
         <a href={draft ? `/dashboard/postings?job=${encodeURIComponent(jobId)}` : "/dashboard/postings"} className="inline-flex min-h-11 items-center text-sm text-warm-gray-600 hover:text-warm-gray-900 max-sm:-mt-3 max-sm:min-h-8">{draft ? "Back to the listing" : "Your postings"} →</a>
       </div>
-      {draft && <SubmissionForm accountEmail={user.email} initialDraft={draft.fields} edit={{ jobId }} changes={questions ? { jobId: draft.openEditId!, questions: questions.questions, expiresAt: questions.expires_at } : undefined} />}
+      {draft && <SubmissionForm accountEmail={user.email} initialDraft={draft.fields} edit={{ jobId, pending: draft.pending }} changes={questions ? { jobId: draft.openEditId!, questions: questions.questions, expiresAt: questions.expires_at } : undefined} />}
     </main></FormPage>;
 }

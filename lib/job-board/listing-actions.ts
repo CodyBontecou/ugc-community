@@ -31,6 +31,20 @@ export async function closeListingEarly(db: D1Database, jobId: string, userId: s
   return { closingAt: now };
 }
 
+/**
+ * Takes a listing out of the review queue before it is decided. It becomes a closed listing, which its owner can post
+ * again. A Featured payment on a listing that never went live is refunded (refundRejectedFeatured; the caller runs it).
+ */
+export async function withdrawListing(db: D1Database, jobId: string, userId: string, now = new Date().toISOString()) {
+  await owned(db, jobId, userId);
+  // The status guard decides a race with review: whichever is saved first wins, and a review of the withdrawn one is refused.
+  const result = await db.prepare(`UPDATE board_jobs SET status='closed', review_notes=trim(review_notes || char(10) || ?), updated_at=?
+    WHERE id=? AND submitter_user_id=? AND edit_of IS NULL AND status='pending_review'`)
+    .bind(`[Withdrawn by the brand ${now}]`, now, jobId, userId).run();
+  if (!result.meta.changes) throw new ListingActionError("This listing isn’t waiting for review any more. Reload to see where it stands.");
+  return { withdrawn: true };
+}
+
 /** Pushes a live listing's closing date out by two weeks, up to 90 days from today. */
 export async function extendListing(db: D1Database, jobId: string, userId: string, now = new Date().toISOString()) {
   const row = await owned(db, jobId, userId);
@@ -90,14 +104,15 @@ export async function relistDraft(db: D1Database, jobId: string, userId: string)
   return out;
 }
 
-export interface EditDraft { fields: [string, string][]; /** The edit already waiting, which saving updates. */ openEditId: string | null }
+export interface EditDraft { fields: [string, string][]; /** The edit already waiting, which saving updates. */ openEditId: string | null; /** Not reviewed yet: saving changes the listing itself, which stays in the queue. */ pending: boolean }
 
-/** The post-job form filled in for editing a live listing: from the edit already waiting if there is one, else the listing. */
+/** The post-job form filled in for editing a listing that is live or waiting for review: from the edit already waiting if there is one, else the listing. */
 export async function editDraft(db: D1Database, jobId: string, userId: string, now = new Date().toISOString()): Promise<EditDraft | null> {
   const job = await db.prepare("SELECT status, closing_at FROM board_jobs WHERE id=? AND submitter_user_id=? AND edit_of IS NULL")
     .bind(jobId, userId).first<{ status: string; closing_at: string | null }>();
-  if (!job || !["live", "closing"].includes(listingPhase({ status: job.status, closingAt: job.closing_at }, now))) return null;
-  const open = await openEdit(db, jobId), source = open?.id ?? jobId;
+  if (!job || !["review", "live", "closing"].includes(listingPhase({ status: job.status, closingAt: job.closing_at }, now))) return null;
+  const pending = job.status === "pending_review";
+  const open = pending ? null : await openEdit(db, jobId), source = open?.id ?? jobId;
   const fields = await relistDraft(db, source, userId);
   if (!fields) return null;
   const row = await db.prepare("SELECT closing_at, (SELECT group_concat(tag) FROM board_job_tags t WHERE t.job_id=board_jobs.id) AS tags FROM board_jobs WHERE id=?")
@@ -105,5 +120,5 @@ export async function editDraft(db: D1Database, jobId: string, userId: string, n
   // relistDraft leaves the closing date out unless a listing is being fixed; an edit keeps the one it has.
   if (row?.closing_at && !fields.some(([name]) => name === "closingDate")) fields.push(["closingDate", row.closing_at.slice(0, 10)]);
   for (const tag of parseTags(row?.tags)) if ((NICHES as readonly string[]).includes(tag)) fields.push(["niches", tag]);
-  return { fields, openEditId: open?.id ?? null };
+  return { fields, openEditId: open?.id ?? null, pending };
 }
