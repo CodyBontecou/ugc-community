@@ -6,13 +6,14 @@ export const RETURN_TO_HEADER = "x-ugc-return-to";
 
 const JOB_ID = /^[a-zA-Z0-9-]{1,64}$/;
 
-/** A listing's dashboard page, as linked from brand emails: only `job` and `offer=1` are kept (utm and the rest are dropped). */
+/** A listing's dashboard page, as linked from brand emails: only `job` and `offer` (1 or featured) are kept (utm and the rest are dropped). */
 function postingsDestination(url: URL) {
   const job = url.searchParams.get("job");
   if (!job) return "/dashboard/postings";
   if (!JOB_ID.test(job)) return null;
   const params = new URLSearchParams({ job });
-  if (url.searchParams.get("offer") === "1") params.set("offer", "1");
+  const offer = url.searchParams.get("offer");
+  if (offer === "1" || offer === "featured") params.set("offer", offer);
   return `/dashboard/postings?${params}`;
 }
 

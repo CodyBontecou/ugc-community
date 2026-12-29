@@ -1,6 +1,10 @@
 import type { D1Database } from "@/cloudflare-env";
 import { escape, shell, unsubscribeHeaders, LIST_SENDER } from "@/lib/email-list/emails";
 import { emailPlainText } from "@/lib/email/delivery";
+import { FEATURED_DAYS, FEATURED_FROM_LABEL } from "./featured-terms";
+import { featuredPrice } from "./listing-offer";
+import { featuredOfferPath } from "./listing-offer-terms";
+import { canFeature, type ListingFacts } from "./listing-state";
 import { readProfile } from "./profile-read";
 import { resultsToken } from "./results-email";
 
@@ -31,12 +35,20 @@ export interface WaitingApplicant { name: string; headline: string; location: st
 export interface ApplicantsEmailInput {
   jobId: string; title: string; unseen: number; applicants: WaitingApplicant[]; signInEmail: string;
   origin: string; optOutUrl: string; postalAddress: string;
+  /** The listing can be featured and a place is free: offer it below the applicants. */
+  featurable?: boolean;
 }
 
 export function applicantsSubject(title: string, unseen: number, first?: string) {
   const short = title.length > 60 ? `${title.slice(0, 57)}…` : title;
   return unseen === 1 && first ? `${first} applied to “${short}”` : `${unseen} creators applied to “${short}”`;
 }
+
+const featureBlock = (href: string) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;margin:24px 0 0"><tr><td style="padding:18px 20px;background:#FFF1D1;border-radius:8px;color:#1A1614">
+<p style="margin:0 0 4px;font-size:15px;font-weight:600">Want more creators to choose from?</p>
+<p style="margin:0 0 12px;font-size:14px;color:#453D37">Pin this listing to the top of the feed for ${FEATURED_DAYS} days, from ${FEATURED_FROM_LABEL}.</p>
+<a href="${escape(href)}" style="display:inline-block;padding:10px 16px;border:1px solid #1A1614;border-radius:6px;color:#1A1614;font-size:14px;font-weight:600;text-decoration:none">Feature this listing</a>
+</td></tr></table>`;
 
 export function applicantsEmail(input: ApplicantsEmailInput) {
   const inbox = utm(`${input.origin}/dashboard/postings/${encodeURIComponent(input.jobId)}/applicants`, "review");
@@ -58,14 +70,14 @@ ${a.message.trim() ? `<div style="margin-top:8px;font-size:14px;line-height:1.5;
 ${more ? `<p style="margin:0 0 16px;font-size:14px;color:#625850">and ${more} more</p>` : ""}
 <p style="margin:0 0 12px"><a href="${escape(inbox)}" style="display:inline-block;padding:12px 20px;background:#1A1614;color:#FFFFFF;border-radius:6px;text-decoration:none;font-weight:600">Review applicants</a></p>
 <p style="margin:0;font-size:13px;color:#625850">Sign in as ${escape(input.signInEmail)} to see them. Each application was also emailed to you when it came in. Creators can see when you open their application, not how you sort it.</p>
-</td></tr>`;
+${input.featurable ? featureBlock(utm(`${input.origin}${featuredOfferPath(input.jobId)}`, "feature")) : ""}</td></tr>`;
   const footer = `You get this when applicants have waited a day without being seen, at most every ${EVERY_DAYS} days for a listing. <a href="${escape(input.optOutUrl)}" style="color:#625850">Turn listing emails off</a>.<br>${escape(input.postalAddress)}`;
   const html = shell(inner, footer);
   return { subject: applicantsSubject(input.title, input.unseen, shown[0]?.name.trim().split(/\s+/)[0]), html, text: emailPlainText(html) };
 }
 
 export interface ApplicantsSend { (message: { to: string; from: { email: string; name: string }; subject: string; html: string; text: string; headers: Record<string, string> }): Promise<unknown> }
-type DueRow = { id: string; title: string; submitter_email: string; applicants_email_at: string | null; unseen: number };
+type DueRow = { id: string; title: string; submitter_email: string; applicants_email_at: string | null; unseen: number } & ListingFacts;
 
 /** Applications on a listing the poster hasn't seen yet and hasn't labelled, newer than `since`. */
 const UNSEEN = "a.status='sent' AND a.brand_viewed_at IS NULL AND a.brand_status='new' AND a.created_at>?";
@@ -79,7 +91,8 @@ export async function sendDueApplicantsEmails(db: D1Database, send: ApplicantsSe
   const origin = (options.origin || "https://ugc.community").replace(/\/$/, ""), iso = now.toISOString();
   const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
   const stale = ago(STALE_DAYS * DAY);
-  const due = await db.prepare(`SELECT j.id, j.title, j.submitter_email, j.applicants_email_at, COUNT(*) AS unseen
+  const due = await db.prepare(`SELECT j.id, j.title, j.submitter_email, j.applicants_email_at, COUNT(*) AS unseen,
+      j.status, j.closing_at AS closingAt, j.featured_paid_at AS featuredPaidAt, j.featured_until AS featuredUntil, j.featured_refunded_at AS featuredRefundedAt
     FROM board_jobs j JOIN board_applications a ON a.job_id=j.id
     WHERE ${UNSEEN}
       AND j.status='published'
@@ -92,6 +105,7 @@ export async function sendDueApplicantsEmails(db: D1Database, send: ApplicantsSe
     ORDER BY MIN(a.created_at) LIMIT ${BATCH}`)
     .bind(stale, ago(EVERY_DAYS * DAY), ago(DAY), ago(WAIT_HOURS * HOUR)).all<DueRow>();
   if (!due.results.length) return { sent: 0, failed: 0, status: "none-due" as const };
+  const placeFree = await featuredPrice(db, iso).then(price => !price.full).catch(() => false);
   let sent = 0, failed = 0;
   for (const row of due.results) {
     const claimed = await db.prepare("UPDATE board_jobs SET applicants_email_at=? WHERE id=? AND applicants_email_at IS ?").bind(iso, row.id, row.applicants_email_at).run();
@@ -104,6 +118,7 @@ export async function sendDueApplicantsEmails(db: D1Database, send: ApplicantsSe
       const content = applicantsEmail({
         jobId: row.id, title: row.title, unseen: Number(row.unseen), applicants, signInEmail: row.submitter_email,
         origin, optOutUrl: `${origin}/email/listing-results?token=${encodeURIComponent(token)}`, postalAddress: options.postalAddress,
+        featurable: placeFree && canFeature(row, iso),
       });
       await send({ to: row.submitter_email, from: LIST_SENDER, headers: { ...unsubscribeHeaders(`${origin}/api/job-board/results-email?token=${encodeURIComponent(token)}`), "X-Listing-ID": row.id }, ...content });
       sent++;
