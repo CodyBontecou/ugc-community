@@ -89,7 +89,7 @@ export function DashboardNav({ user, isAdmin = false, role = null }: DashboardNa
       <nav aria-label="Dashboard" className={`hidden min-w-0 flex-1 items-center gap-0.5 ${wide ? "min-[1120px]:flex" : "md:flex"}`}>
         {allNavItems.map(item => (
           <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-[6px] text-warm-gray-600 ${wide ? "px-2 text-[13px] xl:px-2.5 xl:text-sm" : "px-2.5 text-sm"} hover:bg-peach-100 hover:text-warm-gray-900 aria-[current=page]:bg-peach-100 aria-[current=page]:font-medium aria-[current=page]:text-warm-gray-900`}>
+            className={`inline-flex min-h-11 items-center rounded-[6px] text-warm-gray-600 ${wide ? "whitespace-nowrap px-2 text-[13px] xl:px-2.5 xl:text-sm" : "px-2.5 text-sm"} hover:bg-peach-100 hover:text-warm-gray-900 aria-[current=page]:bg-peach-100 aria-[current=page]:font-medium aria-[current=page]:text-warm-gray-900`}>
             {item.label}
           </Link>
         ))}
