@@ -28,7 +28,7 @@ export default function PrivacyPage() {
     <FormPage><main className="px-4 pt-6 sm:px-6">
       <article className="mx-auto max-w-3xl">
         <h1 className="text-[clamp(2rem,5vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em] text-warm-gray-900">Privacy</h1>
-        <p className="mt-3 text-sm text-warm-gray-600">Last updated December 9, 2026</p>
+        <p className="mt-3 text-sm text-warm-gray-600">Last updated December 30, 2026</p>
         <div className="mt-10 space-y-8 leading-7 text-warm-gray-600">
           <Section title="Who we are">
             <P>Cody Bontecou operates ugc.community and decides how the personal information described here is used. For any privacy question or request, email <Mail />.</P>
@@ -36,7 +36,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Accounts and sign-in">
-            <P>To create an account you sign in with an emailed sign-in link or with Google. We store your email address, your name, and, if you use Google, the profile picture Google provides, plus any username, display name, bio or website you add. A sign-in cookie keeps you signed in. We use this information to provide your account, creator profile, applications and job postings, and to give support.</P>
+            <P>To create an account you sign in with an emailed sign-in link, or with Google, Apple or LinkedIn. We store your email address, your name, and, if you use Google or LinkedIn, the profile picture they provide, plus any username, display name, bio or website you add. A sign-in cookie keeps you signed in. We use this information to provide your account, creator profile, applications and job postings, and to give support.</P>
             <P>Legal basis (EU and UK): providing the service you asked for.</P>
           </Section>
 
@@ -51,6 +51,7 @@ export default function PrivacyPage() {
             <P>When you confirm an email application, we send your profile, application message and reply email to the employer named in the listing. We keep a copy of each application and its sending status for your application history. Editing your profile affects future applications only; it cannot change or recall an application already sent. Once an employer receives your application, their own privacy practices apply to their copy.</P>
             <P>If you apply without being signed in, we keep what you wrote (your email, name, work link, niches and message) as an unsent draft and email you one link to confirm it. Nothing goes to the employer until you follow that link, which also signs you in and creates your account if you don&apos;t have one. To limit abuse we also keep a one-way hash of your IP address with the draft. Drafts and their IP hashes are deleted 7 days after you write them, whether or not you confirmed.</P>
             <P>Anyone can report a creator page. We store the report reasons and, so each person counts only once, either the reporter&apos;s account or a one-way hash of their IP address (not the address itself). A page reported by three different people is hidden automatically until an administrator reviews it, and administrators are emailed about new reports. The creator is not told who reported them.</P>
+            <P>Anyone can report a job listing too. We store the reason, any details you add and, so each person counts only once, either your account or, if you are not signed in, a one-way hash of your IP address. Reports from three different people send a listing back to review, unless it has a paid placement running. Administrators are emailed about a listing&apos;s first report and when it reaches three.</P>
             <P>Legal basis (EU and UK): providing the service you asked for; for reports and moderation, our legitimate interest in keeping the site safe.</P>
           </Section>
 
@@ -65,7 +66,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Automated review">
-            <P>Job listings are reviewed by an AI agent built on Claude, by Anthropic. It reads the listing terms and our review notes, checks the brand&apos;s public website and application link, and can publish, reject or close a listing on its own when it is confident. It never receives the submitter&apos;s account or contact email, and it never rejects or closes a paid Featured listing; those decisions are left to an administrator. An administrator can override any of its decisions. If you think the agent got your listing wrong, email <Mail /> and a person will review it.</P>
+            <P>Job listings are reviewed by an AI agent built on Claude, by Anthropic. It reads the listing terms and our review notes, checks the brand&apos;s public website and application link, and can publish, reject or close a listing on its own when it is confident. If applications come by email, it receives the address they go to, which is your account email unless you change it. It does not receive your separate contact email, only that address&apos;s domain when we flag it, or your account details. It never rejects or closes a paid Featured listing; those decisions are left to an administrator. An administrator can override any of its decisions. If you think the agent got your listing wrong, email <Mail /> and a person will review it.</P>
             <P>New listings and reported creator pages are also scored by a decision model, Jev by TypeSafe, which we reach through OpenRouter. For a listing it receives what the public listing shows, our review flags and only the domain of the application email. For a reported creator page it receives the page&apos;s visible text and links and the report reasons, but not the reporter&apos;s identity. We store the scores. They are currently used only to measure the model&apos;s accuracy against our other review decisions; nothing is published, rejected or hidden because of a score.</P>
             <P>Legal basis (EU and UK): our legitimate interest in reviewing listings and reports quickly and accurately.</P>
           </Section>
@@ -80,7 +81,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Security and request logs">
-            <P>Like any website, our hosting provider handles your IP address and browser details to deliver pages, stop abuse and keep short-lived request logs. We use your IP address briefly to limit how often a single connection can call our APIs, and we do not store it in our own database, except as a one-way hash when you report a creator page.</P>
+            <P>Like any website, our hosting provider handles your IP address and browser details to deliver pages, stop abuse and keep short-lived request logs. We use your IP address briefly to limit how often a single connection can call our APIs. When you sign in, we store your IP address and browser details with that sign-in session. When you report a creator page, something on it or a job listing without signing in, or apply to a job without signing in, we store only a one-way hash of your IP address. Otherwise we do not store it in our own database.</P>
             <P>Legal basis (EU and UK): our legitimate interest in running a secure service.</P>
           </Section>
 
@@ -99,7 +100,7 @@ export default function PrivacyPage() {
             <List>
               <li><strong>Cloudflare</strong>: hosting, database, file storage, email sending, security and Web Analytics.</li>
               <li><strong>Stripe</strong>: payments for featured listings.</li>
-              <li><strong>Google</strong>: sign-in, only if you choose Sign in with Google.</li>
+              <li><strong>Google</strong>, <strong>Apple</strong> and <strong>LinkedIn</strong>: sign-in, only if you choose to sign in with them.</li>
               <li><strong>Anthropic</strong>: the AI agent that reviews job listings.</li>
               <li><strong>OpenRouter</strong> and <strong>TypeSafe</strong>: scoring of listings and reported pages.</li>
               <li><strong>logo.dev</strong>: the TikTok, Instagram and YouTube logos next to creators. Your browser loads them from logo.dev, which receives the ordinary request information browsers send (such as your IP address, and that the request came from ugc.community, not which page).</li>
