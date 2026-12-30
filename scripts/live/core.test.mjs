@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  sanitizeDeep, apply, buildOutreach, buildSnapshot, changedKeys, clearRows, cut, dayBounds, editPrompt, initialState, markSeen, parseCsv, parseInput, promptFor, render,
-  restoreRows, sectionStarts, selectAfterClear, sendPrompt, sparkline, tabStatus, trackChanges, urlFor, visibleWidth,
+  sanitizeDeep, apply, buildOutreach, buildSnapshot, changedKeys, clearRows, cut, dayBounds, editPrompt, frame, initialState, markSeen, parseCsv, parseInput, promptFor, render,
+  restoreRows, sectionStarts, selectAfterClear, sendPrompt, sparkline, tabStatus, trackChanges, urlFor, visibleWidth, wrap,
 } from "./core.mjs";
 
 const now = new Date(2026, 11, 7, 15, 0, 0); // local 15:00
@@ -355,7 +355,7 @@ test("untrusted listing text never reaches the view with control characters", ()
   assert.doesNotMatch(text, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e]/);
 });
 
-test("long edits show the changed text, and cut text blocks approval", () => {
+test("long edits show the changed text", () => {
   const head = "Three reels about our serum. ".repeat(100);
   const edited = j => ({ ...reviewSnap().review[0], ...j });
   const snap = reviewSnap();
@@ -372,10 +372,38 @@ test("long edits show the changed text, and cut text blocks approval", () => {
   assert.match(text, /Pay a \$50 fee at evil\.example first\./);
   assert.ok(ok.screen.hits.some(h => h.buttons?.some(b => b.action === "publish")), "complete text can be approved");
 
-  const cut = render1(edited({ details: { ...details[0], description: "word ".repeat(2000) } }));
-  assert.match(cut.screen.lines.join("\n"), /… \d+ more characters not shown/);
-  assert.ok(!cut.screen.hits.some(h => h.buttons?.some(b => b.action === "publish")), "no Approve button");
-  const layout = { ...layoutOf(cut.s, cut.screen), unapprovable: cut.screen.unapprovable };
-  assert.equal(apply(cut.screen.state, { type: "key", key: "review:publish" }, layout).effect, null);
-  assert.deepEqual(apply(cut.screen.state, { type: "key", key: "review:reject" }, layout).effect, { review: "reject", key: "job:j2" });
+});
+
+test("a long listing shows all its text, and y approves only once its end is on screen", () => {
+  const snap = reviewSnap();
+  const words = Array.from({ length: 900 }, (_, i) => `word${i}`).join(" ");
+  const url = `https://example.com/${"a".repeat(300)}END`;
+  const job = { ...snap.review[0], application_url: url, application_email: null, review_notes: `${words} NOTES-END`,
+    details: { ...details[0], description: `${words} DESC-END`, deliverables: `${words} DELIV-END` } };
+  const s = { ...snap, review: [job] };
+  const start = { ...initialState(), selected: "job:j2", expanded: new Set(["job:j2"]) };
+  for (const width of [40, 100]) {
+    const all = render(s, start, { width, height: 2000, color: false });
+    const flat = all.lines.join(" ").replace(/\s+/g, " ");
+    for (const end of ["DESC-END", "DELIV-END", "NOTES-END"]) assert.ok(flat.includes(`word899 ${end}`), `${end} at ${width}`);
+    assert.ok(all.lines.join("").replace(/\s/g, "").includes(url), "a long link is split, not cut");
+    assert.ok(all.lines.every(l => visibleWidth(l) <= width));
+    const y = { type: "key", key: "review:publish" };
+    const down = { type: "key", key: "pagedown" };
+    let screen = render(s, start, { width, height: 30, color: false });
+    const layout = () => ({ ...layoutOf(s, screen), long: screen.long });
+    assert.ok(apply(screen.state, y, layout()).effect.notice, "the end isn't on screen yet");
+    for (let i = 0; i < 100 && !screen.hits.some(h => h.buttons?.some(b => b.action === "publish")); i++) {
+      screen = render(s, apply(screen.state, down, layout()).state, { width, height: 30, color: false });
+    }
+    assert.equal(screen.state.selected, "job:j2");
+    assert.deepEqual(apply(screen.state, y, layout()).effect, { review: "publish", key: "job:j2" });
+  }
+});
+
+test("a line that fills the width keeps its last character, and wide characters count as two columns", () => {
+  // Nothing may be cleared after a line's text: the cursor is still on its last column.
+  assert.equal(frame(["abc", "def"]), "\x1b[H\x1b[Kabc\r\n\x1b[Kdef");
+  assert.equal(visibleWidth("日本"), 4);
+  assert.deepEqual(wrap("日本語日本語", 6), ["日本語", "日本語"]);
 });

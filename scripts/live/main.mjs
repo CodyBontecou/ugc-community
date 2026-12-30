@@ -28,7 +28,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  NARROW, apply, sanitizeDeep, buildOutreach, buildSnapshot, clearRows, dropSeen, editPrompt, initialState, markSeen, parseInput, promptFor, queries, render,
+  NARROW, apply, sanitizeDeep, buildOutreach, buildSnapshot, clearRows, dropSeen, editPrompt, frame, initialState, markSeen, parseInput, promptFor, queries, render,
   restoreRows, sectionStarts, selectAfterClear, sendPrompt, submitPrompt, tabStatus, trackChanges, urlFor, viewLines,
 } from "./core.mjs";
 
@@ -150,9 +150,9 @@ async function watch(seconds) {
     state = screen.state;
     layout = {
       rows: screen.rows, hits: screen.hits, page: Math.max(1, height - 6), sections: sectionStarts(snap, screen.rows),
-      reviewKeys: snap.review.map(j => `job:${j.id}`), unapprovable: screen.unapprovable,
+      reviewKeys: snap.review.map(j => `job:${j.id}`), long: screen.long,
     };
-    out.write(`\x1b[H${screen.lines.map(l => `${l}\x1b[K`).join("\r\n")}\x1b[J${tabStatus(snap, changes)}`);
+    out.write(frame(screen.lines) + tabStatus(snap, changes));
   };
   const refresh = async () => {
     if (reading) return;
@@ -275,7 +275,8 @@ async function watch(seconds) {
           if (effect === "refresh") { say("reading…"); void refresh(); }
           if (effect === "clear") changes = [];
           if (effect === "undo") undoClear();
-          if (effect?.dismiss) dismiss(effect.dismiss);
+          if (effect?.notice) say(effect.notice);
+          else if (effect?.dismiss) dismiss(effect.dismiss);
           else if (effect?.prompt) {
             const p = state.prompt;
             if (p) promptResult(effect.prompt === "cancel" ? { cancel: true } : effect.prompt === "send" ? sendPrompt(p) : submitPrompt(p));
