@@ -4,6 +4,7 @@ import { analyticsDatabase } from "@/lib/analytics/server";
 import { postingReport, postingPage, PostingNotFound } from "@/lib/analytics/postings";
 import { reportDays } from "@/lib/analytics/model";
 import { PostingNotFoundCard, PostingReportUnavailable, PostingReportView } from "@/components/analytics/posting-report";
+import { UnconfirmedEmails } from "@/components/job-board/confirm-email";
 import { featuredPrice, listingOffer } from "@/lib/job-board/listing-offer";
 import { OFFER_STRIP_COOKIE } from "@/lib/job-board/listing-offer-terms";
 export const dynamic = "force-dynamic";
@@ -26,6 +27,6 @@ export default async function YourPostingsPage({ searchParams }: { searchParams:
     report.jobId ? listingOffer(db, report.jobId, session.user.id).catch(unavailable) : null,
     report.jobId || !report.totalJobs ? null : featuredPrice(db).catch(unavailable),
   ]);
-  return <PostingReportView report={report} featured={params.featured} upgrade={params.upgrade} open={params.offer === "1" ? "boost" : params.offer === "featured" ? "featured" : undefined}
-    offer={offer} price={price && !price.full ? price.cents : null} hideStrip={(await cookies()).has(OFFER_STRIP_COOKIE)} accountEmail={session.user.email} />;
+  return <><UnconfirmedEmails className="mb-6" /><PostingReportView report={report} featured={params.featured} upgrade={params.upgrade} open={params.offer === "1" ? "boost" : params.offer === "featured" ? "featured" : undefined}
+    offer={offer} price={price && !price.full ? price.cents : null} hideStrip={(await cookies()).has(OFFER_STRIP_COOKIE)} accountEmail={session.user.email} /></>;
 }

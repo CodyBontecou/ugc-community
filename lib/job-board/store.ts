@@ -12,6 +12,7 @@ import { deleteJobMedia, parseExampleVideos, resolveExampleVideos, unusedThumbna
 import { askForChanges, closeOpenRound, markAnswered, type ClarificationQuestion } from "./clarifications";
 import { editChanges } from "./edit-changes.mjs";
 import { closeOpenEdit, MAX_EDITS_PER_DAY, OPEN_EDIT, openEdit } from "./listing-edits";
+import { unconfirmedEmails } from "./listing-emails";
 import { listingPhase } from "./listing-state";
 import { baseDomain, checkApplicationLink, reviewFlags, stripReferral, toStoredSubmission, type LinkCheck, type ReviewFlag, type StructuredSubmission } from "./structured";
 
@@ -186,6 +187,25 @@ function reviewedPayPerVideo(job: BoardJob, input: ReviewInput) {
     : input.payPerVideoUsd === null ? null : Math.round(input.payPerVideoUsd * 100) / 100;
 }
 
+/**
+ * Stops an approval while an address on the listing is unconfirmed (listing-emails.ts), and keeps the approval so it
+ * applies itself on confirmation (held-approvals.ts). An application address the reviewer typed in is their call.
+ */
+async function holdUntilConfirmed(db: D1Database, job: BoardJob, input: ReviewInput, applicationEmail: string | null) {
+  const lower = (email: string | null | undefined) => (email ?? "").trim().toLowerCase();
+  const waiting = async () => (await unconfirmedEmails(db, job.id)).emails.filter(email => email === lower(job.submitter_email) || email === lower(applicationEmail));
+  if (!(await waiting()).length) return;
+  await db.prepare("INSERT OR REPLACE INTO board_held_approvals (job_id, job_updated_at, review_json, created_at) VALUES (?, ?, ?, ?)")
+    .bind(job.id, job.updated_at, JSON.stringify(input), new Date().toISOString()).run();
+  // Confirmed while this was being saved: whoever deletes the row applies it.
+  const emails = await waiting();
+  if (!emails.length) {
+    if ((await db.prepare("DELETE FROM board_held_approvals WHERE job_id=?").bind(job.id).run()).meta.changes) return;
+    throw new Error("Listing changed; reload before reviewing");
+  }
+  throw new Error(`Listing approved, but not live yet: the brand still has to confirm ${emails.join(" and ")}. It goes live by itself once they do.`);
+}
+
 export async function reviewJob(db: D1Database, input: ReviewInput) {
   const job = await db.prepare("SELECT * FROM board_jobs WHERE id=?").bind(input.id).first<BoardJob>();
   if (!job) throw new Error("Listing not found");
@@ -215,9 +235,11 @@ export async function reviewJob(db: D1Database, input: ReviewInput) {
     if (input.closingAt && input.closingAt <= now) throw new Error("Closing date must be in the future");
     if (["cash", "mixed"].includes(input.compensationType) && !(Number(input.cashAmount) > 0)) throw new Error("Cash compensation requires an explicit guaranteed amount");
     if (input.compensationType === "unspecified" || !input.deliverables.trim() || !input.eligibility.trim() || !input.usageRights.trim() || !input.closingAt) throw new Error("Listings require compensation, deliverables, eligibility, usage rights, and a closing date");
-    if (job.edit_of) return applyEdit(db, job, input, applicationEmail, countries, now);
+    if (job.edit_of) { await holdUntilConfirmed(db, job, input, applicationEmail); return applyEdit(db, job, input, applicationEmail, countries, now); }
     const duplicate = await db.prepare("SELECT id FROM board_jobs WHERE campaign_key=? AND id<>?").bind(campaignKey, job.id).first();
     if (duplicate) throw new Error("Campaign already exists; reject this duplicate or update its existing listing");
+    // The daily agent re-approves live listings; those stay up.
+    if (job.status !== "published") await holdUntilConfirmed(db, job, { ...input, campaignKey }, applicationEmail);
   }
   const status = input.action === "publish" ? "published" : input.action === "reject" ? "rejected" : "closed";
   const payPerVideo = reviewedPayPerVideo(job, input);
