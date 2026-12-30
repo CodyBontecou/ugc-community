@@ -46,6 +46,15 @@ test("a magic link signs up a new user and the session resolves from D1", async 
   assert.equal((await db.prepare("SELECT count(*) AS n FROM verifications").first<{ n: number }>())?.n, 0);
 });
 
+test("signing in stores the browser but not the IP address", async () => {
+  const from = new Headers({ origin: "http://localhost:3000", "x-forwarded-for": "203.0.113.7", "user-agent": "ip-test-browser" });
+  await auth.api.signInMagicLink({ body: { email: "ip@example.com", callbackURL: "/dashboard" }, headers: from });
+  const token = new URL(sent.at(-1)!.text!.match(/https?:\/\/\S+/)![0]).searchParams.get("token")!;
+  await auth.api.magicLinkVerify({ query: { token }, headers: from, asResponse: true });
+  const row = await db.prepare("SELECT ip_address, user_agent FROM sessions WHERE user_agent=?").bind("ip-test-browser").first();
+  assert.deepEqual(row, { ip_address: null, user_agent: "ip-test-browser" });
+});
+
 test("rows written outside better-auth (epoch ms timestamps, 0/1 flags) are read back correctly", async () => {
   const now = Date.now();
   await db.batch([

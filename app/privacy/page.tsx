@@ -81,7 +81,7 @@ export default function PrivacyPage() {
           </Section>
 
           <Section title="Security and request logs">
-            <P>Like any website, our hosting provider handles your IP address and browser details to deliver pages, stop abuse and keep short-lived request logs. We use your IP address briefly to limit how often a single connection can call our APIs. When you sign in, we store your IP address and browser details with that sign-in session. When you report a creator page, something on it or a job listing without signing in, or apply to a job without signing in, we store only a one-way hash of your IP address. Otherwise we do not store it in our own database.</P>
+            <P>Like any website, our hosting provider handles your IP address and browser details to deliver pages, stop abuse and keep short-lived request logs. We use your IP address briefly to limit how often a single connection can call our APIs. When you sign in, we store your browser details with that sign-in session, but not your IP address. When you report a creator page, something on it or a job listing without signing in, or apply to a job without signing in, we store only a one-way hash of your IP address. Otherwise we do not store it in our own database.</P>
             <P>Legal basis (EU and UK): our legitimate interest in running a secure service.</P>
           </Section>
 
