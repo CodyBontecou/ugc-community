@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { EmailDeliveryError } from "@/lib/email/delivery";
+import { isSuppressed, ownerEmail } from "./brand-email";
 import type { D1Database } from "@/cloudflare-env";
 import { VISIBLE, visibleBindings } from "./search";
 import { creatorProfileSchema, getCreatorProfile, saveCreatorProfile, type CreatorProfile } from "./profiles";
@@ -12,6 +13,8 @@ export interface Application {
   id: string; job_id: string; user_id: string; recipient: string; reply_email: string;
   job_title: string; company: string; profile_json: string; message: string;
   status: "pending" | "sending" | "sent" | "failed"; created_at: string; lease_until: string | null; provider_id: string | null; failure_retryable: number;
+  /** Set while sending to the owner's account email instead: the listed address that isn't accepting mail. */
+  undeliverable?: string;
 }
 export class ApplicationError extends Error {
   constructor(message: string, public status = 400, public retryable = false) { super(message); }
@@ -53,7 +56,9 @@ export async function submitApplication(db: D1Database, user: { id: string; emai
   const application = await db.prepare("SELECT * FROM board_applications WHERE job_id=? AND user_id=?").bind(jobId, user.id).first<Application>();
   if (!application) throw new ApplicationError(`You have reached the daily limit of ${DAILY_APPLICATION_LIMIT} applications`, 429);
   if (application.status === "sent") return application;
-  if (application.recipient !== job.application_email) throw new ApplicationError("The application destination changed. Please contact support before retrying.", 409);
+  // Never sent, or definitely refused: safe to send to the address the listing has now.
+  const unsent = application.status === "pending" || (application.status === "failed" && Boolean(application.failure_retryable));
+  if (!unsent && application.recipient !== job.application_email) throw new ApplicationError("The application destination changed. Please contact support before retrying.", 409);
   if (application.status === "sending") {
     if (application.lease_until && application.lease_until > now) throw new ApplicationError("Your application is being sent. Check again in a moment.", 409);
     throw new ApplicationError("This application's send status needs checking. Please contact support before retrying.", 409);
@@ -62,19 +67,30 @@ export async function submitApplication(db: D1Database, user: { id: string; emai
     throw new ApplicationError("This application's send status needs checking. Please contact support before retrying.", 409);
   }
   const lease = new Date(Date.now() + 120_000).toISOString();
-  const claimed = await db.prepare(`UPDATE board_applications SET status='sending', failure_retryable=0, lease_until=?
+  const claimed = await db.prepare(`UPDATE board_applications SET status='sending', recipient=?, failure_retryable=0, lease_until=?
     WHERE id=? AND (status='pending' OR (status='failed' AND failure_retryable=1))`)
-    .bind(lease, application.id).run();
+    .bind(job.application_email, lease, application.id).run();
   if (!claimed.meta.changes) throw new ApplicationError("Your application is being sent. Check again in a moment.", 409);
+  application.recipient = job.application_email;
+  const profile = JSON.parse(application.profile_json) as CreatorProfile;
   let providerId: string;
-  try { providerId = await send(application, JSON.parse(application.profile_json)); }
-  catch (error) {
+  try {
+    try { providerId = await send(application, profile); }
+    catch (error) {
+      const owner = isSuppressed(error) ? await ownerEmail(db, jobId, application.recipient) : null;
+      if (!owner) throw error;
+      providerId = await send({ ...application, recipient: owner, undeliverable: application.recipient }, profile);
+      application.recipient = owner;
+    }
+  } catch (error) {
     const retryable = error instanceof EmailDeliveryError && error.retryable;
     await db.prepare("UPDATE board_applications SET status=?, failure_retryable=?, lease_until=NULL WHERE id=? AND lease_until=?")
       .bind(retryable ? "failed" : "sending", retryable ? 1 : 0, application.id, lease).run();
+    // Sending again can't work until the brand changes its address, so don't offer it.
+    if (isSuppressed(error)) throw new ApplicationError("This brand’s email address isn’t accepting mail, so your application wasn’t sent. We saved it, and you can send it once they fix their address.", 409);
     throw new ApplicationError(retryable ? "Email was not accepted. You can retry your saved application." : "Sending could not be confirmed. Contact support before retrying to avoid a duplicate application.", 503, retryable);
   }
-  await db.prepare("UPDATE board_applications SET status='sent', provider_id=?, lease_until=NULL WHERE id=? AND lease_until=?")
-    .bind(providerId, application.id, lease).run();
+  await db.prepare("UPDATE board_applications SET status='sent', recipient=?, provider_id=?, lease_until=NULL WHERE id=? AND lease_until=?")
+    .bind(application.recipient, providerId, application.id, lease).run();
   return { ...application, status: "sent" as const, provider_id: providerId };
 }

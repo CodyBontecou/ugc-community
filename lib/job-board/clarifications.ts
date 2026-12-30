@@ -165,7 +165,7 @@ export async function sendPendingClarifications(db: D1Database, send: (message: 
     try {
       const content = clarificationEmail({ title: row.title, company: row.company, questions: parsed.questions, round: row.round, expiresAt: row.expires_at,
         updateUrl: `${appUrl}/post-job?${row.edit_of ? "edit" : "from"}=${encodeURIComponent(row.edit_of ?? row.job_id)}`, replyTo, edit: Boolean(row.edit_of) });
-      await send({ to: row.submitter_email, from: { email: "jobs@ugc.community", name: "ugc.community" }, replyTo, headers: { "X-Clarification-ID": row.id }, ...content });
+      await send({ to: row.submitter_email, from: { email: "jobs@ugc.community", name: "ugc.community" }, replyTo, headers: { "X-Clarification-ID": row.id, "X-Listing-ID": row.edit_of ?? row.job_id }, ...content });
       sent++;
     } catch (error) {
       failed++;

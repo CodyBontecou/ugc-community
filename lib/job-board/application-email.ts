@@ -1,6 +1,7 @@
 import { emailBrandMark } from "@/lib/email/brand";
 import { sendEmail } from "@/lib/email/transport";
 import type { Application } from "./applications";
+import { withFallbackNote } from "./brand-email";
 import type { CreatorProfile } from "./profiles";
 import { applicationSubject } from "./apply-state";
 import { linkHandle, visibleRates } from "./profiles";
@@ -52,11 +53,12 @@ ${links.length ? `<p style="${muted}">${links.map(([label, url]) => `${escape(la
   return { text, html };
 }
 export async function sendApplicationEmail(application: Application, profile: CreatorProfile, calendar?: EmailCalendar, extras?: ApplicationEmailExtras) {
+  const content = applicationEmailContent(application, profile, calendar, extras, await applicantStatusLinks(process.env.BETTER_AUTH_SECRET, application.id));
   return sendEmail({
     to: application.recipient,
     replyTo: application.reply_email,
     subject: applicationSubject(application.job_title, profile.name),
     headers: { "X-Application-ID": application.id },
-    ...applicationEmailContent(application, profile, calendar, extras, await applicantStatusLinks(process.env.BETTER_AUTH_SECRET, application.id)),
+    ...(application.undeliverable ? withFallbackNote(content, { failed: application.undeliverable }) : content),
   });
 }

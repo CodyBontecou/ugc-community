@@ -63,6 +63,8 @@ const worker = {
     _ctx: ExecutionContextLike
   ): Promise<void> {
     if (event.cron === "*/10 * * * *") {
+      // Email to brands falls back to the owner's account email when the listed address is dead.
+      const { brandSender } = await import("./lib/job-board/brand-email");
       // Rejected listings that paid for a feature are refunded here, whoever rejected them.
       if (env.STRIPE_SECRET_KEY) {
         const { refundRejectedFeatured } = await import("./lib/job-board/featured");
@@ -87,20 +89,20 @@ const worker = {
       await expireNeedsChanges(env.JOB_BOARD).catch(error => console.error("Needs-changes expiry sweep failed", error));
       if (env.EMAIL) {
         const { deliverEmail } = await import("./lib/email/delivery");
-        await sendPendingClarifications(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO })
+        await sendPendingClarifications(env.JOB_BOARD, brandSender(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), env.BETTER_AUTH_URL), { replyTo: env.CLARIFICATION_REPLY_TO })
           .catch(error => console.error("Clarification email sweep failed", error));
         // "Your listing is live": tell the brand once its listing is published (transactional, so no postal address needed).
         const [{ sendDueLiveEmails, sendDueEditLiveEmails }, { DEFAULT_REPLY_TO }] = await Promise.all([import("./lib/job-board/live-email"), import("./lib/job-board/clarifications")]);
-        await sendDueLiveEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
+        await sendDueLiveEmails(env.JOB_BOARD, brandSender(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), env.BETTER_AUTH_URL), { replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
           .then(result => { if (result.sent || result.failed) console.log("Live emails", result); })
           .catch(error => console.error("Live email sweep failed", error));
         // "Your changes are live": the same for a brand's approved changes to a live listing.
-        await sendDueEditLiveEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
+        await sendDueEditLiveEmails(env.JOB_BOARD, brandSender(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), env.BETTER_AUTH_URL), { replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
           .then(result => { if (result.sent || result.failed) console.log("Edit live emails", result); })
           .catch(error => console.error("Edit live email sweep failed", error));
         // "Your listing wasn't approved": tell the brand once its listing is rejected, with the reviewer's reason.
         const { sendDueRejectionEmails } = await import("./lib/job-board/rejection-email");
-        await sendDueRejectionEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
+        await sendDueRejectionEmails(env.JOB_BOARD, brandSender(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), env.BETTER_AUTH_URL), { replyTo: env.CLARIFICATION_REPLY_TO || DEFAULT_REPLY_TO, origin: env.BETTER_AUTH_URL })
           .then(result => { if (result.sent || result.failed) console.log("Rejection emails", result); })
           .catch(error => console.error("Rejection email sweep failed", error));
       }
@@ -114,21 +116,21 @@ const worker = {
       // Day-3 results email to brands: what their listing got so far, with the Boost offer. Needs the postal address (it carries an offer).
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
         const [{ sendDueResultsEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/results-email"), import("./lib/email/delivery")]);
-        await sendDueResultsEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+        await sendDueResultsEmails(env.JOB_BOARD, brandSender(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), env.BETTER_AUTH_URL), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
           .then(result => { if (result.sent || result.failed) console.log("Results emails", result); })
           .catch(error => console.error("Results email sweep failed", error));
       }
       // Featured renewal reminder: two days before a paid feature ends, its numbers and a one-click renewal. Needs the postal address (it carries an offer).
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
         const [{ sendDueRenewalEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/renewal-email"), import("./lib/email/delivery")]);
-        await sendDueRenewalEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+        await sendDueRenewalEmails(env.JOB_BOARD, brandSender(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), env.BETTER_AUTH_URL), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
           .then(result => { if (result.sent || result.failed) console.log("Renewal emails", result); })
           .catch(error => console.error("Renewal email sweep failed", error));
       }
       // "Your featured run ended": once a paid feature is over and wasn't renewed, what it got while featured and a renewal link.
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
         const [{ sendDueFeaturedEndedEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/featured-ended-email"), import("./lib/email/delivery")]);
-        await sendDueFeaturedEndedEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+        await sendDueFeaturedEndedEmails(env.JOB_BOARD, brandSender(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), env.BETTER_AUTH_URL), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
           .then(result => { if (result.sent || result.failed) console.log("Featured ended emails", result); })
           .catch(error => console.error("Featured ended email sweep failed", error));
       }
@@ -137,7 +139,7 @@ const worker = {
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
         const [{ sendDueClosingEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/closing-email"), import("./lib/email/delivery")]);
         const started = Date.now();
-        await sendDueClosingEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+        await sendDueClosingEmails(env.JOB_BOARD, brandSender(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), env.BETTER_AUTH_URL), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
           .then(result => { if (result.sent || result.failed) console.log("Closing emails", { ...result, ms: Date.now() - started }); })
           .catch(error => console.error("Closing email sweep failed", error));
       }
@@ -146,7 +148,7 @@ const worker = {
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
         const [{ sendDueApplicantsEmails }, { deliverEmail }] = await Promise.all([import("./lib/job-board/applicants-email"), import("./lib/email/delivery")]);
         const started = Date.now();
-        await sendDueApplicantsEmails(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
+        await sendDueApplicantsEmails(env.JOB_BOARD, brandSender(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), env.BETTER_AUTH_URL), { secret: env.BETTER_AUTH_SECRET, postalAddress: env.EMAIL_POSTAL_ADDRESS, origin: env.BETTER_AUTH_URL })
           .then(result => { if (result.sent || result.failed) console.log("Applicants emails", { ...result, ms: Date.now() - started }); })
           .catch(error => console.error("Applicants email sweep failed", error));
       }
