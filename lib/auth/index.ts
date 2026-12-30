@@ -160,6 +160,9 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
+        // Nothing reads the sign-in IP address, so it isn't stored (the privacy policy says so). Not done with
+        // `advanced.ipAddress.disableIpTracking`: that also switches off better-auth's per-IP rate limits.
+        before: async (session) => ({ data: { ...session, ipAddress: null } }),
         // On every sign-in, hand back brand listings from before the D1 move (lib/job-board/relink.ts).
         // It never blocks signing in.
         after: async (session) => {
