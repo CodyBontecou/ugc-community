@@ -63,7 +63,7 @@ const STATIC_PATHS = new Set([
   "/dashboard", "/dashboard/settings", "/dashboard/jobs", "/dashboard/postings", "/dashboard/portfolio", "/dashboard/saved",
   "/dashboard/verified", "/dashboard/analytics", "/dashboard/analytics/example",
   "/email/check-inbox", "/email/confirmed", "/email/creator-tips", "/email/invites", "/email/listing-reminders",
-  "/email/listing-results", "/email/unsubscribe",
+  "/email/listing-results", "/email/confirm-listing-email", "/email/unsubscribe",
 ]);
 // [pattern, template], first match wins. Templates are also accepted as-is (the browser normalizes before sending
 // and the server checks the same value again).

@@ -2,6 +2,7 @@
 import { Check } from "lucide-react";
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { FEATURED_DAYS, FEATURED_SPOTS } from "@/lib/job-board/featured-terms";
+import { UnconfirmedEmails } from "./confirm-email";
 import { AccountOptIn } from "@/components/email/account-opt-in";
 import { FeatureButton, FeatureNow } from "./feature-button";
 
@@ -70,6 +71,7 @@ export function Submitted({ jobId, submittedAt, title, company, deliverables, pa
         <span className={`mt-0.5 block text-[13px] ${pinned ? "text-warm-gray-700" : "text-warm-gray-500"}`}>{company}{deliverables && ` · ${deliverables}`}</span>
         <span className="mt-3 block font-mono text-sm font-medium text-warm-gray-900">{pay}</span>
       </div>
+      <UnconfirmedEmails />
       {jobId && (outcome ? <FeaturedCard jobId={jobId} outcome={outcome} /> : <Card title="Want more creators to see it?">
         <p className="mb-3.5 text-sm text-warm-gray-600">Featured listings sit at the top of the feed after approval and lead the Monday jobs email. Everything starts when the listing is published.</p>
         <FeatureButton jobId={jobId} inboxEmail={inboxEmail} defaultBoost={false} />

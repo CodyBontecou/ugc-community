@@ -92,6 +92,16 @@ When a submission is plausible but can't be published as written, a reviewer ask
 - **Visibility.** The admin page shows each listing's clarification history and a "Needs changes" count. `pnpm jobs:review queue` adds `clarifications` to each listing (round, questions, whether answered; no emails, account ids or who asked) so the agent doesn't repeat itself.
 - **Measurement.** `pnpm db:jobs:clarification-report` (`scripts/clarification-report.sql`, read-only) counts clarifications asked, sent, answered, published after an answer, expired and still open, overall and by round and asker.
 
+## Confirming a listing's addresses
+
+A listing's contact and application addresses must be shown to receive mail before it goes live (`lib/job-board/listing-emails.ts`, table `board_email_confirmations`). The account's verified sign-in email always counts. Any other address gets an email with a 6-digit code for the form and a link that works without signing in, for a colleague's inbox. It is asked once per account and address; an edit asks only about addresses the live listing doesn't already use.
+
+- Submitting never waits for it. The submissions route sends the email if the brand didn't ask for a code on the form, and the 10-minute cron retries. A domain that can't receive mail is refused on the form.
+- After 3 hours the poster is told at their account email, once per address: that is the message that arrives when the address is dead.
+- Approving a listing with an unconfirmed address answers "Listing approved, but not live yet" and keeps the approval (`board_held_approvals`). Confirming applies it (`held-approvals.ts`), so nobody reviews twice. A listing that changes meanwhile goes back to the queue. Held listings are left out of the review agent's queue.
+- An application address the reviewer types in isn't held: that is the reviewer's decision.
+- Limits: 5 emails a day per address, 10 per account, one a minute, 5 tries per code.
+
 ## "Your listing is live" email
 
 When a listing is published, the brand gets one transactional email saying it's live: a link to the listing, its closing date, a note that reviewers may have tidied the wording, a link to its dashboard analytics, and that the day-3 results email follows. Code: `lib/job-board/live-email.ts`; migration `0038_listing_live_email.sql`.

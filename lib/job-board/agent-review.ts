@@ -26,7 +26,9 @@ export async function agentReviewQueue(db: D1Database) {
     deliverables, eligibility, usage_rights, application_url, application_email, closing_at,
     verified_at, updated_at, review_notes, company_website, review_flags, submission_terms, example_videos,
     (featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL) AS featured_paid
-    FROM board_jobs WHERE (status='pending_review' OR (status='published' AND (closing_at IS NULL OR closing_at>?)))
+    FROM board_jobs WHERE ((status='pending_review'
+      -- Approved already, waiting for the brand to confirm its address (listing-emails.ts).
+      AND NOT EXISTS (SELECT 1 FROM board_held_approvals h WHERE h.job_id=board_jobs.id AND h.job_updated_at=board_jobs.updated_at)) OR (status='published' AND (closing_at IS NULL OR closing_at>?)))
     ORDER BY verified_at ASC, created_at ASC LIMIT 100`).bind(new Date().toISOString()).all<{ id: string; edit_of: string | null; featured_paid: number } & Record<string, unknown>>();
   const campaigns = await db.prepare(`SELECT id, campaign_key, company, title, application_url, status
     FROM board_jobs WHERE campaign_key IS NOT NULL`).all();

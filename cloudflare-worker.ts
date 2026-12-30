@@ -106,6 +106,15 @@ const worker = {
           .then(result => { if (result.sent || result.failed) console.log("Rejection emails", result); })
           .catch(error => console.error("Rejection email sweep failed", error));
       }
+      // Addresses on waiting listings that nobody confirmed yet: send the code, then tell the poster (lib/job-board/listing-emails.ts).
+      if (env.EMAIL && env.BETTER_AUTH_SECRET) {
+        const [{ sendDueConfirmations }, { deliverEmail }] = await Promise.all([import("./lib/job-board/listing-emails"), import("./lib/email/delivery")]);
+        await sendDueConfirmations(env.JOB_BOARD, message => deliverEmail(env.EMAIL!, message), { secret: env.BETTER_AUTH_SECRET, origin: env.BETTER_AUTH_URL })
+          .then(result => { if (result.sent || result.reminded || result.failed) console.log("Listing address confirmations", result); })
+          .catch(error => console.error("Listing address confirmation sweep failed", error));
+      }
+      const { requeueStaleHolds } = await import("./lib/job-board/held-approvals");
+      await requeueStaleHolds(env.JOB_BOARD).catch(error => console.error("Held approval cleanup failed", error));
       // Daily and weekly job alert emails. Like the Monday email, they don't send until EMAIL_POSTAL_ADDRESS is set.
       if (env.EMAIL && env.BETTER_AUTH_SECRET && env.EMAIL_POSTAL_ADDRESS) {
         const [{ sendDueAlerts }, { deliverEmail }] = await Promise.all([import("./lib/job-board/alerts"), import("./lib/email/delivery")]);

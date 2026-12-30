@@ -11,6 +11,7 @@ mock.module("../../lib/job-board/decision-shadow-context.ts", { namedExports: { 
 mock.module("../../lib/auth/session.ts", { namedExports: { getServerSession: async () => session } });
 mock.module("../../lib/job-board/bindings.ts", { namedExports: { spaceMediaBucket: async () => "test-bucket" } });
 mock.module("../../lib/job-board/access.ts", { namedExports: { boardBindings: async () => { bindingReads++; return { JOB_BOARD: "test-db" }; } } });
+mock.module("../../lib/job-board/listing-emails.ts", { namedExports: { domainTakesMail: async (email: string) => !email.endsWith("@gmial.con"), sendDueConfirmations: async () => ({}) } });
 class SubmissionError extends Error {}
 let failNext = false;
 mock.module("../../lib/job-board/store.ts", { namedExports: { SubmissionError, submitStructuredJob: async (...args: unknown[]) => { if (failNext) { failNext = false; throw new SubmissionError("Your application link returns \"not found\". Check it and try again."); } saved.push(args); return "new-job"; } } });
@@ -63,4 +64,13 @@ test("a dead application link is refused with a message the brand can act on", a
   const response = await POST(request(JSON.stringify(input)));
   assert.equal(response.status, 400);
   assert.equal((await response.json()).field, "applicationUrl");
+});
+
+test("a domain that can't receive mail is refused at its field, before saving", async () => {
+  session = { user: { id: "brand-user", email: "brand@example.com" } };
+  const before = saved.length;
+  const response = await POST(request(JSON.stringify({ ...input, contactEmail: "me@gmial.con" })));
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).field, "contactEmail");
+  assert.equal(saved.length, before);
 });

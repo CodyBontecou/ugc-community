@@ -17,6 +17,7 @@ import { track } from "@/lib/analytics/client";
 import { Spinner } from "./apply-panels";
 import { LogoField } from "./logo-field";
 import { CompanyLogo } from "./company-logo";
+import { ConfirmEmail, UnconfirmedEmails } from "./confirm-email";
 import { EXAMPLE_VIDEO_LIMITS, exampleVideoProblem } from "@/lib/job-board/example-videos-shared";
 
 const STEPS = ["The brief", "Pay & terms", "How to apply"] as const;
@@ -134,6 +135,8 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
   const [worldwide, setWorldwide] = useState(false);
   // How creators apply: quick apply on ugc.community (the default since 2026-12-17) or the brand's own page.
   const [applyMethod, setApplyMethod] = useState<"quick" | "link">("quick");
+  // The addresses as typed, for the "does this get your mail?" step under each field.
+  const [emails, setEmails] = useState({ contactEmail: "", applicationEmail: "" });
   const applicationEmailRef = useRef<HTMLInputElement>(null);
   // Where it shows in the feed: Standard (free, always the default) or Featured, paid right after submitting.
   const [reach, setReach] = useState<"standard" | "featured">("standard");
@@ -328,6 +331,8 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
     const form = formRef.current;
     if (!form) return;
     crossChecks();
+    const data = new FormData(form), contactEmail = String(data.get("contactEmail") || ""), applicationEmail = String(data.get("applicationEmail") || "");
+    setEmails(current => current.contactEmail === contactEmail && current.applicationEmail === applicationEmail ? current : { contactEmail, applicationEmail });
     const fields = [...form.querySelectorAll<Field>("input[name], textarea[name], select[name]")];
     setParts(Object.fromEntries(PARTS.map(([part, pattern]) => [part, fields.filter(field => pattern.test(field.name)).every(field => field.checkValidity())])));
   }
@@ -349,6 +354,18 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
     setReached(value => Math.max(value, target));
     setProblems([]);
     go(target);
+  }
+  /** The step under an email field. An address the live listing already uses isn't asked for again. */
+  function confirmStep(name: "contactEmail" | "applicationEmail") {
+    const lower = (value: string) => value.trim().toLowerCase(), email = emails[name];
+    const kept = edit && !edit.pending && !changes && initialDraft?.some(([field, value]) => /^(contact|application)Email$/.test(field) && lower(value) === lower(email));
+    if (!email || kept) return null;
+    return <ConfirmEmail email={email} onUseAccount={accountEmail && !/placeholder\.invalid$/i.test(accountEmail) && lower(accountEmail) !== lower(email) ? () => {
+      const field = formRef.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);
+      if (!field) return;
+      field.value = accountEmail;
+      saveDraft(); refreshParts(); recheck(field);
+    } : undefined} />;
   }
   function focusField(name: string) {
     const field = formRef.current?.querySelector<Field>(`[name="${name}"]`);
@@ -473,6 +490,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
               <span className="relative block"><input name="contactEmail" type="email" autoComplete="email" required maxLength={254} placeholder="you@brand.com" aria-describedby={describe("contactEmail")} className={`${input} pr-24`} /><span className="pointer-events-none absolute right-2.5 top-[calc(50%+3px)] inline-flex -translate-y-1/2 items-center gap-1 rounded-full bg-peach-100 px-2 py-0.5 text-xs text-warm-gray-600"><Lock size={11} aria-hidden="true" />Private</span></span>
               {err("contactEmail") || <span className={hint}>Only our review team sees this. Creators never do.</span>}
             </label>
+            {confirmStep("contactEmail")}
             <div className="grid gap-5 sm:grid-cols-2">
               <label className={label}>Brand or agency<input name="company" required maxLength={160} autoComplete="organization" placeholder="Acme Skincare…" aria-describedby={describe("company")} className={input} />{err("company")}</label>
               <label className={label}>Job title<input name="title" required maxLength={200} autoComplete="off" placeholder="3 TikToks for our new serum — $150/video" aria-describedby={describe("title")} className={input} />{err("title") || <span className={hint}>Lead with what gets made, then the pay. Creators scan this line first.</span>}</label>
@@ -587,6 +605,7 @@ export function SubmissionForm({ initialDraft, savedDraft, changes, edit, accoun
             <div className="grid gap-5 sm:grid-cols-2">
               <div hidden={applyMethod !== "quick"}>
                 <label className={label}>Send applications to<input ref={applicationEmailRef} name="applicationEmail" type="email" autoComplete="email" required disabled={applyMethod !== "quick"} defaultValue={accountEmail} maxLength={254} placeholder="casting@brand.com" aria-describedby={describe("applicationEmail")} className={input} />{err("applicationEmail") || <span className={hint}>Each application is emailed here with the creator’s profile. The address stays private and never appears on the listing; creators see it only when you reply.</span>}</label>
+                {confirmStep("applicationEmail")}
               </div>
               <div hidden={applyMethod !== "link"}>
                 <label className={label}>Application page<input name="applicationUrl" type="url" inputMode="url" required disabled={applyMethod !== "link"} maxLength={2000} placeholder="https://acmeskincare.com/apply" aria-describedby={describe("applicationUrl")} className={input} />{err("applicationUrl")}</label>
@@ -684,6 +703,7 @@ function EditSubmitted({ jobId, live }: { jobId: string; live: boolean }) {
     <h2 ref={heading} tabIndex={-1} className="mb-2 text-[28px] tracking-[-0.03em] outline-none">{live ? "Your changes are in review" : "Your changes are saved"}</h2>
     <p className="mb-6 max-w-[560px] text-[15px] text-warm-gray-600">{live ? "Your listing stays live as it was until we approve them. We’ll email you either way. Need to change something else? Edit it again and your new version replaces this one."
       : "Your job is still waiting for review, and we’ll review this version. You can edit it again until then."}</p>
+    <UnconfirmedEmails className="mb-6 max-w-[560px]" />
     <div className="flex flex-wrap gap-2"><a href={`/dashboard/postings?job=${encodeURIComponent(jobId)}`} className={secondary}>Back to the listing</a></div>
   </section>;
 }
