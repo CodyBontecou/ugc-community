@@ -9,6 +9,8 @@ mock.module("../../lib/analytics/server.ts", { namedExports: { recordOutcome: as
 const shadowScored: unknown[][] = [];
 mock.module("../../lib/job-board/decision-shadow-context.ts", { namedExports: { shadowScore: async (...args: unknown[]) => { shadowScored.push(args); } } });
 mock.module("../../lib/auth/session.ts", { namedExports: { getServerSession: async () => session } });
+let accountStatus = "active";
+mock.module("../../lib/job-board/active-account.ts", { namedExports: { isActiveAccount: async () => accountStatus === "active" } });
 mock.module("../../lib/job-board/bindings.ts", { namedExports: { spaceMediaBucket: async () => "test-bucket" } });
 mock.module("../../lib/job-board/access.ts", { namedExports: { boardBindings: async () => { bindingReads++; return { JOB_BOARD: "test-db" }; } } });
 mock.module("../../lib/job-board/listing-emails.ts", { namedExports: { domainTakesMail: async (email: string) => !email.endsWith("@gmial.con"), sendDueConfirmations: async () => ({}) } });
@@ -72,5 +74,16 @@ test("a domain that can't receive mail is refused at its field, before saving", 
   const response = await POST(request(JSON.stringify({ ...input, contactEmail: "me@gmial.con" })));
   assert.equal(response.status, 400);
   assert.equal((await response.json()).field, "contactEmail");
+  assert.equal(saved.length, before);
+});
+
+test("suspended and banned accounts cannot submit", async () => {
+  session = { user: { id: "authenticated-brand", email: "account@example.com" } };
+  const before = saved.length;
+  for (const status of ["suspended", "banned"]) {
+    accountStatus = status;
+    assert.equal((await POST(request(JSON.stringify(input)))).status, 403);
+  }
+  accountStatus = "active";
   assert.equal(saved.length, before);
 });

@@ -1,4 +1,3 @@
-import "server-only";
 import { boardBindings } from "@/lib/job-board/access";
 import { isActiveAccount } from "@/lib/job-board/active-account";
 import { getServerSession } from "./session";
