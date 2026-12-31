@@ -1,4 +1,4 @@
-import { getServerSession } from "@/lib/auth/session";
+import { activeSession } from "@/lib/auth/active-session";
 import { boardBindings, spaceMediaBucket } from "@/lib/job-board/bindings";
 import { ApplicationError } from "@/lib/job-board/applications";
 import { LOGO_LIMITS, lastCompanyLogo, uploadCompanyLogo } from "@/lib/job-board/company-logos";
@@ -8,8 +8,8 @@ import { sameOrigin } from "@/lib/job-board/http";
 
 async function handle(work: (userId: string) => Promise<unknown>) {
   try {
-    const session = await getServerSession();
-    if (!session) return Response.json({ error: "Sign in to add a logo" }, { status: 401 });
+    const session = await activeSession("Sign in to add a logo");
+    if (session instanceof Response) return session;
     return Response.json(await work(session.user.id));
   } catch (error) {
     if (error instanceof ApplicationError) return Response.json({ error: error.message }, { status: error.status });

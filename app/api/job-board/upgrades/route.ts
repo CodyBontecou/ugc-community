@@ -1,4 +1,4 @@
-import { getServerSession } from "@/lib/auth/session";
+import { activeSession } from "@/lib/auth/active-session";
 import { boardBindings } from "@/lib/job-board/access";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 import { createUpgradeCheckout, isUpgradeKind, upgradeableJob, UpgradeUnavailable } from "@/lib/job-board/upgrades";
@@ -6,8 +6,8 @@ import { createUpgradeCheckout, isUpgradeKind, upgradeableJob, UpgradeUnavailabl
 // Starts a Stripe Checkout for a paid add-on (highlight or auto-bump) on one of the signed-in user's listings.
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
-  const session = await getServerSession();
-  if (!session) return Response.json({ error: "Sign in to upgrade a listing" }, { status: 401 });
+  const session = await activeSession("Sign in to upgrade a listing");
+  if (session instanceof Response) return session;
   const secretKey = process.env.STRIPE_SECRET_KEY;
   if (!secretKey) return Response.json({ error: "Listing upgrades are not available yet" }, { status: 503 });
   let input: unknown;

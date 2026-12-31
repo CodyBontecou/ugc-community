@@ -1,5 +1,5 @@
 import { recordOutcome } from "@/lib/analytics/server";
-import { getServerSession } from "@/lib/auth/session";
+import { activeSession } from "@/lib/auth/active-session";
 import { boardBindings } from "@/lib/job-board/access";
 import { spaceMediaBucket } from "@/lib/job-board/bindings";
 import { structuredSubmissionSchema } from "@/lib/job-board/structured";
@@ -13,8 +13,8 @@ import { sendEmail } from "@/lib/email/transport";
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
   try {
-    const session = await getServerSession();
-    if (!session) return Response.json({ error: "Create an account or sign in to post a job" }, { status: 401 });
+    const session = await activeSession("Create an account or sign in to post a job");
+    if (session instanceof Response) return session;
     let input: unknown;
     try { input = await readBody(request); } catch { return Response.json({ error: "Invalid or oversized request" }, { status: 400 }); }
     const parsed = structuredSubmissionSchema.safeParse(input);

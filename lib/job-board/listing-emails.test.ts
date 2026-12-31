@@ -4,6 +4,7 @@ import { Miniflare } from "miniflare";
 import type { D1Database } from "@/cloudflare-env";
 import { EmailDeliveryError, type NativeEmail } from "../email/delivery";
 import { agentReviewQueue } from "./agent-review";
+import { isActiveAccount, revokeAccountAccess } from "./active-account";
 import { releaseHeldApprovals, requeueStaleHolds } from "./held-approvals";
 import { confirmCode, confirmLink, domainTakesMail, isConfirmed, linkToken, pendingEmails, sendConfirmation, sendDueConfirmations, unconfirmedEmails } from "./listing-emails";
 import { reviewJob, type ReviewInput } from "./store";
@@ -120,6 +121,35 @@ test("a hold whose address became fine another way is requeued", async () => {
   await db.prepare("UPDATE users SET email=?").bind(OTHER).run();
   assert.equal(await requeueStaleHolds(db, later(20 * MINUTE)), 1);
   assert.equal((await agentReviewQueue(db)).jobs.length, 1);
+});
+
+for (const status of ["suspended", "banned"]) {
+  test(`a held approval of a ${status} account is not applied when its address is confirmed`, async () => {
+    await listing("job", { application: OTHER });
+    await assert.rejects(() => approve("job"), /not live yet/);
+    await db.prepare("UPDATE users SET status=? WHERE id='owner'").bind(status).run();
+    await sendConfirmation(db, send, { userId: "owner", email: OTHER, secret });
+    await confirmCode(db, { userId: "owner", email: OTHER, code: codeIn(mail[0]), secret });
+    assert.deepEqual(await release(), { live: [], finished: [] });
+    assert.equal((await read("job"))?.status, "pending_review");
+    assert.equal(await requeueStaleHolds(db, later(20 * MINUTE)), 1, "the hold is dropped so the listing is reviewed again");
+    assert.equal((await agentReviewQueue(db)).jobs.length, 1);
+  });
+}
+
+test("only active accounts count as active, and revoking removes sessions and held approvals", async () => {
+  assert.equal(await isActiveAccount(db, "owner"), true);
+  assert.equal(await isActiveAccount(db, "missing"), false);
+  for (const status of ["suspended", "banned"]) {
+    await db.prepare("UPDATE users SET status=? WHERE id='owner'").bind(status).run();
+    assert.equal(await isActiveAccount(db, "owner"), false);
+  }
+  await listing("job", { application: OTHER });
+  await assert.rejects(() => approve("job"), /not live yet/);
+  await db.prepare("INSERT INTO sessions (id, expires_at, token, created_at, updated_at, user_id) VALUES ('s', 9e15, 't', 0, 0, 'owner')").run();
+  await revokeAccountAccess(db, "owner");
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM sessions").first<{ n: number }>())?.n, 0);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM board_held_approvals").first<{ n: number }>())?.n, 0);
 });
 
 test("live listings, reviewer-typed addresses, rejections and unchanged edits aren't held", async () => {
