@@ -1,4 +1,4 @@
-import { getServerSession } from "@/lib/auth/session";
+import { activeSession } from "@/lib/auth/active-session";
 import { recordOutcome } from "@/lib/analytics/server";
 import { analyticsPath } from "@/lib/analytics/model";
 import { boardBindings } from "@/lib/job-board/access";
@@ -23,8 +23,8 @@ export async function GET(request: Request) {
 
 async function renewalPrice(jobId: string) {
   const headers = { "Cache-Control": "no-store" };
-  const session = await getServerSession();
-  if (!session) return Response.json({ error: "Sign in to renew" }, { status: 401, headers });
+  const session = await activeSession("Sign in to renew", headers);
+  if (session instanceof Response) return session;
   try {
     const { JOB_BOARD } = await boardBindings();
     const job = await renewableJob(JOB_BOARD, jobId, session.user.id);
@@ -54,8 +54,8 @@ async function startRenewal(request: Request, secretKey: string, jobId: string, 
 // signed-in user's own direct listings.
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
-  const session = await getServerSession();
-  if (!session) return Response.json({ error: "Sign in to feature a listing" }, { status: 401 });
+  const session = await activeSession("Sign in to feature a listing");
+  if (session instanceof Response) return session;
   const secretKey = process.env.STRIPE_SECRET_KEY;
   if (!secretKey) return Response.json({ error: "Featured listings are not available yet" }, { status: 503 });
   let input: unknown;

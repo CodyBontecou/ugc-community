@@ -1,4 +1,4 @@
-import { getServerSession } from "@/lib/auth/session";
+import { activeSession } from "@/lib/auth/active-session";
 import { boardBindings } from "@/lib/job-board/access";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 import { parseDraftFields, saveDraft } from "@/lib/job-board/post-drafts";
@@ -6,8 +6,8 @@ import { parseDraftFields, saveDraft } from "@/lib/job-board/post-drafts";
 /** Saves the signed-in account's job form draft (lib/job-board/post-drafts.ts). The form calls it a few seconds after typing stops. */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
-  const session = await getServerSession();
-  if (!session) return Response.json({ error: "Sign in to save a draft" }, { status: 401 });
+  const session = await activeSession("Sign in to save a draft");
+  if (session instanceof Response) return session;
   let input: unknown;
   try { input = await readBody(request); } catch { return Response.json({ error: "Invalid or oversized request" }, { status: 400 }); }
   const fields = parseDraftFields((input as { fields?: unknown } | null)?.fields);

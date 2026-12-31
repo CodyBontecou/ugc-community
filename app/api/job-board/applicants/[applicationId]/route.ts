@@ -1,4 +1,4 @@
-import { getServerSession } from "@/lib/auth/session";
+import { activeSession } from "@/lib/auth/active-session";
 import { recordOutcome } from "@/lib/analytics/server";
 import { boardBindings } from "@/lib/job-board/access";
 import { ApplicantInboxError, setApplicantStatus } from "@/lib/job-board/applicant-inbox";
@@ -7,8 +7,8 @@ import { readBody, sameOrigin } from "@/lib/job-board/http";
 // The listing's poster labels one of its applications (docs/job-board.md, "Applicant inbox"). Nothing is sent to the creator.
 export async function POST(request: Request, { params }: { params: Promise<{ applicationId: string }> }) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
-  const session = await getServerSession();
-  if (!session) return Response.json({ error: "Sign in to sort applicants" }, { status: 401 });
+  const session = await activeSession("Sign in to sort applicants");
+  if (session instanceof Response) return session;
   let input: unknown;
   try { input = await readBody(request, 1_000); } catch { return Response.json({ error: "Invalid request" }, { status: 400 }); }
   const status = typeof input === "object" && input && "status" in input ? input.status : null;

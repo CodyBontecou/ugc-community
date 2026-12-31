@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { getServerSession } from "@/lib/auth/session";
+import { activeSession } from "@/lib/auth/active-session";
 import { boardBindings } from "@/lib/job-board/access";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
 import { createInvite, InviteError } from "@/lib/job-board/invites";
@@ -9,8 +9,8 @@ const input = z.object({ creatorSlug: z.string().regex(/^[a-z0-9-]{1,60}$/), job
 /** A brand invites a listed creator to apply to one of its live listings. The email goes out with the next cron run. */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
-  const session = await getServerSession();
-  if (!session) return Response.json({ error: "Sign in to invite creators" }, { status: 401 });
+  const session = await activeSession("Sign in to invite creators");
+  if (session instanceof Response) return session;
   try {
     const body = input.parse(await readBody(request, 1_000));
     const result = await createInvite((await boardBindings()).JOB_BOARD, { brandUserId: session.user.id, ...body });

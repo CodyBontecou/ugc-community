@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { getServerSession } from "@/lib/auth/session";
+import { activeSession } from "@/lib/auth/active-session";
 import { sendEmail } from "@/lib/email/transport";
 import { boardBindings } from "@/lib/job-board/access";
 import { finishReview } from "@/lib/job-board/finish-review";
@@ -18,8 +18,8 @@ const schema = z.discriminatedUnion("action", [
 /** The job form's "can this address receive mail?" step (lib/job-board/listing-emails.ts), for the signed-in poster. */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
-  const session = await getServerSession();
-  if (!session) return Response.json({ error: "Sign in to confirm an address" }, { status: 401 });
+  const session = await activeSession("Sign in to confirm an address");
+  if (session instanceof Response) return session;
   let input: z.infer<typeof schema>;
   try { input = schema.parse(await readBody(request, 2_000)); } catch { return Response.json({ error: "Invalid request" }, { status: 400 }); }
   const userId = session.user.id, secret = process.env.BETTER_AUTH_SECRET || "";

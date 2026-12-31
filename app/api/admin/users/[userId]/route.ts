@@ -5,6 +5,8 @@ import { authDb as db } from "@/lib/auth/db";
 import { users } from "@/lib/auth/schema";
 import { eq } from "drizzle-orm";
 import * as z from "zod";
+import { boardBindings } from "@/lib/job-board/access";
+import { revokeAccountAccess } from "@/lib/job-board/active-account";
 
 const updateUserStatusSchema = z.object({
   status: z.enum(["active", "suspended", "banned"]),
@@ -38,6 +40,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     await db.update(users)
       .set({ status: status as UserStatus, statusChangedAt: now, statusChangedBy: target.session.user.id, updatedAt: now })
       .where(eq(users.id, target.user.id));
+    if (status !== "active") await revokeAccountAccess((await boardBindings()).JOB_BOARD, target.user.id);
     return NextResponse.json({ user: { ...target.user, status, statusChangedAt: now } });
   } catch (error) {
     return failure(error, "updating");

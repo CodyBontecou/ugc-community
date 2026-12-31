@@ -1,4 +1,4 @@
-import { getServerSession } from "@/lib/auth/session";
+import { activeSession } from "@/lib/auth/active-session";
 import { boardBindings } from "@/lib/job-board/access";
 import { refundRejectedFeatured } from "@/lib/job-board/featured";
 import { closeListingEarly, extendListing, ListingActionError, withdrawListing } from "@/lib/job-board/listing-actions";
@@ -8,8 +8,8 @@ import { refundUnusableUpgrades } from "@/lib/job-board/upgrades";
 // A poster's own changes to a listing: withdraw it while it waits for review; once live, close it early or extend its closing date.
 export async function POST(request: Request, { params }: { params: Promise<{ jobId: string }> }) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
-  const session = await getServerSession();
-  if (!session) return Response.json({ error: "Sign in to change your listing" }, { status: 401 });
+  const session = await activeSession("Sign in to change your listing");
+  if (session instanceof Response) return session;
   const jobId = (await params).jobId.slice(0, 100);
   let input: unknown;
   try { input = await readBody(request, 2_000); } catch { return Response.json({ error: "Invalid request" }, { status: 400 }); }
