@@ -7,12 +7,14 @@ import { INVITE_LIMITS, INVITE_REPORT_REASONS, type InviteReportReason } from ".
 
 // Spam check of invites (owner decision 2026-12-08: invites are on by default for listed creators, watched by Jev,
 // never blocked automatically). The 10-minute cron asks Jev about a listing once it has sent a few invites, and again
-// as more go out or one is reported. A flag emails the admins once per listing; an admin can then stop the brand from
+// as more go out or one is reported. A flag emails the admins once per listing and severity (again only if the recommendation gets worse); an admin can then stop the brand from
 // inviting at /dashboard/admin/invites. Nothing here blocks or delays an invite.
 
 /** Review a listing once it has this many invites, and again every this many more. */
 const REVIEW_EVERY = 3;
 const BATCH = 5;
+/** An alert claim older than this is treated as abandoned (the run died mid-send). */
+const CLAIM_TTL_MS = 10 * 60_000;
 /** Jev's spam probability at or above this flags the listing. */
 export const SPAM_THRESHOLD = 0.5;
 
@@ -32,7 +34,7 @@ export const INVITE_QUESTIONS: Record<string, Question> = {
   },
 };
 
-interface Candidate { job_id: string; invites: number; reported: number; last_report: string | null; reviewed: number | null; reviewed_at: string | null; notified_at: string | null }
+interface Candidate { job_id: string; invites: number; reported: number; last_report: string | null; reviewed: number | null; reviewed_at: string | null; notified_severity: number | null }
 
 /** What Jev sees: the listing as creators see it, the invite numbers, and the invited creators' public headline and
  * niches. No account ids, names or email addresses. */
@@ -75,7 +77,7 @@ type AdminSend = (alert: ReviewAlert) => Promise<unknown>;
 /** Cron: ask Jev about listings whose invites changed enough since the last look; email the admins about new flags. */
 export async function reviewInvites(db: D1Database, decider: Decider, notify: AdminSend, now = new Date()) {
   const candidates = (await db.prepare(`SELECT i.job_id, COUNT(*) AS invites, SUM(CASE WHEN i.reported_at IS NOT NULL THEN 1 ELSE 0 END) AS reported,
-      MAX(i.reported_at) AS last_report, r.invites_reviewed AS reviewed, r.reviewed_at, r.notified_at
+      MAX(i.reported_at) AS last_report, r.invites_reviewed AS reviewed, r.reviewed_at, r.notified_severity
     FROM board_invites i LEFT JOIN board_invite_reviews r ON r.job_id=i.job_id GROUP BY i.job_id
     HAVING (COUNT(*)>=? AND (r.invites_reviewed IS NULL OR COUNT(*)>=r.invites_reviewed+?)) OR (MAX(i.reported_at) IS NOT NULL AND (r.reviewed_at IS NULL OR MAX(i.reported_at)>r.reviewed_at))
     ORDER BY MAX(i.created_at) LIMIT ?`).bind(REVIEW_EVERY, REVIEW_EVERY, BATCH).all<Candidate>()).results;
@@ -101,13 +103,22 @@ export async function reviewInvites(db: D1Database, decider: Decider, notify: Ad
     reviewed++;
     if (!isFlag) continue;
     flagged++;
-    if (row.notified_at) continue;
+    // One alert per flagged state: a new one only when the recommendation gets more severe. The claim is atomic, so
+    // overlapping runs can't both send, and it is released if the send fails, and the listing is queued for another look so the next run retries.
+    const severity = recommendation === "spam" ? 2 : 1;
+    const claim = await db.prepare(`UPDATE board_invite_reviews SET notify_claimed_at=? WHERE job_id=? AND notified_severity<?
+      AND (notify_claimed_at IS NULL OR notify_claimed_at<?)`).bind(now.toISOString(), row.job_id, severity, new Date(now.getTime() - CLAIM_TTL_MS).toISOString()).run();
+    if (!claim.meta.changes) continue;
     const job = await db.prepare("SELECT company, title FROM board_jobs WHERE id=?").bind(row.job_id).first<{ company: string; title: string }>();
     try {
       await notify({ jobId: row.job_id, company: job?.company ?? "", title: job?.title ?? "", spam, recommendation, invites: row.invites, reported: row.reported });
-      await db.prepare("UPDATE board_invite_reviews SET notified_at=? WHERE job_id=?").bind(now.toISOString(), row.job_id).run();
-      notified++;
-    } catch (caught) { console.warn("Invite review alert failed", row.job_id, caught instanceof Error ? caught.message : caught); }
+    } catch (caught) {
+      console.warn("Invite review alert failed", row.job_id, caught instanceof Error ? caught.message : caught);
+      await db.prepare("UPDATE board_invite_reviews SET notify_claimed_at=NULL, invites_reviewed=0 WHERE job_id=?").bind(row.job_id).run();
+      continue;
+    }
+    await db.prepare("UPDATE board_invite_reviews SET notified_at=?, notified_severity=MAX(notified_severity, ?), notify_claimed_at=NULL WHERE job_id=?").bind(now.toISOString(), severity, row.job_id).run();
+    notified++;
   }
   return { candidates: candidates.length, reviewed, flagged, notified };
 }
