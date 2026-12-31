@@ -172,3 +172,39 @@ test("Jev reviews a listing after 3 invites and emails admins once about a flag;
   assert.equal((await reviewInvites(db, decider, notify, new Date(NOW.getTime() + 180_000))).reviewed, 1);
   assert.equal((await inviteActivity(db))[0].flagged, true, "a flag stays until an admin looks");
 }));
+
+test("flag alerts: none for an unchanged flag, one for concurrent runs, a new one when it gets more severe, a retry after a failed send", () => withDb(async db => {
+  await addUser(db, "alert-brand"); await job(db, "j1", "alert-brand"); await job(db, "j2", "alert-brand");
+  let choice = "watch";
+  const decider = async () => ({ model: "jev-test", answers: { spam: { type: "noul" as const, noul: 0.7, confidence: 0.8 }, recommendation: { type: "choice" as const, choice, probabilities: {}, confidence: 0.8 } }, cost: 0, inputTokens: 0, latencyMs: 1 });
+  const alerts: { jobId: string; recommendation: string | null }[] = [];
+  let failNext = false;
+  const notify = async (alert: { jobId: string; recommendation: string | null }) => { await new Promise(r => setTimeout(r, 5)); if (failNext) { failNext = false; throw new Error("mail down"); } alerts.push(alert); };
+  const invite = async (jobId: string, tag: string) => { for (let i = 0; i < 3; i++) await createInvite(db, { brandUserId: "alert-brand", creatorSlug: await creator(db, `${tag}${i}`), jobId }, NOW); };
+
+  // More invites are simulated by asking for a fresh look.
+  const again = () => db.prepare("UPDATE board_invite_reviews SET invites_reviewed=0").run();
+  // Failed send: not recorded as delivered, retried on the next run.
+  await invite("j1", "a"); failNext = true;
+  assert.equal((await reviewInvites(db, decider, notify, NOW)).notified, 0);
+  assert.equal((await db.prepare("SELECT notified_at FROM board_invite_reviews WHERE job_id='j1'").first<{ notified_at: string | null }>())?.notified_at, null);
+  assert.equal((await reviewInvites(db, decider, notify, NOW)).notified, 1);
+  assert.equal(alerts.length, 1);
+
+  // Unchanged result after more invites: no new email.
+  await again();
+  assert.equal((await reviewInvites(db, decider, notify, NOW)).notified, 0);
+  assert.equal(alerts.length, 1);
+
+  // More severe: new alert. Then unchanged again: none.
+  choice = "spam"; await again();
+  assert.equal((await reviewInvites(db, decider, notify, NOW)).notified, 1);
+  await again();
+  assert.equal((await reviewInvites(db, decider, notify, NOW)).notified, 0);
+  assert.deepEqual(alerts.map(a => a.recommendation), ["watch", "spam"]);
+
+  // Different job: its own alert. Overlapping runs for it send one email.
+  await invite("j2", "f");
+  await Promise.all([reviewInvites(db, decider, notify, NOW), reviewInvites(db, decider, notify, NOW), reviewInvites(db, decider, notify, NOW)]);
+  assert.equal(alerts.filter(a => a.jobId === "j2").length, 1);
+}));
