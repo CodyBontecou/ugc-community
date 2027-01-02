@@ -1,4 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { Check } from "lucide-react-native";
 import { Platform, Pressable, View } from "react-native";
@@ -45,16 +46,25 @@ const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1)
 /** A calendar date as YYYY-MM-DD, through the platform's own picker. */
 export function DateField({ value, onChange, testID }: { value: string; onChange: (value: string) => void; testID: string }) {
   const { isDark } = useTheme(), date = value ? new Date(`${value}T12:00:00`) : new Date(), change = (_: unknown, next?: Date) => { if (next) onChange(iso(next)); };
-  if (Platform.OS === "ios") return <View style={{ alignItems: "flex-start" }}><DateTimePicker testID={testID} mode="date" display="compact" value={date} minimumDate={new Date()} themeVariant={isDark ? "dark" : "light"} onChange={change} /></View>;
-  return <Button testID={testID} title={date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} onPress={() => DateTimePickerAndroid.open({ mode: "date", value: date, minimumDate: new Date(), onChange: change })} />;
+  if (Platform.OS === "ios") return <View style={{ alignItems: "flex-start" }}><DateTimePicker testID={testID} mode="date" display="compact" value={date} minimumDate={new Date()} themeVariant={isDark ? "dark" : "light"} onValueChange={change} /></View>;
+  return <Button testID={testID} title={date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} onPress={() => DateTimePickerAndroid.open({ mode: "date", value: date, minimumDate: new Date(), onValueChange: change })} />;
 }
 
-/** One photo from the library, ready to send as the form field "file". Null when the person cancels. */
-export async function pickImage(options: { aspect?: [number, number] } = {}) {
-  const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8, allowsEditing: Boolean(options.aspect), aspect: options.aspect });
+/**
+ * One photo from the library, cropped to the middle and scaled to the size the site stores, as the form field "file".
+ * Null when the person cancels.
+ */
+export async function pickImage({ width, height }: { width: number; height: number }) {
+  const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, allowsEditing: width === height, aspect: [width, height] });
   const asset = picked.canceled ? null : picked.assets[0];
   if (!asset) return null;
+  const scale = Math.min(asset.width / width, asset.height / height), crop = { width: Math.floor(width * scale), height: Math.floor(height * scale) };
+  const context = ImageManipulator.manipulate(asset.uri).crop({ ...crop, originX: Math.floor((asset.width - crop.width) / 2), originY: Math.floor((asset.height - crop.height) / 2) });
+  if (scale > 1) context.resize({ width, height });
+  // PNG keeps a logo's transparency; photos are much smaller as JPEG.
+  const png = asset.mimeType === "image/png" && width === height, format = png ? SaveFormat.PNG : SaveFormat.JPEG;
+  const made = await (await context.renderAsync()).saveAsync({ format, compress: png ? 1 : 0.85 });
   const form = new FormData();
-  form.append("file", { uri: asset.uri, name: asset.fileName || "image.jpg", type: asset.mimeType || "image/jpeg" } as unknown as Blob);
+  form.append("file", { uri: made.uri, name: png ? "image.png" : "image.jpg", type: png ? "image/png" : "image/jpeg" } as unknown as Blob);
   return form;
 }

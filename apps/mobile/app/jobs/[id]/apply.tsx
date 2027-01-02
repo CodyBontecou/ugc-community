@@ -1,10 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Switch, View } from "react-native";
+import { Switch, View } from "react-native";
 import type { AppApplyState } from "@site/app-api/contract";
 import { ApiError, queryClient, useMe, useSignedIn, write } from "~/api";
 import { Button, Card, Field, Heading, Label, Message, Muted, Notice, QueryView, T } from "~/ui";
+import { FormPage } from "~/ui/form-page";
 import { jobQuery } from ".";
 
 const MAX = 3000, MIN = 20;
@@ -31,7 +32,7 @@ export default function Apply() {
     onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["job", id] }), queryClient.invalidateQueries({ queryKey: ["dashboard"] })]),
   });
   if (!signedIn) return <Redirect href="/sign-in" />;
-  return <ScrollView contentInsetAdjustmentBehavior="automatic" testID="apply-page" keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+  return <FormPage testID="apply-page">
     <QueryView query={job}>{data => <QueryView query={me}>{account => {
       if (send.isSuccess) return <Message testID="apply-sent" title="Application sent" body={`${data.job.company} got your profile and message. They reply to ${account.user.email}.`} action="Done" onAction={() => router.back()} />;
       // Lost connection or a server failure while sending: it may have gone out, so don't invite a second send.
@@ -55,5 +56,5 @@ export default function Apply() {
         </> : <Button testID="apply-review" kind="primary" title="Review application" disabled={text.length < MIN} onPress={() => setReview(true)} />}
       </>;
     }}</QueryView>}</QueryView>
-  </ScrollView>;
+  </FormPage>;
 }

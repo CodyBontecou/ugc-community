@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Redirect, router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, ScrollView, Switch, View, type ScrollViewInstance } from "react-native";
+import { AppState, Switch, View, type ScrollViewInstance } from "react-native";
 import type { AppPostJob } from "@site/app-api/contract";
 import { cadenceMismatch } from "@site/job-board/cadence";
 import { PAY_LABELS } from "@site/job-board/display";
@@ -12,6 +12,7 @@ import { COMMON_COUNTRIES, CURRENCIES, PAY_UNITS, PAY_UNIT_LABELS, PLATFORMS, PL
 import { MAX_NICHES, NICHES, TAG_INFO } from "@site/job-board/tags";
 import { ApiError, queryClient, read, useMe, useSignedIn, write } from "~/api";
 import { BrandTile, Button, Card, Field, Heading, Muted, Notice, QueryView, SectionTitle, T } from "~/ui";
+import { FormPage } from "~/ui/form-page";
 import { ConfirmEmails } from "~/ui/confirm-emails";
 import { Cards, Chips, DateField, Group, pickImage } from "~/ui/form";
 
@@ -76,7 +77,7 @@ function Form({ start, email }: { start: AppPostJob; email: string }) {
     onSuccess: () => { done.current = true; for (const key of ["postings", "posting", "dashboard", "post-job", "listing-emails"]) void queryClient.invalidateQueries({ queryKey: [key], refetchType: key === "post-job" ? "none" : "active" }); scroll.current?.scrollTo({ y: 0, animated: false }); },
     onError: error => { const field = error instanceof ApiError ? error.body.field : undefined; if (field) go(STEP_OF(field)); },
   });
-  const logo = useMutation({ mutationFn: async () => { const file = await pickImage({ aspect: [1, 1] }); return file ? write<{ file: string }>("/api/job-board/company-logo", file) : null; }, onSuccess: result => { if (result) set({ companyLogo: [result.file] }); } });
+  const logo = useMutation({ mutationFn: async () => { const file = await pickImage({ width: 512, height: 512 }); return file ? write<{ file: string }>("/api/job-board/company-logo", file) : null; }, onSuccess: result => { if (result) set({ companyLogo: [result.file] }); } });
 
   const error = (name: string) => problems.find(problem => problem.name === name)?.message ?? start.questions.find(question => question.field === name)?.message;
   const text = (name: string, maxLength = 1000) => ({ testID: `post-${name}`, value: one(name), maxLength, error: error(name), onChangeText: (value: string) => set({ [name]: [value] }) });
@@ -92,16 +93,16 @@ function Form({ start, email }: { start: AppPostJob; email: string }) {
 
   if (submit.isSuccess) {
     const id = submit.data.id, edited = start.mode === "edit", live = edited && submit.data.live !== false;
-    return <ScrollView contentInsetAdjustmentBehavior="automatic" testID="post-done" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, gap: 14 }}>
+    return <FormPage testID="post-done">
       <Heading>{live ? "Your changes are in review" : edited ? "Your changes are saved" : "Your job is in review"}</Heading>
       <Muted>{live ? "Your listing stays live as it was until we approve them. We’ll email you either way." : edited ? "Your job is still waiting for review, and we’ll review this version." : "We review every listing before it goes live, and email you when it’s up."}</Muted>
       <ConfirmEmails />
       <Button testID="post-view-listing" kind="primary" title="See the listing" onPress={() => router.replace(`/listings/${id}`)} />
       <Button title="Done" onPress={() => router.back()} />
-    </ScrollView>;
+    </FormPage>;
   }
 
-  return <ScrollView ref={scroll} contentInsetAdjustmentBehavior="automatic" testID="post-form" keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}>
+  return <FormPage ref={scroll} testID="post-form">
     <View style={{ gap: 4 }}><Muted size={12} testID="post-step">Step {step + 1} of {STEPS.length}</Muted><Heading>{STEPS[step]}</Heading>
       {step === 0 && <Muted>{start.mode === "edit" ? (start.pending ? "This job is waiting for review. We’ll review the version you save, and it keeps its place." : "Your listing stays live as it is until we approve your changes.") : start.mode === "changes" ? "Answer the questions below and save. The listing goes back to review." : start.mode === "relist" ? "Filled in from your old listing. It goes through review as a new one." : "Free to post. Every listing is reviewed before it reaches the feed."}</Muted>}</View>
     {start.questions.length > 0 && <Notice tone="plain" testID="post-questions">{["What we need from you:", ...(general.length ? general : start.questions).map(question => `• ${question.message}`), general.length && general.length < start.questions.length ? "The other questions are next to their fields." : "", start.questionsExpireAt ? `Save by ${new Date(start.questionsExpireAt).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.` : ""].filter(Boolean).join("\n")}</Notice>}
@@ -186,7 +187,7 @@ function Form({ start, email }: { start: AppPostJob; email: string }) {
       : <Button testID="post-submit" kind="primary" title={start.mode === "edit" ? (start.pending ? "Save changes" : "Send changes for review") : "Submit for review"} busy={submit.isPending} onPress={() => { if (STEPS.every((_, at) => check(at))) submit.mutate(); }} />}
     {step > 0 && <Button testID="post-back" title="Back" disabled={submit.isPending} onPress={() => { setProblems([]); go(step - 1); }} />}
     {keepsDraft && <Muted size={12} style={{ textAlign: "center" }}>Your draft is saved to your account as you go.</Muted>}
-  </ScrollView>;
+  </FormPage>;
 }
 
 export default function PostJob() {

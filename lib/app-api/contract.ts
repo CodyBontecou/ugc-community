@@ -3,7 +3,7 @@
  * from server code, so the Expo app can use this file as it is.
  */
 import type { ApplicantStatus } from "../job-board/applicant-inbox-terms";
-import type { Rates } from "../job-board/rates-shared";
+import type { Rates, RateVisibility } from "../job-board/rates-shared";
 
 export interface AppJob {
   id: string; company: string; company_slug: string | null; company_logo: string | null;
@@ -47,7 +47,7 @@ export interface AppMe {
   user: { id: string; name: string; email: string; image: string | null; emailVerified: boolean };
   /** Null until they pick a side. */
   role: AppRole | null;
-  profile: { profile: AppProfile; shareId: string; searchable: boolean; publicSlug: string | null; invitesOff: boolean } | null;
+  profile: { profile: AppProfile & { rates?: Rates; ratesVisibility?: RateVisibility }; shareId: string; searchable: boolean; publicSlug: string | null; invitesOff: boolean } | null;
   brand: AppBrandKit;
 }
 export interface AppApplication { id: string; job_id: string; job_title: string; company: string; status: string; failure_retryable: number; created_at: string; seen_at?: string | null }

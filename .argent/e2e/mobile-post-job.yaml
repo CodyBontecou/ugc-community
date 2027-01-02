@@ -15,13 +15,19 @@ steps:
   - tap: { id: post-next }
   - await: { visible: { text: things to fix } }
   - type: { into: { id: post-contactEmail }, text: qa-brand@ugc.community, clear: true, submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
+  - scroll-to: { target: { id: post-company }, within: { id: post-form } }
   - type: { into: { id: post-company }, text: Exelo, clear: true, submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
   - scroll-to: { target: { id: post-companyWebsite }, within: { id: post-form } }
   - type: { into: { id: post-companyWebsite }, text: "https://example.com", clear: true, submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
   - scroll-to: { target: { id: post-title }, within: { id: post-form } }
   - type: { into: { id: post-title }, text: Two posture TikToks, clear: true, submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
   - scroll-to: { target: { id: post-description }, within: { id: post-form } }
   - type: { into: { id: post-description }, text: Show a desk stretch with our app., clear: true, submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
   - scroll-to: { target: { id: post-niches-fitness }, within: { id: post-form } }
   - tap: { id: post-niches-fitness }
   - scroll-to: { target: { id: post-next }, within: { id: post-form } }

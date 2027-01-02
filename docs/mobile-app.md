@@ -22,6 +22,11 @@ type check and build leave it out.
 website and the app both use it, and both save the same account draft, so a job started on one can be finished on the
 other. `GET /api/app/v1/post-job` returns what the form opens with (a draft, an old listing, our questions, or an edit).
 
+## Pages with fields
+
+Use `FormPage` (`src/ui/form-page.tsx`), not a bare `ScrollView`: with the system's own header inset, opening the keyboard
+on iOS slides the first field under the header.
+
 ## Sign-in
 
 The app emails a 6-digit code (better-auth `emailOTP`: 5 minutes, 3 tries, stored hashed) and keeps the session token in
@@ -31,7 +36,8 @@ accepts only when signed. The site keeps its magic links and cookies. Signing ou
 ## Not in the app
 
 - **Admin** stays on the web.
-- Portfolio, rates, availability, brand kit, invites, alerts and social sign-in are on the web for now.
+- The availability calendar, custom page, verified work, invites, alerts, company pages, guides, reports and social sign-in
+  are on the web for now.
 - **Payments**: the app doesn't sell or link to Featured or Boost. The stores require in-app purchase for them.
 
 ## Running it
@@ -41,7 +47,7 @@ cp .env.example .env.local            # NEXT_PUBLIC_APP_URL and BETTER_AUTH_URL 
 pnpm exec wrangler d1 migrations apply JOB_BOARD --local && pnpm db:seed:local
 pnpm exec next dev -p 3100
 cd apps/mobile && npm ci
-EXPO_PUBLIC_SITE_URL=http://localhost:3100 npx expo run:ios      # or run:android
+EXPO_PUBLIC_SITE_URL=http://localhost:3100 npx expo run:ios      # or run:android, with ANDROID_HOME set
 ```
 
 On an Android emulator, run `adb reverse tcp:3100 tcp:3100` too. Without `EXPO_PUBLIC_SITE_URL` the app talks to

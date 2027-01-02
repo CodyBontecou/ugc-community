@@ -1,11 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { Redirect, router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Share, Switch, View } from "react-native";
+import { Pressable, Share, Switch, View } from "react-native";
 import type { AppMe, AppProfile } from "@site/app-api/contract";
 import { safeLink } from "@site/job-board/display";
+import { ChevronRight } from "lucide-react-native";
 import { queryClient, SITE, useMe, useSignedIn, write } from "~/api";
+import { useTheme } from "~/theme";
 import { Button, Card, Field, Muted, Notice, QueryView, SectionTitle, T } from "~/ui";
+import { FormPage } from "~/ui/form-page";
 
 type Saved = NonNullable<AppMe["profile"]>;
 const EMPTY: AppProfile = { name: "", headline: "", bio: "", location: "", niches: "", availability: "", instagram: "", tiktok: "", youtube: "", portfolio: "" };
@@ -26,7 +29,7 @@ function Toggle({ title, body, value, onChange, testID }: { title: string; body:
 }
 
 function Editor({ account }: { account: AppMe }) {
-  const saved = account.profile;
+  const saved = account.profile, { c } = useTheme();
   const [profile, setProfile] = useState<AppProfile>(() => Object.fromEntries(Object.keys(EMPTY).map(key => [key, saved?.profile[key as keyof AppProfile] ?? (key === "name" ? account.user.name : "")])) as unknown as AppProfile);
   const [searchable, setSearchable] = useState(saved?.searchable ?? false), [invites, setInvites] = useState(!saved?.invitesOff), [consent, setConsent] = useState(Boolean(saved)), [attempted, setAttempted] = useState(false);
   const save = useMutation({
@@ -38,6 +41,8 @@ function Editor({ account }: { account: AppMe }) {
   const field = (key: keyof AppProfile) => ({ testID: `profile-${key}`, value: profile[key], error: problems[key], onChangeText: (text: string) => { setProfile(current => ({ ...current, [key]: text })); if (save.isSuccess) save.reset(); } });
   const submit = () => { setAttempted(true); if (!Object.keys(problemsOf(profile)).length && consent) save.mutate(); };
   return <>
+    {(saved || save.data) && <Card style={{ padding: 0 }}>{([["Photo, header and color", "/profile-look", "open-look"], ["Portfolio videos", "/portfolio", "open-portfolio"], ["Starting rates", "/rates", "open-rates"]] as const).map(([title, href, id], index) =>
+      <Pressable key={href} testID={id} accessibilityRole="button" onPress={() => router.push(href)} style={{ flexDirection: "row", alignItems: "center", padding: 16, borderTopWidth: index ? 1 : 0, borderTopColor: c["field-line"] }}><T weight="medium" style={{ flex: 1 }}>{title}</T><ChevronRight size={18} color={c["warm-gray-500"]} /></Pressable>)}</Card>}
     <Card style={{ gap: 16 }}>
       <SectionTitle>About you</SectionTitle>
       <Field label="Name" maxLength={100} autoComplete="name" {...field("name")} />
@@ -70,7 +75,7 @@ function Editor({ account }: { account: AppMe }) {
 export default function Profile() {
   const signedIn = useSignedIn(), me = useMe();
   if (!signedIn) return <Redirect href="/dashboard" />;
-  return <ScrollView contentInsetAdjustmentBehavior="automatic" testID="profile-page" keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}>
+  return <FormPage testID="profile-page">
     <QueryView query={me}>{account => <Editor account={account} />}</QueryView>
-  </ScrollView>;
+  </FormPage>;
 }
