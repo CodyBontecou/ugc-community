@@ -53,7 +53,8 @@ export async function listApplicants(db: D1Database, jobId: string): Promise<{ a
     const rates = profile ? visibleRates(profile, "application") : null;
     return {
       id: row.id, name, headline: profile?.headline ?? "", location: profile?.location ?? "", message: row.message,
-      replyEmail: row.reply_email, replyHref: mailto(row.reply_email, `Re: ${applicationSubject(row.job_title, name)}`),
+      replyEmail: row.reply_email, // Blank once the creator deleted their account (lib/account/delete-account.ts): nobody to reply to.
+      replyHref: row.reply_email ? mailto(row.reply_email, `Re: ${applicationSubject(row.job_title, name)}`) : "",
       createdAt: row.created_at, status, statusAt: row.brand_status_at, verified: verified.get(row.user_id) ?? 0,
       rates: rates ? RATE_FIELDS.filter(field => rates[field.key]).map(field => ({ label: field.label, value: formatRate(rates[field.key]!, field.addOn) })) : [],
       links: profile ? ([["Instagram", profile.instagram], ["TikTok", profile.tiktok], ["YouTube", profile.youtube], ["Portfolio", profile.portfolio]] as const)

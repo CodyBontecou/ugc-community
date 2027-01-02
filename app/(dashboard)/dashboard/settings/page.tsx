@@ -2,6 +2,7 @@ import { AvatarImage } from "@/components/avatar-image";
 import { Suspense } from "react";
 import Link from "next/link";
 import { getServerSession } from "@/lib/auth/session";
+import { DeleteAccount } from "@/components/dashboard/delete-account";
 import { SignOutButton } from "@/components/dashboard/sign-out-button";
 import { ArrowLeft, User } from "lucide-react";
 import { RoleSwitch } from "@/components/dashboard/role-choice";
@@ -98,6 +99,8 @@ async function SettingsContent() {
         </p>
         <SignOutButton />
       </div>
+
+      <DeleteAccount />
     </div>
   );
 }
