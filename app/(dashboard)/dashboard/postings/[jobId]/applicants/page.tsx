@@ -78,12 +78,12 @@ function ApplicantCard({ applicant, canSort }: { applicant: Applicant; canSort: 
       {canSort ? <ApplicantStatusControl applicationId={applicant.id} name={applicant.name} status={applicant.status} />
         : <span className="inline-flex h-8 items-center rounded-[6px] border border-field-line px-2.5 text-[13px] text-warm-gray-700">{APPLICANT_STATUS_LABELS[applicant.status]}</span>}
     </div>
-    <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-warm-gray-800">{applicant.message}</p>
+    <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-warm-gray-800">{applicant.replyHref ? applicant.message : "This creator deleted their account, so their details are gone from here."}</p>
     {applicant.rates.length > 0 && <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">{applicant.rates.map(rate => <div key={rate.label} className="flex gap-1.5"><dt className="text-warm-gray-600">{rate.label}</dt><dd className="font-mono text-warm-gray-900">from {rate.value}</dd></div>)}</dl>}
     {applicant.links.length > 0 && <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">{applicant.links.map(link => <a key={link.label} href={link.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-8 items-center gap-1 text-warm-gray-900 underline decoration-field-line-strong underline-offset-4">{link.handle === link.label ? link.label : <>{link.label} <span className="font-semibold">{link.handle}</span></>}<ExternalLink size={12} aria-hidden="true" /></a>)}</p>}
-    <div className="mt-4 flex flex-wrap gap-2">
+    {applicant.replyHref && <div className="mt-4 flex flex-wrap gap-2">
       <a href={applicant.replyHref} className={secondary}><Mail size={15} aria-hidden="true" />Reply</a>
       <Link href={`/applications/${encodeURIComponent(applicant.id)}/profile`} className={secondary}>Full profile</Link>
-    </div>
+    </div>}
   </li>;
 }

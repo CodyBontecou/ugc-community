@@ -1,7 +1,8 @@
 import { emailBrandMark } from "@/lib/email/brand";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { magicLink } from "better-auth/plugins";
+import { bearer, emailOTP, magicLink } from "better-auth/plugins";
+import { generateSignInCodeEmail } from "./sign-in-code-email";
 import { appleOptions, enabledSocialProviders, TRUSTED_LINK_PROVIDERS } from "./providers";
 import { authD1, authDb, authSchema as schema } from "./db";
 import { claimOrphanedListings } from "@/lib/job-board/relink";
@@ -104,6 +105,24 @@ export const auth = betterAuth({
       expiresIn: 60 * 5, // 5 minutes
       disableSignUp: false,
     }),
+    // The mobile app signs in with a code typed from the same email address: a link would open the browser instead.
+    emailOTP({
+      otpLength: 6,
+      expiresIn: 60 * 5,
+      allowedAttempts: 3,
+      storeOTP: "hashed",
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        if (type !== "sign-in") return;
+        await sendEmail({
+          to: email,
+          subject: `${otp} is your ugc.community sign-in code`,
+          html: generateSignInCodeEmail(otp),
+          text: `Your ugc.community sign-in code is ${otp}\n\nIt expires in 5 minutes. If you did not request it, ignore this email.`,
+        });
+      },
+    }),
+    // The app has no cookie jar: it sends the signed session token it got at sign-in. Unsigned tokens are refused.
+    bearer({ requireSignature: true }),
   ],
   socialProviders: {
     google: {

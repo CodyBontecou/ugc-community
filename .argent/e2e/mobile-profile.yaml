@@ -1,0 +1,37 @@
+# A creator sets their accent color and starting rates, and edits their portfolio in the mobile app.
+# Needs: everything mobile-sign-in.yaml needs, freshly seeded, and internet (the site reads the added video's title from
+# YouTube). Side effects: local data only, on the seeded creator.
+version: 3
+requires: { platform: [ios, android] }
+vars:
+  EMAIL: maya@example.test
+steps:
+  - run: mobile-sign-in.yaml
+  - tap: { id: edit-profile }
+  - tap: { id: open-look }
+  - scroll-to: { target: { id: accent-teal }, within: { id: look-page } }
+  - tap: { id: accent-teal }
+  - await: { visible: { id: accent-teal, selected: true } }
+  - swipe: { from: { x: 0, y: 0.5 }, to: { x: 0.9, y: 0.5 } } # back gesture; the native back button has no id
+  - tap: { id: open-rates }
+  - type: { into: { id: rate-oneVideo }, text: "12.5", clear: true, submit: false }
+  - await: { visible: { text: "Use whole dollars, like 150" } }
+  - tool: keyboard # `clear` leaves the old number in this field, so delete it key by key
+    args: { key: backspace, repeat: 4 }
+  - type: { into: { id: rate-oneVideo }, text: "175", submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.3 }, momentum: false } # dragging puts the keyboard away
+  - scroll-to: { target: { id: rates-save }, within: { id: rates-page } }
+  - tap: { id: rates-visibility-public }
+  - tap: { id: rates-save }
+  - await: { visible: { id: rates-saved } }
+  - swipe: { from: { x: 0, y: 0.5 }, to: { x: 0.9, y: 0.5 } }
+  - tap: { id: open-portfolio }
+  - type: { into: { id: video-url }, text: "https://www.youtube.com/watch?v=jNQXAC9IVRw", submit: false }
+  - tap: { id: video-add }
+  - await: { visible: { text: 5 of 24 }, timeout: 15000 } # the seed has 4
+  - swipe: { from: { x: 0, y: 0.5 }, to: { x: 0.9, y: 0.5 } }
+  - echo: The public profile shows the new rate
+  - scroll-to: { target: { id: view-public-profile }, within: { id: profile-page } }
+  - tap: { id: view-public-profile }
+  - scroll-to: { target: { text: "$175" }, within: { id: creator-page } }
+  - await: { visible: { text: "$175" } }

@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "ugc.community",
+    "slug": "ugc-community",
+    "version": "1.0.0",
+    "scheme": "ugccommunity",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "community.ugc",
+      "appleTeamId": "67KC823C9A",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "community.ugc",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundColor": "#FF8290"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      "expo-web-browser",
+      "expo-status-bar",
+      "expo-image",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/mark.png",
+          "imageWidth": 96,
+          "backgroundColor": "#F5F5F5",
+          "dark": {
+            "image": "./assets/mark.png",
+            "backgroundColor": "#0A0A0A"
+          }
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+# Checks the iOS and Android app (apps/mobile): types, tests (its colors must match app/globals.css) and a production
+# JavaScript bundle for both platforms. It doesn't compile native code or publish anything.
+#
+# The app imports client-safe files from lib/ (see docs/mobile-app.md), so a change there runs this too. Always on
+# GitHub's runners.
+name: Mobile
+
+on:
+  pull_request:
+    paths: ["apps/mobile/**", "lib/**", "app/globals.css", ".github/workflows/mobile.yml"]
+
+concurrency:
+  group: mobile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Types
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Bundle iOS and Android
+        run: npm run bundle

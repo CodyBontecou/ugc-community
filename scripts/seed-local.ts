@@ -60,6 +60,8 @@ sql.push(
   "DELETE FROM board_job_clarifications WHERE job_id LIKE 'seed-%';",
   // Applications made by hand during QA on a seed job (and their collabs) would block deleting the job: clear them too.
   `DELETE FROM board_collabs WHERE job_id LIKE 'seed-%' OR job_id IN (${QA_JOBS}) OR application_id LIKE 'seed-%';`,
+  "DELETE FROM board_post_drafts WHERE user_id LIKE 'seed-%';",
+  "DELETE FROM board_email_confirmations WHERE user_id LIKE 'seed-%';",
   `DELETE FROM board_applications WHERE id LIKE 'seed-%' OR job_id LIKE 'seed-%' OR job_id IN (${QA_JOBS});`,
   "DELETE FROM board_saved_jobs WHERE user_id LIKE 'seed-%';",
   "DELETE FROM analytics_events WHERE id LIKE 'seed-%';",
@@ -68,7 +70,7 @@ sql.push(
   "DELETE FROM board_creator_availability WHERE user_id LIKE 'seed-%';",
   "DELETE FROM board_creator_profiles WHERE user_id LIKE 'seed-%';",
   `DELETE FROM board_jobs WHERE id LIKE 'seed-%' OR id IN (${QA_JOBS});`,
-  "DELETE FROM creator_portfolio_items WHERE id LIKE 'seed-%';",
+  "DELETE FROM creator_portfolio_items WHERE id LIKE 'seed-%' OR user_id LIKE 'seed-%';",
   "DELETE FROM board_company_logos WHERE user_id LIKE 'seed-%';",
 );
 const images: SeedImage[] = [];

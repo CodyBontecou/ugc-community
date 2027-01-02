@@ -1,0 +1,39 @@
+# A creator edits their profile, saves a job and applies to it in the mobile app.
+# Needs: everything mobile-sign-in.yaml needs, freshly seeded (applying uses up the job until the next
+# `pnpm db:seed:local`). Side effects: local data only; the application email lands in .wrangler/tmp/email.
+version: 3
+requires: { platform: [ios, android] }
+vars:
+  EMAIL: jordan@example.test
+steps:
+  - run: mobile-sign-in.yaml
+  - echo: The profile keeps an edit
+  - tap: { id: edit-profile }
+  - await: { visible: { id: profile-headline } }
+  - type: { into: { id: profile-headline }, text: App and gadget UGC from the mobile app, clear: true, submit: false }
+  - scroll-to: { target: { id: profile-save }, within: { id: profile-page } }
+  - tap: { id: profile-save }
+  - await: { visible: { id: profile-saved } }
+  - swipe: { from: { x: 0, y: 0.5 }, to: { x: 0.9, y: 0.5 } } # back gesture; the native back button has no id
+  - tap: { id: tab-jobs }
+  - tap: { id: job-qa-2 }
+  - tap: { id: save-job }
+  - await: { visible: { text: Saved } }
+  - echo: Apply, review exactly what is sent, agree, send
+  - tap: { id: apply }
+  - type: { into: { id: apply-message }, text: I film skincare unboxings every week and can send raw files., submit: false }
+  - scroll-to: { target: { id: apply-review }, within: { id: apply-page } }
+  - tap: { id: apply-review }
+  - scroll-to: { target: { id: apply-consent }, within: { id: apply-page } }
+  - assert: { visible: { text: App and gadget UGC from the mobile app } }
+  - assert: { visible: { id: apply-send, disabled: true } }
+  - tap: { id: apply-consent }
+  - tap: { id: apply-send }
+  - await: { visible: { id: apply-sent }, timeout: 15000 }
+  - tap: { id: apply-sent-action }
+  - await: { visible: { id: job-applied } }
+  - swipe: { from: { x: 0, y: 0.5 }, to: { x: 0.9, y: 0.5 } }
+  - tap: { id: tab-dashboard }
+  - await: { visible: { text: Skincare unboxing reels } }
+  - tap: { id: open-saved }
+  - await: { visible: { id: job-qa-2 } }

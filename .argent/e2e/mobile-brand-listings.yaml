@@ -1,0 +1,43 @@
+# A brand manages its listings in the mobile app: numbers, closing date, applicants and their status, withdrawing.
+# Needs: everything mobile-sign-in.yaml needs, freshly seeded (the withdraw step uses up seed-pending until the next
+# `pnpm db:seed:local`). Side effects: local data only. Applicants count as seen; seed-pending ends up withdrawn.
+version: 3
+requires: { platform: [ios, android] }
+vars:
+  EMAIL: brand@example.test
+steps:
+  - run: mobile-sign-in.yaml
+  - tap: { id: tab-dashboard }
+  - await: { visible: { id: dashboard } }
+  - scroll-to: { target: { id: all-listings }, within: { id: dashboard } }
+  - tap: { id: all-listings }
+  - await: { visible: { text: Apply clicks } }
+  - scroll-to: { target: { id: listing-qa-1 }, within: { id: listings } }
+  - tap: { id: listing-qa-1 }
+  - await: { visible: { id: days-7 } }
+  - tap: { id: days-7 }
+  - await: { visible: { text: Last 7 days } }
+  - swipe: { from: { x: 0, y: 0.5 }, to: { x: 0.9, y: 0.5 } } # back gesture; the native back button has no id
+  - scroll-to: { target: { id: listing-seed-email }, within: { id: listings } }
+  - tap: { id: listing-seed-email }
+  - echo: Applicants open under the notice that creators are told, and a status sticks
+  - tap: { id: open-applicants }
+  - await: { visible: { id: seen-notice } }
+  - await: { visible: { id: applicant-seed-app-3 } }
+  - tap: { id: status-seed-app-3-shortlisted }
+  - await: { visible: { text: Shortlisted 1 } }
+  - tap: { id: status-seed-app-3-new }
+  - await: { visible: { text: Shortlisted 0 } }
+  - swipe: { from: { x: 0, y: 0.5 }, to: { x: 0.9, y: 0.5 } }
+  - await: { visible: { id: open-applicants } }
+  - swipe: { from: { x: 0, y: 0.5 }, to: { x: 0.9, y: 0.5 } }
+  - scroll-to: { target: { id: listing-seed-pending }, within: { id: listings } }
+  - tap: { id: listing-seed-pending }
+  - await: { visible: { id: phase-review } }
+  - echo: Withdrawing asks first, and keeping it changes nothing
+  - tap: { id: withdraw }
+  - tap: { text: Keep it in review }
+  - await: { visible: { id: phase-review } }
+  - tap: { id: withdraw }
+  - tap: { text: Withdraw it }
+  - await: { hidden: { id: withdraw } }

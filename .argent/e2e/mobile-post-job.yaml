@@ -1,0 +1,87 @@
+# A brand posts a job in the mobile app, confirms the address on it and edits it before review.
+# Needs: everything mobile-sign-in.yaml needs, freshly seeded, and internet: the site checks that the address's domain
+# takes mail (local email itself is never sent). Side effects: local data only, one new listing in review.
+version: 3
+requires: { platform: [ios, android] }
+vars:
+  EMAIL: brand@example.test
+steps:
+  - run: mobile-sign-in.yaml
+  - tap: { id: tab-dashboard }
+  - tap: { id: post-job }
+  - await: { visible: { text: "Step 1 of 3" } }
+  - echo: Missing fields are named, and nothing moves on
+  - scroll-to: { target: { id: post-next }, within: { id: post-form } }
+  - tap: { id: post-next }
+  - await: { visible: { text: things to fix } }
+  - type: { into: { id: post-contactEmail }, text: qa-brand@ugc.community, clear: true, submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
+  - scroll-to: { target: { id: post-company }, within: { id: post-form } }
+  - type: { into: { id: post-company }, text: Exelo, clear: true, submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
+  - scroll-to: { target: { id: post-companyWebsite }, within: { id: post-form } }
+  - type: { into: { id: post-companyWebsite }, text: "https://example.com", clear: true, submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
+  - scroll-to: { target: { id: post-title }, within: { id: post-form } }
+  - type: { into: { id: post-title }, text: Two posture TikToks, clear: true, submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
+  - scroll-to: { target: { id: post-description }, within: { id: post-form } }
+  - type: { into: { id: post-description }, text: Show a desk stretch with our app., clear: true, submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
+  - scroll-to: { target: { id: post-niches-fitness }, within: { id: post-form } }
+  - tap: { id: post-niches-fitness }
+  - scroll-to: { target: { id: post-next }, within: { id: post-form } }
+  - tap: { id: post-next }
+  - await: { visible: { text: "Step 2 of 3" } }
+  - scroll-to: { target: { id: post-payAmount }, within: { id: post-form } }
+  - type: { into: { id: post-payAmount }, text: "120", submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
+  - scroll-to: { target: { id: post-videos }, within: { id: post-form } }
+  - type: { into: { id: post-videos }, text: "2", submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
+  - scroll-to: { target: { id: post-minSeconds }, within: { id: post-form } }
+  - type: { into: { id: post-minSeconds }, text: "15", submit: false }
+  - tap: { id: post-maxSeconds }
+  - type: { into: { id: post-maxSeconds }, text: "30", submit: false }
+  - swipe: { from: { x: 0.03, y: 0.45 }, to: { x: 0.03, y: 0.38 }, momentum: false } # dragging puts the keyboard away
+  - scroll-to: { target: { id: post-platforms-tiktok }, within: { id: post-form } }
+  - tap: { id: post-platforms-tiktok }
+  - scroll-to: { target: { id: post-postedFrom-delivered_only }, within: { id: post-form } }
+  - tap: { id: post-postedFrom-delivered_only }
+  - scroll-to: { target: { id: post-countries-US }, within: { id: post-form } }
+  - tap: { id: post-countries-US }
+  - scroll-to: { target: { id: post-usage-usagePaid }, within: { id: post-form } }
+  - tap: { id: post-usage-usagePaid }
+  - scroll-to: { target: { id: post-usageDuration-90d }, within: { id: post-form } }
+  - tap: { id: post-usageDuration-90d }
+  - scroll-to: { target: { id: post-next }, within: { id: post-form } }
+  - tap: { id: post-next }
+  - await: { visible: { text: "Step 3 of 3" } }
+  - type: { into: { id: post-applicationEmail }, text: qa-brand@ugc.community, clear: true, submit: false }
+  - scroll-to: { target: { id: post-submit }, within: { id: post-form } }
+  - tap: { id: post-submit }
+  - await: { visible: { text: Your job is in review }, timeout: 30000 }
+  - echo: The address on it is confirmed with the emailed code
+  - await: { visible: { id: confirm-emails } }
+  - script: { path: scripts/local-sign-in-code.mjs }
+  - type: { into: { id: confirm-code }, text: "{{output:signIn.code}}", submit: false }
+  - tap: { id: confirm-email }
+  - await: { hidden: { id: confirm-emails } }
+  - tap: { id: post-view-listing }
+  - await: { visible: { id: phase-review } }
+  - echo: Editing opens the same form with everything filled in
+  - tap: { id: edit-listing }
+  - await: { visible: { text: "Two posture TikToks" } }
+  - scroll-to: { target: { id: post-title }, within: { id: post-form } }
+  - type: { into: { id: post-title }, text: Three posture TikToks, clear: true, submit: false }
+  - scroll-to: { target: { id: post-next }, within: { id: post-form } }
+  - tap: { id: post-next }
+  - await: { visible: { text: "Step 2 of 3" } }
+  - scroll-to: { target: { id: post-next }, within: { id: post-form }, from: { x: 0.03, y: 0.7 } }
+  - tap: { id: post-next }
+  - await: { visible: { text: "Step 3 of 3" } }
+  - scroll-to: { target: { id: post-submit }, within: { id: post-form } }
+  - tap: { id: post-submit }
+  - await: { visible: { text: Your changes are saved }, timeout: 30000 }
+  - tap: { id: post-view-listing }
+  - await: { visible: { text: Three posture TikToks } }
