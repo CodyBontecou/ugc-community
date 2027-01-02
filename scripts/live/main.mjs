@@ -20,6 +20,7 @@
  * the same emails and refunds as the admin page. It needs the LIVE_REVIEW_TOKEN Worker secret, kept on this Mac in the
  * keychain: `security add-generic-password -U -s ugc-live-review -a ugc.community -w <token>`
  * (or set UGC_LIVE_REVIEW_TOKEN). Without it the view stays read-only.
+ * An approved posting leaves the view, even while it waits for the brand to confirm its address.
  * Rex: scripts/live/ugc.lua adds "ugc: Live" (this view in a tab) and "ugc: Postings…" to the palette.
  */
 import { execFile } from "node:child_process";
@@ -185,7 +186,7 @@ async function watch(seconds) {
     say(`${doing} ${name}…`);
     try {
       const result = await sendReview({ id: job.id, expectedUpdatedAt: job.updated_at, action, ...rest });
-      const done = { publish: `approved and live (campaign ${result.campaignKey})`, reject: "rejected; the brand gets an email", clarify: "sent the brand your questions" }[action];
+      const done = { publish: result.status === "held" ? `approved; it goes live by itself once the brand confirms ${result.waitingOn.join(" and ")}` : `approved and live (campaign ${result.campaignKey})`, reject: "rejected; the brand gets an email", clarify: "sent the brand your questions" }[action];
       say(`✓ ${name}: ${done} · ${result.ms} ms`);
       await refresh();
     } catch (e) {

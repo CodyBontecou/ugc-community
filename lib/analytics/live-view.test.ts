@@ -57,3 +57,12 @@ test("reads the Rex view's snapshot from D1 in one batch", async () => {
   assert.deepEqual(Object.keys(snap.sessions), ["a"]);
   assert.equal(typeof snap.readMs, "number");
 });
+
+test("an approved listing waiting on the brand leaves the review list until it changes", async () => {
+  const review = async () => (await readLiveSnapshot(db, now)).review.map(j => j.id);
+  await db.prepare("INSERT INTO board_held_approvals(job_id,job_updated_at,review_json,created_at) SELECT id,updated_at,'{}',updated_at FROM board_jobs WHERE id='wait'").run();
+  assert.deepEqual(await review(), []);
+  await db.prepare("UPDATE board_held_approvals SET job_updated_at='2026-12-01T00:00:00Z'").run();
+  assert.deepEqual(await review(), ["wait"], "the approval was for an older version");
+  await db.prepare("DELETE FROM board_held_approvals").run();
+});

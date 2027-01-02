@@ -187,6 +187,11 @@ function reviewedPayPerVideo(job: BoardJob, input: ReviewInput) {
     : input.payPerVideoUsd === null ? null : Math.round(input.payPerVideoUsd * 100) / 100;
 }
 
+/** The approval was saved, and applies itself once the brand confirms `emails`. Not a failure: nothing is left to review. */
+export class ApprovalHeldError extends Error {
+  constructor(public emails: string[]) { super(`Listing approved, but not live yet: the brand still has to confirm ${emails.join(" and ")}. It goes live by itself once they do.`); }
+}
+
 /**
  * Stops an approval while an address on the listing is unconfirmed (listing-emails.ts), and keeps the approval so it
  * applies itself on confirmation (held-approvals.ts). An application address the reviewer typed in is their call.
@@ -203,7 +208,7 @@ async function holdUntilConfirmed(db: D1Database, job: BoardJob, input: ReviewIn
     if ((await db.prepare("DELETE FROM board_held_approvals WHERE job_id=?").bind(job.id).run()).meta.changes) return;
     throw new Error("Listing changed; reload before reviewing");
   }
-  throw new Error(`Listing approved, but not live yet: the brand still has to confirm ${emails.join(" and ")}. It goes live by itself once they do.`);
+  throw new ApprovalHeldError(emails);
 }
 
 export async function reviewJob(db: D1Database, input: ReviewInput) {
