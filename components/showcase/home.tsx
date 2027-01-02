@@ -15,6 +15,8 @@ import { EmailSignup } from "@/components/email/email-signup";
 import { SORTS, SORT_LABELS, type Sort } from "@/lib/job-board/pay";
 import { accentVars } from "@/lib/job-board/profile-brand-shared";
 import type { homeCreators } from "@/lib/public-site/creators";
+import { openJobs } from "@/lib/public-site/list-lock";
+import { ListLock } from "./list-lock";
 import { ShellFooter } from "./shell-footer";
 
 /**
@@ -133,12 +135,13 @@ const SIGNUP_AFTER = 6;
 /**
  * Every open job, full width: Featured (paid) listings pinned on top, then newest first. The Monday-jobs sign-up sits
  * in the list after a few jobs; the brand band follows it. The platform pills above swap the list (?platform=), and the
- * sort links re-order it (?sort=, the same sorts as /jobs; Featured stays pinned in every sort).
+ * sort links re-order it (?sort=, the same sorts as /jobs; Featured stays pinned in every sort). `locked` (signed
+ * out): the list stops after the first few unpinned jobs, with a free-account box (lib/public-site/list-lock.ts).
  */
-function JobsFeed({ data, now }: { data: Showcase; now: string }) {
+function JobsFeed({ data, now, locked }: { data: Showcase; now: string; locked: boolean }) {
   const sort = data.options.sort || "";
   const pinned = data.feed.filter(job => isFeatured(job, now)).length;
-  const shown = data.feed.slice(0, 100);
+  const shown = locked ? openJobs(data.feed, now) : data.feed.slice(0, 100);
   const head = shown.slice(0, pinned + SIGNUP_AFTER), rest = shown.slice(pinned + SIGNUP_AFTER);
   const row = (job: ShowcaseJob, i: number) => <FeedRow key={job.id} job={job} now={now} position={i + 1} featured={i < pinned} />;
   const platform = data.options.platform ? TAG_INFO[data.options.platform as Tag]?.label : "";
@@ -161,7 +164,8 @@ function JobsFeed({ data, now }: { data: Showcase; now: string }) {
         <li className="border-b border-field-line bg-peach-100 dark:bg-surface"><EmailSignup source="feed" variant="strip" instance="home" copy={{ title: "Get new jobs before they fill up", body: "One email on Mondays with every new paid job. Or create a free creator profile and apply in one tap." }} /></li>
         {rest.map((job, i) => row(job, i + head.length))}
       </ol> : <p className={`${PAD} py-12 text-center text-[13px] text-warm-gray-600`}>No open {platform} jobs right now. <a href={homeHref("", sort)} className="font-medium text-warm-gray-900 underline underline-offset-4">Show every platform</a></p>}
-      {data.total > shown.length && <a href={sort ? `/jobs?sort=${sort}` : "/jobs"} className="flex min-h-13 items-center justify-center border-b border-field-line px-4 py-2 text-center text-[14px] font-medium hover:bg-surface">Show all {data.total} jobs →</a>}
+      {locked ? data.feed.length > shown.length && <div className={`${PAD} border-b border-field-line py-8`}><ListLock total={data.feed.length} noun="jobs" returnTo="/" /></div>
+        : data.total > shown.length && <a href={sort ? `/jobs?sort=${sort}` : "/jobs"} className="flex min-h-13 items-center justify-center border-b border-field-line px-4 py-2 text-center text-[14px] font-medium hover:bg-surface">Show all {data.total} jobs →</a>}
     </div>
     <BrandBand />
   </div>;
@@ -184,20 +188,20 @@ function BrandBand() {
 
 /**
  * The Creators view: the same full-width rows, in the directory's default order (most verified jobs first): who they
- * are, what they make, where, and links to their TikTok, Instagram and YouTube.
+ * are, what they make, where, and links to their TikTok, Instagram and YouTube. `locked` (signed out): only the newest few.
  */
-function CreatorsFeed({ data }: { data: Creators | null }) {
+function CreatorsFeed({ data, locked }: { data: Creators | null; locked: boolean }) {
   const note = `${PAD} border-b border-field-line py-12 text-center text-[13px] text-warm-gray-600`;
   const join = <a href="/apply-profile" className="font-medium text-warm-gray-900 underline underline-offset-4">Create your free profile</a>;
   const cols = "grid grid-cols-[44px_minmax(0,1fr)_96px] items-center gap-3 @3xl:grid-cols-[44px_minmax(0,2fr)_minmax(0,1fr)_96px] @3xl:gap-5";
   return <div data-home-panel="creators">
     <div className={`${PAD} flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-field-line py-3`}>
       <h2 className="text-[14px] font-bold">UGC creators</h2>
-      <p className="text-[12px] text-warm-gray-600">Creators brands can hire · most verified work first · <a href="/ugc-creators#creators" className="underline underline-offset-4 hover:text-warm-gray-900">search and filter</a></p>
+      <p className="text-[12px] text-warm-gray-600">Creators brands can hire · {locked ? "recently updated first" : "most verified work first"} · <a href="/ugc-creators#creators" className="underline underline-offset-4 hover:text-warm-gray-900">search and filter</a></p>
     </div>
     {!data ? <p role="alert" className={note}>Creators are temporarily unavailable. <a href="/ugc-creators" className="font-medium text-warm-gray-900 underline underline-offset-4">Open the creator directory</a>.</p>
       : !data.total ? <p className={note}>No creators are listed yet. Are you a creator? {join}.</p>
-      : <ol aria-label="UGC creators: most verified jobs first" className="@container">
+      : <ol aria-label={`UGC creators: ${locked ? "recently updated" : "most verified jobs"} first`} className="@container">
         {data.creators.map(({ profile, slug, brand, verified }) => {
           const niche = nicheList(profile.niches)[0];
           // The row is a grid, not one big link: the name's link stretches over it, the social logos sit above.
@@ -215,6 +219,7 @@ function CreatorsFeed({ data }: { data: Creators | null }) {
           </li>;
         })}
       </ol>}
+    {locked && data && data.total > data.creators.length && <div className={`${PAD} border-b border-field-line py-8`}><ListLock total={data.total} noun="creators" returnTo="/" /></div>}
     <section aria-labelledby="creator-join-heading" className={`${PAD} flex flex-wrap items-center justify-between gap-x-12 gap-y-4 border-b border-field-line bg-peach-100 py-7 dark:bg-surface`}>
       <div className="min-w-0 flex-[1_1_360px]">
         <h2 id="creator-join-heading" className="text-[20px] font-bold">Are you a creator?</h2>
@@ -258,13 +263,13 @@ export function HomeBar({ data, creators = null }: { data: Showcase | null; crea
 }
 
 /** The homepage body under the header: the feed (or the creators), the FAQ and the footer. Plain markup for the Worker. */
-export function HomeShowcase({ data, creators = null }: { data: Showcase | null; creators?: Creators | null }) {
+export function HomeShowcase({ data, creators = null, locked = false }: { data: Showcase | null; creators?: Creators | null; locked?: boolean }) {
   const now = new Date().toISOString();
   return <div id="jobs">
     {data && !data.total ? <div data-home-panel="jobs" className="border-b border-field-line"><EmptyBoard /></div>
       : !data ? <div data-home-panel="jobs" role="alert" className={`${PAD} border-b border-field-line py-12 text-center`}><h1 className="mb-1.5 text-[15px] font-bold">Jobs are temporarily unavailable</h1><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div>
-      : <JobsFeed data={data} now={now} />}
-    <CreatorsFeed data={creators} />
+      : <JobsFeed data={data} now={now} locked={locked} />}
+    <CreatorsFeed data={creators} locked={locked} />
     <div className="mx-auto max-w-5xl px-4">
       <div className="mt-12 [&_#faq]:px-0 [&_#faq]:pb-0"><FAQ /></div>
       <ShellFooter />

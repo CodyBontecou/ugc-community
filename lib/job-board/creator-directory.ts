@@ -32,8 +32,8 @@ export const DIRECTORY_SORTS = { verified: "Most verified jobs", recent: "Recent
 export type DirectorySort = keyof typeof DIRECTORY_SORTS;
 export const MAX_RATE_OPTIONS = [100, 150, 250, 500, 1000] as const;
 
-/** Reads ?format= (repeatable), ?verified=1, ?max= (dollars) and ?sort=; anything unknown means no filter. */
-export function communityFilters(params: { format?: string | string[]; verified?: string | string[]; max?: string | string[]; sort?: string | string[] }) {
+/** Reads ?format= (repeatable), ?verified=1, ?max= (dollars) and ?sort=; anything unknown means no filter, or the default sort. */
+export function communityFilters(params: { format?: string | string[]; verified?: string | string[]; max?: string | string[]; sort?: string | string[] }, defaultSort: DirectorySort = "verified") {
   const one = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value) ?? "";
   const formats = [...new Set((Array.isArray(params.format) ? params.format : params.format ? [params.format] : [])
     .filter((format): format is PortfolioFormat => (PORTFOLIO_FORMATS as readonly string[]).includes(format)))];
@@ -43,7 +43,7 @@ export function communityFilters(params: { format?: string | string[]; verified?
     formats,
     verified: one(params.verified) === "1",
     maxRate: (MAX_RATE_OPTIONS as readonly number[]).includes(max) ? max : null,
-    sort: (sort in DIRECTORY_SORTS ? sort : "verified") as DirectorySort,
+    sort: (sort in DIRECTORY_SORTS ? sort : defaultSort) as DirectorySort,
   };
 }
 export type CommunityFilters = ReturnType<typeof communityFilters>;

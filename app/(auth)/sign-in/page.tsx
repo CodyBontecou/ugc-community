@@ -17,8 +17,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     <>
       <SignInForm callbackURL={callbackURL} providers={visibleSocialProviders({ showTikTok: params.tiktok === "1" })} />
       <div className="w-full max-w-md px-2 text-center text-sm leading-relaxed text-warm-gray-600 sm:px-4">
-        <p>Create an account or sign in to post a job, save a creator profile, or apply to email-enabled jobs. Reading listings and guides requires no account; searching the full jobs list takes a free account. Job posting is free during launch.</p>
-        <a href="/" className="mt-3 inline-flex min-h-11 items-center justify-center text-rose-deep underline underline-offset-4">Browse UGC jobs without signing in</a>
+        <p>Create an account or sign in to post a job, save a creator profile, or apply to email-enabled jobs. Reading listings and guides requires no account; seeing every job and creator takes a free account. Job posting is free during launch.</p>
+        <a href="/" className="mt-3 inline-flex min-h-11 items-center justify-center text-rose-deep underline underline-offset-4">See the newest UGC jobs without signing in</a>
       </div>
     </>
   );

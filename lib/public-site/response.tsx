@@ -24,10 +24,11 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  const url = new URL(request.url), home = url.pathname === "/", path = home ? "/" : "/jobs";
  const filters = feedFilters(Object.fromEntries(url.searchParams)), robots = listingRobotsContent(url.searchParams);
  // The homepage shows the feed-first showcase; an old filtered link (/?pay=cash) still gets the feed it asked for.
+ const locked = !hasSessionCookie(request);
+ if (locked) filters.page = 1;
  const showcase = home && unfiltered(filters), top = topOptions(Object.fromEntries(url.searchParams));
- const locked = !home && !hasSessionCookie(request);
  let data: Awaited<ReturnType<typeof publicFeed>> | null = null, shown: Awaited<ReturnType<typeof showcaseData>> | null = null;
- try { [data, shown] = await Promise.all([showcase ? null : publicFeed(env.JOB_BOARD, filters), showcase ? showcaseData(env.JOB_BOARD, true, top) : null]); } catch { /* Show unavailable view; never cache it. */ }
+ try { [data, shown] = await Promise.all([showcase ? null : publicFeed(env.JOB_BOARD, filters), showcase ? showcaseData(env.JOB_BOARD, true, top, locked) : null]); } catch { /* Show unavailable view; never cache it. */ }
  if (showcase ? shown : data) { const state = publicRenderState(env); if (state) { state.ready = true; state.validUntil = Math.min(data?.validUntil ?? Infinity, shown?.validUntil ?? Infinity); } }
  const title = home ? "ugc.community — UGC Job Board & Creator Opportunities" : "UGC Jobs — ugc.community";
  // The Next pages carry the same descriptions; keep them in step with app/layout.tsx and app/jobs/page.tsx.
@@ -37,7 +38,7 @@ export async function publicDocument(request: Request, env: Pick<CloudflareEnv, 
  <link rel="alternate" type="application/rss+xml" title="UGC jobs — ugc.community" href="https://ugc.community/jobs.rss"/>
  </PublicHead>
  </head><body><Shell session={hasSessionCookie(request)} sub={showcase ? <HomeBar data={shown?.home || null} creators={shown?.creators || null}/> : undefined}>
- {showcase ? <HomeShowcase data={shown?.home || null} creators={shown?.creators || null}/> : home ? <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath="/" browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>
+ {showcase ? <HomeShowcase data={shown?.home || null} creators={shown?.creators || null} locked={locked}/> : home ? <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath="/" locked={locked} browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>
   : <><JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={path} locked={locked} browse/><div className="mx-auto max-w-5xl px-4"><ShellFooter/></div></>}
  </Shell>{!showcase && <EmailModal/>}<PublicConsent/><script type="module" async src={assets.script}/><script type="module" async src={CLOUDFLARE_BEACON_SRC} data-cf-beacon={CLOUDFLARE_BEACON_CONFIG}/></body></html>);
  return htmlResponse(html);

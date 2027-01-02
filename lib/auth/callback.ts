@@ -20,6 +20,8 @@ function postingsDestination(url: URL) {
 export function signInCallback(requested: string | null | undefined): string {
   if (!requested || !requested.startsWith("/") || requested.startsWith("//") || requested.includes("\\")) return "/dashboard";
   if (requested === "/apply-profile" || requested === "/dashboard/saved" || /^\/jobs\/[a-zA-Z0-9-]+(\/apply)?$/.test(requested)) return requested;
+  // Back to the list a signed-out visitor was unlocking (components/showcase/list-lock.tsx).
+  if (["/", "/jobs", "/ugc-creators"].includes(requested) || /^\/ugc-jobs\/[a-z0-9-]+$/.test(requested)) return requested;
   if (requested === "/post-job") return "/post-job";
   if (requested === "/database") return "/jobs";
   let url: URL;

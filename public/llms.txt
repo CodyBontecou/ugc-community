@@ -1,6 +1,6 @@
 # ugc.community
 
-> A public UGC job board for creators to find reviewed opportunities and brands to submit roles. Reading listings needs no account; searching the full /jobs list takes a free account. The Markdown feed, REST API and MCP need no account. Browsing and submissions are free during launch.
+> A public UGC job board for creators to find reviewed opportunities and brands to submit roles. Reading listings needs no account; seeing every job and creator in a list takes a free account. The Markdown feed, REST API and MCP need no account. Browsing and submissions are free during launch.
 
 ## When to use this site
 

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-// /jobs is locked for signed-out visitors after LOCK_AFTER results (components/job-board/feed-view.tsx), so copy must not
-// say the full /jobs list needs no account. Links to "/", job pages, /ugc-jobs/<tag>, the Markdown feed, API and MCP stay open.
+// Every list shows signed-out visitors only its newest few items (lib/public-site/list-lock.ts), so copy must not say the
+// full /jobs list needs no account. Job pages, creator profiles, the Markdown feed, API and MCP stay open.
 const CLAIM = /no account|without (?:an|a) account|without signing in|no sign-?up|not need an account|needs? no account/i;
 const JOBS_LINK = /\]\(\/jobs\)|href="\/jobs"/;
 const OPEN_SURFACE = /free account|markdown|\bapi\b|\bmcp\b|\bcli\b/i;
