@@ -131,3 +131,38 @@ test("an application draft's sign-in link is a magic link better-auth verifies: 
   const again = await auth.api.magicLinkVerify({ query, headers: headers(), asResponse: true });
   assert.match(again.headers.get("location") ?? "", /\/jobs\/j1\/apply\?error=INVALID_TOKEN/);
 });
+
+test("the mobile app signs in with an emailed code and uses the signed token", async () => {
+  await auth.api.sendVerificationOTP({ body: { email: "app@example.com", type: "sign-in" }, headers: headers() });
+  const code = sent.at(-1)?.text?.match(/\b\d{6}\b/)?.[0];
+  assert.ok(code, "code emailed");
+  const stored = await db.prepare("SELECT value FROM verifications WHERE identifier LIKE '%app@example.com%'").first<{ value: string }>();
+  assert.ok(stored && !stored.value.includes(code), "stored hashed");
+
+  const wrong = code === "000000" ? "111111" : "000000";
+  await assert.rejects(auth.api.signInEmailOTP({ body: { email: "app@example.com", otp: wrong }, headers: headers() }));
+  const response = await auth.api.signInEmailOTP({ body: { email: "app@example.com", otp: code }, headers: headers(), asResponse: true });
+  const token = response.headers.get("set-auth-token");
+  assert.ok(token?.includes("."), "signed token");
+
+  const session = await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${token}` }) });
+  assert.equal(session?.user.email, "app@example.com");
+  assert.equal(session?.user.emailVerified, true);
+  // The raw token from the sessions table is not enough, and neither is one signed with another key.
+  const raw = decodeURIComponent(token!).split(".")[0];
+  assert.equal(await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${raw}` }) }), null);
+  assert.equal(await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${raw}.${"A".repeat(43)}=` }) }), null);
+  await assert.rejects(auth.api.signInEmailOTP({ body: { email: "app@example.com", otp: code }, headers: headers() }), "a code works once");
+
+  // Signing out from the app ends the session.
+  const out = await auth.handler(new Request("http://localhost:3000/api/auth/sign-out", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: "{}" }));
+  assert.equal(out.status, 200);
+  assert.equal(await auth.api.getSession({ headers: new Headers({ authorization: `Bearer ${token}` }) }), null);
+});
+
+test("three wrong codes use up the emailed code", async () => {
+  await auth.api.sendVerificationOTP({ body: { email: "guess@example.com", type: "sign-in" }, headers: headers() });
+  const code = sent.at(-1)!.text!.match(/\b\d{6}\b/)![0], wrong = code === "000000" ? "111111" : "000000";
+  for (let i = 0; i < 3; i++) await assert.rejects(auth.api.signInEmailOTP({ body: { email: "guess@example.com", otp: wrong }, headers: headers() }));
+  await assert.rejects(auth.api.signInEmailOTP({ body: { email: "guess@example.com", otp: code }, headers: headers() }));
+});

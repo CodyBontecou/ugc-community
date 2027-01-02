@@ -23,5 +23,7 @@ export default defineConfig([
     ".wrangler/**",
     "next-env.d.ts",
     "cloudflare-env.d.ts",
+    // The Expo app has its own checks (apps/mobile, .github/workflows/mobile.yml).
+    "apps/mobile/**",
   ]),
 ]);

@@ -1,0 +1,22 @@
+# Opens the mobile app (apps/mobile) signed in as {{var:EMAIL}}, signing out whoever was there first.
+# Needs: `pnpm db:seed:local`, the site on :3100 (`next dev -p 3100`, .env.local pointing at it), and a development build of
+# the app with EXPO_PUBLIC_SITE_URL=http://localhost:3100. Side effects: one local session; no real email is sent.
+version: 3
+requires: { platform: [ios, android] }
+vars:
+  EMAIL: brand@example.test
+steps:
+  - launch: community.ugc
+  - await: { visible: { id: job-qa-1 }, timeout: 30000 }
+  - tap: { id: tab-account }
+  - when: { visible: { id: account-email } }
+    steps:
+      - tap: { id: sign-out }
+  - await: { visible: { id: account-signed-out-action } }
+  - tap: { id: account-signed-out-action }
+  - type: { into: { id: sign-in-email }, text: "{{var:EMAIL}}", submit: false }
+  - tap: { id: sign-in-send }
+  - await: { visible: { id: sign-in-code }, timeout: 15000 }
+  - script: { path: scripts/local-sign-in-code.mjs }
+  - type: { into: { id: sign-in-code }, text: "{{output:signIn.code}}", submit: false }
+  - await: { text: { in: { id: account-email }, contains: "{{var:EMAIL}}" }, timeout: 15000 }
