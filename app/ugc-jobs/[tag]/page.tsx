@@ -8,6 +8,7 @@ import { JobFeedView } from "@/components/job-board/feed-view";
 import { boardBindings, markPublicFeedReady } from "@/lib/job-board/bindings";
 import { NICHES, PLATFORM_TAGS, TAG_INFO, isTag, tagPath, type Tag } from "@/lib/job-board/tags";
 import { feedFilters, publicFeed } from "@/lib/public-site/feed";
+import { isSignedOut } from "@/lib/public-site/signed-out";
 import { isListingVariant } from "@/lib/seo/listing-robots";
 
 export const dynamic = "force-dynamic";
@@ -15,12 +16,13 @@ type Props = { params: Promise<{ tag: string }>; searchParams: Promise<Record<st
 
 // Metadata and the page share one read per request.
 const loadQuery = cache(async (tag: Tag, query: string) => {
-  const filters = feedFilters(JSON.parse(query), tag);
+  const filters = feedFilters(JSON.parse(query), tag), locked = await isSignedOut();
+  if (locked) filters.page = 1;
   try {
     const data = await publicFeed((await boardBindings()).JOB_BOARD, filters);
     await markPublicFeedReady(data.validUntil);
-    return { filters, data };
-  } catch { return { filters, data: null }; }
+    return { filters, data, locked };
+  } catch { return { filters, data: null, locked }; }
 });
 const load = (tag: Tag, params: Record<string, string | string[] | undefined>) => loadQuery(tag, JSON.stringify(params));
 
@@ -44,11 +46,11 @@ export default async function TagPage({ params, searchParams }: Props) {
   const { tag } = await params;
   if (!isTag(tag)) notFound();
   const info = TAG_INFO[tag];
-  const { filters, data } = await load(tag, await searchParams);
+  const { filters, data, locked } = await load(tag, await searchParams);
   const related = (info.group === "platform" ? NICHES : PLATFORM_TAGS).filter(other => (data?.counts.tags[other] || 0) > 0);
   const crumbs = <nav aria-label="Breadcrumb" className="mb-4 text-[13px] text-warm-gray-600"><a href="/jobs" className="underline-offset-4 hover:underline">UGC jobs</a> <span aria-hidden="true">/</span> <a href="/ugc-jobs" className="underline-offset-4 hover:underline">Browse by category</a></nav>;
   return <Shell>
-    <JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={tagPath(tag)} fixedTag={tag} browse title={info.heading} intro={info.intro} crumbs={crumbs} />
+    <JobFeedView filters={filters} result={data?.result || null} counts={data?.counts || null} basePath={tagPath(tag)} fixedTag={tag} locked={locked} browse title={info.heading} intro={info.intro} crumbs={crumbs} />
     <div className="mx-auto max-w-5xl px-4">
       {related.length > 0 && <nav aria-label="Related categories" className="mt-4">
         <h2 className="mb-3 text-[14px] font-bold">{info.group === "platform" ? "Browse by niche" : "Browse by platform"}</h2>

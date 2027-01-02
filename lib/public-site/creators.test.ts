@@ -32,6 +32,9 @@ test("homepage creators: only listed, active creators, capped, with the full tot
     const capped = await homeCreators(db, 2);
     assert.equal(capped.creators.length, 2);
     assert.equal(capped.total, 3);
+    // Signed-out visitors get the newest, not the most verified.
+    await db.prepare("UPDATE board_creator_profiles SET updated_at='2099-01-01T00:00:00.000Z' WHERE user_id='b'").run();
+    assert.equal((await homeCreators(db, 1, "recent")).creators[0].profile.name, "Creator b");
     // Read without the schema: a stored link that isn't http(s) is dropped, and an unreadable profile is skipped.
     await db.prepare("UPDATE board_creator_profiles SET profile_json=json_set(profile_json, '$.tiktok', 'javascript:alert(1)') WHERE user_id='a'").run();
     await db.prepare("UPDATE board_creator_profiles SET profile_json='{' WHERE user_id='c'").run();

@@ -17,6 +17,11 @@ test("a listing's dashboard page from a brand email survives sign-in, without tr
   assert.equal(signInCallback("/dashboard/postings"), "/dashboard/postings");
 });
 
+test("the free-account box under a list returns to that list", () => {
+  for (const path of ["/", "/jobs", "/ugc-creators", "/ugc-jobs/tiktok"]) assert.equal(signInCallback(path), path);
+  for (const path of ["/ugc-jobs/../admin", "/ugc-creators//evil.example", "/ugc-jobs/a?next=//evil"]) assert.equal(signInCallback(path), "/dashboard", path);
+});
+
 test("anything else lands on the dashboard", () => {
   for (const path of ["https://evil.example/dashboard/postings", "//evil.example/x", "/\\evil.example", "/dashboard/postings?job=<script>",
     "/dashboard/admin/opportunities", "/dashboard/postings/../admin", "/api/auth/sign-out", "javascript:alert(1)", ""]) {

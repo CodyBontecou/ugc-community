@@ -7,6 +7,9 @@ import { communityFilters, directoryFilters, filterCreators, refineCreators, DIR
 import { enrichCreators } from "@/lib/job-board/creator-listing";
 import { CREATOR_GRID, CreatorCard } from "@/components/job-board/creator-card";
 import { PORTFOLIO_FORMATS } from "@/lib/job-board/portfolio-shared";
+import { isSignedOut } from "@/lib/public-site/signed-out";
+import { OPEN_ITEMS } from "@/lib/public-site/list-lock";
+import { ListLock } from "@/components/showcase/list-lock";
 import { formatRate } from "@/lib/job-board/rates";
 import { listPublicCreators } from "@/lib/job-board/profiles";
 
@@ -40,7 +43,8 @@ function filterHref(q: string, platform: DirectoryPlatform | null, community?: C
     for (const format of community.formats) params.append("format", format);
     if (community.verified) params.set("verified", "1");
     if (community.maxRate) params.set("max", String(community.maxRate));
-    if (community.sort !== "verified") params.set("sort", community.sort);
+    // Always named: the default sort differs signed out.
+    params.set("sort", community.sort);
   }
   const query = params.toString();
   return query ? `/ugc-creators?${query}#creators` : "/ugc-creators#creators";
@@ -48,14 +52,15 @@ function filterHref(q: string, platform: DirectoryPlatform | null, community?: C
 
 export default async function CreatorsPage({ searchParams }: { searchParams: Params }) {
   const db = (await boardBindings()).JOB_BOARD;
-  const all = await listPublicCreators(db);
-  const params = await searchParams;
+  // Signed-out visitors see the newest few creators of any search (lib/public-site/list-lock.ts).
+  const [all, params, locked] = await Promise.all([listPublicCreators(db), searchParams, isSignedOut()]);
   const filters = directoryFilters(params);
-  const community = communityFilters(params);
+  const community = communityFilters(params, locked ? "recent" : "verified");
   const enriched = await enrichCreators(db, all);
   const creators = refineCreators(filterCreators(enriched, filters), community);
   const withoutVerified = community.verified ? refineCreators(filterCreators(enriched, filters), { ...community, verified: false }).length : 0;
-  const chips = await openChipsBySlug(db, creators.slice(0, 200).map(creator => creator.slug));
+  const shown = locked ? creators.slice(0, OPEN_ITEMS) : creators;
+  const chips = await openChipsBySlug(db, shown.slice(0, 200).map(creator => creator.slug));
   const filtered = Boolean(filters.q || filters.platform || community.formats.length || community.verified || community.maxRate);
   const chip = (on: boolean) => `inline-flex h-9 items-center rounded-[8px] border px-3 text-[13px] ${on ? "border-ink bg-ink text-on-ink" : "border-field-line bg-surface text-warm-gray-700 hover:border-field-line-strong"}`;
   const box = "rounded-[12px] border border-field-line bg-surface p-7";
@@ -76,7 +81,7 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
     {all.length > 0 && <section className="pb-6">
       <form action="/ugc-creators#creators" role="search" aria-label="Search creators" className="flex flex-wrap items-center gap-2.5 rounded-[12px] border border-field-line bg-surface p-2 focus-within:border-field-line-strong">
         {filters.platform && <input type="hidden" name="platform" value={filters.platform} />}
-        {community.sort !== "verified" && <input type="hidden" name="sort" value={community.sort} />}
+        {params.sort && <input type="hidden" name="sort" value={community.sort} />}
         <label className="flex min-h-11 flex-[2_1_280px] items-center gap-2.5 px-2.5">
           <Search size={18} aria-hidden="true" className="shrink-0 text-warm-gray-500" />
           <span className="sr-only">Search by niche, name or location</span>
@@ -119,7 +124,8 @@ export default async function CreatorsPage({ searchParams }: { searchParams: Par
               <p className="mt-2 text-sm text-warm-gray-600">{community.verified && withoutVerified ? `Try removing “Has verified work”. ${withoutVerified} ${withoutVerified === 1 ? "creator matches" : "creators match"} without it.` : <>Try another niche, format or rate, or <a href="/post-job" className="font-medium text-warm-gray-900 underline underline-offset-4">post your brief</a> and let creators come to you.</>}</p>
               <p className="mt-3 flex flex-wrap gap-2">{community.verified && withoutVerified > 0 && <a href={filterHref(filters.q, filters.platform, { ...community, verified: false })} className={chip(false)}>Remove “Has verified work”</a>}
                 <a href="/ugc-creators#creators" className={chip(false)}>Clear all filters</a></p></div>
-            : <ul className={CREATOR_GRID}>{creators.map(creator => <CreatorCard key={creator.slug} creator={creator} chip={chips.get(creator.slug)} />)}</ul>}
+            : <ul className={CREATOR_GRID}>{shown.map(creator => <CreatorCard key={creator.slug} creator={creator} chip={chips.get(creator.slug)} />)}</ul>}
+          {creators.length > shown.length && <ListLock total={creators.length} noun="creators" returnTo="/ugc-creators" className="mt-8" />}
         </>}
     </section>
   </main></SitePage>;

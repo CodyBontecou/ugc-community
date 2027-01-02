@@ -5,7 +5,7 @@ import { Shell } from "@/components/showcase/shell";
 import { ShellFooter } from "@/components/showcase/shell-footer";
 import { EmailModal } from "@/components/showcase/email-modal";
 import { ShowcaseScript } from "@/components/showcase/rail-script";
-import { cookies } from "next/headers";
+import { isSignedOut } from "@/lib/public-site/signed-out";
 
 export const dynamic = "force-dynamic";
 const metadata: Metadata = { title: "UGC Jobs — ugc.community", description: "Find reviewed UGC jobs posted by brands. Search roles by keyword and compensation, with the full terms up front.", alternates: { canonical: "/jobs", types: { "application/rss+xml": "/jobs.rss" } } };
@@ -17,12 +17,12 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return { ...metadata, robots: listingRobotsMetadata(await searchParams) };
 }
 
-// Mirrors the public Worker's /jobs (lib/public-site/response.tsx): open to everyone; a session cookie unlocks the filters.
+// Mirrors the public Worker's /jobs (lib/public-site/response.tsx): signed-out visitors see the first few jobs.
 export default async function JobsPage({ searchParams }: Props) {
-  const [params, jar] = await Promise.all([searchParams, cookies()]);
+  const [params, locked] = await Promise.all([searchParams, isSignedOut()]);
   return (
     <Shell>
-      <JobFeed params={params} browse locked={!jar.getAll().some(c => /^(?:__Secure-)?better-auth\.session_token$/.test(c.name))} />
+      <JobFeed params={params} browse locked={locked} />
       <div className="mx-auto max-w-5xl px-4"><ShellFooter /></div>
       <EmailModal /><ShowcaseScript />
     </Shell>

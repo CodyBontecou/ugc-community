@@ -5,6 +5,7 @@ import { isTag } from "@/lib/job-board/tags";
 import { payRange, sortValue } from "@/lib/job-board/pay";
 import { homeShowcase, featuredWindow, type TopOptions } from "@/lib/job-board/showcase";
 import { homeCreators } from "./creators";
+import { OPEN_ITEMS } from "./list-lock";
 /** Feed filters from a query string. A tag page passes its own tag, which a ?tag= parameter can't override. */
 export function feedFilters(params: Record<string, string | string[] | undefined>, fixedTag?: string): JobFilters {
   const one = (key: string) => typeof params[key] === "string" ? params[key] as string : "";
@@ -27,12 +28,12 @@ export { hasSessionCookie } from "./request";
 /**
  * The homepage feed (Featured pinned, then newest, unless sorted) and its Creators view. The creators are extras: if they can't load,
  * the jobs still show and the Creators view says so. `validUntil` is when the next feature ends, which unpins it, so
- * the edge page cache never serves a pin past its end.
+ * the edge page cache never serves a pin past its end. `locked` (signed out) loads only the newest few creators.
  */
-export async function showcaseData(db: D1Database, home: boolean, top: TopOptions = {}) {
+export async function showcaseData(db: D1Database, home: boolean, top: TopOptions = {}, locked = false) {
   const now = new Date().toISOString();
   const [window, showcase, creators] = await Promise.all([featuredWindow(db, now), home ? homeShowcase(db, now, top) : null,
-    home ? homeCreators(db).catch(error => { console.error("Homepage creators unavailable", error); return null; }) : null]);
+    home ? homeCreators(db, locked ? OPEN_ITEMS : undefined, locked ? "recent" : "verified").catch(error => { console.error("Homepage creators unavailable", error); return null; }) : null]);
   return { home: showcase, creators, validUntil: window.validUntil };
 }
 

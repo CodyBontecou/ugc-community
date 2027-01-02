@@ -28,7 +28,7 @@ export async function GET(request: Request) {
   if (Object.hasOwn(informationPages, page)) {
     body = informationMarkdown(informationPages[page as keyof typeof informationPages]);
   } else if (path === "/" || path === "/jobs") {
-    body = "# ugc.community — UGC jobs and creator opportunities\n\nFind reviewed UGC jobs posted by brands. Free to read without an account; searching the full /jobs list takes a free account. Brands can submit jobs for free during launch. Creators can save a reusable profile and quick apply to email-enabled jobs. Other applications go to the brand’s own link.\n\n";
+    body = "# ugc.community — UGC jobs and creator opportunities\n\nFind reviewed UGC jobs posted by brands. Free to read without an account; seeing every job and creator in a list takes a free account. Brands can submit jobs for free during launch. Creators can save a reusable profile and quick apply to email-enabled jobs. Other applications go to the brand’s own link.\n\n";
     try {
       const result = await listBoardJobs((await boardBindings()).JOB_BOARD, {
         q: (url.searchParams.get("q") || "").slice(0, 100),

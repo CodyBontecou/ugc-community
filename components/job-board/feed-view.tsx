@@ -12,16 +12,17 @@ import { describeAlert } from "@/lib/job-board/alert-terms";
 import { PAY_RANGE_SCRIPT } from "@/lib/job-board/pay-range-script";
 import { PAY_STOPS, SORTS, SORT_LABELS, payRangeLabel, payStop, sortValue } from "@/lib/job-board/pay";
 import { NICHES, PLATFORM_TAGS, TAG_INFO, isTag } from "@/lib/job-board/tags";
+import { openJobs } from "@/lib/public-site/list-lock";
+import { ListLock } from "@/components/showcase/list-lock";
 
 type Query = { q?: string; pay?: string; tag?: string; minPay?: number | null; maxPay?: number | null; sort?: string; page?: number };
 
 // Rendered as static HTML by the public Worker: every control works as a plain link or form submit.
 // basePath is the page the filters stay on: "/", "/jobs", or a tag page ("/ugc-jobs/tiktok"), whose tag is fixed.
-/** Signed-out visitors on /jobs (v3 "Browse") can search, filter and sort, but each result list shows only LOCK_AFTER
- *  jobs (no pagination); the rest blur behind a free-account prompt. Job pages, the homepage and tag pages stay open. */
-export const LOCK_AFTER = 5;
-export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixedTag, locked = false, browse = false, title = "Browse paid UGC jobs", intro = "Every job is reviewed before it’s listed, with pay per video, deliverables and usage rights up front.", crumbs }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string; locked?: boolean; browse?: boolean; /** Browse layout heading, intro and an optional breadcrumb above them (category pages). */ title?: string; intro?: string; crumbs?: ReactNode }) {
-  const signIn = `/sign-in?callbackUrl=${encodeURIComponent(basePath)}`;
+/** `locked` (signed out): visitors can search, filter and sort, but each list stops after the first few jobs
+ *  (lib/public-site/list-lock.ts) with a free-account box and no pagination. Callers load page 1 for them. */
+export function JobFeedView({ filters, result: loaded, counts, basePath = "/jobs", fixedTag, locked = false, browse = false, title = "Browse paid UGC jobs", intro = "Every job is reviewed before it’s listed, with pay per video, deliverables and usage rights up front.", crumbs }: { filters: JobFilters; result: Awaited<ReturnType<typeof listBoardJobs>> | null; counts: Awaited<ReturnType<typeof boardFilterCounts>> | null; basePath?: string; fixedTag?: string; locked?: boolean; browse?: boolean; /** Browse layout heading, intro and an optional breadcrumb above them (category pages). */ title?: string; intro?: string; crumbs?: ReactNode }) {
+  const result = loaded && locked ? { ...loaded, jobs: openJobs(loaded.jobs) } : loaded;
   const tag = isTag(filters.tag) ? filters.tag : "";
   const current: Query = { q: filters.q, pay: filters.pay, tag: fixedTag ? "" : tag, minPay: filters.minPay, maxPay: filters.maxPay, sort: filters.sort };
   const payRanged = Boolean(filters.minPay) || (filters.maxPay !== null && filters.maxPay !== undefined);
@@ -50,6 +51,7 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
   // With a search or filter on, the sign-up band offers an alert for exactly that search.
   const searched = Boolean(filters.q || filters.pay || tag || payRanged);
   const alert = searched ? { q: filters.q, pay: filters.pay, tag, minPay: filters.minPay ?? null, maxPay: filters.maxPay ?? null, label: describeAlert({ q: filters.q, pay: filters.pay, tag, minPay: filters.minPay, maxPay: filters.maxPay }) } : undefined;
+  const lock = locked && result && result.total > result.jobs.length ? <ListLock total={result.total} noun="jobs" returnTo={basePath} className="my-6" /> : null;
   const pages = result ? Math.ceil(result.total / result.pageSize) : 0;
   const sort = sortValue(filters.sort);
   // Category chips filter in place (/jobs?tag=tiktok) and keep the search, pay filters and sort, so the page doesn't
@@ -135,7 +137,8 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
           </div>}
           {!result ? <div role="alert" className="rounded-[12px] border border-field-line bg-surface px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-bold">Jobs are temporarily unavailable</h2><p className="text-sm text-warm-gray-600">Please try again shortly.</p></div>
             : !result.jobs.length ? <div className="rounded-[12px] border border-field-line bg-surface">{activeFilters.length ? <div className="px-5 py-12 text-center"><h2 className="mb-1.5 text-[15px] font-bold">No jobs match these filters</h2><p className="mb-4 text-sm text-warm-gray-600">Try another pay type, or clear the search. New briefs arrive every week.</p><Link prefetch={false} href={`${basePath}#jobs`} className="inline-flex h-10 items-center rounded-[8px] border border-field-line px-3.5 text-sm hover:bg-peach-100">Clear all</Link></div> : <EmptyBoard />}</div>
-            : <JobGrid jobs={result.jobs} offset={(result.page - 1) * result.pageSize} lockAfter={locked ? LOCK_AFTER : undefined} lockedTotal={result.total} signInHref={signIn} />}
+            : <JobGrid jobs={result.jobs} offset={(result.page - 1) * result.pageSize} />}
+          {lock}
           {result && !locked && result.total > result.pageSize && <nav data-feed-nav aria-label="Job pagination" className="mt-6 flex items-center justify-center gap-2 text-[13px]">
             {result.page > 1 ? <Link prefetch={false} href={filterUrl(undefined, result.page - 1)} className={pageLink}><ArrowLeft size={14} aria-hidden="true" />Previous</Link> : <span className="inline-flex h-8 items-center gap-1.5 px-3 text-warm-gray-400"><ArrowLeft size={14} aria-hidden="true" />Previous</span>}
             <span className="text-xs tabular-nums">{result.page} / {pages}</span>
@@ -207,7 +210,8 @@ export function JobFeedView({ filters, result, counts, basePath = "/jobs", fixed
               <Link prefetch={false} href="/jobs#jobs" className="inline-flex h-10 items-center rounded-[6px] border border-field-line bg-surface px-3.5 text-sm hover:bg-peach-100">Browse All Jobs</Link>
               <a href="#alerts" className="inline-flex h-10 items-center rounded-[6px] bg-ink px-3.5 text-sm font-medium text-on-ink hover:bg-ink-hover">Email Me New Jobs</a>
             </div>
-          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} offset={(result.page - 1) * result.pageSize} sort={sort} sortUrl={value => url({ ...current, sort: value, page: undefined })} lockAfter={locked ? LOCK_AFTER : undefined} lockedTotal={result.total} signInHref={signIn} />}
+          </div> : <EmptyBoard /> : <JobTable jobs={result.jobs} offset={(result.page - 1) * result.pageSize} sort={sort} sortUrl={value => url({ ...current, sort: value, page: undefined })} />}
+          {lock}
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px] text-warm-gray-600 sm:px-5">
             <span>Free to browse · Reviewed before publication · Quick apply by email where accepted</span>
