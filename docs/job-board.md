@@ -98,7 +98,7 @@ A listing's contact and application addresses must be shown to receive mail befo
 
 - Submitting never waits for it. The submissions route sends the email if the brand didn't ask for a code on the form, and the 10-minute cron retries. A domain that can't receive mail is refused on the form.
 - After 3 hours the poster is told at their account email, once per address: that is the message that arrives when the address is dead.
-- Approving a listing with an unconfirmed address answers "Listing approved, but not live yet" and keeps the approval (`board_held_approvals`). Confirming applies it (`held-approvals.ts`), so nobody reviews twice. A listing that changes meanwhile goes back to the queue. Held listings are left out of the review agent's queue.
+- Approving a listing with an unconfirmed address answers "Listing approved, but not live yet" and keeps the approval (`board_held_approvals`). Confirming applies it (`held-approvals.ts`), so nobody reviews twice. A listing that changes meanwhile goes back to the queue. Held listings are left out of the review agent's queue, the live views and the admin review queue, where "N approved, waiting on the brand" lists them (`?show=waiting`).
 - An application address the reviewer types in isn't held: that is the reviewer's decision.
 - Limits: 5 emails a day per address, 10 per account, one a minute, 5 tries per code.
 

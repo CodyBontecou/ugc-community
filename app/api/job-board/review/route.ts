@@ -3,7 +3,8 @@ import { reviewSchema } from "@/lib/job-board/review-schema";
 import { reviewJob } from "@/lib/job-board/store";
 import { ClarifyError } from "@/lib/job-board/clarifications";
 import { readBody, sameOrigin } from "@/lib/job-board/http";
-import { finishReview, reviewErrorResponse } from "@/lib/job-board/finish-review";
+import { finishReview } from "@/lib/job-board/finish-review";
+import { reviewErrorResponse } from "@/lib/job-board/review-response";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });

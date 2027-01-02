@@ -7,6 +7,8 @@ import { agentReviewQueue } from "./agent-review";
 import { isActiveAccount, revokeAccountAccess } from "./active-account";
 import { releaseHeldApprovals, requeueStaleHolds } from "./held-approvals";
 import { confirmCode, confirmLink, domainTakesMail, isConfirmed, linkToken, pendingEmails, sendConfirmation, sendDueConfirmations, unconfirmedEmails } from "./listing-emails";
+import { ClarifyError } from "./clarifications";
+import { reviewErrorResponse } from "./review-response";
 import { reviewJob, type ReviewInput } from "./store";
 import { applyJobBoardMigrations } from "./test-migrations";
 
@@ -94,6 +96,9 @@ test("the emailed link confirms without a sign-in, and only if we signed it", as
 test("an approval waits for the address and applies itself once, on confirmation", async () => {
   await listing("job", { application: OTHER });
   await assert.rejects(() => approve("job"), /^Error: Listing approved, but not live yet.*casting@brand\.example/);
+  const answer = reviewErrorResponse(await approve("job").catch(error => error), ClarifyError);
+  assert.equal(answer.status, 202, "the reviewer sees a saved approval, not a failure");
+  assert.deepEqual(await answer.json(), { success: true, status: "held", waitingOn: [OTHER] });
   assert.equal((await read("job"))?.status, "pending_review");
   assert.equal((await agentReviewQueue(db)).jobs.length, 0, "the review agent doesn't see it again");
   assert.deepEqual(await release(), { live: [], finished: [] });

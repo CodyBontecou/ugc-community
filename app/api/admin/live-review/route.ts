@@ -3,7 +3,8 @@ import type { BoardJob } from "@/lib/job-board/model";
 import { reviewJob } from "@/lib/job-board/store";
 import { ClarifyError } from "@/lib/job-board/clarifications";
 import { readBody } from "@/lib/job-board/http";
-import { finishReview, reviewErrorResponse } from "@/lib/job-board/finish-review";
+import { finishReview } from "@/lib/job-board/finish-review";
+import { reviewErrorResponse } from "@/lib/job-board/review-response";
 import { liveReviewAuthorized, liveReviewInput, liveReviewSchema } from "@/lib/job-board/live-review";
 
 // Approve, reject or ask for changes from the owner's terminal (scripts/live): see lib/job-board/live-review.ts.

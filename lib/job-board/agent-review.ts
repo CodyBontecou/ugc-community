@@ -3,6 +3,7 @@ import type { D1Database } from "@/cloudflare-env";
 import { safeLink } from "./model";
 import { reviewSchema } from "./review-schema";
 import { agentClarifications, clarificationsFor } from "./clarifications";
+import { HELD_APPROVAL } from "./held-sql.mjs";
 import { changesByEdit } from "./listing-edits";
 import { reviewJob } from "./store";
 
@@ -28,7 +29,7 @@ export async function agentReviewQueue(db: D1Database) {
     (featured_paid_at IS NOT NULL AND featured_refunded_at IS NULL) AS featured_paid
     FROM board_jobs WHERE ((status='pending_review'
       -- Approved already, waiting for the brand to confirm its address (listing-emails.ts).
-      AND NOT EXISTS (SELECT 1 FROM board_held_approvals h WHERE h.job_id=board_jobs.id AND h.job_updated_at=board_jobs.updated_at)) OR (status='published' AND (closing_at IS NULL OR closing_at>?)))
+      AND NOT ${HELD_APPROVAL}) OR (status='published' AND (closing_at IS NULL OR closing_at>?)))
     ORDER BY verified_at ASC, created_at ASC LIMIT 100`).bind(new Date().toISOString()).all<{ id: string; edit_of: string | null; featured_paid: number } & Record<string, unknown>>();
   const campaigns = await db.prepare(`SELECT id, campaign_key, company, title, application_url, status
     FROM board_jobs WHERE campaign_key IS NOT NULL`).all();
