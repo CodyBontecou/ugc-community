@@ -73,3 +73,15 @@ export interface AppApplicant {
 }
 export interface AppApplicants { job: { id: string; title: string; company: string; status: string }; applicants: AppApplicant[]; counts: Record<ApplicantStatus | "all", number> }
 export interface AppSaved { jobs: (AppJob & { saved_at: string; open: boolean })[] }
+
+/** The job form's starting point (GET post-job, ?from=<listing> or ?edit=<listing>). Fields are the form's own pairs (lib/job-board/post-form.ts). */
+export interface AppPostJob {
+  /** new: a new job, from the saved draft if any. relist: a new job from an old listing. changes: answers our questions. edit: changes a listing that is live, or `pending` review. */
+  mode: "new" | "relist" | "changes" | "edit";
+  /** The listing that saving changes, for "changes" and "edit". */
+  jobId: string | null;
+  pending: boolean;
+  fields: [string, string][];
+  questions: { field: string; message: string }[];
+  questionsExpireAt: string | null;
+}

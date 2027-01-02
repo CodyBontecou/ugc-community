@@ -6,6 +6,7 @@ import {
   COMMON_COUNTRIES, CURRENCIES, PAY_UNITS, PAY_UNIT_LABELS, PLATFORMS, PLATFORM_LABELS, POSTED_FROM, POSTED_FROM_LABELS,
   SUBMIT_PAY_TYPES, USAGE_DURATIONS, USAGE_DURATION_LABELS, VIDEO_PERIODS, VIDEO_PERIOD_LABELS,
 } from "@/lib/job-board/structured-terms";
+import { NAMES, PAY_HINTS, STEPS, STEP_OF, VIDEO_SLOTS, num, structuredBody, words } from "@/lib/job-board/post-form";
 import { PayType } from "./pay-type";
 import { openFeaturedCheckout, trackOfferClick } from "./feature-button";
 import { Submitted, type FeaturedOutcome } from "./submitted";
@@ -20,14 +21,6 @@ import { CompanyLogo } from "./company-logo";
 import { ConfirmEmail, UnconfirmedEmails } from "./confirm-email";
 import { EXAMPLE_VIDEO_LIMITS, exampleVideoProblem } from "@/lib/job-board/example-videos-shared";
 
-const STEPS = ["The brief", "Pay & terms", "How to apply"] as const;
-const PAY_HINTS: Record<string, string> = {
-  cash: "A fixed amount, guaranteed",
-  mixed: "Guaranteed base plus a bonus",
-  performance_only: "Depends on views or results",
-  affiliate: "Commission on sales",
-  gifted_or_unpaid: "Product only, no cash",
-};
 const DATE_CHIPS = [["2 weeks", 14], ["30 days", 30], ["60 days", 60]] as const;
 // Brands kept missing the empty closing date and had to submit twice, so it starts 30 days out.
 const DEFAULT_CLOSING_DAYS = 30;
@@ -58,27 +51,12 @@ const PARTS: [string, RegExp][] = [
   ["Closing date", /^closingDate$/],
 ];
 
-const num = (form: FormData, key: string) => { const value = String(form.get(key) || "").trim(); return value ? Number(value) : null; };
-const words = (value: string) => value.split(",").map(item => item.trim()).filter(Boolean);
 const today = () => new Date().toISOString().slice(0, 10);
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-// Which step holds a server-reported field, so the brand lands where the fix is.
-const VIDEO_SLOTS = Array.from({ length: EXAMPLE_VIDEO_LIMITS.max }, (_, index) => index + 1);
-const STEP_OF = (field: string) => /^(applicationUrl|applicationEmail|closingAt)/.test(field) ? 2 : /^(pay|deliverables|eligibility|usage)/.test(field) ? 1 : 0;
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 type Problem = { name: string; message: string };
 type Submit = "idle" | "saving" | "failed" | "signed-out" | "success";
 
-// Plain names for each field, so the error summary says what to fix instead of "Please fill out this field."
-const NAMES: Record<string, string> = {
-  contactEmail: "your work email", company: "the brand or agency", title: "a job title", companyWebsite: "the brand website", description: "what the job is",
-  payAmount: "the guaranteed amount", payUpTo: "the most a creator can earn", commissionPercent: "the commission rate", payVariable: "how the pay is earned", payNotes: "the product creators receive",
-  videos: "how many videos", minSeconds: "the shortest length", maxSeconds: "the longest length", platforms: "at least one platform", postedFrom: "who posts the videos",
-  revisions: "the rounds of revisions", deliveryDays: "the delivery time", countries: "the countries creators can apply from", otherCountries: "the other countries",
-  minAge: "a minimum age", languages: "the languages", usageDuration: "how long you'll use the content", exclusivityDays: "the exclusivity period",
-  ...Object.fromEntries(VIDEO_SLOTS.flatMap(slot => [[`exampleVideo${slot}`, "the example video link"], [`exampleVideoNote${slot}`, "the note on the example video"]])),
-  applicationUrl: "your application page", applicationEmail: "the email where applications go", closingDate: "a closing date",
-};
 function messageFor(field: Field) {
   const what = NAMES[field.name] || "this field", v = field.validity;
   if (v.customError) return field.validationMessage;
@@ -89,36 +67,6 @@ function messageFor(field: Field) {
   if (v.tooShort) return `Say a little more about ${what} (at least ${field.getAttribute("minlength")} characters)`;
   if (v.tooLong) return `Shorten ${what}`;
   return field.validationMessage;
-}
-
-/** The JSON the submissions API expects, built from the form's fields. */
-function structuredBody(form: FormData) {
-  const value = (key: string) => String(form.get(key) || "").trim();
-  const all = (key: string) => form.getAll(key).map(String);
-  const type = value("compensationType");
-  const guaranteed = type === "cash" || type === "mixed";
-  const countries = [...new Set([...all("countries"), ...words(value("otherCountries")).map(code => code.toUpperCase())])];
-  return {
-    contactEmail: value("contactEmail"), company: value("company"), companyWebsite: value("companyWebsite"), companyLogo: value("companyLogo"), title: value("title"), description: value("description"),
-    exampleVideos: VIDEO_SLOTS.map(slot => ({ url: value(`exampleVideo${slot}`), note: value(`exampleVideoNote${slot}`) })).filter(video => video.url),
-    niches: all("niches"),
-    pay: {
-      type, amount: guaranteed ? num(form, "payAmount") : null, upTo: type === "performance_only" ? num(form, "payUpTo") : null,
-      unit: value("payUnit") || "per_video", currency: value("currency") || "USD",
-      commissionPercent: type === "affiliate" ? num(form, "commissionPercent") : null,
-      variable: ["mixed", "performance_only", "affiliate"].includes(type) ? value("payVariable") : "", notes: value("payNotes"),
-    },
-    deliverables: {
-      videos: num(form, "videos"), per: value("videosPer"), minSeconds: num(form, "minSeconds"), maxSeconds: num(form, "maxSeconds"),
-      platforms: all("platforms"), postedFrom: value("postedFrom"), revisions: num(form, "revisions") ?? 0, deliveryDays: num(form, "deliveryDays"), notes: value("deliverablesNotes"),
-    },
-    eligibility: { worldwide: form.get("worldwide") === "on", countries: form.get("worldwide") === "on" ? [] : countries, minAge: num(form, "minAge"), languages: words(value("languages")), notes: value("eligibilityNotes") },
-    usage: {
-      organic: form.get("usageOrganic") === "on", paid: form.get("usagePaid") === "on", whitelisting: form.get("usageWhitelisting") === "on", rawFootage: form.get("usageRaw") === "on",
-      duration: value("usageDuration"), exclusivityDays: num(form, "exclusivityDays"), notes: value("usageNotes"),
-    },
-    applicationUrl: value("applicationUrl"), applicationEmail: value("applicationEmail"), closingAt: `${value("closingDate")}T23:59:59.000Z`,
-  };
 }
 
 function ErrorIcon() { return <AlertCircle size={14} aria-hidden="true" className="shrink-0" />; }

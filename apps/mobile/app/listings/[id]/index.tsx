@@ -1,12 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { Alert, RefreshControl, ScrollView, View } from "react-native";
 import { ChevronRight } from "lucide-react-native";
 import type { AppPosting, AppPostings } from "@site/app-api/contract";
 import { EXTEND_DAYS, extendedClosing, featurePhase, listingPhase } from "@site/job-board/listing-state";
-import { queryClient, read, SITE, useSignedIn, write } from "~/api";
+import { queryClient, read, useSignedIn, write } from "~/api";
 import { useTheme } from "~/theme";
 import { Button, Card, Choices, Heading, Message, Muted, Notice, QueryView, SectionTitle, T } from "~/ui";
 import { ListingPills } from "~/ui/listing";
@@ -41,13 +40,13 @@ export default function Listing() {
       // A listing closed early or withdrawn keeps its planned date, which is no longer true.
       const past = job.closingAt ? job.closingAt <= new Date().toISOString() : false;
       const closing = job.closingAt && (phase !== "closed" || past) ? ` · ${past ? "closed" : "closes"} ${date(job.closingAt)}` : "";
-      const pending = (action: Action) => act.isPending && act.variables === action, onSite = (path: string) => void WebBrowser.openBrowserAsync(`${SITE}${path}`);
+      const pending = (action: Action) => act.isPending && act.variables === action;
       return <>
         <Heading style={{ fontSize: 22, lineHeight: 27 }}>{job.title}</Heading>
         <Muted>{job.company}{closing}</Muted>
         <ListingPills job={job} />
         {phase === "rejected" && <Notice testID="rejection">{job.rejectionReason || "This listing wasn’t approved."}</Notice>}
-        {phase === "changes" && <Notice tone="plain" testID="changes">We need a few changes before this can go live. Our questions are on your listing on ugc.community.</Notice>}
+        {phase === "changes" && <Notice tone="plain" testID="changes">We need a few changes before this can go live. Our questions are at the top of the form.</Notice>}
         {job.editStatus === "pending_review" && <Notice tone="plain">Your changes are waiting for review. The live listing stays as it is until then.</Notice>}
         {job.editStatus === "rejected" && <Notice>{job.editRejectionReason || "Your last changes weren’t approved. The live listing stays as it was."}</Notice>}
         {act.error && <Notice testID="action-error">{act.error.message}</Notice>}
@@ -58,8 +57,8 @@ export default function Listing() {
         <SectionTitle>Manage</SectionTitle>
         {live && <Button title="View in the feed" onPress={() => router.push(`/jobs/${id}`)} />}
         {extendTo && <Button testID="extend" title={`Extend ${EXTEND_DAYS} days, to ${date(extendTo)}`} busy={pending("extend")} disabled={act.isPending} onPress={() => act.mutate("extend")} />}
-        {(live || phase === "review") && <Button testID="edit-on-site" title="Edit on ugc.community" onPress={() => onSite(`/post-job?edit=${encodeURIComponent(id)}`)} />}
-        {["closed", "changes", "rejected"].includes(phase) && <Button testID="repost-on-site" title={phase === "closed" ? "Post it again on ugc.community" : "Update it on ugc.community"} onPress={() => onSite(`/post-job?from=${encodeURIComponent(id)}`)} />}
+        {(live || phase === "review") && <Button testID="edit-listing" title={phase === "review" ? "Edit before review" : "Edit listing"} onPress={() => router.push(`/post-job?edit=${encodeURIComponent(id)}`)} />}
+        {["closed", "changes", "rejected"].includes(phase) && <Button testID="repost" title={phase === "changes" ? "Answer and update" : "Post it again"} kind={phase === "changes" ? "primary" : "secondary"} onPress={() => router.push(`/post-job?from=${encodeURIComponent(id)}`)} />}
         {live && <Button testID="close-early" kind="danger" title="Close early" busy={pending("close")} disabled={act.isPending} onPress={() => confirm(job, "close")} />}
         {phase === "review" && <Button testID="withdraw" kind="danger" title="Withdraw" busy={pending("withdraw")} disabled={act.isPending} onPress={() => confirm(job, "withdraw")} />}
       </>;

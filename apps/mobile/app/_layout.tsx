@@ -34,6 +34,7 @@ export default function Layout() {
         <Stack.Screen name="listings/[id]/applicants" options={{ title: "Applicants" }} />
         <Stack.Screen name="saved" options={{ title: "Saved jobs" }} />
         <Stack.Screen name="profile" options={{ title: "Creator profile" }} />
+        <Stack.Screen name="post-job" options={{ title: "Post a job" }} />
         <Stack.Screen name="sign-in" options={{ headerShown: false, presentation: "modal" }} />
       </Stack>
     </ThemeProvider>

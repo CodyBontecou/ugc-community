@@ -1,5 +1,5 @@
 import type { D1Database } from "@/cloudflare-env";
-import type { AppApplicants, AppCreatorPage, AppCreators, AppDashboard, AppFeed, AppJob, AppJobPage, AppMe, AppPostings, AppSaved } from "./contract";
+import type { AppApplicants, AppCreatorPage, AppCreators, AppDashboard, AppFeed, AppJob, AppJobPage, AppMe, AppPostings, AppPostJob, AppSaved } from "./contract";
 import { postingPage, postingReport, PostingNotFound } from "@/lib/analytics/postings";
 import { reportDays } from "@/lib/analytics/model";
 import { inboxJob, isPoster, listApplicants, markApplicantsViewed } from "@/lib/job-board/applicant-inbox";
@@ -15,6 +15,10 @@ import { enrichCreators } from "@/lib/job-board/creator-listing";
 import { publicBrand } from "@/lib/job-board/profile-brand";
 import { profileCommunity } from "@/lib/job-board/profile-community";
 import { getCreatorProfile, listPublicCreators, publicCreator, type CreatorProfile } from "@/lib/job-board/profiles";
+import { openClarification } from "@/lib/job-board/clarifications";
+import { editDraft, relistDraft } from "@/lib/job-board/listing-actions";
+import { editedListing } from "@/lib/job-board/listing-edits";
+import { openDraft } from "@/lib/job-board/post-drafts";
 import { isSaved, savedJobs } from "@/lib/job-board/saved";
 import { facetCounts, listBoardJobs } from "@/lib/job-board/search";
 import { jobStats, moreJobs } from "@/lib/job-board/showcase";
@@ -128,6 +132,24 @@ async function postings({ db }: AppContext, user: AppUser, query: URLSearchParam
   catch (error) { if (error instanceof PostingNotFound) return fail(404, "Listing not found"); throw error; }
 }
 
+/** What /post-job opens with (app/post-job/page.tsx). Only the account's own listings load. */
+async function postJob({ db }: AppContext, user: AppUser, query: URLSearchParams) {
+  const from = query.get("from")?.slice(0, 100), asked = (round: Awaited<ReturnType<typeof openClarification>>) => ({ questions: round?.questions ?? [], questionsExpireAt: round?.expires_at ?? null });
+  const edit = query.get("edit")?.slice(0, 100) || (from ? await editedListing(db, from, user.id) : null);
+  if (edit) {
+    const draft = await editDraft(db, edit, user.id);
+    if (!draft) return fail(404, "Only a listing that is live or waiting for review can be edited.");
+    return json<AppPostJob>({ mode: "edit", jobId: edit, pending: draft.pending, fields: draft.fields, ...asked(draft.openEditId ? await openClarification(db, draft.openEditId, user.id) : null) });
+  }
+  if (from) {
+    const fields = await relistDraft(db, from, user.id);
+    if (!fields) return fail(404, "Listing not found");
+    const round = await openClarification(db, from, user.id);
+    return json<AppPostJob>({ mode: round ? "changes" : "relist", jobId: round ? from : null, pending: false, fields, ...asked(round) });
+  }
+  return json<AppPostJob>({ mode: "new", jobId: null, pending: false, fields: (await openDraft(db, user.id))?.fields ?? [], ...asked(null) });
+}
+
 /** The app's inbox is for the account that posted the listing; admins use the website. */
 async function applicants(context: AppContext, user: AppUser, jobId: string, seen: boolean) {
   const viewer = { id: user.id, admin: false }, listing = await inboxJob(context.db, jobId, viewer);
@@ -150,12 +172,13 @@ export async function handleAppApi(request: Request, path: string[], context: Ap
     case "creators": return creators(context, query);
     case "creators/:id": return creator(context, id);
   }
-  if (!["me", "dashboard", "saved", "postings", "postings/:id", "postings/:id/applicants", "postings/:id/seen"].includes(route)) return fail(404, "Unknown request");
+  if (!["me", "dashboard", "saved", "post-job", "postings", "postings/:id", "postings/:id/applicants", "postings/:id/seen"].includes(route)) return fail(404, "Unknown request");
   if (!user) return fail(401, "Sign in to continue");
   switch (route) {
     case "me": return me(context, user);
     case "dashboard": return dashboard(context, user);
     case "saved": return json<AppSaved>({ jobs: (await savedJobs(context.db, user.id)).map(row => ({ ...appJob(row), saved_at: row.saved_at, open: Boolean(row.open) })) });
+    case "post-job": return postJob(context, user, query);
     case "postings": return postings(context, user, query, null);
     case "postings/:id": return postings(context, user, query, id.slice(0, 100));
     default: return applicants(context, user, id, route.endsWith("/seen"));

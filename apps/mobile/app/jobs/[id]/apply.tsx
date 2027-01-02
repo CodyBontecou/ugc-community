@@ -31,7 +31,7 @@ export default function Apply() {
     onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: ["job", id] }), queryClient.invalidateQueries({ queryKey: ["dashboard"] })]),
   });
   if (!signedIn) return <Redirect href="/sign-in" />;
-  return <ScrollView contentInsetAdjustmentBehavior="automatic" testID="apply-page" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+  return <ScrollView contentInsetAdjustmentBehavior="automatic" testID="apply-page" keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
     <QueryView query={job}>{data => <QueryView query={me}>{account => {
       if (send.isSuccess) return <Message testID="apply-sent" title="Application sent" body={`${data.job.company} got your profile and message. They reply to ${account.user.email}.`} action="Done" onAction={() => router.back()} />;
       // Lost connection or a server failure while sending: it may have gone out, so don't invite a second send.

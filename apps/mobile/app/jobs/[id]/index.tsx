@@ -7,6 +7,7 @@ import type { AppJobPage } from "@site/app-api/contract";
 import { applicantCountries } from "@site/job-board/countries";
 import { applyOptions, PAY_LABELS, safeLink } from "@site/job-board/display";
 import { compensationSummary } from "@site/job-board/presentation";
+import { parseExampleVideos, platformLabel } from "@site/job-board/example-videos-shared";
 import { payFigure, totalLabel, videosLabel } from "@site/job-board/showcase-display";
 import { queryClient, read, SITE, useSignedIn, write } from "~/api";
 import { useTheme } from "~/theme";
@@ -27,7 +28,7 @@ export default function Job() {
   return <ScrollView contentInsetAdjustmentBehavior="automatic" testID="job-page" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={c["warm-gray-600"]} />}>
     <QueryView query={query}>{({ job, stats, more, saved, apply }) => {
       const { quick, site, how } = applyOptions(job), pay = payFigure(job), total = totalLabel(job), countries = applicantCountries(job.applicant_countries), website = job.company_website ? safeLink(job.company_website) : null;
-      const sent = apply?.state?.kind === "sent", onSite = () => void WebBrowser.openBrowserAsync(`${SITE}${site}`);
+      const examples = parseExampleVideos(job.example_videos), sent = apply?.state?.kind === "sent", onSite = () => void WebBrowser.openBrowserAsync(`${SITE}${site}`);
       const facts = [pay.numeric ? `Pays ${pay.value} per video` : null, job.closing_at ? `${job.closed ? "Closed" : "Closes"} ${date(job.closing_at)}` : null, !job.closed && stats.payRank ? `#${stats.payRank} by pay of ${stats.openJobs}` : null].filter(Boolean).join(" · ");
       const details: [string, string][] = [["Deliverables", job.deliverables || "Not stated"], ["Pay", compensationSummary(job.compensation_text, job.compensation_type)], ["Eligibility", job.eligibility || "Not stated"], ["Usage rights", job.usage_rights || "Not stated"],
         ["Where", countries.length ? `Remote, ${countries.join(", ")}` : "Remote"], [job.closed ? "Closed" : "Closes", date(job.closing_at) || "Open until filled"], ["Reviewed", date(job.verified_at || job.published_at) || "—"], ["How to apply", job.closed ? "Applications are closed" : how]];
@@ -56,6 +57,7 @@ export default function Job() {
         <Card style={{ gap: 10 }}><SectionTitle>The brief from {job.company}</SectionTitle><T color="warm-gray-700" selectable>{job.description}</T>
           {job.compensation_text ? <><T weight="bold" style={{ marginTop: 6 }}>Compensation details</T><T color="warm-gray-700" selectable>{job.compensation_text}</T></> : null}
           <Muted size={12}>Terms provided by the brand. The employer is not independently verified. Never pay to apply for a job.</Muted></Card>
+        {examples.length > 0 && <Card style={{ gap: 10 }}><SectionTitle>Example videos</SectionTitle>{examples.map(video => <View key={video.url} style={{ gap: 4 }}><Button title={video.title || `Watch on ${platformLabel(video.platform)}`} onPress={() => void WebBrowser.openBrowserAsync(video.url)} />{video.note ? <Muted>{video.note}</Muted> : null}</View>)}</Card>}
         {more.length > 0 && <View style={{ marginHorizontal: -16 }}><View style={{ paddingHorizontal: 16, paddingVertical: 8 }}><SectionTitle>More UGC jobs</SectionTitle></View>{more.map(other => <JobRow key={other.id} job={other} />)}</View>}
       </>;
     }}</QueryView>

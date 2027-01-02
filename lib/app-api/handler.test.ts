@@ -102,3 +102,17 @@ test("me returns the account, its dashboard and its own profile", async () => {
   const { body } = await call("me", ana);
   assert.deepEqual([body.user.id, body.role, body.profile.publicSlug, body.profile.profile.rates.oneVideo], ["ana", "creator", "ana-1", 777]);
 });
+
+test("the job form opens with the account's own draft or listing, never someone else's", async () => {
+  assert.equal((await call("post-job")).status, 401);
+  assert.deepEqual([(await call("post-job", brand)).body.mode, (await call("post-job", brand)).body.fields], ["new", []]);
+  await db.prepare("INSERT INTO board_post_drafts (user_id, fields, created_at, updated_at) VALUES ('brand-1', ?, ?, ?)").bind(JSON.stringify([["title", "My draft"]]), NOW, NOW).run();
+  assert.deepEqual((await call("post-job", brand)).body.fields, [["title", "My draft"]]);
+  assert.deepEqual((await call("post-job", other)).body.fields, []);
+  const title = (body: { fields: [string, string][] }) => body.fields.find(([name]) => name === "title")?.[1];
+  const edit = (await call("post-job?edit=job-pending", brand)).body;
+  assert.deepEqual([edit.mode, edit.jobId, edit.pending, title(edit)], ["edit", "job-pending", true, "Serum job-pending"]);
+  const relist = (await call("post-job?from=job-2", brand)).body;
+  assert.deepEqual([relist.mode, relist.jobId, title(relist)], ["relist", null, "Serum job-2"]);
+  for (const query of ["edit=job-pending", "from=job-2"]) assert.equal((await call(`post-job?${query}`, other)).status, 404);
+});

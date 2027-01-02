@@ -24,10 +24,11 @@ function RoleChooser() {
 function BrandDashboard({ data }: { data: AppDashboard["postings"] }) {
   const { c } = useTheme();
   return <>
+    <Button testID="post-job" kind="primary" title="Post a job" onPress={() => router.push("/post-job")} />
     <View style={{ flexDirection: "row", gap: 10 }}>{([["Listings", data.total], ["Live", data.published], ["In review", data.pending]] as const).map(([label, value]) =>
       <Card key={label} style={{ flex: 1, padding: 12 }}><Muted size={12}>{label}</Muted><T size={26} weight="bold">{value}</T></Card>)}</View>
     <SectionTitle>Recent listings</SectionTitle>
-    {data.jobs.length === 0 ? <Card><T weight="bold">No listings yet</T><Muted>Listings you post on ugc.community show up here, with their views and applicants.</Muted></Card>
+    {data.jobs.length === 0 ? <Card><T weight="bold">No listings yet</T><Muted>Posting is free. Your listings show up here, with their views and applicants.</Muted></Card>
       : <Card style={{ padding: 0 }}>{data.jobs.map((job, index) => <Pressable key={job.id} testID={`listing-${job.id}`} accessibilityRole="button" onPress={() => router.push(`/listings/${job.id}`)}
         style={{ padding: 16, gap: 6, borderTopWidth: index ? 1 : 0, borderTopColor: c["field-line"] }}>
         <T weight="bold">{job.title}</T><Muted size={12}>{job.company} · posted {day(job.created_at)}</Muted>

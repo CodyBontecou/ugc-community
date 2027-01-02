@@ -33,13 +33,13 @@ export class ApiError extends Error {
 const OFFLINE = "Can’t reach ugc.community. Check your connection and try again.";
 
 async function send(path: string, init: { method?: string; body?: unknown } = {}) {
-  const sentWith = token;
+  const sentWith = token, form = init.body instanceof FormData;
   let response: Response;
   try {
     response = await fetch(`${SITE}${path}`, {
       method: init.method ?? "GET", credentials: "omit",
-      headers: { Accept: "application/json", ...(init.body === undefined ? {} : { "Content-Type": "application/json" }), ...(sentWith ? { Authorization: `Bearer ${sentWith}` } : {}) },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers: { Accept: "application/json", ...(init.body === undefined || form ? {} : { "Content-Type": "application/json" }), ...(sentWith ? { Authorization: `Bearer ${sentWith}` } : {}) },
+      body: init.body === undefined ? undefined : form ? init.body as FormData : JSON.stringify(init.body),
     });
   } catch { throw new ApiError(OFFLINE, 0, {}); }
   const body = await response.json().catch(() => ({}));

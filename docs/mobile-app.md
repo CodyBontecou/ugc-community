@@ -16,6 +16,12 @@ type check and build leave it out.
 - **Design**: `apps/mobile/src/theme.ts` holds the site's tokens by the same names. `npm test` fails when a color differs
   from `app/globals.css`.
 
+## Posting and editing a job
+
+`lib/job-board/post-form.ts` is the job form's shared half: field names, wording, and the submission built from them. The
+website and the app both use it, and both save the same account draft, so a job started on one can be finished on the
+other. `GET /api/app/v1/post-job` returns what the form opens with (a draft, an old listing, our questions, or an edit).
+
 ## Sign-in
 
 The app emails a 6-digit code (better-auth `emailOTP`: 5 minutes, 3 tries, stored hashed) and keeps the session token in
@@ -25,7 +31,7 @@ accepts only when signed. The site keeps its magic links and cookies. Signing ou
 ## Not in the app
 
 - **Admin** stays on the web.
-- **Posting and editing a job** opens ugc.community in the in-app browser for now.
+- Portfolio, rates, availability, brand kit, invites, alerts and social sign-in are on the web for now.
 - **Payments**: the app doesn't sell or link to Featured or Boost. The stores require in-app purchase for them.
 
 ## Running it

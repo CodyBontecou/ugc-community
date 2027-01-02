@@ -70,7 +70,7 @@ function Editor({ account }: { account: AppMe }) {
 export default function Profile() {
   const signedIn = useSignedIn(), me = useMe();
   if (!signedIn) return <Redirect href="/dashboard" />;
-  return <ScrollView contentInsetAdjustmentBehavior="automatic" testID="profile-page" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}>
+  return <ScrollView contentInsetAdjustmentBehavior="automatic" testID="profile-page" keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}>
     <QueryView query={me}>{account => <Editor account={account} />}</QueryView>
   </ScrollView>;
 }
